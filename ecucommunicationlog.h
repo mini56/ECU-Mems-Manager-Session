@@ -13,6 +13,7 @@ public:
     static void note(const QString &message);
     static bool finish(bool allowRetryReuse=true);
     static QString currentPath();
+    static QString saveWorkshopReport(const QString &originTrace,const QString &report);
     static QString rootDirectory();
     static QString legacyDirectory();
     static QString currentDirectory();

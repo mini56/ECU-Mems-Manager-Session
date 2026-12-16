@@ -37,6 +37,8 @@ int main(int argc,char **argv)
         if(!extra.open(QIODevice::WriteOnly|QIODevice::NewOnly)||extra.write("proof")!=5)return fail(35,name);
     }
     if(!QFileInfo::exists(firstTemp))return fail(2,firstTemp);
+    const auto reportPath=EcuCommunicationLog::saveWorkshopReport(firstTemp,QStringLiteral("first workshop report"));
+    if(reportPath.isEmpty()||QFileInfo(reportPath).absolutePath()!=firstDirectory)return fail(100,QStringLiteral("Workshop report not saved in origin directory"));
     const uint8_t tx[]={0x81,0xA5};
     const uint8_t rx[]={0x81,0x00};
     ecu_trace_bytes("TX",tx,sizeof(tx));
@@ -49,6 +51,14 @@ int main(int argc,char **argv)
     if(EcuCommunicationLog::resolveDirectory(firstDirectory)!=finalDirectory||!finalDirectory.endsWith(QStringLiteral("_MEMS-1.6")))return fail(36,finalDirectory);
     if(!EcuCommunicationLog::currentDirectory().isEmpty())return fail(37,QStringLiteral("Session remained active"));
     const QDir firstFinal(finalDirectory);
+    const QString finalReport=firstFinal.filePath(QFileInfo(reportPath).fileName());
+    QFile workshopReport(finalReport);
+    if(!workshopReport.open(QIODevice::ReadOnly)||workshopReport.readAll()!=QByteArray("first workshop report"))return fail(101,finalReport);
+    workshopReport.close();
+    if(EcuCommunicationLog::saveWorkshopReport(firstTemp,QStringLiteral("interrupted workshop report"))!=finalReport||
+       EcuCommunicationLog::saveWorkshopReport(QString(),QStringLiteral("invalid")).size()!=0)return fail(102,finalReport);
+    if(!workshopReport.open(QIODevice::ReadOnly)||workshopReport.readAll()!=QByteArray("interrupted workshop report"))return fail(103,finalReport);
+    workshopReport.close();
     for(const QString &name:{QStringLiteral("Mesures.txt"),QStringLiteral("Capture.png")}){
         QFile extra(firstFinal.filePath(name));
         if(!extra.open(QIODevice::ReadOnly)||extra.readAll()!=QByteArray("proof"))return fail(38,name);
@@ -86,6 +96,10 @@ int main(int argc,char **argv)
     a.close();
     if(!EcuCommunicationLog::beginAttempt())return fail(7,QStringLiteral("Second beginAttempt failed"));
     const QString secondTemp=EcuCommunicationLog::currentPath();
+    const auto secondReport=EcuCommunicationLog::saveWorkshopReport(secondTemp,QStringLiteral("separate attempt"));
+    if(secondReport.isEmpty()||QFileInfo(secondReport).absolutePath()==finalDirectory)return fail(104,secondReport);
+    if(!workshopReport.open(QIODevice::ReadOnly)||workshopReport.readAll()!=QByteArray("interrupted workshop report"))return fail(105,finalReport);
+    workshopReport.close();
     if(firstPath==secondTemp||EcuCommunicationLog::currentDirectory()==finalDirectory)return fail(8,firstPath);
     const QStringList failedBefore=files(QStringLiteral("*_Connexion_non_etablie*.txt"));
     EcuCommunicationLog::note(QStringLiteral("CONNEXION_ORIGINE=barre_superieure ONGLET=injection_tab"));

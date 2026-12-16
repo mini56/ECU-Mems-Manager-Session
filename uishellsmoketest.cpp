@@ -1165,6 +1165,16 @@ bool verifyUi(MainWindow &window)
              !roscoPage->findChild<QGroupBox*>(QStringLiteral("ecuRoscoNotesBox"))&&
              window.findChildren<DiagnosticPanel*>().size()==1,
              "Workshop and original ROSCO controls share stable navigation and one panel")&&ok;
+    using WorkshopState=DiagnosticPanel::WorkshopState;
+    for(const auto state:{WorkshopState::NotTested,WorkshopState::Running,WorkshopState::Conform,WorkshopState::Incomplete,WorkshopState::Fault}){
+        ok=check(DiagnosticPanel::finalizeWorkshopState(state,false,false)==WorkshopState::Incomplete&&
+                 DiagnosticPanel::finalizeWorkshopState(state,true,true)==WorkshopState::Incomplete,
+                 "Interrupted or changed workshop session never retains a terminal verdict")&&ok;
+    }
+    ok=check(DiagnosticPanel::finalizeWorkshopState(WorkshopState::Running,true,false)==WorkshopState::Incomplete&&
+             DiagnosticPanel::finalizeWorkshopState(WorkshopState::Conform,true,false)==WorkshopState::Conform&&
+             DiagnosticPanel::finalizeWorkshopState(WorkshopState::Fault,true,false)==WorkshopState::Fault,
+             "Only completed workshop verdicts remain final")&&ok;
     for(const auto &group:{QStringLiteral("legacy"),QStringLiteral("2J"),QStringLiteral("3")}){
         const auto catalogue=DiagnosticPanel::workshopCatalog(group);
         const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?35:6;
@@ -3806,6 +3816,17 @@ int runUiShellSmokeTest(QApplication &app)
                 preview=preview&&workshopView;
                 if(workshopView){
                     workshopView->refresh();
+                    auto *captureTabs=window.findChild<QTabWidget*>(QStringLiteral("Tab_main"));
+                    auto *captureSections=window.findChild<QTabWidget*>(QStringLiteral("workshopSections"));
+                    const int capturePriorTab=captureTabs?captureTabs->currentIndex():-1;
+                    const int capturePriorSection=captureSections?captureSections->currentIndex():-1;
+                    const QSize capturePriorSize=window.size();
+                    const bool capture=id==QStringLiteral("2J")&&captureTabs&&captureSections;
+                    if(capture){
+                        captureTabs->setCurrentIndex(9);captureSections->setCurrentIndex(0);
+                        window.resize(1024,768);QCoreApplication::processEvents();workshopView->refresh();QCoreApplication::processEvents();
+                        preview=preview&&workshopView->isVisibleTo(&window)&&window.size()==QSize(1024,768)&&QDir().mkpath(QStringLiteral("session397-workshop-visual"));
+                    }
                     const auto group=structured?id:QStringLiteral("legacy");
                     const auto catalogue=DiagnosticPanel::workshopCatalog(group);
                     auto *report=workshopView->findChild<QPushButton*>(QStringLiteral("workshopReport"));
@@ -3832,6 +3853,11 @@ int runUiShellSmokeTest(QApplication &app)
                     if(back&&stack){
                         back->click();
                         preview=preview&&stack->currentIndex()==0;
+                        if(capture){
+                            QCoreApplication::processEvents();
+                            const bool saved=window.grab().save(QStringLiteral("session397-workshop-visual/2J-groupes-1024x768.png"),"PNG");
+                            preview=saved&&preview;
+                        }
                         for(int cat=1;cat<WorkshopTestPage::categoryLabels().size();++cat){
                             bool expected=false;
                             for(int i=0;i<catalogue.size();++i)expected=expected||WorkshopTestPage::category(group,i)==cat;
@@ -3844,6 +3870,11 @@ int runUiShellSmokeTest(QApplication &app)
                                 preview=preview&&button->property("workshopTestCount").toInt()==count&&!button->icon().isNull();
                                 button->click();
                                 preview=preview&&stack->currentIndex()==1&&!card->isHidden();
+                                if(capture){
+                                    QCoreApplication::processEvents();
+                                    const bool saved=window.grab().save(QStringLiteral("session397-workshop-visual/2J-groupe-%1-1024x768.png").arg(cat),"PNG");
+                                    preview=saved&&preview;
+                                }
                                 for(int other=1;other<WorkshopTestPage::categoryLabels().size();++other){
                                     if(other==cat)continue;
                                     auto *otherCard=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(other));
@@ -3852,6 +3883,10 @@ int runUiShellSmokeTest(QApplication &app)
                                 back->click();preview=preview&&stack->currentIndex()==0;
                             }
                         }
+                    }
+                    if(capture){
+                        captureSections->setCurrentIndex(capturePriorSection);captureTabs->setCurrentIndex(capturePriorTab);
+                        window.resize(capturePriorSize);QCoreApplication::processEvents();
                     }
                 }
                 // Both lambda cards use the nominal sensor estimate only for 2J.

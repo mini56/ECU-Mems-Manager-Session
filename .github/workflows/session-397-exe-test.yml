@@ -506,6 +506,17 @@ jobs:
             if(-not(Test-Path "$dist/session224-visual/actionneurs-$w.png")){throw "INSTRUMENT_CAPTURE_MISSING_$w"}
             if(-not(Test-Path "$dist/session224-visual/reglages-$w.png")){throw "SETTINGS_CAPTURE_MISSING_$w"}
           }
+          if(-not(Test-Path "$dist/session397-workshop-visual/2J-groupes-1024x768.png")){throw 'WORKSHOP_GROUP_OVERVIEW_CAPTURE_MISSING'}
+          foreach($cat in 1..13){
+            if(-not(Test-Path "$dist/session397-workshop-visual/2J-groupe-$cat-1024x768.png")){throw "WORKSHOP_GROUP_CAPTURE_MISSING_$cat"}
+          }
+      - name: Conserver les captures atelier 1024 x 768
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SESSION-397-CAPTURES-ATELIER
+          path: dist-session-397/session397-workshop-visual/*.png
+          if-no-files-found: warn
       - name: Nettoyer les sorties des tests visuels après contrôle
         shell: pwsh
         run: |

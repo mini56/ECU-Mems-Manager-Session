@@ -2,6 +2,7 @@
 #include "sessionbufferedwriter.h"
 #include <QDateTime>
 #include <QDir>
+#include <QSaveFile>
 #include <QFile>
 #include <QTemporaryFile>
 #include <QFileInfo>
@@ -61,6 +62,23 @@ QString EcuCommunicationLog::resolveDirectory(const QString &path){
     if(original.isDir()&&!original.isSymLink())return original.absoluteFilePath();
     const QStringList matches=root.entryList(QStringList{original.fileName()+QStringLiteral("_*")},QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks);
     return matches.size()==1?root.filePath(matches.first()):QString();
+}
+QString EcuCommunicationLog::saveWorkshopReport(const QString &originTrace,const QString &report){
+    // Use the originating trace, not the current connection: retries may
+    // reuse the directory, and closure can rename it while a test is open.
+    const QFileInfo trace(originTrace);
+    const QString name=trace.fileName();
+    if(originTrace.isEmpty()||report.isEmpty()||!name.endsWith(QStringLiteral(".txt.part")))return QString();
+    const QString directory=resolveDirectory(trace.absolutePath());
+    if(directory.isEmpty())return QString();
+    const QString target=QDir(directory).filePath(QStringLiteral("Rapport_atelier_")+name.left(name.size()-9)+QStringLiteral(".txt"));
+    if(QFileInfo(target).isSymLink())return QString();
+    QSaveFile file(target);
+    file.setDirectWriteFallback(false);
+    if(!file.open(QIODevice::WriteOnly))return QString();
+    const QByteArray bytes=report.toUtf8();
+    if(file.write(bytes)!=bytes.size()){file.cancelWriting();return QString();}
+    return file.commit()?target:QString();
 }
 bool EcuCommunicationLog::saveAcquisitionResume(const QString &originDirectory,quint64 token,const QString &message){
     const QString directory=resolveDirectory(originDirectory);

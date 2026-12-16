@@ -3402,13 +3402,20 @@ DiagnosticPanel::WorkshopResult DiagnosticPanel::runWorkshopTest(const QString &
         if(!evidence.isEmpty())capture.result.details.append(evidence);
         return capture.result;
     }
+    bool interrupted=false;
+    QObject observer;
+    auto *const owner=m_testBookWorker;
+    const auto family=owner->ecuFamily();
+    QObject::connect(owner,&MEMSInterface::readError,&observer,[&](){interrupted=true;},Qt::QueuedConnection);
+    QObject::connect(owner,&MEMSInterface::disconnected,&observer,[&](){interrupted=true;},Qt::QueuedConnection);
     {
         WorkshopCaptureScope scope(&capture);
         dispatchWorkshopTest(selected,group);
     }
-    const bool same=workshopLiveGroup()==group&&EcuCommunicationLog::currentPath()==origin;
-    if(!same){
-        capture.result.state=WorkshopState::Incomplete;
+    const bool same=owner==m_testBookWorker&&workshopLiveGroup()==group&&
+        EcuCommunicationLog::currentPath()==origin&&owner->ecuFamily()==family;
+    capture.result.state=finalizeWorkshopState(capture.result.state,same,interrupted);
+    if(!same||interrupted){
         capture.result.details.append(tb("Session ECU interrompue ou changée : résultat non validé.","ECU session interrupted or changed: result not validated.","ECU-Sitzung unterbrochen oder geändert: Ergebnis nicht bestätigt.","Sessione ECU interrotta o cambiata: risultato non validato.","Sesión ECU interrumpida o cambiada: resultado no validado.","Sessão ECU interrompida ou alterada: resultado não validado.","ECU-sessie onderbroken of gewijzigd: resultaat niet gevalideerd.","ECUセッション中断・変更：結果未確認。"));
     }
     if(capture.result.details.isEmpty())capture.result.details.append(tbIncomplete());

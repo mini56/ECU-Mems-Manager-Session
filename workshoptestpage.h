@@ -106,7 +106,7 @@ public:
             (offline==QStringLiteral("1.3")||offline==QStringLiteral("1.6")||offline==QStringLiteral("1.9"))?QStringLiteral("legacy"):
             (offline==QStringLiteral("2J")||offline==QStringLiteral("3"))?offline:QString();
         const QString origin=live.isEmpty()?QString():EcuCommunicationLog::currentPath();
-        if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_details.clear();m_origin=origin;m_resultGroup=group;}
+        if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_details.clear();m_reportPath.clear();m_origin=origin;m_resultGroup=group;}
         if(group!=m_group||language!=m_language){
             if(group!=m_group)m_selectedCategory=0;
             m_group=group;m_language=language;buildCards();
@@ -238,13 +238,18 @@ private:
                     const auto group=m_group;const auto origin=EcuCommunicationLog::currentPath();
                     if(m_busy||!m_panel||!m_panel->workshopReady(group))return;
                     if(!sameOrigin(group,origin))return;
-                    m_states[index]=1;m_details.remove(index);m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);
+                    // Persist an inconclusive checkpoint before issuing commands.
+                    // A forced program exit must not leave the previous verdict as the latest.
+                    m_states[index]=3;m_details[index]=QStringList{DiagnosticPanel::workshopEvidenceNote(group,index)};m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);
+                    saveReport();
+                    m_states[index]=1;
                     DiagnosticPanel::WorkshopResult outcome;
                     {QScopedValueRollback<bool> busy(m_busy,true);updateEnabled();outcome=m_panel->runWorkshopTest(group,index);}
                     if(m_origin==origin&&m_resultGroup==group){
-                        m_states[index]=sameOrigin(group,origin)?int(outcome.state):3;
+                        m_states[index]=int(DiagnosticPanel::finalizeWorkshopState(outcome.state,sameOrigin(group,origin),false));
                         m_details[index]=outcome.details;
                         m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);
+                        saveReport();
                     }
                     refresh();
                 });
@@ -330,18 +335,33 @@ private:
         if(index<0||index>=catalogue.size())return;
         QMessageBox::information(this,catalogue.at(index),stateText(stateFor(index))+QStringLiteral("\n\n")+m_details.value(index).join(QStringLiteral("\n\n")));
     }
+    QString reportText()const{
+        QStringList lines{m_report->text(),QStringLiteral("MEMS ")+m_resultGroup,m_origin,qualifierText()};
+        const auto choices=DiagnosticPanel::workshopCatalog(m_resultGroup);
+        for(int i=0;i<choices.size();++i){
+            const int state=m_states.value(i,0);
+            lines.append(choices.at(i)+QStringLiteral(" — ")+stateText(state==1?3:state)+QStringLiteral("  ")+m_dates.value(i));
+            if(state>=2)lines.append(m_details.value(i));
+        }
+        return lines.join(QLatin1Char('\n'));
+    }
+    void saveReport(){
+        if(m_origin.isEmpty()||m_states.isEmpty())return;
+        m_reportPath=EcuCommunicationLog::saveWorkshopReport(m_origin,reportText());
+        m_report->setToolTip(m_reportPath.isEmpty()?saveFailure():m_reportPath);
+    }
+    static QString saveFailure(){
+        return text("Enregistrement du rapport impossible. Les résultats restent consultables ; vérifier le dossier de session.","Report could not be saved. Results remain available; check the session folder.","Bericht konnte nicht gespeichert werden. Ergebnisse bleiben abrufbar; Sitzungsordner prüfen.","Impossibile salvare il rapporto. Risultati consultabili; controllare la cartella di sessione.","No se pudo guardar el informe. Resultados disponibles; comprobar la carpeta de sesión.","Não foi possível guardar o relatório. Resultados disponíveis; verificar a pasta da sessão.","Rapport kon niet worden opgeslagen. Resultaten beschikbaar; controleer de sessiemap.","報告を保存できません。結果は参照可能です。セッションフォルダーを確認してください。");
+    }
     void showReport(){
         if(m_group!=m_resultGroup||m_states.isEmpty())return;
+        saveReport();
         QDialog dialog(this);dialog.setWindowTitle(m_report->text());dialog.resize(720,440);
         auto *layout=new QVBoxLayout(&dialog);
+        auto *location=new QLabel(m_reportPath.isEmpty()?saveFailure():m_reportPath,&dialog);
+        location->setWordWrap(true);location->setTextInteractionFlags(Qt::TextSelectableByMouse);layout->addWidget(location);
         auto *report=new QPlainTextEdit(&dialog);report->setReadOnly(true);
-        QStringList lines{m_report->text(),QStringLiteral("MEMS ")+m_group,m_origin,qualifierText()};
-        const auto choices=DiagnosticPanel::workshopCatalog(m_group);
-        for(int i=0;i<choices.size();++i){
-            lines.append(choices.at(i)+QStringLiteral(" — ")+stateText(stateFor(i))+QStringLiteral("  ")+m_dates.value(i));
-            if(stateFor(i)>=2)lines.append(m_details.value(i));
-        }
-        report->setPlainText(lines.join(QLatin1Char('\n')));layout->addWidget(report);
+        report->setPlainText(reportText());layout->addWidget(report);
         auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);layout->addWidget(buttons);dialog.exec();
     }
     DiagnosticPanel *m_panel=nullptr;
@@ -358,7 +378,7 @@ private:
     QHash<int,int> m_states;
     QHash<int,QString> m_dates;
     QHash<int,QStringList> m_details;
-    QString m_group,m_language,m_origin,m_resultGroup;
+    QString m_group,m_language,m_origin,m_resultGroup,m_reportPath;
     int m_columns=0,m_selectedCategory=0;
     bool m_busy=false;
 };

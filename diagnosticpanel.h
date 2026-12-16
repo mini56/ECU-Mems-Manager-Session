@@ -30,6 +30,10 @@ public:
     QString workshopLiveGroup() const;
     bool workshopReady(const QString &group) const;
     enum class WorkshopState { NotTested=0, Running=1, Conform=2, Incomplete=3, Fault=4 };
+    static WorkshopState finalizeWorkshopState(WorkshopState state,bool sameSession,bool interrupted){
+        if(!sameSession||interrupted||state==WorkshopState::NotTested||state==WorkshopState::Running)return WorkshopState::Incomplete;
+        return state;
+    }
     struct WorkshopResult {
         WorkshopState state=WorkshopState::Incomplete;
         QStringList details;
