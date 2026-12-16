@@ -4466,10 +4466,13 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         "車両固定、駐車ブレーキ、N または P、換気。暖機後アイドル、ペダル解放、電装負荷とエアコン停止。走行禁止。");
     using namespace TestBook2JSensors;
     int testSteps=0,nominal=-1;
+    StepperReference idleReference;
     QString profileLabel,mileageLabel;
+    const QStringList bands{QStringLiteral(">500 mi (~850 km)"),QStringLiteral("100–500 mi (~160–850 km)"),QStringLiteral("<100 mi (~160 km)")};
+    const auto mileagePrompt=tb("Kilométrage réel du véhicule","Actual vehicle mileage","Tatsächliche Fahrzeuglaufleistung","Chilometraggio effettivo","Kilometraje real","Quilometragem real","Werkelijke kilometerstand","実走行距離");
     if(adjustment){
         bool chosen=false;
-        const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("R3R8 / PR3"),QStringLiteral("Rover 800 KV6"),
+        const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("Rover 800 KV6"),
             tb("Autre véhicule à butée réglable","Other vehicle with adjustable stop","Anderes Fahrzeug mit verstellbarem Anschlag","Altro veicolo con battuta regolabile","Otro vehículo con tope ajustable","Outro veículo com batente ajustável","Ander voertuig met verstelbare aanslag","その他の調整可能車両")};
         profileLabel=QInputDialog::getItem(this,title,
             tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&chosen);
@@ -4479,9 +4482,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             QMessageBox::information(this,title,tb("Le Rover 800 KV6 n'a pas de butée réglable. Utiliser le test du pas à pas.","The Rover 800 KV6 has no adjustable stop. Use the stepper test.","Der Rover 800 KV6 hat keinen verstellbaren Anschlag. Schrittmotortest verwenden.","Il Rover 800 KV6 non ha battuta regolabile. Usare il test motorino.","El Rover 800 KV6 no tiene tope ajustable. Usar la prueba del motor paso a paso.","O Rover 800 KV6 não tem batente ajustável. Usar teste do motor passo a passo.","De Rover 800 KV6 heeft geen verstelbare aanslag. Gebruik de stappenmotortest.","Rover 800 KV6には調整式ストップなし。ステッパーテストを使用。"));return;
         }
         if(profile==0||profile==1){
-            const QStringList bands{QStringLiteral(">500 mi (~850 km)"),QStringLiteral("100–500 mi (~160–850 km)"),QStringLiteral("<100 mi (~160 km)")};
-            mileageLabel=QInputDialog::getItem(this,title,
-                tb("Kilométrage réel du véhicule","Actual vehicle mileage","Tatsächliche Fahrzeuglaufleistung","Chilometraggio effettivo","Kilometraje real","Quilometragem real","Werkelijke kilometerstand","実走行距離"),bands,0,false,&chosen);
+            mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
             if(!chosen||!ready())return;
             nominal=throttleStopNominal(profile,bands.indexOf(mileageLabel));
         }
@@ -4495,6 +4496,11 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         if(!chosen||!ready())return;
         const int index=profiles.indexOf(profile);if(index<0)return;
         testSteps=index==0?50:index==1?25:13;
+        profileLabel=profile;
+        mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
+        if(!chosen||!ready())return;
+        idleReference=stepperReference(index==0?Vehicle::Mini:index==1?Vehicle::PR3:Vehicle::R17KV6,
+                                      mileageFromDescendingChoice(bands.indexOf(mileageLabel)));
     }
     const auto detail=adjustment?tb(
         "Réservé aux véhicules avec butée réglable (pas KV6). Confirmer la procédure et les limites mécaniques du véhicule. Correction de régime à zéro. Assistance B5 limitée à 15 s, arrêt possible à tout moment. Prévoir une coupure moteur indépendante; si la régulation n'est pas libérée, arrêter le moteur. Aucun réglage automatique ni cible de position universelle.",
@@ -4623,8 +4629,19 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         .arg(report.value(QStringLiteral("peak_rpm"),QStringLiteral("--")).toString())
         .arg(report.value(QStringLiteral("rpm_rise"),QStringLiteral("--")).toString())
         .arg(report.value(QStringLiteral("active_samples")).toInt());
+    const auto referenceVerdict=initialStepperReferenceVerdict(report,idleReference);
+    const auto initial=report.value(QStringLiteral("initial")).toMap();
+    const QString position=referenceVerdict==Verdict::Incomplete?QStringLiteral("--"):QString::number(initial.value(QStringLiteral("idle_steps")).toDouble(),'f',1);
+    const QString referenceStatus=referenceVerdict==Verdict::Within?
+        tb("Position initiale dans la plage","Initial position within range","Anfangsposition im Bereich","Posizione iniziale nel campo","Posición inicial dentro del rango","Posição inicial na faixa","Beginpositie binnen bereik","初期位置は範囲内"):
+        referenceVerdict==Verdict::Outside?
+        tb("Position initiale hors plage","Initial position outside range","Anfangsposition außerhalb","Posizione iniziale fuori campo","Posición inicial fuera del rango","Posição inicial fora da faixa","Beginpositie buiten bereik","初期位置は範囲外"):tbIncomplete();
+    const QString referenceDetails=QStringLiteral("\n%1 | %2 | IAC: %3 [%4–%5] — %6").arg(profileLabel,mileageLabel,position)
+        .arg(idleReference.low).arg(idleReference.high).arg(referenceStatus);
+    if(EcuCommunicationLog::currentPath()==origin)
+        EcuCommunicationLog::note(QStringLiteral("DDBR5201 initial position reference (independent observation) ")+referenceDetails);
     QMessageBox::information(this,title,result+numbers+QStringLiteral("\n")+format(report.value(QStringLiteral("final")).toMap())+
-        QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());
+        QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString()+referenceDetails);
     // DDBR5201 CORRECTIVESERV -> DDBR9200. Only an observed failure after
     // confirmed release may offer the external circuit check.
     if(EcuCommunicationLog::currentPath()==origin&&

@@ -368,13 +368,42 @@ inline Verdict measuredCurrentVerdict(double baseline,double active,double low,d
     const auto change=qRound64(active*1000)-qRound64(baseline*1000);
     return change>=qRound64(low*1000)&&change<=qRound64(high*1000)?Verdict::Within:Verdict::Outside;
 }
-// DDBR3902 mileage bands: >500 mi, 100–500 mi, <100 mi.
-// Mini keeps its nominal for the first two bands; PR3/R3R8 has three.
+// DDBR3902 SETMILEAGE (lots 132–133): 1=<100 mi, 2=100–500 mi, 3=>500 mi.
+// The DDBR5203 dialog orders those choices in reverse.
+struct StepperReference {int low=-1,high=-1,nominal=-1;};
+inline StepperReference stepperReference(Vehicle vehicle,MileageBand mileage){
+    if(mileage!=MileageBand::Under100&&mileage!=MileageBand::From100To500&&mileage!=MileageBand::Over500)return {};
+    switch(vehicle){
+    case Vehicle::Mini:
+        return mileage==MileageBand::Over500?StepperReference{10,45,20}:StepperReference{15,50,30};
+    case Vehicle::PR3:
+        return mileage==MileageBand::Over500?StepperReference{10,55,20}:
+            mileage==MileageBand::From100To500?StepperReference{15,60,25}:StepperReference{20,65,30};
+    case Vehicle::R17KV6:
+        return mileage==MileageBand::Over500?StepperReference{10,40,20}:
+            mileage==MileageBand::From100To500?StepperReference{10,40,25}:StepperReference{15,45,30};
+    default:return {}; // R3R8-specific assignment not established by lot 132.
+    }
+}
+inline MileageBand mileageFromDescendingChoice(int choice){
+    return static_cast<MileageBand>(choice>=0&&choice<=2?3-choice:0);
+}
 inline int throttleStopNominal(int vehicle,int mileage){
-    if(mileage<0||mileage>2)return -1;
-    if(vehicle==0)return mileage==2?20:30;
-    if(vehicle==1)return mileage==0?30:mileage==1?25:20;
-    return -1; // KV6 has no adjustable stop; unknown vehicle has no reference.
+    if(vehicle!=0&&vehicle!=1)return -1; // KV6 has no adjustable stop.
+    return stepperReference(vehicle==0?Vehicle::Mini:Vehicle::PR3,mileageFromDescendingChoice(mileage)).nominal;
+}
+// Independent observation of the fresh pre-test idle snapshot; this does not
+// replace the original SML branch or the active B2 result.
+inline Verdict initialStepperReferenceVerdict(const QVariantMap &report,const StepperReference &ref){
+    const auto sample=report.value(QStringLiteral("initial")).toMap();
+    bool ok=false;const double position=sample.value(QStringLiteral("idle_steps")).toDouble(&ok);
+    if(ref.low<0||ref.high<ref.low||!ok||!std::isfinite(position)||position<0||
+       !sample.value(QStringLiteral("complete")).toBool()||
+       !report.value(QStringLiteral("complete")).toBool()||
+       report.value(QStringLiteral("interrupted")).toBool()||
+       report.value(QStringLiteral("recovery_required")).toBool()||
+       !report.value(QStringLiteral("release_verified")).toBool())return Verdict::Incomplete;
+    return position>=ref.low&&position<=ref.high?Verdict::Within:Verdict::Outside;
 }
 enum class StopPosition { Unknown, Low, InRange, High };
 inline StopPosition throttleStopPosition(const QVariantMap &sample,int nominal){

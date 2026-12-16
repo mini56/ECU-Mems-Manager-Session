@@ -6538,7 +6538,25 @@ int main(int argc, char **argv)
                 "DDBR5604 current reference and inclusive limits");
         ok&=require(!currentReference(3,0xaa,low,high),"DDBR5604 unknown vehicle has no invented reference");
         ok&=require(measuredCurrentVerdict(4,3,1,12)==Verdict::Incomplete&&measuredCurrentVerdict(-1,4,1,12)==Verdict::Incomplete,"TestBook current invalid clamp input");
-        ok&=require(throttleStopNominal(0,0)==30&&throttleStopNominal(0,1)==30&&throttleStopNominal(0,2)==20&&throttleStopNominal(1,0)==30&&throttleStopNominal(1,1)==25&&throttleStopNominal(1,2)==20&&throttleStopNominal(2,0)==-1,"TestBook 5203 nominal vehicle and mileage");
+        ok&=require(throttleStopNominal(0,0)==20&&throttleStopNominal(0,1)==30&&throttleStopNominal(0,2)==30&&throttleStopNominal(1,0)==20&&throttleStopNominal(1,1)==25&&throttleStopNominal(1,2)==30&&throttleStopNominal(2,0)==-1&&throttleStopNominal(0,-1)==-1,"DDBR5203 nominal vehicle and descending mileage choices");
+        const auto checkSteps=[&](Vehicle vehicle,MileageBand band,int low,int high,int nominal){
+            const auto ref=stepperReference(vehicle,band);
+            bool pass=ref.low==low&&ref.high==high&&ref.nominal==nominal;
+            QVariantMap report{{"complete",true},{"release_verified",true}};
+            for(double value : {low-0.5,double(low),low+0.5,high-0.5,double(high),high+0.5}){
+                report.insert("initial",QVariantMap{{"complete",true},{"idle_steps",value}});
+                pass=pass&&initialStepperReferenceVerdict(report,ref)==(value>=low&&value<=high?Verdict::Within:Verdict::Outside);
+            }
+            report.insert("release_verified",false);
+            return pass&&initialStepperReferenceVerdict(report,ref)==Verdict::Incomplete;
+        };
+        ok&=require(checkSteps(Vehicle::Mini,MileageBand::Under100,15,50,30)&&
+            checkSteps(Vehicle::Mini,MileageBand::From100To500,15,50,30)&&checkSteps(Vehicle::Mini,MileageBand::Over500,10,45,20),"DDBR3902 Mini stepper references");
+        ok&=require(checkSteps(Vehicle::PR3,MileageBand::Under100,20,65,30)&&
+            checkSteps(Vehicle::PR3,MileageBand::From100To500,15,60,25)&&checkSteps(Vehicle::PR3,MileageBand::Over500,10,55,20),"DDBR3902 PR3 stepper references");
+        ok&=require(checkSteps(Vehicle::R17KV6,MileageBand::Under100,15,45,30)&&
+            checkSteps(Vehicle::R17KV6,MileageBand::From100To500,10,40,25)&&checkSteps(Vehicle::R17KV6,MileageBand::Over500,10,40,20),"DDBR3902 KV6 stepper references");
+        ok&=require(stepperReference(Vehicle::R3R8,MileageBand::Under100).nominal==-1&&stepperReference(Vehicle::Mini,mileageFromDescendingChoice(3)).nominal==-1,"No invented stepper reference for unknown vehicle or band");
         QVariantMap sample{{"idle_steps",25.0},{"complete",true},{"b5_override_confirmed",true}};
         ok&=require(throttleStopPosition(sample,30)==StopPosition::InRange,"TestBook 5203 lower bound inclusive");
         sample.insert("idle_steps",24.5);ok&=require(throttleStopPosition(sample,30)==StopPosition::Low,"TestBook 5203 half-step low");
