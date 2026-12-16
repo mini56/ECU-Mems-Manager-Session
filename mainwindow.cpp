@@ -82,6 +82,7 @@
 #include <QStyle>
 #include <QFrame>
 #include <QTabWidget>
+#include "workshoptestpage.h"
 #include "i18n.h"
 #define tr I18n::text
 
@@ -673,12 +674,28 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
       I18n::text(7011) /* EN: ROSCO responses will appear here in hexadecimal. */);
   protocolLayout->addWidget(m_protocolOutput, 1);
 
-  m_ui->Tab_main->addTab(protocolTab, I18n::text(7012) /* EN: ECU / ROSCO */);
-
-  // Le diagnostic automatique reste volontairement juste à côté de
-  // l'onglet ECU / ROSCO : ce sont les deux fonctions avancées du logiciel.
+  // Keep the original ROSCO controls and their receiver intact. Only the
+  // presentation changes; the new repair page shares the original panel.
   m_diagnosticPanel = new DiagnosticPanel(this);
   m_diagnosticPanel->setTestBookWorker(m_mems);
+  auto *workshopHost=new QWidget(this);
+  workshopHost->setObjectName(QStringLiteral("ecu_rosco_tab")); // stable rank 9 during migration
+  auto *workshopLayout=new QVBoxLayout(workshopHost);
+  workshopLayout->setContentsMargins(0,0,0,0);
+  auto *sections=new QTabWidget(workshopHost);
+  sections->setObjectName(QStringLiteral("workshopSections"));
+  auto *repair=new WorkshopTestPage(m_diagnosticPanel,sections);
+  sections->addTab(repair,WorkshopTestPage::repairTitle());
+  protocolTab->setObjectName(QStringLiteral("workshopRoscoProtocol"));
+  auto *technical=new QScrollArea(sections);
+  technical->setObjectName(QStringLiteral("workshopTechnicalScroll"));
+  technical->setWidgetResizable(true);
+  technical->setWidget(protocolTab);
+  sections->addTab(technical,WorkshopTestPage::technicalTitle());
+  workshopLayout->addWidget(sections);
+  m_ui->Tab_main->addTab(workshopHost,DiagnosticPanel::workshopTitle());
+  connect(sections,&QTabWidget::currentChanged,this,[this,repair](int){update2JAcquisitionNeeds();repair->refresh();});
+  connect(this,&MainWindow::offlineEcuPresentationChanged,repair,[repair](const QString &){repair->refresh();});
   m_ui->Tab_main->addTab(m_diagnosticPanel, I18n::text(7013) /* EN: Automatic diagnostics */);
 
   // Navigation des onglets : sur les écrans étroits, Qt affiche des
@@ -1191,7 +1208,9 @@ void MainWindow::update2JAcquisitionNeeds(bool recordingOverride)
   // transactions, not the motor ECU's complete live measurement stream.
   const bool passive=contains("database_tab")||contains("usb_cable_diagnostic_tab")||
       contains("other_ecus_tab")||contains("ecu_rosco_tab")||contains("ECU")||contains("mems19_test_tab");
-  const bool workshop=page&&m_diagnosticPanel&&(page==m_diagnosticPanel||page->isAncestorOf(m_diagnosticPanel));
+  auto *sections=findChild<QTabWidget*>(QStringLiteral("workshopSections"));
+  const bool repairPage=contains("ecu_rosco_tab")&&sections&&sections->currentIndex()==0;
+  const bool workshop=repairPage||(page&&m_diagnosticPanel&&(page==m_diagnosticPanel||page->isAncestorOf(m_diagnosticPanel)));
   const int scope=workshop?Workshop:contains("overview_tab")?Overview:contains("injection_tab")?Injection:
       contains("emission_tab")?Settings:contains("errors")?Errors:contains("actuators")?Actuators:
       fileAnalysis?AnalysisFile:contains("mems2j_test_tab")?ConnectionTest:passive?PassivePage:Full;
@@ -3255,6 +3274,11 @@ void MainWindow::changeEvent(QEvent* event)
     if (m_ui && m_ui->m_saveAdjustmentsButton)
       m_ui->m_saveAdjustmentsButton->setText(I18n::text(7080));
     retranslateUiShell(this);
+    if(auto *sections=findChild<QTabWidget*>(QStringLiteral("workshopSections"))){
+        sections->setTabText(0,WorkshopTestPage::repairTitle());
+        sections->setTabText(1,WorkshopTestPage::technicalTitle());
+        if(auto *repair=dynamic_cast<WorkshopTestPage*>(sections->widget(0)))repair->refresh();
+    }
   }
 }
 
