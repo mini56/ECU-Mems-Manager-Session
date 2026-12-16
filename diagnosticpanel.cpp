@@ -3250,6 +3250,79 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     }while(sameSession());
 }
 
+// ISO0008 LASTPOST.TSG GENERALCHECKS: external checks, never ECU readings.
+// The operator may need to disconnect power; no active test is sent here.
+static void testBookPurgeLastPost(QWidget *parent,const QString &title,const QString &origin)
+{
+    const QString heading=title+QStringLiteral(" — LASTPOST");
+    const QStringList steps{
+        tb("Fusibles : vérifier les fusibles du circuit selon le schéma du véhicule.",
+           "Fuses: check circuit fuses using the vehicle wiring diagram.",
+           "Sicherungen: Stromkreissicherungen anhand des Fahrzeugschaltplans prüfen.",
+           "Fusibili: controllare i fusibili del circuito secondo lo schema del veicolo.",
+           "Fusibles: comprobar los fusibles según el esquema del vehículo.",
+           "Fusíveis: verificar os fusíveis segundo o esquema do veículo.",
+           "Zekeringen: controleer de zekeringen volgens het voertuigschema.",
+           "ヒューズ：車両配線図に従い回路のヒューズを点検。"),
+        tb("Alimentations : mesurer au voltmètre les alimentations batterie indiquées par le schéma. Référence LASTPOST : au moins 11,7 V.",
+           "Supplies: use a voltmeter on the battery supplies specified by the wiring diagram. LASTPOST reference: at least 11.7 V.",
+           "Versorgung: Batteriespeisungen laut Schaltplan mit Voltmeter messen. LASTPOST: mindestens 11,7 V.",
+           "Alimentazioni: misurare con voltmetro le alimentazioni batteria indicate nello schema. LASTPOST: almeno 11,7 V.",
+           "Alimentaciones: medir con voltímetro las alimentaciones de batería indicadas en el esquema. LASTPOST: al menos 11,7 V.",
+           "Alimentações: medir com voltímetro as alimentações da bateria indicadas no esquema. LASTPOST: pelo menos 11,7 V.",
+           "Voedingen: meet met een voltmeter de accuvoedingen volgens het schema. LASTPOST: minimaal 11,7 V.",
+           "電源：配線図指定のバッテリー電源を電圧計で測定。LASTPOST基準：11.7 V以上。"),
+        tb("Couper et isoler l'alimentation, vérifier l'absence de tension. Contrôler ensuite la continuité des masses vers le négatif batterie et des fils selon le schéma.",
+           "Switch off and isolate power; verify absence of voltage. Then check continuity of grounds to battery negative and wires according to the diagram.",
+           "Versorgung abschalten und trennen; Spannungsfreiheit prüfen. Dann Masseverbindungen zum Batterieminus und Leitungen laut Schaltplan auf Durchgang prüfen.",
+           "Spegnere e isolare l'alimentazione; verificare l'assenza di tensione. Controllare continuità delle masse al negativo batteria e dei fili secondo lo schema.",
+           "Cortar y aislar la alimentación; verificar ausencia de tensión. Comprobar continuidad de masas al negativo de batería y de cables según el esquema.",
+           "Desligar e isolar a alimentação; verificar ausência de tensão. Verificar continuidade das massas ao negativo da bateria e dos fios segundo o esquema.",
+           "Schakel de voeding uit en isoleer deze; controleer spanningsloosheid. Controleer daarna massa naar accumin en draadcontinuïteit volgens schema.",
+           "電源を遮断・分離し無電圧を確認。配線図に従いバッテリーマイナスへのアースと配線の導通を点検。"),
+        tb("Toujours hors tension, isoler les composants selon le schéma avant l'ohmmètre. Contrôler l'isolation des lignes de signal concernées vers la masse : au moins 10 kΩ.",
+           "With power still isolated, isolate components as specified by the wiring diagram before using the ohmmeter. Check applicable signal lines to ground: at least 10 kΩ.",
+           "Weiterhin spannungsfrei, Bauteile laut Schaltplan vor Ohmmessung trennen. Betroffene Signalleitungen gegen Masse prüfen: mindestens 10 kΩ.",
+           "Sempre senza tensione, isolare i componenti secondo lo schema prima dell'ohmmetro. Isolamento dei segnali interessati verso massa: almeno 10 kΩ.",
+           "Sin tensión, aislar los componentes según el esquema antes del ohmímetro. Aislamiento de líneas de señal pertinentes a masa: al menos 10 kΩ.",
+           "Sem tensão, isolar componentes segundo o esquema antes do ohmímetro. Isolamento das linhas de sinal aplicáveis à massa: pelo menos 10 kΩ.",
+           "Nog spanningsloos, isoleer componenten volgens het schema vóór gebruik van de ohmmeter. Relevante signaallijnen naar massa: minimaal 10 kΩ.",
+           "無電圧のまま配線図に従い部品を分離してから抵抗測定。該当信号線の対地絶縁：10 kΩ以上。")};
+    const QStringList keys{QStringLiteral("fuses"),QStringLiteral("supply"),QStringLiteral("continuity"),QStringLiteral("isolation")};
+    const QStringList choices{
+        tb("Non vérifié","Not checked","Nicht geprüft","Non verificato","No comprobado","Não verificado","Niet gecontroleerd","未確認"),
+        tb("Conforme (mesure externe)","Pass (external check)","In Ordnung (extern)","Conforme (esterno)","Conforme (externo)","Conforme (externo)","In orde (extern)","正常（外部測定）"),
+        tb("Anomalie constatée","Fault found","Fehler festgestellt","Anomalia rilevata","Anomalía detectada","Anomalia detetada","Afwijking gevonden","異常あり")};
+    const QStringList codes{QStringLiteral("unchecked"),QStringLiteral("pass"),QStringLiteral("fault")};
+    QStringList summary;
+    QVariantMap report;
+    bool cancelled=false;
+    for(int i=0;i<steps.size();++i){
+        bool ok=false;
+        const QString choice=QInputDialog::getItem(parent,heading,steps.at(i),choices,0,false,&ok);
+        if(!ok){cancelled=true;break;}
+        const int index=choices.indexOf(choice);
+        if(index<0){cancelled=true;break;}
+        report.insert(keys.at(i),codes.at(index));
+        summary<<steps.at(i)+QStringLiteral("\n")+choice;
+    }
+    report.insert(QStringLiteral("cancelled"),cancelled);
+    // Do not attribute external work to a subsequently opened ECU session.
+    if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
+        EcuCommunicationLog::note(QStringLiteral("DDBR5501 LASTPOST external ")+
+            QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    const QString notice=tb("Contrôles manuels : aucune mesure ECU ni conclusion automatique sur la vanne ou le calculateur.",
+        "Manual checks: no ECU measurement or automatic conclusion about the valve or ECU.",
+        "Manuelle Prüfungen: keine ECU-Messung oder automatische Aussage zu Ventil oder Steuergerät.",
+        "Controlli manuali: nessuna misura ECU o conclusione automatica su valvola o centralina.",
+        "Comprobaciones manuales: sin medida ECU ni conclusión automática sobre válvula o centralita.",
+        "Controlos manuais: sem medição ECU nem conclusão automática sobre válvula ou centralina.",
+        "Handmatige controles: geen ECU-meting of automatische conclusie over klep of ECU.",
+        "手動点検：ECU測定やバルブ・ECUの自動判定はありません。");
+    if(cancelled)summary<<tb("Procédure interrompue.","Procedure interrupted.","Prüfung abgebrochen.","Procedura interrotta.","Procedimiento interrumpido.","Procedimento interrompido.","Procedure afgebroken.","手順中断。");
+    QMessageBox::information(parent,heading,summary.join(QStringLiteral("\n\n"))+QStringLiteral("\n\n")+notice);
+}
+
 // DDBR5904 v1.12: VIS1CLICK/PASSORFAIL1 followed by VIS2CLICK/
 // PASSORFAIL2. Reuse the qualified timed output test and its cleanup;
 // never infer a mechanical response from an acknowledgement.
@@ -3373,7 +3446,16 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 QMessageBox::Yes|QMessageBox::No,QMessageBox::No);
             if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
             if(repeat==QMessageBox::Yes){if(acoustic){valve=0;break;}continue;}
-            summary<<resultLabel+QStringLiteral(" — ")+outcome;break;
+            summary<<resultLabel+QStringLiteral(" — ")+outcome;
+            if(acoustic&&answer==QMessageBox::No){
+                if(QMessageBox::question(this,title,tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
+                    QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
+                    if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+                    testBookPurgeLastPost(this,title,origin);
+                    return;
+                }
+            }
+            break;
         }
     }
     QMessageBox::information(this,title,summary.join(QLatin1Char('\n')));
