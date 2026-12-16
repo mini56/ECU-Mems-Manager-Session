@@ -1468,6 +1468,7 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
     QVBoxLayout layout(&pending);
     QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false;
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
         if(token)worker->cancelLegacySignalRead(token);
@@ -1536,6 +1537,7 @@ static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,cons
     QVBoxLayout layout(&pending);
     QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false;
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
         if(token)worker->cancelLegacySignalRead(token);
@@ -1665,6 +1667,7 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     QLabel instructions(instruction+QStringLiteral("\n\n")+caution,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *finished=buttons.addButton(tb("Cycle de pédale effectué","Pedal sweep completed","Pedalweg abgeschlossen","Corsa pedale completata","Recorrido del pedal realizado","Curso do pedal concluído","Pedaalslag voltooid","ペダル往復完了"),QDialogButtonBox::ActionRole);
     finished->setEnabled(false);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
@@ -1772,6 +1775,7 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto started=now();
@@ -1836,6 +1840,7 @@ static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &
     QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *start=buttons.addButton(tb("Démarrer l'acquisition","Start acquisition","Erfassung starten","Avvia acquisizione","Iniciar adquisición","Iniciar aquisição","Meting starten","取得開始"),QDialogButtonBox::ActionRole);
     auto *finish=buttons.addButton(tb("Tentative effectuée","Attempt performed","Versuch ausgeführt","Tentativo effettuato","Intento realizado","Tentativa realizada","Poging uitgevoerd","試行完了"),QDialogButtonBox::ActionRole);
     start->setEnabled(false);finish->setEnabled(false);
@@ -1913,6 +1918,7 @@ static void runLegacyWorkshopObservation(QWidget *parent,MEMSInterface *worker,c
     QLabel guidance(guidanceText,&dialog);guidance.setWordWrap(true);layout.addWidget(&guidance);
     QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     const auto started=QDateTime::currentMSecsSinceEpoch();
     QElapsedTimer elapsed;elapsed.start();
@@ -2021,6 +2027,7 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
     QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
     QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto started=now();
@@ -2095,6 +2102,7 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
     QLabel guidance(instruction+QStringLiteral("\n\n")+targetText,&dialog);guidance.setWordWrap(true);layout.addWidget(&guidance);
     QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *finish=buttons.addButton(tb("Terminer l'observation","Finish observation","Beobachtung beenden","Terminare osservazione","Terminar observación","Terminar observação","Waarneming beëindigen","観察終了"),QDialogButtonBox::ActionRole);
     finish->setEnabled(false);
     QElapsedTimer elapsed;elapsed.start();
@@ -2262,6 +2270,7 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
     QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto started=now();
@@ -2364,6 +2373,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     QVBoxLayout layout(&pending);
     QLabel label(readOnly?tb("Lecture et comparaison…","Read and compare…","Lesen und vergleichen…","Lettura e confronto…","Lectura y comparación…","Leitura e comparação…","Lezen en vergelijken…","読取・比較中…"):tb("Lecture, réglage, relecture…","Read, adjust, read back…","Lesen, einstellen, rücklesen…","Lettura, regolazione, rilettura…","Lectura, ajuste, relectura…","Leitura, ajuste, releitura…","Lezen, afstellen, teruglezen…","読取・調整・再読取…"),&pending);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false;
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancelLegacySignalRead(token);buttons.setEnabled(false);});
     QObject::connect(worker,&MEMSInterface::legacyOutputTestFinished,&pending,[&](quint64 t,const QString &path,QVariantMap result){
@@ -2535,6 +2545,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     QVBoxLayout layout(&pending);
     QLabel label(name+QStringLiteral(" — ")+tb("Test en cours","Test running","Test läuft","Test in corso","Prueba en curso","Teste em curso","Test loopt","テスト中"),&pending);label.setWordWrap(true);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false;
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancelLegacySignalRead(token);buttons.setEnabled(false);});
     QObject::connect(worker,&MEMSInterface::legacyOutputTestFinished,&pending,[&](quint64 t,const QString &path,QVariantMap result){
@@ -2633,6 +2644,7 @@ static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QS
         "イグニッションOFF。車両手順に従いネットワーク／ECMの実際の停止を待つ。確認前にONにしない。"),&dialog);
     instruction.setWordWrap(true);layout.addWidget(&instruction);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *off=buttons.addButton(tb("Extinction physique confirmée","Physical power-down confirmed","Physische Abschaltung bestätigt","Spegnimento fisico confermato","Apagado físico confirmado","Desligamento físico confirmado","Fysieke uitschakeling bevestigd","実際の電源停止を確認"),QDialogButtonBox::ActionRole);
     off->setEnabled(false);
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
@@ -2716,6 +2728,7 @@ static void runLegacyTrimExercise(QWidget *parent,MEMSInterface *worker,const QS
     QVBoxLayout layout(&pending);
     QLabel label(QStringLiteral("DAVP0002 — 7D/0B: 79 / 7A"),&pending);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false;
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancelLegacySignalRead(token);buttons.setEnabled(false);});
     QObject::connect(worker,&MEMSInterface::legacyOutputTestFinished,&pending,[&](quint64 t,const QString &path,QVariantMap result){
@@ -2752,6 +2765,7 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
     QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
     QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     auto *finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::ActionRole);
     finish->setEnabled(false);
@@ -2849,6 +2863,7 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
     QLabel stage(stageText.arg(offLabel),&dialog);stage.setWordWrap(true);layout.addWidget(&stage);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *measure=buttons.addButton(tb("Mesurer","Measure","Messen","Misura","Medir","Medir","Meten","測定"),QDialogButtonBox::ActionRole);
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
@@ -3003,6 +3018,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     QPushButton *start=nullptr,*finish=nullptr;
     TemperatureObservation temperatures;MapTransient map;
     bool active=true,interrupted=false,closedNow=false;
@@ -3168,6 +3184,7 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
     QLabel instruction(instructions,&dialog);instruction.setWordWrap(true);layout.addWidget(&instruction);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto began=now();
@@ -3509,6 +3526,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QVBoxLayout layout(&pending);
         QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
         bool active=true,qualified=false;
         qulonglong lastSequence=baseline;
@@ -3568,6 +3586,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QVBoxLayout layout(&pending);
         QLabel waiting(tb("Attente d'une nouvelle lecture complète des défauts ECU.","Waiting for a new complete ECU fault read.","Warte auf neue vollständige ECU-Fehlerlesung.","Attesa nuova lettura completa guasti ECU.","Esperando nueva lectura completa de fallos ECU.","A aguardar nova leitura completa de falhas ECU.","Wacht op nieuwe volledige ECU-storingslezing.","新しい完全なECU故障読取りを待機。"),&pending);waiting.setWordWrap(true);layout.addWidget(&waiting);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
         bool active=true;
         const auto abort=[&](){active=false;pending.reject();};
@@ -3831,6 +3850,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QVBoxLayout layout(&pending);
         QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
         WarmupObservation sample;WarmupProgress progress;bool active=true,reached=false,haveCycle=false;
         QElapsedTimer elapsed;elapsed.start();qint64 lastCoolantMs=0,lastOilMs=0;
@@ -3923,6 +3943,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QVBoxLayout layout(&pending);
         QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
         int value=-1;double rpm=0;bool captureActive=true;
         const auto abort=[&](){if(captureActive)pending.reject();};
@@ -4141,6 +4162,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::AcceptRole);
     finish->setEnabled(false);
     connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
@@ -4391,6 +4413,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         QVBoxLayout layout(&pending);
         QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
         connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
             if(token)worker->cancel2JDiscreteTest(token);
             buttons.setEnabled(false);
@@ -4663,6 +4686,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
             QVBoxLayout layout(&pending);
             QLabel message(label+QStringLiteral(" — ")+tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&message);
             QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
             quint64 token=0;QVariantMap report;bool received=false;bool cancelRequested=false;
             connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int output,QVariantMap result){
                 if(!token||t!=token||output!=id)return;
@@ -4800,6 +4824,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool 
         QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
         QLabel live(QStringLiteral("--"),&pending);layout.addWidget(&live);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
         // Consume immutable worker receipts; the timer is only for the dialog.
         connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,
@@ -4951,6 +4976,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     QVBoxLayout layout(&pending);
     QLabel label(output+QStringLiteral(" — ")+tb("Enregistrer le courant pendant l’impulsion.","Record current during the pulse.","Strom während des Impulses aufzeichnen.","Registrare la corrente durante l'impulso.","Registrar la corriente durante el impulso.","Registar corrente durante o impulso.","Registreer stroom tijdens de puls.","パルス中の電流を記録。"),&pending);label.setWordWrap(true);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false;bool cancelRequested=false;
     connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int idReceived,QVariantMap result){
         if(!token||t!=token||idReceived!=id)return;
@@ -5118,6 +5144,7 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
     QLabel instructions(instruction,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     auto *finish=buttons.addButton(tb("Terminer","Finish","Beenden","Termina","Finalizar","Terminar","Voltooien","終了"),QDialogButtonBox::AcceptRole);
     finish->setEnabled(false);
     connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
@@ -5301,6 +5328,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     QVBoxLayout layout(&pending);
     QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
     QVariantMap report;bool received=false;
     connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
@@ -5405,6 +5433,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     QVBoxLayout layout(&pending);
     QLabel live(tb("Lecture en cours…","Reading…","Lesen…","Lettura…","Lectura…","Leitura…","Uitlezen…","読取中…"),&pending);live.setWordWrap(true);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+    buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
     quint64 token=0;QVariantMap report;bool received=false,finishRequested=false;
     int stableSamples=0;
     QPushButton *finish=nullptr;

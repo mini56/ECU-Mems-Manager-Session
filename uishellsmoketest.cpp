@@ -3848,6 +3848,15 @@ int runUiShellSmokeTest(QApplication &app)
                     }
                     const auto group=structured?id:QStringLiteral("legacy");
                     const auto catalogue=DiagnosticPanel::workshopCatalog(group);
+                    for(const char *language:{"fr","en","de","it","es","pt","nl","ja"}){
+                        for(int i=0;i<catalogue.size();++i){
+                            const auto excerpt=WorkshopTestPage::helpExcerpt(group,i,QString::fromLatin1(language));
+                            if(excerpt.isEmpty()||!excerpt.contains(QStringLiteral("<p"))){
+                                logSmoke(QStringLiteral("WORKSHOP_HELP_MISSING %1 %2 %3").arg(group).arg(i).arg(QString::fromLatin1(language)));
+                                preview=false;
+                            }
+                        }
+                    }
                     auto *report=workshopView->findChild<QPushButton*>(QStringLiteral("workshopReport"));
                     preview=preview&&report&&!report->isEnabled();
                     int seen=0;
