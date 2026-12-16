@@ -3,7 +3,9 @@
 #include "mems_structured_sample_qt.h"
 #include <cmath>
 namespace TestBook2JSensors {
-enum class Vehicle { Mini, R3R8, R17KV6 };
+enum class Vehicle { Mini, R3R8, R17KV6, PR3 };
+// DDBR3902 SETMILEAGE values (lot 133); explicit operator selection.
+enum class MileageBand { Under100=1, From100To500=2, Over500=3 };
 enum class Verdict { Incomplete, Within, Outside, Indeterminate };
 enum class MapFault { Unknown, Clear, Present };
 // ISO0008 LASTPOST.TSG GENERALCHECKS: externally entered minimum of
@@ -31,11 +33,18 @@ inline Verdict coilChargeVerdict(const QVariantMap &report,int *charge=nullptr){
     if(charge)*charge=value;
     return value>=1300&&value<=8400?Verdict::Within:Verdict::Outside;
 }
-inline void mapLimits(Vehicle vehicle,double &low,double &high){
+// DDBR3902 MINI/MINIMILE3 and PR3 mileage assignments; DDBR5101 kPa.
+// Keep the existing R3R8 reference separate from PR3.
+inline void mapLimits(Vehicle vehicle,double &low,double &high,MileageBand mileage=MileageBand::Under100){
     switch(vehicle){
-    case Vehicle::Mini: low=32;high=48;break;
+    case Vehicle::Mini:
+        low=mileage==MileageBand::Over500?29:32;
+        high=mileage==MileageBand::Over500?44:48;break;
     case Vehicle::R3R8: low=34;high=44;break;
     case Vehicle::R17KV6: low=30;high=50;break;
+    case Vehicle::PR3:
+        low=mileage==MileageBand::Over500?30:mileage==MileageBand::From100To500?32:34;
+        high=mileage==MileageBand::Over500?40:mileage==MileageBand::From100To500?42:44;break;
     }
 }
 inline MapFault mapFault(const QVariantMap &v,qint64 now){
@@ -396,9 +405,9 @@ inline bool throttleStopFinished(const QVariantMap &report,int nominal){
         report.value(QStringLiteral("reason")).toString()==QStringLiteral("operator_stop")&&
         throttleStopPosition(report.value(QStringLiteral("last_confirmed")).toMap(),nominal)==StopPosition::InRange;
 }
-inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 now){
+inline Verdict mapVerdict(const Series &s,Vehicle vehicle,MapFault fault,qint64 now,MileageBand mileage=MileageBand::Under100){
     if(!s.current(now)||s.last-s.start<10000||fault!=MapFault::Clear)return Verdict::Incomplete;
-    double low=0,high=0;mapLimits(vehicle,low,high);
+    double low=0,high=0;mapLimits(vehicle,low,high,mileage);
     return s.mean()>=low&&s.mean()<=high?Verdict::Within:Verdict::Outside;
 }
 // TestBook DAVP0046 global IDs 4048, 4016, 4019, 4056, 4057.

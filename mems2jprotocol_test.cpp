@@ -5984,6 +5984,26 @@ int main(int argc, char **argv)
         ok&=require(mapVerdict(s,Vehicle::Mini,MapFault::Present,11000)==Verdict::Incomplete&&mapVerdict(s,Vehicle::Mini,MapFault::Clear,15000)==Verdict::Incomplete,"TestBook MAP: fault or stale result inhibits");
         Series wide;wide.add({46,1000,1});for(int i=1;i<=10;++i)wide.add({46,1000+i*1000,qulonglong(i+1)});
         ok&=require(mapVerdict(wide,Vehicle::Mini,MapFault::Clear,11000)==Verdict::Within&&mapVerdict(wide,Vehicle::R3R8,MapFault::Clear,11000)==Verdict::Outside,"TestBook MAP: vehicle-dependent reference");
+        // DDBR3902 mileage-specific MAP limits: exact inclusive boundaries.
+        const auto checkMapBand=[&](Vehicle vehicle,MileageBand band,double low,double high){
+            double actualLow=0,actualHigh=0;mapLimits(vehicle,actualLow,actualHigh,band);
+            bool pass=actualLow==low&&actualHigh==high;
+            for(double value : {low-1,low,low+1,high-1,high,high+1}){
+                Series sample;
+                for(int i=0;i<=10;++i)sample.add({value,1000+i*1000,qulonglong(i+1)});
+                pass=pass&&mapVerdict(sample,vehicle,MapFault::Clear,11000,band)==
+                    (value>=low&&value<=high?Verdict::Within:Verdict::Outside);
+            }
+            return pass;
+        };
+        ok&=require(checkMapBand(Vehicle::Mini,MileageBand::Under100,32,48)&&
+            checkMapBand(Vehicle::Mini,MileageBand::From100To500,32,48)&&
+            checkMapBand(Vehicle::Mini,MileageBand::Over500,29,44),"DDBR3902 Mini mileage MAP bands");
+        ok&=require(checkMapBand(Vehicle::PR3,MileageBand::Under100,34,44)&&
+            checkMapBand(Vehicle::PR3,MileageBand::From100To500,32,42)&&
+            checkMapBand(Vehicle::PR3,MileageBand::Over500,30,40),"DDBR3902 PR3 mileage MAP bands");
+        ok&=require(checkMapBand(Vehicle::R17KV6,MileageBand::Over500,30,50)&&
+            checkMapBand(Vehicle::R3R8,MileageBand::Over500,34,44),"DDBR5101 preserves existing KV6 and R3R8 limits");
         ThrottleSweep t;t.add({0,1000,1});t.add({84.5,2000,2});t.add({0,2500,3});
         ok&=require(throttleVerdict(t,true,2500)==Verdict::Outside&&throttleVerdict(t,false,2500)==Verdict::Incomplete&&
             throttleObservation(t,true,2500)==ThrottleObservation::NotFullyOpened,"DDBR5704 documented minimum 85 degrees and incomplete cycle");

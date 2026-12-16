@@ -3262,12 +3262,29 @@ void DiagnosticPanel::runTestBookSensor()
     if(kind>=5){runTestBookElectrical(kind,choice);return;}
     if(kind>=3){runTestBookActive(kind,choice);return;}
     Vehicle vehicle=Vehicle::Mini;
+    MileageBand mapMileage=MileageBand::Under100;
+    QString mapProfile;
     if(kind==0){
-        const QStringList profiles={QStringLiteral("Mini (32–48 kPa)"),QStringLiteral("R3R8 (34–44 kPa)"),QStringLiteral("R17KV6 (30–50 kPa)")};
-        const auto profile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel","Select actual vehicle","Tatsächliches Fahrzeug wählen","Selezionare il veicolo effettivo","Seleccionar vehículo real","Selecionar veículo real","Kies werkelijk voertuig","実車を選択"),profiles,0,false,&chosen);
+        const QStringList profiles={
+            QStringLiteral("Mini (≤500 mi; 32–48 kPa)"),
+            QStringLiteral("Mini (>500 mi; 29–44 kPa)"),
+            QStringLiteral("R3R8 (34–44 kPa)"),
+            QStringLiteral("R17KV6 (30–50 kPa)"),
+            QStringLiteral("PR3 / MGF (<100 mi; 34–44 kPa)"),
+            QStringLiteral("PR3 / MGF (100–500 mi; 32–42 kPa)"),
+            QStringLiteral("PR3 / MGF (>500 mi; 30–40 kPa)")};
+        mapProfile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel et le kilométrage applicable","Select actual vehicle and applicable mileage","Tatsächliches Fahrzeug und Laufleistung wählen","Selezionare veicolo effettivo e percorrenza","Seleccionar vehículo real y kilometraje aplicable","Selecionar veículo real e quilometragem aplicável","Kies werkelijk voertuig en kilometerstand","実車と該当走行距離を選択"),profiles,0,false,&chosen);
         if(!chosen)return;
-        const int index=profiles.indexOf(profile);if(index<0)return;
-        vehicle=static_cast<Vehicle>(index);
+        switch(profiles.indexOf(mapProfile)){
+        case 0:break;
+        case 1:mapMileage=MileageBand::Over500;break;
+        case 2:vehicle=Vehicle::R3R8;break;
+        case 3:vehicle=Vehicle::R17KV6;break;
+        case 4:vehicle=Vehicle::PR3;break;
+        case 5:vehicle=Vehicle::PR3;mapMileage=MileageBand::From100To500;break;
+        case 6:vehicle=Vehicle::PR3;mapMileage=MileageBand::Over500;break;
+        default:return;
+        }
     }
     const QString safety=tb("Véhicule immobilisé, frein de stationnement serré, point mort ou P, zone ventilée. Ne pas conduire pendant le test.","Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test.","Fahrzeug steht, Feststellbremse angezogen, Leerlauf oder P, belüfteter Bereich. Nicht fahren.","Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare.","Vehículo inmóvil, freno de estacionamiento aplicado, punto muerto o P, zona ventilada. No conducir.","Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir.","Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden.","車両を停止し、駐車ブレーキをかけ、N または P、換気を確保。走行しないでください。");
     const QString instruction=kind==0?
@@ -3448,9 +3465,9 @@ void DiagnosticPanel::runTestBookSensor()
             tb("Échantillons constructeur insuffisants","Insufficient manufacturer samples","Nicht genügend Herstellermessungen","Campioni costruttore insufficienti","Muestras del fabricante insuficientes","Amostras do fabricante insuficientes","Onvoldoende fabrieksmetingen","メーカー試験サンプル不足");
         QMessageBox::information(this,choice,diagnosis+details+QStringLiteral("\n")+constructorLabel+originalDetails+QStringLiteral("\n61/11 secondary sync (min/max): %1").arg(observed(secondary)));return;
     }
-    const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(mapLast,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
-    if(kind==0)EcuCommunicationLog::note(QStringLiteral("DDBR5101 global=4010 61/07 mean=%1 kPa n=%2 duration=%3 verdict=%4")
-        .arg(series.mean(),0,'f',2).arg(series.count).arg(series.last-series.start).arg(int(verdict)));
+    const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(mapLast,t),t,mapMileage):Verdict::Incomplete):throttleVerdict(series,true,t);
+    if(kind==0)EcuCommunicationLog::note(QStringLiteral("DDBR5101 global=4010 61/07 mean=%1 kPa n=%2 duration=%3 verdict=%4 profile=%5")
+        .arg(series.mean(),0,'f',2).arg(series.count).arg(series.last-series.start).arg(int(verdict)).arg(mapProfile));
     bool offerLastPost=false;
     if(kind==1){
         const auto observed=throttleObservation(series,true,t);
@@ -3467,7 +3484,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Mesure dans la référence constructeur.","Measurement within manufacturer reference.","Messwert im Herstellerreferenzbereich.","Misura nel riferimento del costruttore.","Medida dentro de referencia del fabricante.","Medição dentro da referência do fabricante.","Meting binnen fabrieksreferentie.","測定値はメーカー基準内。"):
         verdict==Verdict::Outside?
         tb("Mesure hors référence : contrôler le circuit et la mécanique.","Measurement outside reference: check circuit and mechanics.","Messwert außerhalb der Referenz: Stromkreis und Mechanik prüfen.","Misura fuori riferimento: controllare circuito e meccanica.","Medida fuera de referencia: comprobar circuito y mecánica.","Medição fora da referência: verificar circuito e mecânica.","Meting buiten referentie: controleer circuit en mechaniek.","基準外：回路と機械系を点検。"):tbIncomplete();
-    QMessageBox::information(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°")));
+    QMessageBox::information(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°"))+
+        (kind==0?QStringLiteral("\n")+mapProfile:QString()));
     if(offerLastPost&&sensorReady()&&diagnosticFresh()&&QMessageBox::question(this,choice,
         tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
