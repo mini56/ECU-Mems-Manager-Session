@@ -2855,12 +2855,54 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Chauffage lambda : courant","Oxygen sensor heater: current","Lambdasondenheizung: Strom","Riscaldatore lambda: corrente","Calefactor lambda: corriente","Aquecedor lambda: corrente","Lambdaverwarming: stroom","O2ヒーター電流")+QStringLiteral(" — DDBR5402"),
         tb("Ventilateur 1 : courant","Fan 1: current","Lüfter 1: Strom","Ventola 1: corrente","Ventilador 1: corriente","Ventilador 1: corrente","Ventilator 1: stroom","ファン1電流")+QStringLiteral(" — DDBR5601"),
         tb("Ventilateur 2 : courant","Fan 2: current","Lüfter 2: Strom","Ventola 2: corrente","Ventilador 2: corriente","Ventilador 2: corrente","Ventilator 2: stroom","ファン2電流")+QStringLiteral(" — DDBR5601"),
-        tb("Embrayage climatisation : courant","A/C clutch: current","Klimakupplung: Strom","Frizione climatizzatore: corrente","Embrague del aire acondicionado: corriente","Embraiagem do ar condicionado: corrente","Aircokoppeling: stroom","エアコンクラッチ電流")+QStringLiteral(" — DDBR5602")};
+        tb("Embrayage climatisation : courant","A/C clutch: current","Klimakupplung: Strom","Frizione climatizzatore: corrente","Embrague del aire acondicionado: corriente","Embraiagem do ar condicionado: corrente","Aircokoppeling: stroom","エアコンクラッチ電流")+QStringLiteral(" — DDBR5602"),
+        tb("Relais régulateur : mesure externe","Cruise relay: external measurement","Tempomatrelais: externe Messung","Relè cruise control: misura esterna","Relé del control de crucero: medida externa","Relé do controlo de cruzeiro: medição externa","Cruiserelais: externe meting","クルーズリレー：外部測定")+QStringLiteral(" — DDBR5604")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==22){
+        // DDBR5604: current reference extracted from DDBR3902. External bench measurement only;
+        // the AA active request/release path is not yet implemented in the diagnostic worker.
+        auto *worker=m_testBookWorker;
+        const QString session=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+            worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+            m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==session&&diagnosticFresh();};
+        if(!ready())return;
+        const QString instruction=tb(
+            "Comparaison de mesures externes uniquement. Aucun forçage ECM AA. Ne pas effectuer ce contrôle en roulant. Utiliser uniquement des valeurs réellement mesurées sur un banc isolé, avec le relais identifié et un montage protégé conforme à la documentation du véhicule. Annuler si les mesures ne sont pas disponibles.",
+            "External measurements only. No ECM AA override. Do not perform this check while driving. Use only actual measurements from an isolated bench with the identified relay and a protected setup following the vehicle documentation. Cancel if measurements are unavailable.",
+            "Nur externe Messwerte. Keine ECM-AA-Ansteuerung. Nicht während der Fahrt prüfen. Nur tatsächliche Messwerte eines isolierten Prüfstands mit identifiziertem Relais und geschütztem Aufbau gemäß Fahrzeugdokumentation verwenden. Ohne Messwerte abbrechen.",
+            "Solo misure esterne. Nessun comando ECM AA. Non effettuare la prova durante la guida. Usare solo misure reali su banco isolato con relè identificato e montaggio protetto conforme alla documentazione del veicolo. Annullare se non disponibili.",
+            "Solo medidas externas. Sin activación ECM AA. No comprobar durante la conducción. Usar solo mediciones reales en un banco aislado con relé identificado y montaje protegido conforme a la documentación del vehículo. Cancelar si no hay mediciones.",
+            "Apenas medições externas. Sem comando ECM AA. Não verificar em andamento. Usar apenas medições reais num banco isolado com relé identificado e montagem protegida conforme a documentação do veículo. Cancelar se indisponíveis.",
+            "Alleen externe metingen. Geen ECM-AA-aansturing. Niet tijdens het rijden testen. Gebruik alleen werkelijke metingen op een geïsoleerde proefbank met geïdentificeerd relais en beveiligde opstelling volgens voertuigspecificaties. Annuleer zonder metingen.",
+            "外部実測値のみ。ECM AA強制作動なし。走行中は点検禁止。車両資料に従い、特定したリレーを保護された独立試験台で測定した値のみ使用。測定値がなければ中止。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3"),QStringLiteral("R17KV6"),
+            tb("Autre / inconnu","Other / unknown","Andere / unbekannt","Altro / sconosciuto","Otro / desconocido","Outro / desconhecido","Anders / onbekend","その他 / 不明")};
+        bool ok=false;
+        const QString profile=QInputDialog::getItem(this,choice,tb("Véhicule réel du relais identifié","Actual vehicle of identified relay","Fahrzeug des identifizierten Relais","Veicolo del relè identificato","Vehículo del relé identificado","Veículo do relé identificado","Voertuig van geïdentificeerd relais","特定したリレーの実車"),profiles,0,false,&ok);
+        if(!ok||!ready())return;
+        const double baseline=QInputDialog::getDouble(this,choice,tb("Courant réellement mesuré avant activation (A)","Actual current before activation (A)","Gemessener Strom vor Aktivierung (A)","Corrente misurata prima dell'attivazione (A)","Corriente medida antes de activación (A)","Corrente medida antes da ativação (A)","Gemeten stroom voor activering (A)","作動前の実測電流 (A)"),0,0,500,3,&ok);
+        if(!ok||!ready())return;
+        const double active=QInputDialog::getDouble(this,choice,tb("Courant stable réellement mesuré pendant activation (A)","Actual stable current during activation (A)","Gemessener stabiler Strom während Aktivierung (A)","Corrente stabile misurata durante l'attivazione (A)","Corriente estable medida durante activación (A)","Corrente estável medida durante ativação (A)","Gemeten stabiele stroom tijdens activering (A)","作動中の安定実測電流 (A)"),0,0,500,3,&ok);
+        if(!ok||!ready())return;
+        if(QMessageBox::question(this,choice,tb("Confirmer les deux valeurs réellement mesurées et le retour du montage à son état hors tension.","Confirm both actual measurements and that the setup is de-energized again.","Beide Messwerte und den wieder spannungsfreien Aufbau bestätigen.","Confermare le due misure reali e il ritorno del banco senza tensione.","Confirmar las dos medidas reales y el retorno del montaje sin tensión.","Confirmar ambas as medições reais e a montagem novamente sem tensão.","Bevestig beide werkelijke metingen en de spanningsloze opstelling.","両実測値と試験台の無通電復帰を確認。"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+        double low=0,high=0;
+        const bool ref=currentReference(profiles.indexOf(profile),0xaa,low,high);
+        const auto verdict=ref?measuredCurrentVerdict(baseline,active,low,high):Verdict::Incomplete;
+        const QString details=QStringLiteral("%1 | I0=%2 A | I1=%3 A | ΔI=%4 A").arg(profile).arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3)+(ref?QStringLiteral("\n%1–%2 A").arg(low).arg(high):QString());
+        const QString result=verdict==Verdict::Within?
+            tb("Variation dans la plage de référence. Fonctionnement du régulateur non vérifié.","Change within reference range. Cruise function not verified.","Änderung im Referenzbereich. Tempomatfunktion nicht geprüft.","Variazione nel campo di riferimento. Funzione cruise non verificata.","Variación dentro del intervalo de referencia. Función del control de crucero no verificada.","Variação dentro da referência. Função do controlo de cruzeiro não verificada.","Verandering binnen referentie. Cruisefunctie niet geverifieerd.","変化量は基準範囲内。クルーズ機能は未確認。"):
+            verdict==Verdict::Outside?
+            tb("Variation hors référence. Contrôler le relais selon la documentation. DDBR7999 : option constructeur non disponible.","Change outside reference. Check relay using documentation. DDBR7999: manufacturer option unavailable.","Änderung außerhalb der Referenz. Relais laut Dokumentation prüfen. DDBR7999: Herstelleroption nicht verfügbar.","Variazione fuori riferimento. Controllare il relè secondo la documentazione. DDBR7999: opzione costruttore non disponibile.","Variación fuera de referencia. Comprobar relé según documentación. DDBR7999: opción del fabricante no disponible.","Variação fora da referência. Verificar relé conforme documentação. DDBR7999: opção do fabricante indisponível.","Verandering buiten referentie. Controleer relais volgens documentatie. DDBR7999: fabrikantoptie niet beschikbaar.","基準外。資料に従いリレーを点検。DDBR7999：メーカーオプション利用不可。"):tbIncomplete();
+        EcuCommunicationLog::note(QStringLiteral("DDBR5604 external_bench_only no_ECM_override comparison=%1 ").arg(int(verdict))+details);
+        QMessageBox::information(this,choice,result+QStringLiteral("\n")+details);
+        return;
+    }
     if(kind==19||kind==20){runTestBookCurrent(choice,kind==19?2:3);return;}
     if(kind==21){
         const QString session=EcuCommunicationLog::currentPath();
