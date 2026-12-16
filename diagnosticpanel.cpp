@@ -2907,13 +2907,86 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Embrayage climatisation : courant","A/C clutch: current","Klimakupplung: Strom","Frizione climatizzatore: corrente","Embrague del aire acondicionado: corriente","Embraiagem do ar condicionado: corrente","Aircokoppeling: stroom","エアコンクラッチ電流")+QStringLiteral(" — DDBR5602"),
         tb("Relais régulateur : mesure externe","Cruise relay: external measurement","Tempomatrelais: externe Messung","Relè cruise control: misura esterna","Relé del control de crucero: medida externa","Relé do controlo de cruzeiro: medição externa","Cruiserelais: externe meting","クルーズリレー：外部測定")+QStringLiteral(" — DDBR5604"),
         tb("Test du capteur d’arbre à cames","Camshaft sensor test","Nockenwellensensortest","Test sensore albero a camme","Prueba sensor árbol de levas","Teste sensor árvore de cames","Nokkenassensortest","カムシャフトセンサーテスト")+QStringLiteral(" — DDBR5300"),
-        tb("Moteur pas-à-pas : circuit électrique","Stepper motor: electrical circuit","Schrittmotor: Stromkreis","Motorino passo-passo: circuito elettrico","Motor paso a paso: circuito eléctrico","Motor passo a passo: circuito elétrico","Stappenmotor: elektrisch circuit","ステッパーモーター：電気回路")+QStringLiteral(" — DDBR9200")};
+        tb("Moteur pas-à-pas : circuit électrique","Stepper motor: electrical circuit","Schrittmotor: Stromkreis","Motorino passo-passo: circuito elettrico","Motor paso a paso: circuito eléctrico","Motor passo a passo: circuito elétrico","Stappenmotor: elektrisch circuit","ステッパーモーター：電気回路")+QStringLiteral(" — DDBR9200"),
+        tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBR4301")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
     if(kind==24){runTestBookStepperCircuit(this,choice,EcuCommunicationLog::currentPath());return;}
+    if(kind==25){
+        auto *worker=m_testBookWorker;
+        const QString origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+            worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+            m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
+        if(!ready())return;
+        const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3 / R3R8"),QStringLiteral("R17 KV6")};
+        bool confirmed=false;
+        const auto vehicle=QInputDialog::getItem(this,choice,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&confirmed);
+        int coolantTarget=0,oilTarget=0;
+        if(!confirmed||!ready()||!warmupTargets(profiles.indexOf(vehicle),coolantTarget,oilTarget))return;
+        const QString instruction=tb(
+            "Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Laisser tourner au ralenti, surveiller la température réelle et arrêter en cas d’anomalie. Aucun ordre ECU. Annuler à tout moment.",
+            "Vehicle stationary, parking brake, neutral or P, ventilated area. Let the engine idle, monitor actual temperature and stop if abnormal. No ECU command. Cancel at any time.",
+            "Fahrzeug steht, Feststellbremse, N oder P, belüftet. Im Leerlauf laufen lassen, tatsächliche Temperatur überwachen und bei Auffälligkeit abstellen. Kein ECU-Befehl. Jederzeit abbrechbar.",
+            "Veicolo fermo, freno, N o P, area ventilata. Lasciare al minimo, sorvegliare la temperatura reale e fermare in caso di anomalia. Nessun comando ECU. Annullabile.",
+            "Vehículo inmóvil, freno, N o P, zona ventilada. Dejar al ralentí, vigilar temperatura real y parar si hay anomalía. Sin orden ECU. Cancelable.",
+            "Veículo parado, travão, N ou P, zona ventilada. Deixar ao ralenti, vigiar temperatura real e parar se houver anomalia. Sem comando ECU. Cancelável.",
+            "Voertuig stil, handrem, N of P, ventilatie. Stationair laten draaien, werkelijke temperatuur bewaken en stoppen bij afwijking. Geen ECU-opdracht. Annuleerbaar.",
+            "車両固定、駐車ブレーキ、NまたはP、換気。アイドル運転し実温度を監視、異常時停止。ECUコマンドなし。いつでも中止可能。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const auto baseline=worker->mems2jValues().value("_receipt_sequence").toULongLong();
+        const auto startedAt=QDateTime::currentMSecsSinceEpoch();
+        const int scope=Mems2JAcquisition::WorkshopWarmup,prior=worker->acquisitionNeeds2J();
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);
+        QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        WarmupObservation sample;bool active=true,reached=false,haveCycle=false;
+        const QString coolantLabel=tb("Liquide de refroidissement","Coolant","Kühlmittel","Refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水");
+        const QString oilLabel=tb("Huile","Oil","Öl","Olio","Aceite","Óleo","Olie","油温");
+        const auto details=[&](){return QStringLiteral("%1: %2 / %3 °C | %4: %5 / %6 °C")
+            .arg(coolantLabel,sample.coolantReceived?QString::number(sample.coolant.value,'f',1):QStringLiteral("--"))
+            .arg(coolantTarget).arg(oilLabel,sample.oilReceived?QString::number(sample.oil.value,'f',1):QStringLiteral("--")).arg(oilTarget);};
+        const auto abort=[&](){if(active)pending.reject();};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,
+            [&](const QVariantMap &values,const QString &family,const QStringList &){
+                if(!active||family!=QStringLiteral("MEMS2J")||!ready()||worker->acquisitionNeeds2J()!=scope)return;
+                WarmupObservation next;
+                if(!warmupCycle(values,QDateTime::currentMSecsSinceEpoch(),baseline,startedAt,next))return;
+                if(haveCycle&&next.rpm.sequence<=sample.rpm.sequence)return;
+                sample=next;haveCycle=true;label.setText(instruction+QStringLiteral("\n\n")+details());
+                if(sample.targetsReached(coolantTarget,oilTarget)){reached=true;pending.accept();}
+            },Qt::QueuedConnection);
+        QTimer timer;timer.setInterval(100);QElapsedTimer elapsed;elapsed.start();
+        connect(&timer,&QTimer::timeout,&pending,[&](){
+            if(!ready()||worker->acquisitionNeeds2J()!=scope||elapsed.elapsed()>600000)pending.reject();
+            else if(haveCycle&&!MemsStructuredSample::fresh(sample.rpm.at,QDateTime::currentMSecsSinceEpoch()))pending.reject();
+        });
+        worker->set2JAcquisitionScope(scope,false);
+        timer.start();const int outcome=pending.exec();timer.stop();active=false;
+        const bool sameScope=worker->acquisitionNeeds2J()==scope;
+        const bool complete=outcome==QDialog::Accepted&&reached&&ready()&&sameScope&&
+            MemsStructuredSample::fresh(sample.rpm.at,QDateTime::currentMSecsSinceEpoch())&&
+            MemsStructuredSample::fresh(sample.coolant.at,QDateTime::currentMSecsSinceEpoch())&&
+            MemsStructuredSample::fresh(sample.oil.at,QDateTime::currentMSecsSinceEpoch());
+        if(sameScope)worker->set2JAcquisitionScope(prior,false);
+        QVariantMap report{{"vehicle",vehicle},{"coolant_target_c",coolantTarget},{"oil_target_c",oilTarget},
+            {"targets_reached",complete},{"last_cycle_received",haveCycle},{"observation_only",true}};
+        if(haveCycle)report.insert("rpm",sample.rpm.value);
+        if(sample.coolantReceived)report.insert("coolant_c",sample.coolant.value);
+        if(sample.oilReceived)report.insert("oil_c",sample.oil.value);
+        if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
+            EcuCommunicationLog::note(QStringLiteral("DDBR4301 warmup ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+        const auto result=complete?tb("Cibles ECU atteintes. Observation uniquement, pas de diagnostic des sondes.","ECU targets reached. Observation only, not a sensor diagnosis.","ECU-Zielwerte erreicht. Nur Beobachtung, keine Sensordiagnose.","Obiettivi ECU raggiunti. Solo osservazione, non diagnosi sensori.","Objetivos ECU alcanzados. Solo observación, sin diagnóstico de sensores.","Alvos ECU atingidos. Só observação, sem diagnóstico de sensores.","ECU-doelen bereikt. Alleen observatie, geen sensordiagnose.","ECU目標温度に到達。観察のみ、センサー診断ではありません。"):tbIncomplete();
+        QMessageBox::information(this,choice,result+QStringLiteral("\n")+details());
+        return;
+    }
     if(kind==23){
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();

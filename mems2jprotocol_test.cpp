@@ -6131,6 +6131,36 @@ int main(int argc, char **argv)
             ok&=require(constructorCrankRaw(sample,QDateTime::currentMSecsSinceEpoch(),a,b,seq)&&
                 a==((raw&2)?1:0)&&b==((raw&4)?1:0),"DDBR5305 4051/4052 exact raw masks");
         }
+        // DDBR4301: exact vehicle references and new consecutive receipts.
+        {
+            int coolant=0,oil=0;
+            ok&=require(warmupTargets(0,coolant,oil)&&coolant==85&&oil==88&&
+                warmupTargets(1,coolant,oil)&&coolant==88&&oil==70&&
+                warmupTargets(2,coolant,oil)&&coolant==85&&oil==80&&
+                !warmupTargets(-1,coolant,oil),"DDBR4301 vehicle references");
+            const auto start=QDateTime::currentMSecsSinceEpoch();
+            QVariantMap sample;
+            decodeMeasurement(0x14,QByteArray::fromHex("611410"),&sample);
+            decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&sample);
+            decodeMeasurement(0x01,QByteArray::fromHex("61010dfe"),&sample); // 85.0 C
+            decodeMeasurement(0x02,QByteArray::fromHex("61020e1c"),&sample); // 88.0 C
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            WarmupObservation observation;
+            ok&=require(warmupCycle(sample,now,0,start,observation)&&observation.targetsReached(85,88)&&
+                !observation.targetsReached(88,88),"DDBR4301 exact inclusive thresholds");
+            ok&=require(!warmupCycle(sample,now,sample.value("_receipt_sequence").toULongLong(),start,observation),
+                "DDBR4301 stale pre-test cycle rejected");
+            auto partial=sample;auto availability=partial.value("_measurement_available").toMap();
+            availability.insert("oil_c",false);partial.insert("_measurement_available",availability);
+            ok&=require(warmupCycle(partial,now,0,start,observation)&&observation.coolantReceived&&
+                !observation.oilReceived&&!observation.targetsReached(85,88),"DDBR4301 missing oil cannot pass");
+            partial=sample;partial.insert("coolant_c",90.0);
+            ok&=require(warmupCycle(partial,now,0,start,observation)&&!observation.coolantReceived&&
+                !observation.targetsReached(85,88),"DDBR4301 inconsistent decoded word cannot pass");
+            const auto plan=scopedPollPlan(Mems2JAcquisition::WorkshopWarmup,1,true);
+            ok&=require(plan.ids==QList<quint8>({0x14,0x09,0x01,0x02})&&
+                !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopWarmup),"DDBR4301 targeted warmup acquisition");
+        }
         // DDBR5300: global 4050 is the raw bit, not inverted primary_sync.
         for(int raw=0;raw<8;++raw){
             QVariantMap sample;

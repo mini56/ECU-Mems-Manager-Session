@@ -76,6 +76,63 @@ struct Series {
     bool current(qint64 now)const{return !interrupted&&count>=2&&MemsStructuredSample::fresh(last,now);}
     double mean()const{return count?sum/count:0;}
 };
+// ISO0008 DDBR3902 vehicle parameters for DDBR4301 warm-up.
+// 4000/4002 are the ECU temperatures, not proof of physical sensor health.
+inline bool warmupTargets(int profile,int &coolant,int &oil){
+    switch(profile){
+    case 0: coolant=85;oil=88;return true; // Mini
+    case 1: coolant=88;oil=70;return true; // PR3/R3R8
+    case 2: coolant=85;oil=80;return true; // R17 KV6
+    default:return false;
+    }
+}
+inline bool warmupWord(const QVariantMap &v,qint64 now,const QString &key,quint8 id,
+                       qulonglong baseline,qint64 startedAt,Reading &out){
+    if(v.value("_terminal_receipt").toBool()||
+       !MemsStructuredSample::fieldFresh(v,key,now)||
+       !v.value("_measurement_available").toMap().value(key).toBool()||
+       v.value("_measurement_sources").toMap().value(key).toUInt()!=id)return false;
+    bool ok=false;const double value=v.value(key).toDouble(&ok);
+    const auto seq=MemsStructuredSample::fieldReceiptSequence(v,key);
+    const auto at=MemsStructuredSample::receivedAt(v,key);
+    const QString block=QStringLiteral("%1").arg(id,2,16,QLatin1Char('0')).toUpper();
+    const auto packet=v.value("_measurement_packets").toMap().value(block).toByteArray();
+    const auto packetAt=v.value("_measurement_packets_at").toMap().value(block).toLongLong();
+    if(!ok||!std::isfinite(value)||!seq||seq<=baseline||at<startedAt||
+       !v.value("_measurement_block_available").toMap().value(block).toBool()||
+       packet.size()<4||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=id||
+       v.value("_measurement_packets_sequence").toMap().value(block).toULongLong()!=seq||
+       packetAt<startedAt||packetAt>at||!MemsStructuredSample::fresh(packetAt,now))return false;
+    const unsigned raw=(unsigned(quint8(packet.at(2)))<<8)|quint8(packet.at(3));
+    const int signedRaw=raw<0x8000u?int(raw):int(raw)-65536;
+    const double expected=(id==0x09)?double(signedRaw):signedRaw*0.1-273.2;
+    if(signedRaw<0||std::abs(value-expected)>0.00001)return false;
+    out={value,at,seq};return true;
+}
+struct WarmupObservation {
+    Reading rpm,coolant,oil;
+    bool coolantReceived=false,oilReceived=false;
+    bool targetsReached(int coolantTarget,int oilTarget)const{
+        return coolantReceived&&oilReceived&&qRound(coolant.value*10)>=coolantTarget*10&&
+            qRound(oil.value*10)>=oilTarget*10;
+    }
+};
+inline bool warmupCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,WarmupObservation &out){
+    Reading started,rpm,coolant,oil;
+    if(!reading(v,QStringLiteral("engine_started"),now,started)||started.value!=1||
+       started.sequence<=baseline||started.at<startedAt||
+       v.value("_measurement_sources").toMap().value("engine_started").toUInt()!=0x14u||
+       !warmupWord(v,now,QStringLiteral("rpm"),0x09,baseline,startedAt,rpm)||
+       rpm.value<600||rpm.sequence!=started.sequence+1)return false;
+    WarmupObservation next;next.rpm=rpm;
+    next.coolantReceived=warmupWord(v,now,QStringLiteral("coolant_c"),0x01,baseline,startedAt,coolant)&&
+        coolant.sequence==rpm.sequence+1;
+    next.oilReceived=warmupWord(v,now,QStringLiteral("oil_c"),0x02,baseline,startedAt,oil)&&
+        oil.sequence==rpm.sequence+2;
+    if(next.coolantReceived)next.coolant=coolant;
+    if(next.oilReceived)next.oil=oil;
+    out=next;return true;
+}
 // TestBook DAVP0046 descriptor indices 50/51 use 61/11 payload byte
 // zero with masks 02/04 and scaling 1/2, 1/4. These are raw constructor
 // values, NOT the application's inverted secondary_sync interpretation.
