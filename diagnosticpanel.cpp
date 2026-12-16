@@ -2514,9 +2514,25 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         QStringLiteral("R17LTI20 MILE1")+mile1,QStringLiteral("R17LTI20 MILE2")+mile2,QStringLiteral("R17LTI20 MILE3")+mile3,
         QStringLiteral("R17LTI20 AUTO MILE1")+mile1,QStringLiteral("R17LTI20 AUTO MILE2")+mile2,QStringLiteral("R17LTI20 AUTO MILE3")+mile3,
         QStringLiteral("R17LTI20_T MILE1")+mile1,QStringLiteral("R17LTI20_T MILE2")+mile2,QStringLiteral("R17LTI20_T MILE3")+mile3,
-        QStringLiteral("R17LTI20_T200PS MILE1")+mile1,QStringLiteral("R17LTI20_T200PS MILE2")+mile2,QStringLiteral("R17LTI20_T200PS MILE3")+mile3};
-    const int referenceLow[]={0,37,34,34,37,34,33,37,33,33,37,33,33};
-    const int referenceHigh[]={0,52,48,41,52,48,41,50,45,38,50,45,38};
+        QStringLiteral("R17LTI20_T200PS MILE1")+mile1,QStringLiteral("R17LTI20_T200PS MILE2")+mile2,QStringLiteral("R17LTI20_T200PS MILE3")+mile3,
+        QStringLiteral("DDBF3902 R6TBI11_8 MILE1")+mile1,QStringLiteral("DDBF3902 R6TBI11_8 MILE2")+mile2,QStringLiteral("DDBF3902 R6TBI11_8 MILE3")+mile3,
+        QStringLiteral("DDBF3902 R6TBI14_8 MILE1")+mile1,QStringLiteral("DDBF3902 R6TBI14_8 MILE2")+mile2,QStringLiteral("DDBF3902 R6TBI14_8 MILE3")+mile3,
+        QStringLiteral("DDBF3902 R6TBI14_8CVT MILE1")+mile1,QStringLiteral("DDBF3902 R6TBI14_8CVT MILE2")+mile2,QStringLiteral("DDBF3902 R6TBI14_8CVT MILE3")+mile3,
+        QStringLiteral("DDBF3902 R6TBI14_16 MILE1")+mile1,QStringLiteral("DDBF3902 R6TBI14_16 MILE2")+mile2,QStringLiteral("DDBF3902 R6TBI14_16 MILE3")+mile3,
+        QStringLiteral("DDBG3902 R6MPC14_16 MILE1")+mile1,QStringLiteral("DDBG3902 R6MPC14_16 MILE2")+mile2,QStringLiteral("DDBG3902 R6MPC14_16 MILE3")+mile3,
+        QStringLiteral("DDBG3902 R6MPB14_16 MILE1")+mile1,QStringLiteral("DDBG3902 R6MPB14_16 MILE2")+mile2,QStringLiteral("DDBG3902 R6MPB14_16 MILE3")+mile3,
+        QStringLiteral("DDBW3902 R8GMPI1416 MILE1")+mile1,QStringLiteral("DDBW3902 R8GMPI1416 MILE2")+mile2,QStringLiteral("DDBW3902 R8GMPI1416 MILE3")+mile3,
+        QStringLiteral("DDBW3902 R8GMPI1616 MILE1")+mile1,QStringLiteral("DDBW3902 R8GMPI1616 MILE2")+mile2,QStringLiteral("DDBW3902 R8GMPI1616 MILE3")+mile3,
+        QStringLiteral("DDBW3902 R8GMPI1616CVT MILE1")+mile1,QStringLiteral("DDBW3902 R8GMPI1616CVT MILE2")+mile2,QStringLiteral("DDBW3902 R8GMPI1616CVT MILE3")+mile3,
+        QStringLiteral("DDBW3902 R8GMPI1816 MILE1")+mile1,QStringLiteral("DDBW3902 R8GMPI1816 MILE2")+mile2,QStringLiteral("DDBW3902 R8GMPI1816 MILE3")+mile3,
+        QStringLiteral("DDBK3902 SYNCHRO_T2PS MILE1")+mile1,QStringLiteral("DDBK3902 SYNCHRO_T2PS MILE2")+mile2,QStringLiteral("DDBK3902 SYNCHRO_T2PS MILE3")+mile3};
+    // Lots 134–136: common DAVP0014 argument positions, but the other families’ MAP units are not independently certified.
+    const int referenceLow[]={0,37,34,34,37,34,33,37,33,33,37,33,33,28,28,28,28,28,28,28,28,28,28,28,28,30,30,30,30,30,30,36,34,32,36,32,31,36,34,32,34,32,27,37,33,33};
+    const int referenceHigh[]={0,52,48,41,52,48,41,50,45,38,50,45,38,42,38,35,42,38,35,42,38,35,42,38,35,45,42,39,45,42,39,45,43,39,43,40,38,47,45,41,42,40,36,50,45,40};
+    static_assert(sizeof(referenceLow)/sizeof(referenceLow[0])==46,"MAP reference count");
+    static_assert(sizeof(referenceHigh)/sizeof(referenceHigh[0])==46,"MAP reference count");
+    if(mapReferences.size()!=46)return;
+    const auto provisionalMapReference=tb("Comparaison indicative : unité kPa supposée pour cette carte homologue, non confirmée indépendamment. Aucun verdict constructeur.","Indicative comparison: kPa assumed for this related card, not independently confirmed. No OEM verdict.","Orientierender Vergleich: kPa für diese verwandte Karte angenommen, nicht unabhängig bestätigt. Kein Herstellerurteil.","Confronto indicativo: kPa presunti per questa scheda analoga, non confermati indipendentemente. Nessun verdetto del costruttore.","Comparación orientativa: kPa supuestos para esta tarjeta homóloga, sin confirmación independiente. Sin veredicto del fabricante.","Comparação indicativa: kPa presumidos para esta ficha homóloga, sem confirmação independente. Sem veredicto do fabricante.","Indicatieve vergelijking: kPa aangenomen voor deze verwante kaart, niet onafhankelijk bevestigd. Geen fabrieksoordeel.","参考比較：同系統カードの単位をkPaと仮定、独立確認なし。メーカー判定ではない。");
     if(mapTest){
         bool chosen=false;
         const auto reference=QInputDialog::getItem(parent,title,
@@ -2525,6 +2541,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         if(!chosen||!ready())return;
         mapReference=mapReferences.indexOf(reference);
         if(mapReference<0||mapReference>=mapReferences.size())return;
+        if(mapReference>12&&(QMessageBox::question(parent,title,provisionalMapReference,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready()))return;
     }
     const QStringList transientReferences{
         tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
@@ -2625,7 +2642,8 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         details=QStringLiteral("MAP idle: %1 | transient: %2 | RPM: %3 | DTC: %4").arg(rangeText(map.idle,QStringLiteral("kPa")),rangeText(map.pressure,QStringLiteral("kPa")),rangeText(map.rpm,QStringLiteral("rpm")),map.storedFault?QStringLiteral("1"):map.faultUnknown?QStringLiteral("--"):QStringLiteral("0"));
         if(accepted&&closedNow&&map.ready(now()))verdict=tb("Mesures transitoires reçues. Les limites constructeur propres au véhicule et les pointes internes non transmises ne sont pas certifiées.","Transient readings received. Vehicle-specific OEM limits and untransmitted internal peaks are not certified.","Übergangswerte empfangen. Fahrzeugspezifische Herstellergrenzen und nicht übertragene interne Spitzen sind nicht bestätigt.","Misure transitorie ricevute. Limiti specifici del costruttore e picchi interni non trasmessi non certificati.","Medidas transitorias recibidas. Límites específicos del fabricante y picos internos no transmitidos no certificados.","Medições transientes recebidas. Limites específicos do fabricante e picos internos não transmitidos não certificados.","Overgangswaarden ontvangen. Voertuigspecifieke fabrieksgrenzen en niet-verzonden interne pieken niet gecertificeerd.","過渡値受信。車種別基準値と未送信の内部ピークは未確認。");
         if(mapReference>0){
-            details+=QStringLiteral("\n%1: %2–%3 kPa").arg(mapReferences.at(mapReference)).arg(referenceLow[mapReference]).arg(referenceHigh[mapReference]);
+            details+=QStringLiteral("\n%1: %2–%3 %4").arg(mapReferences.at(mapReference)).arg(referenceLow[mapReference]).arg(referenceHigh[mapReference]).arg(mapReference>12?QStringLiteral("raw"):QStringLiteral("kPa"));
+            if(mapReference>12)details+=QStringLiteral("\n")+provisionalMapReference;
             if(accepted&&closedNow&&map.ready(now())&&map.idle.count>=3&&!map.storedFault&&!map.faultUnknown){
                 const bool within=map.idle.low>=referenceLow[mapReference]&&map.idle.high<=referenceHigh[mapReference];
                 details+=QStringLiteral("\n")+ (within?
