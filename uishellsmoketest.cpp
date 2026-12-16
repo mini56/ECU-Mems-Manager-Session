@@ -3792,7 +3792,7 @@ int runUiShellSmokeTest(QApplication &app)
                 const QString id=QString::fromLatin1(selection);
                 preview=window.showOfflineEcuPresentation(id)&&preview;
                 const bool structured=id==QStringLiteral("2J")||id==QStringLiteral("3");
-                // Exercise the real filtered workshop list in every offline family.
+                // Exercise every grouped workshop action in every offline family.
                 auto *workshopView=dynamic_cast<WorkshopTestPage*>(window.findChild<QWidget*>(QStringLiteral("workshop_tests_page")));
                 preview=preview&&workshopView;
                 if(workshopView){
