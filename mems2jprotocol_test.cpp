@@ -6148,6 +6148,49 @@ int main(int argc, char **argv)
             decodeMeasurement(0x09,QByteArray::fromHex("61090000"),&sample);
             ok&=require(!constructorCamCycle(sample,now,0,start,cam,rpm),"DDBR5300: stopped or nonconsecutive cycle rejected");
         }
+        // Independently exercise valid consecutive cycles at the RPM
+        // boundary and inconsistent/invalid retained packet evidence.
+        {
+            const auto start=QDateTime::currentMSecsSinceEpoch();
+            const auto makeCycle=[](const char *state,const char *speed){
+                QVariantMap sample;
+                decodeMeasurement(0x14,QByteArray::fromHex(state),&sample);
+                decodeMeasurement(0x09,QByteArray::fromHex(speed),&sample);
+                decodeMeasurement(0x11,QByteArray::fromHex("611100"),&sample);
+                return sample;
+            };
+            const auto valid=makeCycle("611410","61090258");
+            const auto low=makeCycle("611410","61090257");
+            const auto stopped=makeCycle("611400","61090384");
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            int cam=-1;double rpm=0;
+            const auto accepts=[&](const QVariantMap &s){return constructorCamCycle(s,now,0,start,cam,rpm);};
+            ok&=require(accepts(valid)&&cam==0&&rpm==600,"DDBR5300: 600 RPM boundary accepted");
+            ok&=require(!accepts(low),"DDBR5300: consecutive 599 RPM cycle rejected");
+            ok&=require(!accepts(stopped),"DDBR5300: consecutive non-running cycle rejected");
+            for(const auto &key:QStringList{"14","09","11"}){
+                auto sample=valid;
+                auto blocks=sample.value("_measurement_block_available").toMap();
+                blocks.insert(key,false);sample.insert("_measurement_block_available",blocks);
+                ok&=require(!accepts(sample),"DDBR5300: unavailable raw block rejected");
+                sample=valid;
+                auto sequences=sample.value("_measurement_packets_sequence").toMap();
+                sequences.insert(key,0);sample.insert("_measurement_packets_sequence",sequences);
+                ok&=require(!accepts(sample),"DDBR5300: unrelated raw receipt rejected");
+                sample=valid;
+                auto times=sample.value("_measurement_packets_at").toMap();
+                times.insert(key,start-1);sample.insert("_measurement_packets_at",times);
+                ok&=require(!accepts(sample),"DDBR5300: pre-test raw packet rejected");
+                sample=valid;
+                auto packets=sample.value("_measurement_packets").toMap();
+                packets.insert(key,QByteArray::fromHex("6100"));sample.insert("_measurement_packets",packets);
+                ok&=require(!accepts(sample),"DDBR5300: wrong or truncated raw packet rejected");
+            }
+            auto inconsistent=valid;inconsistent.insert("primary_sync",0);
+            ok&=require(!accepts(inconsistent),"DDBR5300: inconsistent decoded synchronization rejected");
+            auto terminal=valid;terminal.insert("_terminal_receipt",true);
+            ok&=require(!accepts(terminal),"DDBR5300: terminal receipt rejected");
+        }
         for(int raw=0;raw<256;++raw){
             QVariantMap result;QByteArray packet=QByteArray::fromHex("73c800");packet[2]=char(raw);
             const auto expected=raw==0?"TESTPASSED":raw==1?"ROMFAULT":raw==4?"ADCFAULT":raw==5?"BOTHFAULTS":"DISPFAULT";

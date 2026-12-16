@@ -109,11 +109,27 @@ inline bool constructorCamCycle(const QVariantMap &v,qint64 now,qulonglong basel
        sources.value(QStringLiteral("engine_started")).toUInt()!=0x14u||
        sources.value(QStringLiteral("rpm")).toUInt()!=0x09u||
        sources.value(QStringLiteral("primary_sync")).toUInt()!=0x11u)return false;
-    const auto packet=v.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("11")).toByteArray();
-    const auto seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("11")).toULongLong();
-    if(packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x11||seq!=sync.sequence)return false;
-    id4050=(quint8(packet.at(2))&1u)?1:0;
-    rpmValue=rpm.value;return true;
+    // The retained positive packets must still be current and belong to
+    // these exact three field receipts, not an earlier acquisition attempt.
+    const auto packets=v.value(QStringLiteral("_measurement_packets")).toMap();
+    const auto sequences=v.value(QStringLiteral("_measurement_packets_sequence")).toMap();
+    const auto times=v.value(QStringLiteral("_measurement_packets_at")).toMap();
+    const auto available=v.value(QStringLiteral("_measurement_block_available")).toMap();
+    const auto matches=[&](const QString &key,quint8 id,const Reading &r,int minSize){
+        const auto p=packets.value(key).toByteArray();
+        const auto at=times.value(key).toLongLong();
+        return available.value(key).toBool()&&p.size()>=minSize&&
+            quint8(p.at(0))==0x61&&quint8(p.at(1))==id&&
+            sequences.value(key).toULongLong()==r.sequence&&
+            at>=startedAt&&at<=r.at&&MemsStructuredSample::fresh(at,now);
+    };
+    if(!matches(QStringLiteral("14"),0x14,started,3)||
+       !matches(QStringLiteral("09"),0x09,rpm,4)||
+       !matches(QStringLiteral("11"),0x11,sync,3))return false;
+    const auto packet=packets.value(QStringLiteral("11")).toByteArray();
+    const int raw=(quint8(packet.at(2))&1u)?1:0;
+    if(sync.value!=1-raw)return false;
+    id4050=raw;rpmValue=rpm.value;return true;
 }
 // Independent live-signal observation; never equate it with the original
 // constructor branch names.
