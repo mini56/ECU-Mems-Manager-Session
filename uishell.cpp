@@ -344,6 +344,8 @@ static QString translatedTitle(int rank)
     if (rank < 0 || rank >= kFinalTabCount)
         return QString();
 
+    if (rank == 9)
+        return DiagnosticPanel::workshopTitle();
     if (rank == 14)
         return I18n::text(16200);
     if (rank == 15)
