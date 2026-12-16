@@ -196,8 +196,38 @@ small{color:#aebcc5}
 <p>Il test di regolazione include in circuito chiuso frequenza grezza, duty cycle in percentuale (0–100), estremi e dati mancanti o non validi. Il contatore confronta tensioni consecutive senza collegare letture mancanti o intervalli in circuito aperto. Non rappresenta frequenza fisica né verdetto del costruttore. Nessuna soglia non dimostrata.</p>
 <h4 id="legacy-crank">Segnale albero motore</h4>
 <p>Quadro acceso, motore spento. Avviare acquisizione e tentare avviamento normale; se non parte rilasciare entro 3 s. Confermare subito. Giri e segnale ricevuti insieme, parziali o non osservati; eventi brevi possono sfuggire. Non certifica sincronizzazione completa.</p>
+<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<p>Motore al minimo; controllare la temperatura reale. Obiettivo termico indicativo; il suo raggiungimento non certifica le sonde.</p>
+<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<p>Motore spento; scegliere l'uscita presente e confermare impianto, carico e protezione. Osservare azionamento dopo comando temporizzato e rilascio; evitare parti mobili.</p>
+<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<p>Scegliere il ramo del sintomo reale. I test mantengono le proprie condizioni; la scheda non esegue una diagnosi automatica completa.</p>
+<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<p>Scegliere motore e riferimento confermati. Parametri CD solo consultazione; nessuna regolazione o comando ECU.</p>
+<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<p>Motore già acceso, veicolo fermo e ventilato. Osservare nuove letture giri; non prova da solo la sincronizzazione.</p>
+<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<p>Quadro acceso. Controllo di ricezioni diagnostiche complete e recenti; ricezioni parziali contate separatamente.</p>
+<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<p>Confrontare indicatore reale e temperature ricevute. Non provocare surriscaldamento. ECU non misura direttamente il quadro.</p>
+<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<p>Quadro acceso, motore spento. Ricezioni complete devono confermare zero giri e 11–16 V; altrimenti condizioni non confermate.</p>
+<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<p>Motore al minimo, pedale rilasciato. Osservare giri, temperatura e contatto minimo; nessun comando di regolazione.</p>
 <h3 id="chapter-testbook-mems3">Test guidati TestBook — MEMS 3</h3>
 <p>Stesso accesso in Test di officina → Diagnosi e riparazione, connessione normale e misure recenti. Solo controlli passivi, nessun comando attuatore. Potenziometro: motore spento, corsa lenta andata e ritorno, variazione in mV; non applicare soglie MEMS 1.6/1.9. Altri controlli: temperature liquido/olio/aria (°C), MAP (kPa), farfalla (mV), giri/min, correzione lambda (%) e tensione (mV), tempi di carica due bobine (µs), scostamento giri grezzo (segno e unità ignoti). Dati mancanti non sostituiti. Nessun verdetto costruttore o prova attiva bobine. Necessaria validazione su ECU reale.</p>
+<h4 id="workshop-extra-3-0">TPS</h4>
+<p>Motore spento. Corsa lenta andata e ritorno; segnale in mV. Nessuna soglia MEMS 1.6/1.9 applicata.</p>
+<h4 id="workshop-extra-3-1">61/00</h4>
+<p>Osservazione passiva temperature liquido, olio e aria in °C. Dati mancanti segnalati; nessuna certificazione sonde.</p>
+<h4 id="workshop-extra-3-2">61/06</h4>
+<p>Passivo: MAP in kPa, farfalla in mV e giri/min. Nessun intervallo MEMS 3 validato.</p>
+<h4 id="workshop-extra-3-3">61/0A</h4>
+<p>Leggere correzione lambda e tensione ricevute. Nessun comando né soglie MEMS 2J.</p>
+<h4 id="workshop-extra-3-4">61/0B</h4>
+<p>Leggere tempi di carica delle due bobine in µs. Nessun comando attivo o conferma scintilla.</p>
+<h4 id="workshop-extra-3-5">61/21</h4>
+<p>Osservare scostamento giri grezzo; segno e unità ignoti. Non interpretare come scarto numerico in giri/min.</p>
 <h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
 <p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ accanto al test. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le procedure valgono solo per questa generazione.</p>
 <p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>
@@ -254,6 +284,16 @@ small{color:#aebcc5}
 <p>Dopo il rilascio si verifica anche il ritorno al minimo normale. Senza conferma la prova resta incompleta.</p>
 <p>I confronti delle durate d'iniezione e di carica bobine usano misure contemporanee. La diagnosi di avviamento osserva giri e sincronizzazione. Non sostituiscono le prove elettriche singole. Negli Attuatori il risultato C1 bobina può essere memorizzato e non prova l'azione fisica.</p>
 <p><b>Procedure descritte dal codice integrato; resta necessaria la validazione completa su ECU reale.</b></p>
+<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<p>Scegliere veicolo reale e fascia chilometrica confermata. Riferimenti MAP, temperature e motorino; nessuna scrittura calibrazione.</p>
+<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<p>Scegliere sottosistema e confermare dotazione. Apre controlli disponibili; non valida tutti i rami TestBook.</p>
+<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<p>Veicolo fermo e ventilato. Controlla motore in moto e obiettivi termici prima del test finale scelto. Condizione non confermata interrompe.</p>
+<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<p>Motore spento, quadro acceso. Nuove risposte ECU devono confermare arresto e zero giri. Non avviare durante acquisizione.</p>
+<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<p>Attendere nuova lettura completa guasti. Riepilogo senza cancellazione; elenco vuoto non prova assenza di guasti. Guida circuiti facoltativa.</p>
 <h2 id="chapter-11">11. Analisi dei registri</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>

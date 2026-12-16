@@ -199,8 +199,38 @@ small{color:#aebcc5}
 <p>La prueba de regulación incluye en lazo cerrado frecuencia bruta, ciclo de trabajo en porcentaje (0–100), extremos y datos ausentes o inválidos. El contador compara tensiones consecutivas sin unir lecturas ausentes ni intervalos de lazo abierto. No representa frecuencia física ni veredicto del fabricante. Sin umbrales no demostrados.</p>
 <h4 id="legacy-crank">Señal cigüeñal</h4>
 <p>Contacto puesto, motor parado. Inicie adquisición e intente arranque normal; si no arranca, suelte antes de 3 s. Confirme enseguida. RPM y señal juntas, parciales o no observadas; eventos breves pueden perderse. No certifica sincronización completa.</p>
+<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<p>Motor al ralentí; vigilar temperatura real. El objetivo térmico es orientativo y alcanzarlo no certifica las sondas.</p>
+<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<p>Motor parado; elegir salida equipada y confirmar instalación, carga y protección. Observar accionamiento tras orden temporizada y liberación; alejarse de piezas móviles.</p>
+<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<p>Elegir la rama del síntoma real. Las pruebas conservan sus condiciones; la tarjeta no ejecuta un diagnóstico automático completo.</p>
+<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<p>Elegir motor y referencia confirmados. Parámetros CD solo consulta; sin ajuste ni orden ECU.</p>
+<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<p>Motor ya en marcha, vehículo inmóvil y ventilado. Observar nuevas rpm; no demuestra por sí solo la sincronización.</p>
+<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<p>Contacto puesto. Comprobación de recepciones completas y recientes; parciales contadas por separado.</p>
+<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<p>Comparar indicador real con temperaturas recibidas. No provocar sobrecalentamiento. ECU no mide directamente el cuadro.</p>
+<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<p>Contacto puesto, motor parado. Recepciones completas deben confirmar cero rpm y 11–16 V; si no, condiciones sin confirmar.</p>
+<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<p>Motor al ralentí, pedal suelto. Observar rpm, temperatura y contacto de ralentí; sin orden de ajuste.</p>
 <h3 id="chapter-testbook-mems3">Pruebas guiadas TestBook — MEMS 3</h3>
 <p>Mismo acceso en Pruebas de taller → Diagnóstico y reparación, conexión normal y medidas recientes. Solo controles pasivos, ningún mando de actuador. Potenciómetro: motor parado, recorrido lento de ida y vuelta, variación en mV; no aplique umbrales MEMS 1.6/1.9. Otros controles: temperaturas refrigerante/aceite/aire (°C), MAP (kPa), mariposa (mV), rpm, corrección lambda (%) y tensión (mV), carga de dos bobinas (µs), desviación de rpm bruta (signo y unidad desconocidos). Datos ausentes no sustituidos. Sin veredicto del fabricante ni prueba activa de bobinas. Requiere validación en ECU real.</p>
+<h4 id="workshop-extra-3-0">TPS</h4>
+<p>Motor parado. Recorrido lento de ida y vuelta; señal en mV. No se aplican umbrales MEMS 1.6/1.9.</p>
+<h4 id="workshop-extra-3-1">61/00</h4>
+<p>Observación pasiva temperaturas refrigerante, aceite y aire en °C. Datos ausentes indicados; sin certificar sensores.</p>
+<h4 id="workshop-extra-3-2">61/06</h4>
+<p>Pasivo: MAP en kPa, mariposa en mV y rpm. Sin rango MEMS 3 validado.</p>
+<h4 id="workshop-extra-3-3">61/0A</h4>
+<p>Leer corrección lambda y tensión recibidas. Sin órdenes ni umbrales MEMS 2J.</p>
+<h4 id="workshop-extra-3-4">61/0B</h4>
+<p>Leer tiempos de carga de ambas bobinas en µs. Sin orden activa ni confirmación de chispa.</p>
+<h4 id="workshop-extra-3-5">61/21</h4>
+<p>Observar desviación bruta de rpm; signo y unidad desconocidos. No interpretar como desviación numérica en rpm.</p>
 <h3 id="chapter-testbook-2j">Pruebas guiadas TestBook — MEMS 2J</h3>
 <p>En Pruebas de taller → Diagnóstico y reparación, elija un grupo y pulse ▶ junto a la prueba. El botón es visible pero está desactivado en la presentación sin conexión MEMS 2J. Se requieren mediciones recientes; las órdenes activas exigen una conexión normal MEMS 2J. Estas pruebas solo se aplican a esta generación.</p>
 <p>Vehículo inmóvil, freno de estacionamiento aplicado, punto muerto o P, zona ventilada. No conducir. Prueba incompleta: sin conclusión.</p>
@@ -257,6 +287,16 @@ small{color:#aebcc5}
 <p>Tras la liberación también se comprueba el retorno al ralentí normal. Sin confirmación la prueba queda incompleta.</p>
 <p>Las comparaciones de duración de inyección y carga de bobinas usan mediciones contemporáneas. El diagnóstico de arranque observa RPM y sincronización. No sustituyen pruebas eléctricas individuales. En Actuadores, el resultado C1 de bobina puede estar memorizado y no demuestra acción física.</p>
 <p><b>Procedimientos descritos a partir del código integrado; falta validación completa en ECU real.</b></p>
+<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<p>Elegir vehículo real y tramo de kilometraje confirmado. Referencias MAP, temperatura y motor paso a paso; sin escritura de calibración.</p>
+<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<p>Elegir subsistema y confirmar equipamiento. Abre controles disponibles; no valida todas las ramas TestBook.</p>
+<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<p>Vehículo inmóvil y ventilado. Comprueba motor en marcha y objetivos térmicos antes de la prueba final elegida. Condición sin confirmar detiene recorrido.</p>
+<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<p>Motor parado, contacto puesto. Nuevas respuestas ECU deben confirmar parada y cero rpm. No arrancar durante adquisición.</p>
+<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<p>Esperar nueva lectura completa de fallos. Resumen sin borrado; lista vacía no certifica ausencia de averías. Orientación opcional.</p>
 <h2 id="chapter-11">11. Análisis de registros</h2>
 <p><a href="#chapter-mems16na">Consulte el capítulo MEMS 1.6 atmosférico para mediciones, fallos y registros.</a></p>
 <p>Abre registros CSV/TXT compatibles, muestra canales seleccionados y superpone curvas para comparar su evolución temporal.</p>

@@ -1415,6 +1415,7 @@ struct WorkshopCapture {
     WorkshopResult result;
     QString group;
     int index;
+    TestBook2JSensors::Verdict primaryFan=TestBook2JSensors::Verdict::Incomplete;
     WorkshopCapture(const QString &g,int i):group(g),index(i){}
 };
 static thread_local WorkshopCapture *workshopCapture=nullptr;
@@ -2469,6 +2470,8 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             QString result=QStringLiteral("I0=%1 A | I1=%2 A | ΔI=%3 A").arg(before,0,'f',3).arg(active,0,'f',3).arg(active-before,0,'f',3);
             result+=QStringLiteral("\nCHECKENGINETYPE: %1–%2 A\n").arg(range.low/1000.0).arg(range.high/1000.0)+comparisonText+QStringLiteral("\n")+tb("Comparaison indicative des mesures saisies ; aucune commande ECU envoyée, aucun verdict électrique automatique.","Indicative comparison of entered readings; no ECU command sent, no automatic electrical verdict.","Orientierender Vergleich eingegebener Messwerte; kein ECU-Befehl, kein automatisches elektrisches Urteil.","Confronto indicativo delle misure inserite; nessun comando ECU, nessun verdetto elettrico automatico.","Comparación orientativa de las mediciones introducidas; sin orden ECU ni diagnóstico eléctrico automático.","Comparação indicativa das medições introduzidas; sem comando ECU nem diagnóstico elétrico automático.","Indicatieve vergelijking van ingevoerde waarden; geen ECU-opdracht of automatisch elektrisch oordeel.","入力測定値の参考比較。ECU指令送信なし、電気的自動判定なし。");
             if(!sameSession())return;
+            workshopVerdict(QStringLiteral("legacy"),15,comparison==C::Within?WorkshopState::Conform:
+                (comparison==C::Below||comparison==C::Above)?WorkshopState::Fault:WorkshopState::Incomplete,result);
             EcuCommunicationLog::note(QStringLiteral("DDBC6901 parallel fans manual readings; no ECU command | ")+result);
             workshopInformation(parent,title,name+QStringLiteral("\n")+result);
             return;
@@ -2570,6 +2573,8 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
                 comparison==C::Above?tb("Au-dessus de la plage","Above range","Oberhalb des Bereichs","Sopra intervallo","Por encima del intervalo","Acima do intervalo","Boven bereik","範囲超過"):
                 comparison==C::Within?tb("Dans la plage","Within range","Im Bereich","Nell'intervallo","Dentro del intervalo","Dentro do intervalo","Binnen bereik","範囲内"):
                 tb("Comparaison indisponible : vérifier sens et stabilité du courant.","Comparison unavailable: check current direction and stability.","Vergleich nicht möglich: Stromrichtung und Stabilität prüfen.","Confronto non disponibile: verificare verso e stabilità della corrente.","Comparación no disponible: comprobar sentido y estabilidad de corriente.","Comparação indisponível: verificar sentido e estabilidade da corrente.","Vergelijking niet beschikbaar: controleer stroomrichting en stabiliteit.","比較不可：電流方向と安定性を確認。");
+            workshopVerdict(QStringLiteral("legacy"),15,comparison==C::Within?WorkshopState::Conform:
+                (comparison==C::Below||comparison==C::Above)?WorkshopState::Fault:WorkshopState::Incomplete,result+QStringLiteral("\n")+comparisonText);
             result+=QStringLiteral("\n")+comparisonText+QStringLiteral("\n")+tb("Comparaison indicative du ΔI ; tactique TestBook originale non reproduite, aucun verdict électrique automatique.","Indicative ΔI comparison; original TestBook routine not reproduced, no automatic electrical verdict.","Orientierender ΔI-Vergleich; originale TestBook-Routine nicht reproduziert, kein automatisches elektrisches Urteil.","Confronto indicativo ΔI; routine TestBook originale non riprodotta, nessun verdetto elettrico automatico.","Comparación orientativa ΔI; rutina TestBook original no reproducida, sin diagnóstico eléctrico automático.","Comparação indicativa ΔI; rotina TestBook original não reproduzida, sem diagnóstico elétrico automático.","Indicatieve ΔI-vergelijking; originele TestBook-routine niet gereproduceerd, geen automatisch elektrisch oordeel.","ΔI参考比較。元のTestBook手順は未再現、電気的自動判定なし。");
         }else result+=QStringLiteral("\n")+tb("Mesure libre ; aucune plage applicable sélectionnée.","Free measurement; no applicable range selected.","Freie Messung; kein anwendbarer Bereich gewählt.","Misura libera; nessun intervallo applicabile selezionato.","Medición libre; sin intervalo aplicable seleccionado.","Medição livre; nenhum intervalo aplicável selecionado.","Vrije meting; geen toepasselijk bereik geselecteerd.","自由測定。適用範囲未選択。");
     }else if(actuatorTest){
@@ -3407,7 +3412,10 @@ DiagnosticPanel::WorkshopResult DiagnosticPanel::runWorkshopTest(const QString &
         dispatchWorkshopTest(selected,group);
     }
     const bool same=workshopLiveGroup()==group&&EcuCommunicationLog::currentPath()==origin;
-    if(!same)capture.result.state=WorkshopState::Incomplete;
+    if(!same){
+        capture.result.state=WorkshopState::Incomplete;
+        capture.result.details.append(tb("Session ECU interrompue ou changée : résultat non validé.","ECU session interrupted or changed: result not validated.","ECU-Sitzung unterbrochen oder geändert: Ergebnis nicht bestätigt.","Sessione ECU interrotta o cambiata: risultato non validato.","Sesión ECU interrumpida o cambiada: resultado no validado.","Sessão ECU interrompida ou alterada: resultado não validado.","ECU-sessie onderbroken of gewijzigd: resultaat niet gevalideerd.","ECUセッション中断・変更：結果未確認。"));
+    }
     if(capture.result.details.isEmpty())capture.result.details.append(tbIncomplete());
     if(!evidence.isEmpty())capture.result.details.append(evidence);
     if(same)EcuCommunicationLog::note(QStringLiteral("Workshop automatic result group=%1 index=%2 state=%3").arg(group).arg(selected).arg(int(capture.result.state)));
@@ -4987,8 +4995,11 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         const int index=workshopCapture->index;
         if(index==19&&(fixedOutput==2||fixedOutput==3)){
             // A second fan may be required: a partial successful comparison is not a full pass.
-            const auto prior=workshopCapture->result.state;
-            workshopVerdict(QStringLiteral("2J"),19,prior==WorkshopState::Fault||verdict==Verdict::Outside?WorkshopState::Fault:WorkshopState::Incomplete,result+QStringLiteral("\n")+details);
+            if(fixedOutput==2)workshopCapture->primaryFan=verdict;
+            const auto primary=workshopCapture->primaryFan;
+            const auto aggregate=primary==Verdict::Outside||verdict==Verdict::Outside?WorkshopState::Fault:
+                (fixedOutput==3&&primary==Verdict::Within&&verdict==Verdict::Within)?WorkshopState::Conform:WorkshopState::Incomplete;
+            workshopVerdict(QStringLiteral("2J"),19,aggregate,result+QStringLiteral("\n")+details);
         }
         if((index==14&&fixedOutput<0)||(index==17&&fixedOutput==0)||(index==18&&fixedOutput==4)||
            (index==20&&fixedOutput==3)||(index==21&&fixedOutput==1)||(index==22&&fixedOutput==6))

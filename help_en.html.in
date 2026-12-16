@@ -215,8 +215,38 @@ small{color:#aebcc5}
 <p>The regulation test includes closed-loop readings of raw frequency, duty cycle in percent (0–100), extrema and missing or invalid data. The change count compares successive closed-loop voltage readings without bridging missing readings or open-loop intervals. It is not a physical frequency or OEM verdict. No unproven regulation threshold is applied.</p>
 <h4 id="legacy-crank">Crankshaft signal</h4>
 <p>Ignition on, engine stopped. Start acquisition, make a normal start attempt; if the engine does not start, release the starter within 3 s. Confirm the attempt immediately. RPM and signal received together, partial or not observed; short events may be missed. Does not certify full synchronization.</p>
+<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<p>Engine idling; monitor actual temperature. The displayed thermal target is indicative; reaching it does not certify the sensors.</p>
+<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<p>Engine stopped; choose the fitted output and confirm installation, load and protection. Observe actuation after the timed command and release; keep clear of moving parts.</p>
+<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<p>Choose the branch matching the actual symptom. Offered tests retain their own conditions; this card does not execute a complete automatic diagnosis.</p>
+<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<p>Select the confirmed engine and reference. CD parameters for reference only; no adjustment or ECU command.</p>
+<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<p>Engine already running, vehicle stationary and ventilated. Observe fresh RPM receipts; this alone does not establish synchronization.</p>
+<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<p>Ignition on. The software checks fresh complete diagnostic receipts; partial receipts are counted separately.</p>
+<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<p>Compare the actual gauge indication with received temperatures. Never cause overheating. The ECU does not directly measure the instrument display.</p>
+<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<p>Ignition on, engine stopped. Complete receipts must confirm zero RPM and voltage within 11–16 V; otherwise conditions are unconfirmed.</p>
+<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<p>Engine idling, pedal released. Observe RPM, temperature and idle switch; no adjustment command is sent.</p>
 <h3 id="chapter-testbook-mems3">TestBook guided tests — MEMS 3</h3>
 <p>Same access in Workshop tests → Diagnostics and repair, normal connection and fresh readings required. Passive checks only: no actuator commanded. Throttle: engine stopped, slowly sweep pedal out and back, assess variation in mV; do not apply MEMS 1.6/1.9 thresholds. Other checks record coolant/oil/intake temperatures (°C), MAP (kPa), throttle (mV) and RPM, lambda correction (%) and voltage (mV), two coil charge times (µs), and raw RPM deviation (sign and unit unknown). Missing readings remain unavailable. No OEM verdict or active coil test. Real ECU validation is still required.</p>
+<h4 id="workshop-extra-3-0">TPS</h4>
+<p>Engine stopped. Slowly sweep the pedal out and back; signal recorded in mV. MEMS 1.6/1.9 thresholds are not reused.</p>
+<h4 id="workshop-extra-3-1">61/00</h4>
+<p>Passive coolant, oil and air temperature observation in °C. Missing values flagged; no sensor certification.</p>
+<h4 id="workshop-extra-3-2">61/06</h4>
+<p>Passive observation: MAP in kPa, throttle in mV and RPM. No validated MEMS 3 OEM range for this test.</p>
+<h4 id="workshop-extra-3-3">61/0A</h4>
+<p>Read received lambda correction and voltage. No command is sent and MEMS 2J thresholds are not reused.</p>
+<h4 id="workshop-extra-3-4">61/0B</h4>
+<p>Read both coil charge times in µs. No active command or physical spark confirmation.</p>
+<h4 id="workshop-extra-3-5">61/21</h4>
+<p>Observe raw RPM deviation; sign and unit unknown. Do not interpret it as a numeric deviation in RPM.</p>
 <h3 id="chapter-testbook-2j">TestBook guided tests — MEMS 2J</h3>
 <p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ button. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These procedures apply only to this generation.</p>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test. Incomplete test: no conclusion.</p>
@@ -273,6 +303,16 @@ small{color:#aebcc5}
 <p>After release, the program also checks return to normal idle. Without confirmation the test is incomplete.</p>
 <p>Injection and coil charge duration comparisons use contemporaneous measurements. Starting diagnosis observes RPM and synchronization. These observations do not replace individual electrical tests. In Actuators, a C1 coil result may be stored and is not proof of physical action.</p>
 <p><b>Procedures described from integrated code; full validation on a real ECU remains necessary.</b></p>
+<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<p>Select the actual vehicle and confirmed mileage band. Displays MAP, temperature and stepper references; no calibration write.</p>
+<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<p>Select the subsystem and confirm actual equipment. Opens available corresponding checks; does not validate all TestBook branches.</p>
+<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<p>Vehicle stationary and ventilated. The sequence checks running engine and temperature targets before offering the selected final test. An unconfirmed prerequisite stops the sequence.</p>
+<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<p>Engine stopped, ignition on. Fresh ECU receipts must confirm stopped state and zero RPM. Do not start during acquisition.</p>
+<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<p>Wait for a fresh complete fault read. Summary lists received faults without clearing; an empty list does not certify fault-free operation. Circuit guidance is optional.</p>
 <h2 id="chapter-11">11. Log analysis</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>

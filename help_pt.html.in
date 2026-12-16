@@ -194,8 +194,38 @@ small{color:#aebcc5}
 <p>O teste de regulação inclui em malha fechada frequência bruta, ciclo de trabalho em percentagem (0–100), extremos e dados ausentes ou inválidos. O contador compara tensões consecutivas sem ligar leituras ausentes ou intervalos de malha aberta. Não representa frequência física nem veredito do fabricante. Sem limiares não demonstrados.</p>
 <h4 id="legacy-crank">Sinal da cambota</h4>
 <p>Ignição ligada, motor parado. Iniciar aquisição e tentativa normal; se não arrancar, soltar em até 3 s. Confirmar logo depois. RPM e sinal juntos, parciais ou não observados; eventos breves podem escapar. Não certifica sincronização completa.</p>
+<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<p>Motor ao ralenti; vigiar temperatura real. O alvo térmico é indicativo e atingi-lo não certifica sensores.</p>
+<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<p>Motor parado; escolher saída equipada e confirmar instalação, carga e proteção. Observar atuação após comando temporizado e libertação; evitar peças móveis.</p>
+<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<p>Escolher o ramo do sintoma real. Os testes mantêm as condições; a ficha não executa diagnóstico automático completo.</p>
+<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<p>Escolher motor e referência confirmados. Parâmetros CD só consulta; sem ajuste nem comando ECU.</p>
+<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<p>Motor já em marcha, veículo imobilizado e ventilado. Observar novas rotações; não prova por si a sincronização.</p>
+<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<p>Ignição ligada. Verifica receções completas e recentes; parciais contadas separadamente.</p>
+<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<p>Comparar indicador real com temperaturas recebidas. Não provocar sobreaquecimento. ECU não mede diretamente o painel.</p>
+<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<p>Ignição ligada, motor parado. Receções completas devem confirmar zero rpm e 11–16 V; caso contrário condições não confirmadas.</p>
+<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<p>Motor ao ralenti, pedal solto. Observar rpm, temperatura e contacto de ralenti; sem comando de ajuste.</p>
 <h3 id="chapter-testbook-mems3">Testes guiados TestBook — MEMS 3</h3>
 <p>Mesmo acesso em Testes de oficina → Diagnóstico e reparação, ligação normal e medições recentes. Só controlos passivos, nenhum comando de atuador. Potenciómetro: motor parado, curso lento de ida e volta, variação em mV; não aplicar limites MEMS 1.6/1.9. Outros controlos: temperaturas líquido/óleo/ar (°C), MAP (kPa), borboleta (mV), rpm, correção lambda (%) e tensão (mV), tempos de carga das duas bobinas (µs), desvio bruto de rpm (sinal e unidade desconhecidos). Dados ausentes não substituídos. Sem veredito do fabricante nem teste ativo de bobinas. Validação em ECU real necessária.</p>
+<h4 id="workshop-extra-3-0">TPS</h4>
+<p>Motor parado. Curso lento de ida e volta; sinal em mV. Sem limites MEMS 1.6/1.9.</p>
+<h4 id="workshop-extra-3-1">61/00</h4>
+<p>Observação passiva temperaturas líquido, óleo e ar em °C. Dados ausentes assinalados; sem certificar sensores.</p>
+<h4 id="workshop-extra-3-2">61/06</h4>
+<p>Passivo: MAP em kPa, borboleta em mV e rpm. Sem faixa MEMS 3 validada.</p>
+<h4 id="workshop-extra-3-3">61/0A</h4>
+<p>Ler correção lambda e tensão recebidas. Sem comando nem limites MEMS 2J.</p>
+<h4 id="workshop-extra-3-4">61/0B</h4>
+<p>Ler tempos de carga das duas bobinas em µs. Sem comando ativo nem confirmação de faísca.</p>
+<h4 id="workshop-extra-3-5">61/21</h4>
+<p>Observar desvio bruto de rpm; sinal e unidade desconhecidos. Não interpretar como desvio numérico em rpm.</p>
 <h3 id="chapter-testbook-2j">Testes guiados TestBook — MEMS 2J</h3>
 <p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ junto ao teste. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os procedimentos aplicam-se apenas a esta geração.</p>
 <p>Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir. Teste incompleto: sem conclusão.</p>
@@ -252,6 +282,16 @@ small{color:#aebcc5}
 <p>Após libertação verifica-se também o retorno ao ralenti normal. Sem confirmação o teste fica incompleto.</p>
 <p>As comparações de durações de injeção e carga das bobinas usam medições contemporâneas. O diagnóstico de arranque observa rotação e sincronização. Não substituem testes elétricos individuais. Em Atuadores, o resultado C1 da bobina pode estar memorizado e não comprova ação física.</p>
 <p><b>Procedimentos descritos a partir do código integrado; falta validação completa em ECU real.</b></p>
+<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<p>Escolher veículo real e faixa de quilometragem confirmada. Referências MAP, temperatura e motor passo a passo; sem escrita de calibração.</p>
+<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<p>Escolher subsistema e confirmar equipamento. Abre controlos disponíveis; não valida todos os ramos TestBook.</p>
+<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<p>Veículo imobilizado e ventilado. Verifica motor em marcha e alvos térmicos antes do teste final escolhido. Condição não confirmada interrompe.</p>
+<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<p>Motor parado, ignição ligada. Novas respostas ECU devem confirmar paragem e zero rpm. Não arrancar durante aquisição.</p>
+<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<p>Aguardar nova leitura completa de falhas. Resumo sem apagar; lista vazia não certifica ausência de avarias. Orientação opcional.</p>
 <h2 id="chapter-11">11. Análise de registos</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>

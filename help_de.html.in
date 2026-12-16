@@ -194,8 +194,38 @@ small{color:#aebcc5}
 <p>Die Regelungsprüfung erfasst im geschlossenen Regelkreis Rohfrequenz, Tastgrad in Prozent (0–100), Extremwerte sowie fehlende oder ungültige Daten. Der Änderungszähler vergleicht aufeinanderfolgende Spannungswerte ohne Überbrückung fehlender Werte oder offener Regelkreise. Keine physikalische Frequenz oder Herstellerbewertung. Keine unbelegten Regelungsgrenzwerte.</p>
 <h4 id="legacy-crank">Kurbelwellensignal</h4>
 <p>Zündung ein, Motor aus. Erfassung starten, normal anlassen; bei Nichtstart nach höchstens 3 s loslassen. Versuch sofort bestätigen. Drehzahl und Signal gemeinsam, teilweise oder nicht empfangen; kurze Ereignisse können fehlen. Keine Bestätigung vollständiger Synchronisierung.</p>
+<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<p>Motor im Leerlauf, tatsächliche Temperatur überwachen. Das Temperaturziel ist orientierend; Erreichen bestätigt keine Sensoren.</p>
+<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<p>Motor aus; vorhandenen Ausgang wählen, Aufbau, Last und Schutz bestätigen. Betätigung nach Zeitbefehl und Freigabe beobachten; bewegliche Teile meiden.</p>
+<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<p>Zum tatsächlichen Symptom passenden Zweig wählen. Tests behalten ihre Bedingungen; keine vollständige automatische Diagnose.</p>
+<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<p>Bestätigten Motor und Referenz wählen. CD-Parameter nur zur Ansicht; keine Einstellung oder ECU-Anweisung.</p>
+<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<p>Motor läuft, Fahrzeug steht und ist belüftet. Neue Drehzahlwerte beobachten; keine vollständige Synchronisationsprüfung.</p>
+<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<p>Zündung ein. Aktuelle vollständige Diagnoseempfänge prüfen; Teilantworten getrennt zählen.</p>
+<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<p>Reale Anzeige mit empfangenen Temperaturen vergleichen. Keine Überhitzung verursachen. ECU misst Anzeige nicht direkt.</p>
+<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<p>Zündung ein, Motor aus. Vollständige Antworten müssen 0 U/min und 11–16 V bestätigen; sonst Bedingungen nicht bestätigt.</p>
+<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<p>Motor im Leerlauf, Pedal frei. Drehzahl, Temperatur und Leerlaufschalter beobachten; kein Einstellbefehl.</p>
 <h3 id="chapter-testbook-mems3">TestBook-geführte Tests — MEMS 3</h3>
 <p>Gleicher Zugang unter Werkstatttests → Diagnose und Reparatur, normale Verbindung und aktuelle Messwerte erforderlich. Nur passive Prüfungen, keine Stellgliedsteuerung. Potentiometer: Motor aus, Pedal langsam hin und zurück bewegen, Änderung in mV beurteilen; keine MEMS-1.6/1.9-Schwellen. Weitere Prüfungen: Kühlmittel/Öl/Ansaugluft (°C), MAP (kPa), Drosselklappe (mV), Drehzahl, Lambdakorrektur (%) und Spannung (mV), Ladezeiten zweier Spulen (µs), rohe Drehzahlabweichung (Vorzeichen und Einheit unbekannt). Fehlende Werte bleiben unverfügbar. Kein Herstellerurteil oder aktiver Spulentest. Prüfung am realen Steuergerät erforderlich.</p>
+<h4 id="workshop-extra-3-0">TPS</h4>
+<p>Motor aus. Pedal langsam hin und zurück bewegen; Signal in mV. Keine MEMS-1.6/1.9-Schwellen übernehmen.</p>
+<h4 id="workshop-extra-3-1">61/00</h4>
+<p>Passive Kühlmittel-, Öl- und Lufttemperaturen in °C. Fehlende Werte markiert; keine Sensorbestätigung.</p>
+<h4 id="workshop-extra-3-2">61/06</h4>
+<p>Passiv: MAP in kPa, Drosselklappe in mV und Drehzahl. Kein bestätigter MEMS-3-Herstellerbereich.</p>
+<h4 id="workshop-extra-3-3">61/0A</h4>
+<p>Empfangene Lambdakorrektur und Spannung lesen. Keine Anweisung, keine MEMS-2J-Schwellen.</p>
+<h4 id="workshop-extra-3-4">61/0B</h4>
+<p>Ladezeiten beider Spulen in µs lesen. Kein aktiver Befehl oder Funkennachweis.</p>
+<h4 id="workshop-extra-3-5">61/21</h4>
+<p>Rohe Drehzahlabweichung beobachten; Vorzeichen und Einheit unbekannt. Nicht als numerische U/min-Abweichung deuten.</p>
 <h3 id="chapter-testbook-2j">TestBook-geführte Tests — MEMS 2J</h3>
 <p>Unter Werkstatttests → Diagnose und Reparatur die Gruppe wählen und ▶ am Test drücken. In der Offline-Vorschau für MEMS 2J ist die Schaltfläche sichtbar, aber deaktiviert. Aktuelle Messwerte sind erforderlich; aktive Befehle benötigen eine normale MEMS-2J-Verbindung. Diese Verfahren gelten nur für diese Generation.</p>
 <p>Fahrzeug steht, Feststellbremse angezogen, Leerlauf oder P, belüfteter Bereich. Nicht fahren. Test unvollständig: keine Schlussfolgerung.</p>
@@ -252,6 +282,16 @@ small{color:#aebcc5}
 <p>Nach Freigabe wird auch die Rückkehr zum normalen Leerlauf geprüft. Ohne Bestätigung bleibt die Prüfung unvollständig.</p>
 <p>Vergleiche von Einspritz- und Spulenladezeiten nutzen zeitgleiche Messwerte. Die Startdiagnose beobachtet Drehzahl und Synchronisation. Dies ersetzt keine elektrische Einzelprüfung. Unter Aktuatoren kann das C1-Spulenergebnis gespeichert sein; es beweist keine physische Wirkung.</p>
 <p><b>Verfahren anhand des integrierten Codes beschrieben; vollständige Prüfung am realen Steuergerät steht aus.</b></p>
+<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<p>Reales Fahrzeug und bestätigten Kilometerbereich wählen. MAP-, Temperatur- und Schrittmotorreferenzen; kein Kalibrierschreiben.</p>
+<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<p>Teilsystem wählen und Ausstattung bestätigen. Öffnet verfügbare Prüfungen; nicht alle TestBook-Zweige werden validiert.</p>
+<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<p>Fahrzeug steht und ist belüftet. Motorlauf und Temperaturziele vor gewählter Schlussprüfung prüfen. Unbestätigte Voraussetzung stoppt Ablauf.</p>
+<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<p>Motor aus, Zündung ein. Neue ECU-Antworten müssen Stillstand und 0 U/min bestätigen. Nicht starten.</p>
+<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<p>Neue vollständige Fehlerlesung abwarten. Übersicht ohne Löschen; leere Liste beweist keine Fehlerfreiheit. Schaltkreis-Hilfe optional.</p>
 <h2 id="chapter-11">11. Protokollanalyse</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
 <p>Öffnet unterstützte CSV/TXT-Messprotokolle, zeigt gewählte Kanäle und überlagert Kurven zum zeitlichen Vergleich.</p>

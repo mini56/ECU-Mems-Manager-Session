@@ -292,6 +292,10 @@ private:
                     if(m_group==QStringLiteral("legacy")&&index>=0&&index<int(sizeof(legacyAnchors)/sizeof(legacyAnchors[0])))
                         anchor=QString::fromLatin1(legacyAnchors[index]);
                     if(m_group==QStringLiteral("2J")&&(index==14||(index>=17&&index<=21)))anchor=QStringLiteral("testbook-ddbr6901");
+                    if((m_group==QStringLiteral("legacy")&&index>=18)||
+                       (m_group==QStringLiteral("2J")&&(index==29||index>=31))||
+                       m_group==QStringLiteral("3"))
+                        anchor=QStringLiteral("workshop-extra-%1-%2").arg(m_group.toLower()).arg(index);
                     auto matches=headings.globalMatch(section);
                     while(matches.hasNext()){
                         const auto heading=matches.next();
