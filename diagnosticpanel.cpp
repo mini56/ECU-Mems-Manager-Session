@@ -2953,36 +2953,39 @@ void DiagnosticPanel::runTestBookSensor()
             .arg(coolantLabel,sample.coolantReceived?QString::number(sample.coolant.value,'f',1):QStringLiteral("--"))
             .arg(coolantTarget).arg(oilLabel,sample.oilReceived?QString::number(sample.oil.value,'f',1):QStringLiteral("--")).arg(oilTarget);};
         const QString waitLabel=tb("Attente huile","Oil wait","Ölwartezeit","Attesa olio","Espera aceite","Espera óleo","Wachttijd olie","油温待機");
-        const auto abort=[&](){if(active)pending.reject();};
-        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
-        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        QString stopReason=QStringLiteral("operator_cancelled");
+        const auto abort=[&](const char *reason){if(active){stopReason=QString::fromLatin1(reason);pending.reject();}};
+        connect(worker,&MEMSInterface::readError,&pending,[&](){abort("read_error");},Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,[&](){abort("disconnected");},Qt::QueuedConnection);
         connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,
             [&](const QVariantMap &values,const QString &family,const QStringList &){
                 if(!active||family!=QStringLiteral("MEMS2J")||!ready()||worker->acquisitionNeeds2J()!=scope)return;
                 WarmupObservation next;
-                if(!warmupCycle(values,QDateTime::currentMSecsSinceEpoch(),baseline,startedAt,next))return;
+                const auto nowWall=QDateTime::currentMSecsSinceEpoch();
+                if(!warmupCycle(values,nowWall,baseline,startedAt,next))return;
                 if(haveCycle&&next.rpm.sequence<=sample.rpm.sequence)return;
                 sample=next;haveCycle=true;
                 const auto ms=elapsed.elapsed();
                 if(sample.coolantReceived)lastCoolantMs=ms;
                 const bool wasCoolantReady=progress.coolantReached;
                 if(sample.oilReceived)lastOilMs=ms;
-                reached=progress.observe(sample,coolantTarget,oilTarget,ms);
+                reached=progress.observe(sample,coolantTarget,oilTarget,ms,nowWall);
                 if(!wasCoolantReady&&progress.coolantReached)lastOilMs=ms;
                 QString status=instruction+QStringLiteral("\n\n")+details();
                 if(progress.oilReadAfterMs>ms)
                     status+=QStringLiteral("\n%1 : %2 s").arg(waitLabel).arg((progress.oilReadAfterMs-ms+999)/1000);
                 label.setText(status);
-                if(reached)pending.accept();
+                if(reached){stopReason=QStringLiteral("targets_reached");pending.accept();}
             },Qt::QueuedConnection);
         QTimer timer;timer.setInterval(100);
         connect(&timer,&QTimer::timeout,&pending,[&](){
             const auto ms=elapsed.elapsed();
             // No global warm-up deadline; 15 s is a host missing-data guard,
             // not a constructor engine-warm-up time.
-            if(!ready()||worker->acquisitionNeeds2J()!=scope||ms-lastCoolantMs>15000||
-               (progress.coolantReached&&ms-lastOilMs>15000))pending.reject();
-            else if(haveCycle&&!MemsStructuredSample::fresh(sample.rpm.at,QDateTime::currentMSecsSinceEpoch()))pending.reject();
+            if(!ready())abort("diagnostic_unavailable");
+            else if(worker->acquisitionNeeds2J()!=scope)abort("scope_changed");
+            else if(const auto *reason=warmupMissingData(ms,lastCoolantMs,lastOilMs,progress.coolantReached))abort(reason);
+            else if(haveCycle&&!MemsStructuredSample::fresh(sample.rpm.at,QDateTime::currentMSecsSinceEpoch()))abort("rpm_receipt_stale");
         });
         worker->set2JAcquisitionScope(scope,false);
         timer.start();const int outcome=pending.exec();timer.stop();active=false;
@@ -2992,11 +2995,12 @@ void DiagnosticPanel::runTestBookSensor()
             MemsStructuredSample::fresh(sample.coolant.at,QDateTime::currentMSecsSinceEpoch())&&
             MemsStructuredSample::fresh(sample.oil.at,QDateTime::currentMSecsSinceEpoch());
         if(sameScope)worker->set2JAcquisitionScope(prior,false);
+        if(!complete&&stopReason==QStringLiteral("targets_reached"))stopReason=QStringLiteral("final_receipt_unqualified");
         QVariantMap report{{"vehicle",vehicle},{"coolant_target_c",coolantTarget},{"oil_target_c",oilTarget},
             {"targets_reached",complete},{"last_cycle_received",haveCycle},{"observation_only",true},
             {"coolant_stage_reached",progress.coolantReached},{"oil_wait_required",progress.oilReadAfterMs>=0},
             {"oil_wait_elapsed",progress.oilReadAfterMs>=0&&elapsed.elapsed()>=progress.oilReadAfterMs},
-            {"elapsed_ms",elapsed.elapsed()}};
+            {"elapsed_ms",elapsed.elapsed()},{"stop_reason",stopReason}};
         if(haveCycle)report.insert("rpm",sample.rpm.value);
         if(sample.coolantReceived)report.insert("coolant_c",sample.coolant.value);
         if(sample.oilReceived)report.insert("oil_c",sample.oil.value);

@@ -125,7 +125,7 @@ struct WarmupProgress {
     bool coolantReached=false;
     qint64 oilReadAfterMs=-1;
     qulonglong initialOilSequence=0;
-    bool observe(const WarmupObservation &sample,int coolantTarget,int oilTarget,qint64 elapsedMs){
+    bool observe(const WarmupObservation &sample,int coolantTarget,int oilTarget,qint64 elapsedMs,qint64 nowWallMs){
         if(!coolantReached&&sample.coolantReceived&&qRound(sample.coolant.value*10)>=coolantTarget*10)
             coolantReached=true;
         if(!coolantReached||!sample.oilReceived)return false;
@@ -134,10 +134,22 @@ struct WarmupProgress {
             initialOilSequence=sample.oil.sequence;
             return false;
         }
-        if(oilReadAfterMs>=0&&(elapsedMs<oilReadAfterMs||sample.oil.sequence<=initialOilSequence))return false;
+        if(oilReadAfterMs>=0){
+            if(elapsedMs<oilReadAfterMs||sample.oil.sequence<=initialOilSequence)return false;
+            // A queued receipt acquired before the deadline cannot qualify
+            // merely because its UI callback runs after the deadline.
+            if(sample.oil.at<=0||sample.oil.at>nowWallMs||
+               nowWallMs-sample.oil.at>elapsedMs-oilReadAfterMs)return false;
+        }
         return sample.targetsReached(coolantTarget,oilTarget);
     }
 };
+// Host watchdog, separate from the constructor's oil timer.
+inline const char *warmupMissingData(qint64 elapsedMs,qint64 lastCoolantMs,qint64 lastOilMs,bool coolantReached){
+    if(elapsedMs-lastCoolantMs>15000)return "coolant_receipt_timeout";
+    if(coolantReached&&elapsedMs-lastOilMs>15000)return "oil_receipt_timeout";
+    return nullptr;
+}
 inline bool warmupCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,WarmupObservation &out){
     Reading started,rpm,coolant,oil;
     if(!reading(v,QStringLiteral("engine_started"),now,started)||started.value!=1||

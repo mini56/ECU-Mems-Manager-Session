@@ -6168,20 +6168,30 @@ int main(int argc, char **argv)
             WarmupProgress progress;
             WarmupObservation cold; cold.coolantReceived=true;cold.oilReceived=true;
             cold.coolant={84.9,now,1};cold.oil={90.0,now,2};
-            ok&=require(!progress.observe(cold,85,88,0)&&!progress.coolantReached,"DDBR4301 coolant first");
+            ok&=require(!progress.observe(cold,85,88,0,now)&&!progress.coolantReached,"DDBR4301 coolant first");
             cold.coolant.value=85.0;cold.oil.value=87.9;
-            ok&=require(!progress.observe(cold,85,88,1000)&&progress.coolantReached&&progress.oilReadAfterMs==241000,
+            ok&=require(!progress.observe(cold,85,88,1000,now)&&progress.coolantReached&&progress.oilReadAfterMs==241000,
                 "DDBR4301 cold oil starts 240-second interval");
             cold.oil.value=88.0;cold.oil.sequence=3;
-            ok&=require(!progress.observe(cold,85,88,240999),"DDBR4301 no early acceptance");
+            ok&=require(!progress.observe(cold,85,88,240999,now),"DDBR4301 no early acceptance");
             cold.oil.sequence=2;
-            ok&=require(!progress.observe(cold,85,88,241000),"DDBR4301 old oil receipt rejected");
+            ok&=require(!progress.observe(cold,85,88,241000,now),"DDBR4301 old oil receipt rejected");
             cold.oil.sequence=3;cold.oilReceived=false;
-            ok&=require(!progress.observe(cold,85,88,241000),"DDBR4301 missing post-wait oil cannot pass");
-            cold.oilReceived=true;
-            ok&=require(progress.observe(cold,85,88,241000),"DDBR4301 exact delay boundary");
+            ok&=require(!progress.observe(cold,85,88,241000,now),"DDBR4301 missing post-wait oil cannot pass");
+            cold.oilReceived=true;cold.oil.at=now-1;
+            ok&=require(!progress.observe(cold,85,88,241000,now),"DDBR4301 queued pre-deadline oil rejected");
+            cold.oil.at=now+1;
+            ok&=require(!progress.observe(cold,85,88,241000,now),"DDBR4301 future oil timestamp rejected");
+            cold.oil.at=now;
+            ok&=require(progress.observe(cold,85,88,241000,now),"DDBR4301 exact delay boundary");
+            ok&=require(!warmupMissingData(15000,0,0,false),"DDBR4301 no timeout at exact coolant boundary");
+            ok&=require(QByteArray(warmupMissingData(15001,0,15001,false))=="coolant_receipt_timeout","DDBR4301 missing coolant guard");
+            ok&=require(!warmupMissingData(250000,249999,0,false),"DDBR4301 oil guard not armed before coolant target");
+            ok&=require(!warmupMissingData(250000,249999,235000,true),"DDBR4301 exact oil guard boundary");
+            ok&=require(QByteArray(warmupMissingData(250001,250000,235000,true))=="oil_receipt_timeout","DDBR4301 missing oil guard");
+            ok&=require(!warmupMissingData(900000,899999,899998,true),"DDBR4301 no global warm-up timeout");
             WarmupProgress alreadyHot;
-            ok&=require(alreadyHot.observe(cold,85,88,0)&&alreadyHot.oilReadAfterMs<0,"DDBR4301 already hot no artificial delay");
+            ok&=require(alreadyHot.observe(cold,85,88,0,now)&&alreadyHot.oilReadAfterMs<0,"DDBR4301 already hot no artificial delay");
             const auto plan=scopedPollPlan(Mems2JAcquisition::WorkshopWarmup,1,true);
             ok&=require(plan.ids==QList<quint8>({0x14,0x09,0x01,0x02})&&
                 !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopWarmup),"DDBR4301 targeted warmup acquisition");
