@@ -3,6 +3,8 @@
 class QMainWindow;
 class MainWindow;
 class QWidget;
+class QIcon;
+QIcon sessionNavigationIcon(int rank);
 bool ensureMappedInjectionPage(MainWindow *window);
 bool uiShellNavigationReady(QMainWindow *window, bool requireVisible);
 // The MainWindow owns the UI shell lifecycle; this module builds and sizes it.

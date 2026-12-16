@@ -3,6 +3,9 @@
 #include "i18n.h"
 #include "ecucommunicationlog.h"
 #include "tooltipbubblemanager.h"
+#include "uishell.h"
+#include "styles.h"
+#include "qledindicator/qledindicator.h"
 #include <QApplication>
 #include <QDateTime>
 #include <QFile>
@@ -121,13 +124,13 @@ public:
         m_grid->setContentsMargins(0,0,6,0);m_grid->setSpacing(8);m_grid->setAlignment(Qt::AlignTop);
         m_cards=new QWidget(m_stack);
         auto *detail=new QVBoxLayout(m_cards);detail->setContentsMargins(0,0,6,0);detail->setSpacing(8);
-        m_back=new QPushButton(m_cards);m_back->setObjectName(QStringLiteral("workshopBackToGroups"));detail->addWidget(m_back);
+        m_back=new QPushButton(m_cards);m_back->setObjectName(QStringLiteral("workshopBackToGroups"));m_back->setProperty("sessionWorkshopControl",true);m_back->setMinimumHeight(34);detail->addWidget(m_back,0,Qt::AlignLeft);
         m_detailLayout=new QVBoxLayout; m_detailLayout->setSpacing(6);detail->addLayout(m_detailLayout);detail->addStretch();
         m_stack->addWidget(m_home);m_stack->addWidget(m_cards);
         connect(m_back,&QPushButton::clicked,this,[this](){if(!m_busy)showGroup(0);});
         m_scroll->setWidget(m_stack);root->addWidget(m_scroll,1);
-        m_legend=new QLabel(this);m_legend->setWordWrap(true);root->addWidget(m_legend);
-        m_report=new QPushButton(this);m_report->setObjectName(QStringLiteral("workshopReport"));root->addWidget(m_report);
+        m_legend=new QWidget(this);m_legendLayout=new QGridLayout(m_legend);m_legendLayout->setContentsMargins(0,0,0,0);m_legendLayout->setHorizontalSpacing(12);m_legendLayout->setVerticalSpacing(2);root->addWidget(m_legend);
+        m_report=new QPushButton(this);m_report->setObjectName(QStringLiteral("workshopReport"));m_report->setProperty("sessionWorkshopControl",true);m_report->setMinimumHeight(34);root->addWidget(m_report);
         connect(m_report,&QPushButton::clicked,this,[this](){showReport();});
         auto *timer=new QTimer(this);timer->setInterval(500);
         connect(timer,&QTimer::timeout,this,[this](){if(isVisible())refresh();});timer->start();
@@ -147,10 +150,14 @@ public:
             if(group!=m_group)m_selectedCategory=0;
             m_group=group;m_language=language;buildCards();
             m_report->setText(text("Rapport des tests atelier","Workshop test report","Werkstatttestbericht","Rapporto test di officina","Informe de pruebas de taller","Relatório de testes de oficina","Werkplaatstestrapport","整備テスト報告"));
-            QStringList legend;
-            for(int state=0;state<=4;++state)
-                legend.append(QStringLiteral("<span style='color:%1'>●</span> %2").arg(stateColor(state),stateText(state).toHtmlEscaped()));
-            m_legend->setTextFormat(Qt::RichText);m_legend->setText(legend.join(QStringLiteral(" &nbsp; ")));
+            while(auto *item=m_legendLayout->takeAt(0)){delete item->widget();delete item;}
+            for(int state=0;state<=4;++state){
+                auto *entry=new QWidget(m_legend);auto *h=new QHBoxLayout(entry);
+                h->setContentsMargins(0,0,0,0);h->setSpacing(5);
+                auto *lamp=makeLamp(entry);setLamp(lamp,state);
+                h->addWidget(lamp);auto *label=new QLabel(stateText(state),entry);label->setWordWrap(true);h->addWidget(label,1);
+                m_legendLayout->addWidget(entry,state/3,state%3);
+            }
         }
         const bool ready=m_panel&&m_panel->workshopReady(group);
         const auto label=group==QStringLiteral("legacy")?(offline.isEmpty()||!live.isEmpty()?QStringLiteral("MEMS 1.3 / 1.6 / 1.9"):QStringLiteral("MEMS ")+offline):
@@ -159,12 +166,12 @@ public:
             live.isEmpty()?text("Hors connexion — consultation uniquement","Offline — reference only","Offline — nur Ansicht","Offline — sola consultazione","Sin conexión — solo consulta","Offline — só consulta","Offline — alleen raadplegen","未接続・参照のみ"):
             text("Attente des données ECU en mode normal","Waiting for ECU data in normal mode","Warte auf ECU-Daten im Normalmodus","Attesa dati ECU in modalità normale","Espera de datos ECU en modo normal","A aguardar dados ECU em modo normal","Wachten op ECU-gegevens in normale modus","通常モードのECUデータ待機");
         m_status->setText(label.isEmpty()?status:label+QStringLiteral(" — ")+status);
-        arrangeCards();updateEnabled();
+        applyTheme();arrangeCards();updateEnabled();
     }
 protected:
     void resizeEvent(QResizeEvent *event) override {QWidget::resizeEvent(event);arrangeCards();}
 private:
-    struct Row {int index; QPushButton *run; QPushButton *result; QLabel *summary;};
+    struct Row {int index; QPushButton *run; QPushButton *result; QLabel *summary; QLedIndicator *lamp; QLabel *status; QPushButton *help;};
     static QString stateText(int state){
         switch(state){
         case 1:return text("Test en cours","Test running","Test läuft","Test in corso","Prueba en curso","Teste em curso","Test bezig","試験中");
@@ -175,8 +182,29 @@ private:
         }
     }
     static QString stateColor(int state){
-        const char *colors[]={"#858b91","#3988dc","#36b66d","#e8a12c","#e35b55"};
+        const char *colors[]={"#858b91","#ff8a1c","#36b66d","#e8c12c","#e35b55"};
         return QString::fromLatin1(colors[qBound(0,state,4)]);
+    }
+    static QLedIndicator *makeLamp(QWidget *parent){
+        auto *lamp=new QLedIndicator(parent);lamp->setFixedSize(20,20);
+        lamp->setFocusPolicy(Qt::NoFocus);lamp->setAttribute(Qt::WA_TransparentForMouseEvents);
+        lamp->setEnabled(false);return lamp;
+    }
+    static void setLamp(QLedIndicator *lamp,int state){
+        if(lamp->property("workshopLampState").isValid()&&lamp->property("workshopLampState").toInt()==state)return;
+        const QColor c(stateColor(state));
+        lamp->setOnColor1(c);lamp->setOnColor2(c.darker(145));
+        lamp->setOffColor1(QColor("#858b91"));lamp->setOffColor2(QColor("#41464b"));
+        lamp->setChecked(state!=0);lamp->setProperty("workshopLampState",state);lamp->update();
+    }
+    void applyTheme(){
+        const bool dark=qApp->property("ecuDarkTheme").toBool();
+        const QString normal=sessionWorkshopButtonStyle(dark,false),primary=sessionWorkshopButtonStyle(dark,true);
+        const auto apply=[](QWidget *widget,const QString &style){if(widget->styleSheet()!=style)widget->setStyleSheet(style);};
+        apply(m_back,normal);apply(m_report,normal);
+        for(auto *button:m_groupButtons)apply(button,normal);
+        for(auto *box:m_groups)apply(box,sessionWorkshopGroupStyle(dark));
+        for(const auto &row:m_rows){apply(row.run,primary);apply(row.help,normal);apply(row.result,normal);}
     }
     static QString runText(){return text("Lancer le test","Run test","Test starten","Avvia test","Iniciar prueba","Iniciar teste","Test starten","テスト開始");}
     static QString helpText(){return text("Aide","Help","Hilfe","Guida","Ayuda","Ajuda","Help","ヘルプ");}
@@ -187,14 +215,8 @@ private:
                EcuCommunicationLog::currentPath()==origin&&m_origin==origin&&m_resultGroup==group;
     }
     static QIcon groupIcon(int cat){
-        static const char *symbols[]={"","±","▣","◴","♨","∿","⛽","ϟ","λ","⚙","⇄","❄","!","✓"};
-        if(cat<1||cat>13)return QIcon();
-        QPixmap pix(48,48);pix.fill(Qt::transparent);
-        QPainter paint(&pix);paint.setRenderHint(QPainter::Antialiasing);
-        paint.setPen(QColor(QStringLiteral("#ff941f")));
-        QFont font(QStringLiteral("Segoe UI Symbol"));font.setPixelSize(34);font.setBold(true);paint.setFont(font);
-        paint.drawText(pix.rect(),Qt::AlignCenter,QString::fromUtf8(symbols[cat]));paint.end();
-        return QIcon(pix);
+        static const int ranks[]={0,2,15,2,8,7,1,1,8,2,3,3,4,5};
+        return cat>=1&&cat<=13?sessionNavigationIcon(ranks[cat]):QIcon();
     }
     static QString groupButtonTitle(const QString &label,int count){
         QString title=label;
@@ -217,7 +239,7 @@ private:
         m_columns=columns;
         for(auto *button:m_groupButtons)m_grid->removeWidget(button);
         for(int i=0;i<m_groupButtons.size();++i)
-            m_grid->addWidget(m_groupButtons.at(i),i/columns,i%columns);
+            m_grid->addWidget(m_groupButtons.at(i),i/columns,i%columns,Qt::AlignTop|Qt::AlignHCenter);
         for(int i=0;i<3;++i)m_grid->setColumnStretch(i,i<columns?1:0);
     }
     void showGroup(int category){
@@ -255,9 +277,9 @@ private:
                     selector->setProperty("workshopTestCount",count);
                     selector->setObjectName(QStringLiteral("workshopGroup_%1").arg(cat));
                     selector->setProperty("workshopCategory",cat);
-                    selector->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-                    selector->setMinimumHeight(72);
-                    selector->setStyleSheet(QStringLiteral("QPushButton{padding:7px 8px;}"));
+                    selector->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+                    selector->setMinimumHeight(66);selector->setMaximumWidth(360);selector->setMinimumWidth(210);
+                    selector->setProperty("sessionWorkshopControl",true);selector->setCursor(Qt::PointingHandCursor);
                     selector->setToolTip(QString());
                     connect(selector,&QPushButton::clicked,this,[this,cat](){if(!m_busy)showGroup(cat);});
                     m_groupButtons.append(selector);
@@ -269,21 +291,25 @@ private:
                 const auto name=sep<0?full:full.left(sep);
                 auto *label=new QLabel(name,line);label->setWordWrap(true);label->setMinimumWidth(60);
                 QFont titleFont=label->font();titleFont.setBold(true);label->setFont(titleFont);
-                testLayout->addWidget(label);testLayout->addLayout(row);
+                row->addWidget(label,1);testLayout->addLayout(row);
                 auto *help=new QPushButton(QIcon(TooltipBubbleManager::helpBubblePixmap(qApp->property("ecuDarkTheme").toBool())),helpText(),line);
                 help->setObjectName(QStringLiteral("workshopHelp_%1").arg(index));
-                help->setProperty("helpBubbleNoIcon",true);help->setMinimumHeight(34);
+                help->setProperty("helpBubbleNoIcon",true);help->setProperty("sessionWorkshopControl",true);help->setMinimumHeight(34);help->setMinimumWidth(76);
                 help->setIconSize(QSize(14,14));
                 help->setAccessibleName(helpText()+QStringLiteral(" — ")+name);
                 connect(help,&QPushButton::clicked,this,[this,index,full](){showHelp(index,full);});
                 auto *result=new QPushButton(line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));
-                result->setMinimumHeight(34);result->setProperty("helpBubbleNoIcon",true);
+                result->setMinimumHeight(30);result->setProperty("helpBubbleNoIcon",true);result->setProperty("sessionWorkshopControl",true);
+                result->setText(text("Détails","Details","Details","Dettagli","Detalles","Detalhes","Details","詳細"));
                 connect(result,&QPushButton::clicked,this,[this,index](){showDetails(index);});
                 auto *run=new QPushButton(QStringLiteral("▶ ")+runText(),line);
-                run->setMinimumHeight(34);run->setStyleSheet(QStringLiteral("QPushButton:enabled{background-color:#ff941f;color:#151515;border:1px solid #d87c12;border-radius:4px;padding:5px 12px;font-weight:bold;} QPushButton:enabled:hover{background-color:#ffb354;} QPushButton:enabled:pressed{background-color:#dd7a12;}"));
+                run->setMinimumHeight(34);run->setMinimumWidth(150);run->setProperty("sessionWorkshopControl",true);
                 run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);
-                run->setAccessibleName(runText()+QStringLiteral(" — ")+name);row->addWidget(run,1);row->addWidget(help);
-                testLayout->addWidget(result,0,Qt::AlignLeft);
+                run->setAccessibleName(runText()+QStringLiteral(" — ")+name);row->addWidget(run);row->addWidget(help);
+                auto *statusRow=new QHBoxLayout;statusRow->setSpacing(6);
+                auto *lamp=makeLamp(line);lamp->setObjectName(QStringLiteral("workshopLed_%1").arg(index));
+                auto *statusLabel=new QLabel(line);statusLabel->setObjectName(QStringLiteral("workshopStatus_%1").arg(index));statusLabel->setWordWrap(true);
+                statusRow->addWidget(lamp);statusRow->addWidget(statusLabel,1);statusRow->addWidget(result);testLayout->addLayout(statusRow);
                 auto *summary=new QLabel(line);summary->setTextFormat(Qt::PlainText);summary->setWordWrap(true);
                 summary->setTextInteractionFlags(Qt::TextSelectableByMouse);summary->hide();testLayout->addWidget(summary);
                 connect(run,&QPushButton::clicked,this,[this,index](){
@@ -305,10 +331,10 @@ private:
                     }
                     refresh();
                 });
-                m_rows.append(Row{index,run,result,summary});layout->addWidget(line);
+                m_rows.append(Row{index,run,result,summary,lamp,statusLabel,help});layout->addWidget(line);
             }
         }
-        arrangeCards();showGroup(m_selectedCategory);updateEnabled();
+        applyTheme();arrangeCards();showGroup(m_selectedCategory);updateEnabled();
     }
     void updateEnabled(){
         for(auto *selector:m_groupButtons)selector->setEnabled(!m_busy);
@@ -318,11 +344,10 @@ private:
             const int state=stateFor(row.index);
             row.run->setEnabled(ready);
             row.result->setEnabled(!m_busy&&state>=2);
-            const QString resultStyle=QStringLiteral("QPushButton{color:%1;font-weight:bold;} QPushButton:disabled{color:%1;}").arg(stateColor(state));
-            if(row.result->styleSheet()!=resultStyle)row.result->setStyleSheet(resultStyle);
-            const QString status=QStringLiteral("● ")+stateText(state);
-            if(row.result->text()!=status)row.result->setText(status);
-            row.result->setAccessibleName(stateText(state));
+            setLamp(row.lamp,state);
+            row.status->setText(stateText(state));
+            row.lamp->setAccessibleName(stateText(state));
+            row.result->setVisible(state>=2);
             const auto details=m_details.value(row.index);
             const QString summary=state>=2?details.join(QStringLiteral("\n")):
                 state==1?text("Suivre les instructions de la fenêtre du test. Utiliser sa commande d’arrêt si elle est disponible.","Follow the test window instructions. Use its stop control if available.","Anweisungen im Testfenster befolgen. Falls verfügbar, dort stoppen.","Seguire le istruzioni della finestra del test. Usare il comando di arresto se disponibile.","Siga las instrucciones de la ventana de prueba. Use su control de parada si está disponible.","Siga as instruções da janela de teste. Use o comando de paragem se disponível.","Volg de instructies in het testvenster. Gebruik de stopknop indien beschikbaar.","テスト画面の指示に従い、停止操作がある場合は使用してください。"):QString();
@@ -379,7 +404,9 @@ private:
         auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);layout->addWidget(buttons);dialog.exec();
     }
     DiagnosticPanel *m_panel=nullptr;
-    QLabel *m_status=nullptr,*m_legend=nullptr;
+    QLabel *m_status=nullptr;
+    QWidget *m_legend=nullptr;
+    QGridLayout *m_legendLayout=nullptr;
     QScrollArea *m_scroll=nullptr;
     QWidget *m_cards=nullptr,*m_home=nullptr;
     QStackedWidget *m_stack=nullptr;

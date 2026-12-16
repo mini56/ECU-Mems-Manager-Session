@@ -1556,6 +1556,9 @@ bool verifyUi(MainWindow &window)
                      selection.styleSheet().contains(QStringLiteral("options_combo_chevron.png"))&&
                      !selection.windowFlags().testFlag(Qt::WindowContextHelpButtonHint),
                      "Workshop selection dialog follows theme and compact minimum width")&&ok;
+            const bool dialogFolder=QDir().mkpath(QStringLiteral("session398-workshop-visual"));
+            const bool captured=dialogFolder&&selection.grab().save(QStringLiteral("session398-workshop-visual/dialog-%1.png").arg(dark?QStringLiteral("sombre"):QStringLiteral("clair")),"PNG");
+            ok=check(captured,"Workshop themed dialog screenshot")&&ok;
             selection.hide();
             QDialog generic(&owner);
             generic.show();QCoreApplication::processEvents();
@@ -3875,8 +3878,8 @@ int runUiShellSmokeTest(QApplication &app)
                             actual.width()>0&&actual.width()<=1024&&actual.height()>0&&actual.height()<=768&&
                             workshopView->width()>0&&workshopView->height()>0;
                         // Never short-circuit directory creation after a prior check.
-                        const bool folder=QDir().mkpath(QStringLiteral("session397-workshop-visual"));
-                        logSmoke(QStringLiteral("SESSION_397_WORKSHOP_CAPTURE requested=1024x768 actual=%1x%2 geometry=%3 folder=%4")
+                        const bool folder=QDir().mkpath(QStringLiteral("session398-workshop-visual"));
+                        logSmoke(QStringLiteral("SESSION_398_WORKSHOP_CAPTURE requested=1024x768 actual=%1x%2 geometry=%3 folder=%4")
                             .arg(actual.width()).arg(actual.height()).arg(geometry).arg(folder));
                         preview=geometry&&folder&&preview;
                     }
@@ -3898,6 +3901,8 @@ int runUiShellSmokeTest(QApplication &app)
                         auto *run=workshopView->findChild<QPushButton*>(QStringLiteral("workshopRun_%1").arg(i));
                         auto *help=workshopView->findChild<QPushButton*>(QStringLiteral("workshopHelp_%1").arg(i));
                         auto *result=workshopView->findChild<QPushButton*>(QStringLiteral("workshopResult_%1").arg(i));
+                        auto *led=workshopView->findChild<QLedIndicator*>(QStringLiteral("workshopLed_%1").arg(i));
+                        auto *status=workshopView->findChild<QLabel*>(QStringLiteral("workshopStatus_%1").arg(i));
                         auto *card=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(WorkshopTestPage::category(group,i)));
                         preview=preview&&run&&help&&result&&card;
                         if(run&&help&&result&&card){
@@ -3907,7 +3912,8 @@ int runUiShellSmokeTest(QApplication &app)
                                 run->text().startsWith(QStringLiteral("▶ "))&&run->text().size()>2&&
                                 run->toolTip().isEmpty()&&help->toolTip().isEmpty()&&
                                 help->property("helpBubbleNoIcon").toBool()&&
-                                result->text().startsWith(QStringLiteral("● "))&&result->text().size()>2;
+                                led&&status&&!status->text().isEmpty()&&!led->isChecked()&&
+                                !led->isEnabled()&&led->testAttribute(Qt::WA_TransparentForMouseEvents)&&result->isHidden();
                         }
                     }
                     preview=preview&&seen==catalogue.size()&&
@@ -3920,8 +3926,8 @@ int runUiShellSmokeTest(QApplication &app)
                         preview=preview&&stack->currentIndex()==0;
                         if(capture){
                             QCoreApplication::processEvents();
-                            const bool saved=window.grab().save(QStringLiteral("session397-workshop-visual/2J-groupes-1024x768.png"),"PNG");
-                            logSmoke(QStringLiteral("SESSION_397_WORKSHOP_OVERVIEW_CAPTURE %1").arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
+                            const bool saved=window.grab().save(QStringLiteral("session398-workshop-visual/2J-groupes-1024x768.png"),"PNG");
+                            logSmoke(QStringLiteral("SESSION_398_WORKSHOP_OVERVIEW_CAPTURE %1").arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
                             preview=saved&&preview;
                         }
                         for(int cat=1;cat<WorkshopTestPage::categoryLabels().size();++cat){
@@ -3938,8 +3944,8 @@ int runUiShellSmokeTest(QApplication &app)
                                 preview=preview&&stack->currentIndex()==1&&!card->isHidden();
                                 if(capture){
                                     QCoreApplication::processEvents();
-                                    const bool saved=window.grab().save(QStringLiteral("session397-workshop-visual/2J-groupe-%1-1024x768.png").arg(cat),"PNG");
-                                    logSmoke(QStringLiteral("SESSION_397_WORKSHOP_GROUP_%1_CAPTURE %2").arg(cat).arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
+                                    const bool saved=window.grab().save(QStringLiteral("session398-workshop-visual/2J-groupe-%1-1024x768.png").arg(cat),"PNG");
+                                    logSmoke(QStringLiteral("SESSION_398_WORKSHOP_GROUP_%1_CAPTURE %2").arg(cat).arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
                                     preview=saved&&preview;
                                 }
                                 for(int other=1;other<WorkshopTestPage::categoryLabels().size();++other){

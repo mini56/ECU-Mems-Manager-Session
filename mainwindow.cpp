@@ -82,6 +82,7 @@
 #include <QStyle>
 #include <QFrame>
 #include <QTabWidget>
+#include <QTabBar>
 #include "workshoptestpage.h"
 #include "i18n.h"
 #define tr I18n::text
@@ -699,7 +700,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   sections->tabBar()->setElideMode(Qt::ElideNone);
   sections->tabBar()->setUsesScrollButtons(true);
   sections->tabBar()->setExpanding(false);
-  sections->tabBar()->setStyleSheet(QStringLiteral("QTabBar::tab{padding:7px 14px;min-height:20px;}"));
+  sections->tabBar()->setStyleSheet(QStringLiteral("QTabBar::tab{padding:7px 14px;min-height:20px;min-width:145px;}QTabBar::tab:selected{color:#ff9828;border-bottom:2px solid #ff9828;}QTabBar::tab:hover{color:#ff9828;}"));
   auto *repair=new WorkshopTestPage(m_diagnosticPanel,sections);
   sections->addTab(repair,WorkshopTestPage::repairTitle());
   protocolTab->setObjectName(QStringLiteral("workshopRoscoProtocol"));

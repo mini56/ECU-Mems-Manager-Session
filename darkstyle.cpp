@@ -183,6 +183,7 @@ static void styleControls(QMainWindow *w)
 {
     const QString button=QStringLiteral("QPushButton{background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #1b252c,stop:1 #111920);color:#eaf0f3;border:1px solid #35434e;border-radius:5px;padding:5px 10px;font-weight:650;}QPushButton:hover{border-color:#ff7a00;background:#202a31;color:#fff;}QPushButton:pressed{background:#0b1116;}QPushButton:checked{background:#3b2918;border-color:#ff8a1c;color:#ffad5c;}QPushButton:disabled{background:#141b20;color:#63707a;border-color:#27313a;}");
     for(QPushButton *b:w->findChildren<QPushButton*>()){
+        if(b->property("sessionWorkshopControl").toBool())continue;
         if(b->objectName()==QStringLiteral("m_connectButton")||b->objectName()==QStringLiteral("m_disconnectButton")) continue;
         // These two Erreurs controls have their own user-approved
         // black/orange style, which must not be replaced by global styling.
@@ -209,7 +210,7 @@ static void styleControls(QMainWindow *w)
     }
     const QString edit=QStringLiteral("background:#071016;color:#e2e9ed;border:1px solid #34434e;border-radius:5px;padding:4px 7px;selection-background-color:#754016;");
     for(QLineEdit *e:w->findChildren<QLineEdit*>()) e->setStyleSheet(edit);
-    for(QComboBox *c:w->findChildren<QComboBox*>()) c->setStyleSheet(QStringLiteral("QComboBox{%1;padding-right:20px;}QComboBox QAbstractItemView{background:#0b1217;color:#e4ebef;border:1px solid #34434e;selection-background-color:#3a2918;}").arg(edit));
+    for(QComboBox *c:w->findChildren<QComboBox*>()) c->setStyleSheet(QStringLiteral("QComboBox{%1;padding-right:20px;}QComboBox QAbstractItemView{background:#0b1217;color:#e4ebef;border:1px solid #34434e;selection-background-color:#3a2918;}").arg(edit)+sessionComboArrowStyle());
     for(QPlainTextEdit *e:w->findChildren<QPlainTextEdit*>()) e->setStyleSheet(QStringLiteral("background:#071016;color:#dfe7eb;border:1px solid #2d3943;border-radius:6px;padding:7px;selection-background-color:#754016;"));
     for(QTextEdit *e:w->findChildren<QTextEdit*>()) e->setStyleSheet(QStringLiteral("background:#071016;color:#dfe7eb;border:1px solid #2d3943;border-radius:6px;padding:7px;selection-background-color:#754016;"));
     for(QCheckBox *c:w->findChildren<QCheckBox*>()) c->setStyleSheet(QStringLiteral("QCheckBox{color:#dce4e8;spacing:6px;background:transparent;}QCheckBox::indicator{width:13px;height:13px;border:1px solid #53616c;background:#081015;}QCheckBox::indicator:checked{background:#ff7a00;border-color:#ff9a32;}"));
@@ -398,7 +399,7 @@ static void applyLightVisualStyle(QMainWindow *window)
             widget->setStyleSheet(QString());
     }
     if(qApp)
-        qApp->setStyleSheet(STYLE_LIGHT + lightShellStyle());
+        qApp->setStyleSheet(STYLE_LIGHT + lightShellStyle() + sessionComboArrowStyle());
 }
 }
 

@@ -785,7 +785,7 @@ static QString globalStyle()
         "QProgressBar{background:#0a1117;color:#dfe5e9;border:1px solid %3;border-radius:3px;text-align:center;}"
         "QProgressBar::chunk{background:%6;border-radius:2px;}"
     ).arg(QString::fromLatin1(kBg), QString::fromLatin1(kText), QString::fromLatin1(kBorder), QString::fromLatin1(kPanel),
-          QString::fromLatin1(kOrange2), QString::fromLatin1(kOrange)) + sessionScrollBarStyle(true) + helpTooltipStyle(true);
+          QString::fromLatin1(kOrange2), QString::fromLatin1(kOrange)) + sessionScrollBarStyle(true) + helpTooltipStyle(true) + sessionComboArrowStyle();
 }
 
 static QFrame *makeCard(QWidget *parent, const QString &objectName)
@@ -1349,3 +1349,5 @@ void refreshUiShellTheme(QMainWindow *window)
             static_cast<OtherControlUnitsTab*>(page)->refreshTheme();
     }
 }
+
+QIcon sessionNavigationIcon(int rank){return iconForRank(rank);}
