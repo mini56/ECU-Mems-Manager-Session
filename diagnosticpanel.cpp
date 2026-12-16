@@ -2910,12 +2910,44 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Moteur pas-à-pas : circuit électrique","Stepper motor: electrical circuit","Schrittmotor: Stromkreis","Motorino passo-passo: circuito elettrico","Motor paso a paso: circuito eléctrico","Motor passo a passo: circuito elétrico","Stappenmotor: elektrisch circuit","ステッパーモーター：電気回路")+QStringLiteral(" — DDBR9200"),
         tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBR4301"),
         tb("Cycle contact OFF 10 secondes","Ignition OFF cycle 10 seconds","Zündung AUS 10 Sekunden","Quadro OFF 10 secondi","Contacto OFF 10 segundos","Ignição OFF 10 segundos","Contact UIT 10 seconden","イグニッションOFF 10秒")+QStringLiteral(" — DDBR3908"),
-        tb("Orientation des défauts de capteurs","Sensor fault guidance","Sensorfehler-Hilfe","Guida guasti sensori","Orientación de fallos de sensores","Orientação de falhas de sensores","Sensorstoringsadvies","センサー故障案内")+QStringLiteral(" — DDBR3600")};
+        tb("Orientation des défauts de capteurs","Sensor fault guidance","Sensorfehler-Hilfe","Guida guasti sensori","Orientación de fallos de sensores","Orientação de falhas de sensores","Sensorstoringsadvies","センサー故障案内")+QStringLiteral(" — DDBR3600"),
+        tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Geleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBR8002")};
     bool chosen=false;
-    const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+    auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
-    const int kind=choices.indexOf(choice);
+    int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==28){
+        // DDBR8002 direct map references only; DAXX0006 dependency ordering is not decoded.
+        const QString origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&
+            m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&
+            m_testBookWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
+            m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&
+            EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const int mapped[]={4,13,17,0,1,8,9,6,12,10};
+        QStringList available;
+        for(int index:mapped)available.append(choices.at(index));
+        bool accepted=false;
+        const QString selected=QInputDialog::getItem(this,choice,
+            tb("Sélection manuelle. Ordre constructeur non reproduit ; aucun test automatique.",
+               "Manual selection. Manufacturer order not reproduced; no automatic test.",
+               "Manuelle Auswahl. Herstellerreihenfolge nicht nachgebildet; kein automatischer Test.",
+               "Selezione manuale. Ordine del costruttore non riprodotto; nessun test automatico.",
+               "Selección manual. Orden del fabricante no reproducido; ninguna prueba automática.",
+               "Seleção manual. Ordem do fabricante não reproduzida; nenhum teste automático.",
+               "Handmatige selectie. Fabrieksvolgorde niet nagebootst; geen automatische test.",
+               "手動選択。メーカー指定順序は未再現。自動テストなし。"),
+            available,0,false,&accepted);
+        const int selectedIndex=available.indexOf(selected);
+        if(!accepted||selectedIndex<0||!ready())return;
+        kind=mapped[selectedIndex];
+        choice=choices.at(kind);
+        if(!origin.isEmpty())
+            EcuCommunicationLog::note(QStringLiteral("DDBR8002 manual dispatch selected=%1").arg(choice));
+        // Continue through the existing test handler, preserving its individual prerequisites.
+    }
     if(kind==27){
         // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established
         // 61/19 bit roles; the original TestBook branch predicates are not decoded.
