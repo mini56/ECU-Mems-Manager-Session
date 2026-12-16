@@ -78,6 +78,7 @@
 #include <QPointer>
 #include <QStandardPaths>
 #include <QTabWidget>
+#include <QTabBar>
 #include <QTimer>
 #include <QWidget>
 #include <QDebug>
