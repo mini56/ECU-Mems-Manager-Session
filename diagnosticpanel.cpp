@@ -2945,12 +2945,14 @@ void DiagnosticPanel::runTestBookSensor()
         QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
         connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
-        WarmupObservation sample;bool active=true,reached=false,haveCycle=false;
+        WarmupObservation sample;WarmupProgress progress;bool active=true,reached=false,haveCycle=false;
+        QElapsedTimer elapsed;elapsed.start();qint64 lastCoolantMs=0,lastOilMs=0;
         const QString coolantLabel=tb("Liquide de refroidissement","Coolant","Kühlmittel","Refrigerante","Refrigerante","Líquido de arrefecimento","Koelvloeistof","冷却水");
         const QString oilLabel=tb("Huile","Oil","Öl","Olio","Aceite","Óleo","Olie","油温");
         const auto details=[&](){return QStringLiteral("%1: %2 / %3 °C | %4: %5 / %6 °C")
             .arg(coolantLabel,sample.coolantReceived?QString::number(sample.coolant.value,'f',1):QStringLiteral("--"))
             .arg(coolantTarget).arg(oilLabel,sample.oilReceived?QString::number(sample.oil.value,'f',1):QStringLiteral("--")).arg(oilTarget);};
+        const QString waitLabel=tb("Attente huile","Oil wait","Ölwartezeit","Attesa olio","Espera aceite","Espera óleo","Wachttijd olie","油温待機");
         const auto abort=[&](){if(active)pending.reject();};
         connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
         connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
@@ -2960,12 +2962,26 @@ void DiagnosticPanel::runTestBookSensor()
                 WarmupObservation next;
                 if(!warmupCycle(values,QDateTime::currentMSecsSinceEpoch(),baseline,startedAt,next))return;
                 if(haveCycle&&next.rpm.sequence<=sample.rpm.sequence)return;
-                sample=next;haveCycle=true;label.setText(instruction+QStringLiteral("\n\n")+details());
-                if(sample.targetsReached(coolantTarget,oilTarget)){reached=true;pending.accept();}
+                sample=next;haveCycle=true;
+                const auto ms=elapsed.elapsed();
+                if(sample.coolantReceived)lastCoolantMs=ms;
+                const bool wasCoolantReady=progress.coolantReached;
+                if(sample.oilReceived)lastOilMs=ms;
+                reached=progress.observe(sample,coolantTarget,oilTarget,ms);
+                if(!wasCoolantReady&&progress.coolantReached)lastOilMs=ms;
+                QString status=instruction+QStringLiteral("\n\n")+details();
+                if(progress.oilReadAfterMs>ms)
+                    status+=QStringLiteral("\n%1 : %2 s").arg(waitLabel).arg((progress.oilReadAfterMs-ms+999)/1000);
+                label.setText(status);
+                if(reached)pending.accept();
             },Qt::QueuedConnection);
-        QTimer timer;timer.setInterval(100);QElapsedTimer elapsed;elapsed.start();
+        QTimer timer;timer.setInterval(100);
         connect(&timer,&QTimer::timeout,&pending,[&](){
-            if(!ready()||worker->acquisitionNeeds2J()!=scope||elapsed.elapsed()>600000)pending.reject();
+            const auto ms=elapsed.elapsed();
+            // No global warm-up deadline; 15 s is a host missing-data guard,
+            // not a constructor engine-warm-up time.
+            if(!ready()||worker->acquisitionNeeds2J()!=scope||ms-lastCoolantMs>15000||
+               (progress.coolantReached&&ms-lastOilMs>15000))pending.reject();
             else if(haveCycle&&!MemsStructuredSample::fresh(sample.rpm.at,QDateTime::currentMSecsSinceEpoch()))pending.reject();
         });
         worker->set2JAcquisitionScope(scope,false);
@@ -2977,7 +2993,10 @@ void DiagnosticPanel::runTestBookSensor()
             MemsStructuredSample::fresh(sample.oil.at,QDateTime::currentMSecsSinceEpoch());
         if(sameScope)worker->set2JAcquisitionScope(prior,false);
         QVariantMap report{{"vehicle",vehicle},{"coolant_target_c",coolantTarget},{"oil_target_c",oilTarget},
-            {"targets_reached",complete},{"last_cycle_received",haveCycle},{"observation_only",true}};
+            {"targets_reached",complete},{"last_cycle_received",haveCycle},{"observation_only",true},
+            {"coolant_stage_reached",progress.coolantReached},{"oil_wait_required",progress.oilReadAfterMs>=0},
+            {"oil_wait_elapsed",progress.oilReadAfterMs>=0&&elapsed.elapsed()>=progress.oilReadAfterMs},
+            {"elapsed_ms",elapsed.elapsed()}};
         if(haveCycle)report.insert("rpm",sample.rpm.value);
         if(sample.coolantReceived)report.insert("coolant_c",sample.coolant.value);
         if(sample.oilReceived)report.insert("oil_c",sample.oil.value);

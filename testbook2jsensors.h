@@ -117,6 +117,27 @@ struct WarmupObservation {
             qRound(oil.value*10)>=oilTarget*10;
     }
 };
+// DDBR4301: coolant first, then oil. DAUU0017 timer parameter 240,
+// seconds display confirmed in the original executable. Monotonic host clock;
+// live monitoring and simultaneous final qualification are host adaptations.
+struct WarmupProgress {
+    static constexpr qint64 oilWaitMs=240000;
+    bool coolantReached=false;
+    qint64 oilReadAfterMs=-1;
+    qulonglong initialOilSequence=0;
+    bool observe(const WarmupObservation &sample,int coolantTarget,int oilTarget,qint64 elapsedMs){
+        if(!coolantReached&&sample.coolantReceived&&qRound(sample.coolant.value*10)>=coolantTarget*10)
+            coolantReached=true;
+        if(!coolantReached||!sample.oilReceived)return false;
+        if(oilReadAfterMs<0&&qRound(sample.oil.value*10)<oilTarget*10){
+            oilReadAfterMs=elapsedMs+oilWaitMs;
+            initialOilSequence=sample.oil.sequence;
+            return false;
+        }
+        if(oilReadAfterMs>=0&&(elapsedMs<oilReadAfterMs||sample.oil.sequence<=initialOilSequence))return false;
+        return sample.targetsReached(coolantTarget,oilTarget);
+    }
+};
 inline bool warmupCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,WarmupObservation &out){
     Reading started,rpm,coolant,oil;
     if(!reading(v,QStringLiteral("engine_started"),now,started)||started.value!=1||
