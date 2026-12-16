@@ -3734,9 +3734,29 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
     EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
     QMessageBox::information(this,title,result+QStringLiteral("\n")+details);
+    const QString unavailable=tb("Option constructeur actuellement non disponible (DDBR7999).","Manufacturer option currently unavailable (DDBR7999).","Herstelleroption derzeit nicht verfügbar (DDBR7999).","Opzione del costruttore attualmente non disponibile (DDBR7999).","Opción del fabricante no disponible actualmente (DDBR7999).","Opção do fabricante atualmente indisponível (DDBR7999).","Fabrikantoptie momenteel niet beschikbaar (DDBR7999).","メーカーのオプションは現在利用不可（DDBR7999）。");
+    // DDBR5601 TESTAC / TESTAC1FAILED: continue only when A/C fan is fitted.
+    // Host adaptation: a separate confirmed manual measurement, not a simultaneous output test.
+    if(fixedOutput==2&&verdict!=Verdict::Incomplete&&ready()&&diagnosticFresh()){
+        const auto ac=QMessageBox::question(this,title,tb(
+            "Le véhicule possède-t-il réellement un ventilateur de climatisation distinct ? Oui : poursuivre son contrôle sur le même véhicule. Non : terminer. Annuler : équipement inconnu ou suite non souhaitée.",
+            "Does the vehicle actually have a separate A/C fan? Yes: continue its test on the same vehicle. No: finish. Cancel: equipment unknown or continuation not wanted.",
+            "Hat das Fahrzeug tatsächlich einen separaten Klimaanlagenlüfter? Ja: Prüfung am selben Fahrzeug fortsetzen. Nein: beenden. Abbrechen: Ausstattung unbekannt oder keine Fortsetzung.",
+            "Il veicolo ha effettivamente una ventola separata del climatizzatore? Sì: proseguire sullo stesso veicolo. No: terminare. Annulla: dotazione ignota o non proseguire.",
+            "¿Tiene el vehículo un ventilador de aire acondicionado independiente? Sí: continuar en el mismo vehículo. No: terminar. Cancelar: equipamiento desconocido o no continuar.",
+            "O veículo tem um ventilador de ar condicionado separado? Sim: continuar no mesmo veículo. Não: terminar. Cancelar: equipamento desconhecido ou não continuar.",
+            "Heeft het voertuig werkelijk een aparte aircoventilator? Ja: controle op hetzelfde voertuig vervolgen. Nee: beëindigen. Annuleren: uitrusting onbekend of niet verdergaan.",
+            "独立したエアコンファンが実装されていますか？はい：同じ車両で点検を続行。いいえ：終了。キャンセル：装備不明または続行不要。"),
+            QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+        if(!ready()||!diagnosticFresh())return;
+        EcuCommunicationLog::note(QStringLiteral("DDBR5601 %1 operator_ac_fan=%2").arg(verdict==Verdict::Outside?QStringLiteral("TESTAC1FAILED"):QStringLiteral("TESTAC")).arg(ac==QMessageBox::Yes?QStringLiteral("fitted"):ac==QMessageBox::No?QStringLiteral("absent"):QStringLiteral("unknown_or_cancelled")));
+        if(ac==QMessageBox::Yes)runTestBookCurrent(title,3);
+        return;
+    }
     // DDBR7999 v1.5 is only the original "option unavailable" screen.
     if((fixedOutput==1||fixedOutput==4)&&verdict==Verdict::Outside&&ready()&&diagnosticFresh()){
         EcuCommunicationLog::note(source+QStringLiteral("DDBR7999 original_option_unavailable"));
+        QMessageBox::information(this,title,unavailable);
     }
     if(fixedOutput!=0||verdict!=Verdict::Outside||!ready()||!diagnosticFresh())return;
     const auto heard=QMessageBox::question(this,title,tb(
@@ -3770,7 +3790,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
         "Clique não ouvido: verificar circuito de comando do relé. A ausência de ruído não prova avaria do relé.",
         "Geen klik gehoord: controleer relaisstuurcircuit. Geen geluid bewijst geen defect relais.",
         "クリック音なし：リレー制御回路を点検。無音だけではリレー故障を証明できない。");
-    if(heard==QMessageBox::Yes){EcuCommunicationLog::note(QStringLiteral("DDBR5401 CSPUMP DDBR7999 original_option_unavailable"));QMessageBox::information(this,title,guidance);return;}
+    if(heard==QMessageBox::Yes){EcuCommunicationLog::note(QStringLiteral("DDBR5401 CSPUMP DDBR7999 original_option_unavailable"));QMessageBox::information(this,title,guidance+QStringLiteral("\n\n")+unavailable);return;}
     if(QMessageBox::question(this,title,guidance+QStringLiteral("\n\n")+tb(
         "Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
