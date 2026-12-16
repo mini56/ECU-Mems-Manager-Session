@@ -59,7 +59,7 @@ private:
     void runTestBookCurrent(const QString &title,int fixedOutput=-1,int inheritedProfile=-1);
     void runTestBookElectrical(int kind,const QString &title);
     void runTestBookIdleCorrection(const QString &title);
-    void runTestBookIdleWorkshop(bool adjustment,const QString &title);
+    void runTestBookIdleWorkshop(bool adjustment,const QString &title,int chainProfile=-1);
     MEMSInterface *m_testBookWorker=nullptr;
     Mems16Na::SessionEvidence m_naEvidence;
     Mems16Na::SessionEvidence m_observationIdentity;
