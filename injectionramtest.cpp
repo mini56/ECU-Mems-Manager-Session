@@ -26,6 +26,7 @@
 #include <QStringList>
 #include <QRegularExpression>
 #include <QTabWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <initializer_list>
@@ -1146,7 +1147,8 @@ static bool installButton(MainWindow *window)
             const QList<QGroupBox*> groups = page->findChildren<QGroupBox*>();
             for (QGroupBox *group : groups)
             {
-                if (group && group->title().trimmed() == I18n::text(7000).trimmed())
+                if (group && (group->objectName()==QStringLiteral("workshopRoscoSession") ||
+                              group->title().trimmed() == I18n::text(7000).trimmed()))
                 {
                     roscoPage = page;
                     session = group;
@@ -1185,6 +1187,24 @@ static bool installButton(MainWindow *window)
         });
 
         InjectionRamTestLog::addFolderButton(session,grid,I18n::text(2981003));
+        // Presentation only. The serial worker still owns the original RAM
+        // plan validation. A combined 1.3/1.6 live identification must not
+        // silently exclude a possible 1.6; the existing worker checks it.
+        const auto refreshRamPresentation=[window,warning,button](){
+            auto *mems=window->memsInterface();
+            const bool connected=mems&&mems->isConnected();
+            const bool relevant=connected?mems->ecuFamily()==MemsEcuFamily::Rosco13_16:
+                window->property("offlineEcuPresentation").toString()==QStringLiteral("1.6");
+            warning->setVisible(relevant);
+            button->setVisible(relevant);
+        };
+        QObject::connect(window,&MainWindow::offlineEcuPresentationChanged,session,
+                         [refreshRamPresentation](const QString &){refreshRamPresentation();});
+        auto *presentationTimer=new QTimer(session);
+        presentationTimer->setInterval(500);
+        QObject::connect(presentationTimer,&QTimer::timeout,session,refreshRamPresentation);
+        presentationTimer->start();
+        refreshRamPresentation();
         return true;
     }
 

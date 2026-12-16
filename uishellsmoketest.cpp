@@ -3811,6 +3811,12 @@ int runUiShellSmokeTest(QApplication &app)
                 const QString id=QString::fromLatin1(selection);
                 preview=window.showOfflineEcuPresentation(id)&&preview;
                 const bool structured=id==QStringLiteral("2J")||id==QStringLiteral("3");
+                auto *ramButton=window.findChild<QPushButton*>(QStringLiteral("injectionRamTestButton"));
+                auto *ramWarning=window.findChild<QLabel*>(QStringLiteral("injectionRamTestWarning"));
+                auto *ramFolder=window.findChild<QPushButton*>(QStringLiteral("injectionTestFolderButton"));
+                preview=preview&&ramButton&&ramWarning&&ramFolder&&
+                    ramButton->isHidden()!=(id==QStringLiteral("1.6"))&&
+                    ramWarning->isHidden()!=(id==QStringLiteral("1.6"));
                 // Exercise every grouped workshop action in every offline family.
                 auto *workshopView=dynamic_cast<WorkshopTestPage*>(window.findChild<QWidget*>(QStringLiteral("workshop_tests_page")));
                 preview=preview&&workshopView;
@@ -3855,7 +3861,10 @@ int runUiShellSmokeTest(QApplication &app)
                             ++seen;
                             preview=preview&&!run->isEnabled()&&!result->isEnabled()&&help->isEnabled()&&
                                 run->property("workshopIndex").toInt()==i&&card->isAncestorOf(run)&&
-                                run->toolTip()==catalogue.at(i)&&help->toolTip()==catalogue.at(i);
+                                run->text().startsWith(QStringLiteral("▶ "))&&run->text().size()>2&&
+                                run->toolTip().isEmpty()&&help->toolTip().isEmpty()&&
+                                help->property("helpBubbleNoIcon").toBool()&&
+                                result->text().startsWith(QStringLiteral("● "))&&result->text().size()>2;
                         }
                     }
                     preview=preview&&seen==catalogue.size()&&
@@ -3881,7 +3890,7 @@ int runUiShellSmokeTest(QApplication &app)
                             if(button&&card){
                                 int count=0;
                                 for(int i=0;i<catalogue.size();++i)if(WorkshopTestPage::category(group,i)==cat)++count;
-                                preview=preview&&button->property("workshopTestCount").toInt()==count&&!button->icon().isNull();
+                                preview=preview&&button->property("workshopTestCount").toInt()==count&&!button->icon().isNull()&&button->toolTip().isEmpty();
                                 button->click();
                                 preview=preview&&stack->currentIndex()==1&&!card->isHidden();
                                 if(capture){

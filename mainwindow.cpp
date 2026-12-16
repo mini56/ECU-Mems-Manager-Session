@@ -614,13 +614,20 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   // ------------------------------------------------------------
   QWidget *protocolTab = new QWidget(this);
   QVBoxLayout *protocolLayout = new QVBoxLayout(protocolTab);
+  protocolLayout->setContentsMargins(10,8,10,8);
+  protocolLayout->setSpacing(8);
 
   QGroupBox *sessionBox = new QGroupBox(I18n::text(7000) /* EN: Session ECU / ROSCO */, protocolTab);
+  sessionBox->setObjectName(QStringLiteral("workshopRoscoSession"));
   QGridLayout *sessionGrid = new QGridLayout(sessionBox);
+  sessionGrid->setContentsMargins(10,14,10,10);
+  sessionGrid->setSpacing(7);
+  for(int column=0;column<4;++column)sessionGrid->setColumnStretch(column,1);
 
   QLabel *sessionInfo = new QLabel(
       I18n::text(7001) /* EN: Read : D0 / D1 / D2 / F0    |    Session : F2 / F3 / F4 / F5 */,
       sessionBox);
+  sessionInfo->setWordWrap(true);
   sessionGrid->addWidget(sessionInfo, 0, 0, 1, 4);
 
   m_protocolModeLabel = new QLabel(I18n::text(7002) /* EN: Mode: unknown */, sessionBox);
@@ -637,7 +644,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   for (const auto &entry : readCommands)
   {
     QPushButton *button = new QPushButton(entry.first, sessionBox);
-    sessionGrid->addWidget(button, 2, col++, 1, 1);
+    button->setMinimumHeight(34);
+    sessionGrid->addWidget(button, 2+col/2, (col%2)*2, 1, 2);
+    ++col;
     connect(button, &QPushButton::clicked, this, [this, entry]() {
       emit requestProtocolCommand(entry.second);
     });
@@ -647,7 +656,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
       I18n::text(7079) /* EN: Mode change: the command is sent only on request. D3 (ECU recoding) remains intentionally disabled. */,
       sessionBox);
   modeWarning->setWordWrap(true);
-  sessionGrid->addWidget(modeWarning, 3, 0, 1, 4);
+  sessionGrid->addWidget(modeWarning, 4, 0, 1, 4);
 
   const QList<QPair<QString, quint8> > modeCommands = {
       qMakePair(I18n::text(7007) /* EN: F2  → mode 6 */, quint8(0xF2)),
@@ -660,7 +669,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   for (const auto &entry : modeCommands)
   {
     QPushButton *button = new QPushButton(entry.first, sessionBox);
-    sessionGrid->addWidget(button, 4, col++, 1, 1);
+    button->setMinimumHeight(34);
+    sessionGrid->addWidget(button, 5+col/2, (col%2)*2, 1, 2);
+    ++col;
     connect(button, &QPushButton::clicked, this, [this, entry]() {
       emit requestProtocolCommand(entry.second);
     });
@@ -670,6 +681,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
 
   m_protocolOutput = new QTextEdit(protocolTab);
   m_protocolOutput->setReadOnly(true);
+  m_protocolOutput->setMinimumHeight(130);
   m_protocolOutput->setPlaceholderText(
       I18n::text(7011) /* EN: ROSCO responses will appear here in hexadecimal. */);
   protocolLayout->addWidget(m_protocolOutput, 1);
@@ -687,6 +699,7 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   sections->tabBar()->setElideMode(Qt::ElideNone);
   sections->tabBar()->setUsesScrollButtons(true);
   sections->tabBar()->setExpanding(false);
+  sections->tabBar()->setStyleSheet(QStringLiteral("QTabBar::tab{padding:7px 14px;min-height:20px;}"));
   auto *repair=new WorkshopTestPage(m_diagnosticPanel,sections);
   sections->addTab(repair,WorkshopTestPage::repairTitle());
   protocolTab->setObjectName(QStringLiteral("workshopRoscoProtocol"));

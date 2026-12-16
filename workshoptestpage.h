@@ -223,6 +223,7 @@ private:
                     selector->setProperty("workshopCategory",cat);
                     selector->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
                     selector->setMinimumHeight(72);
+                    selector->setStyleSheet(QStringLiteral("QPushButton{padding:7px 8px;}"));
                     selector->setToolTip(QString());
                     connect(selector,&QPushButton::clicked,this,[this,cat](){if(!m_busy)showGroup(cat);});
                     m_groupButtons.append(selector);
@@ -238,6 +239,7 @@ private:
                 auto *help=new QPushButton(QIcon(TooltipBubbleManager::helpBubblePixmap(qApp->property("ecuDarkTheme").toBool())),helpText(),line);
                 help->setObjectName(QStringLiteral("workshopHelp_%1").arg(index));
                 help->setProperty("helpBubbleNoIcon",true);help->setMinimumHeight(34);
+                help->setIconSize(QSize(14,14));
                 help->setAccessibleName(helpText()+QStringLiteral(" — ")+name);
                 connect(help,&QPushButton::clicked,this,[this,index,full](){showHelp(index,full);});
                 auto *result=new QPushButton(line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));
@@ -282,7 +284,8 @@ private:
             const int state=stateFor(row.index);
             row.run->setEnabled(ready);
             row.result->setEnabled(!m_busy&&state>=2);
-            row.result->setStyleSheet(QStringLiteral("QPushButton{color:%1;font-weight:bold;} QPushButton:disabled{color:%1;}").arg(stateColor(state)));
+            const QString resultStyle=QStringLiteral("QPushButton{color:%1;font-weight:bold;} QPushButton:disabled{color:%1;}").arg(stateColor(state));
+            if(row.result->styleSheet()!=resultStyle)row.result->setStyleSheet(resultStyle);
             const QString status=QStringLiteral("● ")+stateText(state);
             if(row.result->text()!=status)row.result->setText(status);
             row.result->setAccessibleName(stateText(state));
