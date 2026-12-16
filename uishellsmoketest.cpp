@@ -661,6 +661,11 @@ bool verifyUi(MainWindow &window)
              connectionTabs->widget(0)->objectName()==QStringLiteral("mems19_test_tab")&&
              connectionTabs->widget(1)->objectName()==QStringLiteral("mems2j_test_tab"),
              "Both original connection benches share the last sidebar entry")&&ok;
+    ok=check(connectionTabs&&!connectionTabs->property("uiRebuiltPage").toBool()&&
+             connectionTabs->tabBar()&&!connectionTabs->tabBar()->isHidden()&&
+             connectionTabs->tabText(0)==QStringLiteral("MEMS 1.9")&&
+             connectionTabs->tabText(1)==QStringLiteral("MEMS 2J"),
+             "Connection benches retain native nested tabs and visible selectors")&&ok;
     // The existing 2J tab owns experimental controls; none may be armed offline.
     if(auto *page=window.findChild<QWidget*>(QStringLiteral("mems2j_test_tab"))){
         auto *observe=page->findChild<QPushButton*>(QStringLiteral("mems2jObserveIac"));
