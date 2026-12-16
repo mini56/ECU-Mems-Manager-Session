@@ -128,7 +128,8 @@ small{color:#aebcc5}
 <h3>Registros y Análisis</h3>
 <p>Los registros TXT/CSV conservan la identidad ECU, las mediciones y su disponibilidad. Los archivos anteriores siguen siendo legibles. Las curvas omiten mediciones ausentes; Columnas muestra mediciones y fallos. Los registros de comunicación ECU permanecen separados.</p>
 
-<h2 id="chapter-9">9. ECU / ROSCO</h2>
+<h2 id="chapter-9">9. Pruebas de taller — ECU / ROSCO</h2>
+<p>Abra Pruebas de taller, luego Diagnóstico y reparación, elija categoría y prueba y pulse Iniciar prueba. El catálogo sigue la ECU conectada o la vista sin conexión; sin conexión es solo de consulta. Pruebas técnicas conserva los mandos ECU / ROSCO existentes. Los bancos MEMS 1.9 y MEMS 2J están en Pruebas de conexión, última entrada del menú. Diagnóstico automático también conserva el acceso a las pruebas.</p>
 <p>Esta página ofrece las funciones de diagnóstico avanzadas disponibles para usuarios experimentados. La recodificación ECU permanece desactivada.</p>
 
 <h2 id="chapter-interactive">Modo interactivo — comandos avanzados</h2>
@@ -155,7 +156,7 @@ small{color:#aebcc5}
 <p>Ilustración anterior: la disposición y los botones actuales pueden ser distintos.</p>
 <p>El informe de diagnóstico presenta primero la identificación, fallos y comprobaciones, seguidos de sensores, inyección, encendido, estados recibidos de los actuadores, arranque y conclusiones. Un asterisco (*) indica una medición no actualizada. El anexo técnico conserva mediciones, fechas, referencias y datos brutos. Los resultados de pruebas activas permanecen en los registros de sesión. Exportar informe guarda el mismo registro en TXT UTF-8 en su carpeta original de sesión. Un nombre repetido recibe un sufijo.</p>
 <h3 id="chapter-testbook-legacy">Pruebas guiadas TestBook — MEMS 1.3, 1.6 y 1.9</h3>
-<p>En Diagnóstico automático, seleccione Pruebas guiadas TestBook y el procedimiento. Botón desactivado sin conexión. Inmovilice el vehículo, freno de estacionamiento, punto muerto o P, ventilación suficiente. No conduzca durante las pruebas. Resultados registrados; ausencia de datos o interrupción no equivalen a éxito.</p>
+<p>En Pruebas de taller → Diagnóstico y reparación, elija la prueba y pulse Iniciar prueba. Botón desactivado sin conexión. Inmovilice el vehículo, freno de estacionamiento, punto muerto o P, ventilación suficiente. No conduzca durante las pruebas. Resultados registrados; ausencia de datos o interrupción no equivalen a éxito.</p>
 <h4 id="legacy-tps">Potenciómetro mariposa — DDBC5704</h4>
 <p>Contacto puesto, motor parado. Pedal suelto, espere lectura, pise lentamente a fondo y suelte. Seleccione señal regular, irregular o sin variación tras el recorrido completo. Compare amplitud con 100 o 130 unidades solo para referencia TestBook confirmada; si no, sin referencia. Revise alimentación y cableado.</p>
 <h4 id="legacy-battery">Batería — DDBC3907</h4>
@@ -198,9 +199,9 @@ small{color:#aebcc5}
 <h4 id="legacy-crank">Señal cigüeñal</h4>
 <p>Contacto puesto, motor parado. Inicie adquisición e intente arranque normal; si no arranca, suelte antes de 3 s. Confirme enseguida. RPM y señal juntas, parciales o no observadas; eventos breves pueden perderse. No certifica sincronización completa.</p>
 <h3 id="chapter-testbook-mems3">Pruebas guiadas TestBook — MEMS 3</h3>
-<p>Mismo acceso en Diagnóstico automático, conexión normal y medidas recientes. Solo controles pasivos, ningún mando de actuador. Potenciómetro: motor parado, recorrido lento de ida y vuelta, variación en mV; no aplique umbrales MEMS 1.6/1.9. Otros controles: temperaturas refrigerante/aceite/aire (°C), MAP (kPa), mariposa (mV), rpm, corrección lambda (%) y tensión (mV), carga de dos bobinas (µs), desviación de rpm bruta (signo y unidad desconocidos). Datos ausentes no sustituidos. Sin veredicto del fabricante ni prueba activa de bobinas. Requiere validación en ECU real.</p>
+<p>Mismo acceso en Pruebas de taller → Diagnóstico y reparación, conexión normal y medidas recientes. Solo controles pasivos, ningún mando de actuador. Potenciómetro: motor parado, recorrido lento de ida y vuelta, variación en mV; no aplique umbrales MEMS 1.6/1.9. Otros controles: temperaturas refrigerante/aceite/aire (°C), MAP (kPa), mariposa (mV), rpm, corrección lambda (%) y tensión (mV), carga de dos bobinas (µs), desviación de rpm bruta (signo y unidad desconocidos). Datos ausentes no sustituidos. Sin veredicto del fabricante ni prueba activa de bobinas. Requiere validación en ECU real.</p>
 <h3 id="chapter-testbook-2j">Pruebas guiadas TestBook — MEMS 2J</h3>
-<p>En Diagnóstico automático, seleccione Pruebas guiadas TestBook y la prueba deseada. El botón es visible pero está desactivado en la presentación sin conexión MEMS 2J. Se requieren mediciones recientes; las órdenes activas exigen una conexión normal MEMS 2J. Estas quince pruebas solo se aplican a esta generación.</p>
+<p>En Pruebas de taller → Diagnóstico y reparación, elija la prueba y pulse Iniciar prueba. El botón es visible pero está desactivado en la presentación sin conexión MEMS 2J. Se requieren mediciones recientes; las órdenes activas exigen una conexión normal MEMS 2J. Estas pruebas solo se aplican a esta generación.</p>
 <p>Vehículo inmóvil, freno de estacionamiento aplicado, punto muerto o P, zona ventilada. No conducir. Prueba incompleta: sin conclusión.</p>
 <h4 id="testbook-ddbr5101">Prueba MAP — DDBR5101</h4>
 <p>Seleccione el vehículo real. Media: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor al ralentí, mariposa cerrada, climatización y consumidores apagados. Mantener 10 segundos. Prueba MAP inhibida: fallo MAP o estado no confirmado. Medida dentro de referencia del fabricante. Medida fuera de referencia: comprobar circuito y mecánica.</p>

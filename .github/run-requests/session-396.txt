@@ -1,0 +1,3 @@
+2026-12-16 : compilation autorisee par l'utilisateur sous un nouveau numero.
+SESSION 396 / 1.3.96 x64 : regroupement Tests atelier et Tests de connexion, aides huit langues et tests de navigation.
+Validation cumulative, Setup.exe prive unique, aucun changement DLL, aucune publication.
