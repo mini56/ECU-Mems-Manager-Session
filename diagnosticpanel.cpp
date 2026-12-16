@@ -3160,12 +3160,72 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Références constructeur par motorisation","Manufacturer references by engine","Herstellerreferenzen nach Motor","Riferimenti costruttore per motore","Referencias del fabricante por motor","Referências do fabricante por motor","Fabrieksreferenties per motor","エンジン別メーカー基準")+QStringLiteral(" — DDBR3902"),
         tb("Contrôle moteur tournant et synchronisation","Running engine and synchronization check","Motorlauf und Synchronisation prüfen","Controllo motore in moto e sincronizzazione","Control de motor en marcha y sincronización","Controlo motor em funcionamento e sincronização","Motorloop en synchronisatie controleren","エンジン運転・同期点検")+QStringLiteral(" — DDBR3906"),
         tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907"),
-        tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301")};
+        tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301"),
+        tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     int kind=choices.indexOf(choice);
     if(kind<0)return;
+    // DDBR8002 DEPENDK -> ENGOFF -> DDBR3905. Passive host adaptation:
+    // require new, source-qualified receipts for stopped state and zero RPM.
+    const auto stoppedCheck=[&](const QString &title)->bool{
+        auto *worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+            worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&
+            diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return false;
+        const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P. Arrêter le moteur, laisser le contact mis et ne pas démarrer pendant le contrôle.","Vehicle stationary, parking brake, neutral or P. Stop the engine, leave ignition on and do not start during the check.","Fahrzeug steht, Feststellbremse, N oder P. Motor abstellen, Zündung eingeschaltet lassen und während der Prüfung nicht starten.","Veicolo fermo, freno inserito, folle o P. Spegnere il motore, lasciare il quadro acceso e non avviare durante il controllo.","Vehículo inmóvil, freno aplicado, punto muerto o P. Parar el motor, dejar el contacto puesto y no arrancar durante la comprobación.","Veículo imobilizado, travão acionado, ponto morto ou P. Parar o motor, deixar a ignição ligada e não arrancar durante a verificação.","Voertuig stil, handrem, neutraal of P. Stop de motor, laat contact aan en start niet tijdens de controle.","車両固定、駐車ブレーキ、NまたはP。エンジン停止、イグニッションONを維持し点検中は始動しない。");
+        if(QMessageBox::question(this,title,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return false;
+        const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto startedAt=QDateTime::currentMSecsSinceEpoch();
+        const int scope=Mems2JAcquisition::WorkshopCrank,prior=worker->acquisitionNeeds2J();
+        QDialog pending(this);pending.setWindowTitle(title);
+        QVBoxLayout layout(&pending);
+        QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        bool active=true,qualified=false;
+        qulonglong lastSequence=baseline;
+        qint64 firstAt=0,lastAt=0;
+        int samples=0;
+        const auto abort=[&](){if(active){active=false;pending.reject();}};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,[&](const QVariantMap &values,const QString &name,const QStringList &){
+            if(!active||name!=QStringLiteral("MEMS2J")||!ready()||worker->acquisitionNeeds2J()!=scope)return;
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            Reading state,rpm;
+            if(!reading(values,QStringLiteral("engine_started"),now,state)||state.sequence<=baseline||state.at<startedAt||
+               values.value(QStringLiteral("_measurement_sources")).toMap().value(QStringLiteral("engine_started")).toUInt()!=0x14u||
+               !warmupWord(values,now,QStringLiteral("rpm"),0x09,baseline,startedAt,rpm)||rpm.sequence!=state.sequence+1||rpm.sequence<=lastSequence)return;
+            const auto packet=values.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("14")).toByteArray();
+            const auto packetAt=values.value(QStringLiteral("_measurement_packets_at")).toMap().value(QStringLiteral("14")).toLongLong();
+            if(!values.value(QStringLiteral("_measurement_block_available")).toMap().value(QStringLiteral("14")).toBool()||
+               packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x14||
+               values.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("14")).toULongLong()!=state.sequence||
+               packetAt<startedAt||packetAt>state.at||!MemsStructuredSample::fresh(packetAt,now))return;
+            lastSequence=rpm.sequence;
+            if(state.value!=0||rpm.value!=0||(quint8(packet.at(2))&0x10u)){samples=0;firstAt=lastAt=0;return;}
+            if(lastAt&&rpm.at-lastAt>3000){samples=0;firstAt=0;}
+            if(!samples)firstAt=rpm.at;
+            lastAt=rpm.at;++samples;
+            label.setText(instruction+QStringLiteral("\nRPM: 0 | n=%1").arg(samples));
+            if(samples>=2&&lastAt-firstAt>=500){qualified=true;active=false;pending.accept();}
+        },Qt::QueuedConnection);
+        QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
+        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||worker->acquisitionNeeds2J()!=scope||elapsed.elapsed()>15000)abort();});
+        worker->set2JAcquisitionScope(scope,false);
+        timer.start();const int outcome=pending.exec();timer.stop();active=false;
+        const bool sameScope=worker->acquisitionNeeds2J()==scope;
+        const bool complete=outcome==QDialog::Accepted&&qualified&&sameScope&&ready()&&MemsStructuredSample::fresh(lastAt,QDateTime::currentMSecsSinceEpoch());
+        if(sameScope)worker->set2JAcquisitionScope(prior,false);
+        if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3905 stopped observation qualified=%1 n=%2").arg(complete?1:0).arg(samples));
+        QMessageBox::information(this,title,complete?tb("Moteur arrêté confirmé par les réceptions ECU (régime zéro).","Engine stopped confirmed by ECU receipts (zero RPM).","Motorstillstand durch ECU-Empfänge bestätigt (Drehzahl null).","Motore fermo confermato dalle ricezioni ECU (giri zero).","Motor parado confirmado por recepciones ECU (cero rpm).","Motor parado confirmado por receções ECU (zero rpm).","Motorstilstand bevestigd door ECU-ontvangsten (nul rpm).","ECU受信でエンジン停止確認（回転数ゼロ）。"):tbIncomplete());
+        return complete&&ready();
+    };
+    if(kind==33){stoppedCheck(choice);return;}
     if(kind==29){
         // Reference view of the existing DDBR3902 parameters; no programming.
         const auto origin=EcuCommunicationLog::currentPath();
@@ -3223,6 +3283,28 @@ void DiagnosticPanel::runTestBookSensor()
         choice=choices.at(kind);
         if(!origin.isEmpty())
             EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907 manual dispatch selected="):QStringLiteral("DDBR8002 manual dispatch selected="))+choice);
+        // The five one-letter orders are proven in DDBR2907 (lot 129).
+        // Their positions in the DDBR8002 mask all select dependency K.
+        int originalId=0;
+        switch(kind){case 4:originalId=19;break;case 13:originalId=22;break;case 1:originalId=23;break;case 12:originalId=35;break;case 10:originalId=36;break;default:break;}
+        if(originalId){
+            // Single-test scheduler path: DDBR3907 then ENGOFF. Do not treat
+            // these internal IDs or the mask as ECU commands.
+            QString order(originalId,QLatin1Char('0'));order[originalId-1]=QLatin1Char('A');
+            const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
+            if(mask.at(originalId-1)!=QLatin1Char('K'))return;
+            EcuCommunicationLog::note(QStringLiteral("DDBR8002 single order=%1 id=%2 dependency=K").arg(order).arg(originalId));
+            bool batteryPassed=false;
+            runTestBookElectrical(5,choices.at(5),&batteryPassed);
+            if(!batteryPassed||!ready()){
+                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3907 not met"));return;
+            }
+            if(kind==13&&QMessageBox::question(this,choice,tb("Climatisation réellement équipée ?","A/C actually fitted?","Klimaanlage tatsächlich vorhanden?","Climatizzatore effettivamente presente?","¿Climatización realmente instalada?","Ar condicionado realmente equipado?","Airco daadwerkelijk aanwezig?","エアコン装備あり？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            if(!ready()||!stoppedCheck(choices.at(33))||!ready()){
+                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3905 not met"));return;
+            }
+            EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
+        }
         // Continue through the existing test handler, preserving its individual prerequisites.
     }
     if(kind==27){
@@ -4518,8 +4600,9 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         testBookLastPost(this,title,origin,QStringLiteral("DDBR5401 CSRELAY"));
     }
 }
-void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
+void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *batteryPassed)
 {
+    if(batteryPassed)*batteryPassed=false;
     using namespace TestBook2JSensors;
     const bool battery=kind==5;
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
@@ -4657,7 +4740,9 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
             tb("Tension conforme au minimum TestBook.","Voltage meets TestBook minimum.","Spannung erfüllt TestBook-Mindestwert.","Tensione conforme al minimo TestBook.","Tensión conforme al mínimo TestBook.","Tensão conforme ao mínimo TestBook.","Spanning voldoet aan TestBook-minimum.","TestBook 最低電圧を満たします。"):
             tb("Tension insuffisante : contrôler batterie, alimentation et masses, puis refaire le test.","Voltage too low: check battery, supply and grounds, then repeat test.","Spannung zu niedrig: Batterie, Versorgung und Masse prüfen, dann erneut testen.","Tensione bassa: controllare batteria, alimentazione e masse, poi ripetere.","Tensión insuficiente: revisar batería, alimentación y masas, repetir prueba.","Tensão insuficiente: verificar bateria, alimentação e massas, repetir teste.","Spanning te laag: controleer accu, voeding en massa, herhaal test.","電圧不足：バッテリー、電源、アースを確認し再試験。");
         EcuCommunicationLog::note(QStringLiteral("DDBR3907 global=4048 61/10 data_offset=2 V=%1 minimum=11 verdict=%2").arg(batt.value,0,'f',3).arg(verdict==Verdict::Within?"within":"below"));
-        QMessageBox::information(this,title,QStringLiteral("%1 V / 11 V\n").arg(batt.value,0,'f',3)+result);return;
+        QMessageBox::information(this,title,QStringLiteral("%1 V / 11 V\n").arg(batt.value,0,'f',3)+result);
+        if(batteryPassed)*batteryPassed=verdict==Verdict::Within&&ready();
+        return;
     }
     if(lambdaPreflight==LambdaPreflight::Bank1Clamped||lambdaPreflight==LambdaPreflight::Bank2Clamped){
         const int bank=lambdaPreflight==LambdaPreflight::Bank1Clamped?1:2;
