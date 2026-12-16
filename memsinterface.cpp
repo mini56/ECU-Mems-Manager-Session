@@ -1041,7 +1041,7 @@ quint64 MEMSInterface::request2JImmobiliserAssociation(const QString &logPath)
     return m_discrete2JToken;
 }
 
-quint64 MEMSInterface::request2JWorkshopSwitchRestart()
+quint64 MEMSInterface::request2JWorkshopSwitchRestart(bool timedIgnitionCycle)
 {
     QMutexLocker lock(&m_discrete2JMutex);
     if(ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
@@ -1050,6 +1050,7 @@ quint64 MEMSInterface::request2JWorkshopSwitchRestart()
     if(++m_discrete2JSequence==0)++m_discrete2JSequence;
     m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=Mems2JProtocol::switchWorkshopRestartId();
     m_discrete2JCancelled=false;m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
+    m_workshopSwitch2JTimed=timedIgnitionCycle;
     return m_discrete2JToken;
 }
 void MEMSInterface::confirm2JWorkshopSwitchRestart(quint64 token)
@@ -1068,7 +1069,7 @@ void MEMSInterface::service2JDiscreteTest()
 {
     quint64 token=0;
     quint8 id=0;
-    bool forcedOn=false;
+    bool forcedOn=false,timedIgnitionCycle=false;
     int purgeDuty=0;
     int maintenanceChannel=0,maintenanceTopology=0;
     int idleCorrectionTarget=0;
@@ -1080,6 +1081,7 @@ void MEMSInterface::service2JDiscreteTest()
         token=m_discrete2JToken;
         id=m_discrete2JId;
         forcedOn=m_discrete2JForcedOn;
+        timedIgnitionCycle=m_workshopSwitch2JTimed;
         purgeDuty=m_purge2JDuty;
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
         idleCorrectionTarget=m_idleCorrection2JTarget;
@@ -1102,13 +1104,23 @@ void MEMSInterface::service2JDiscreteTest()
         Series after;
         QString port;qulonglong baseline=0;
         bool closed=false,reopened=false,transportOk=false,complete=false;
+        qint64 offWaitMs=0;
         if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal&&
            m_instrumentRequest.loadAcquire()==0&&m_mappedInjectionRequested.loadAcquire()==0&&
            m_mems2j->closeForSwitchWorkshop(port,baseline)){
             closed=true;m_connectedState.storeRelease(0);
             {QMutexLocker lock(&m_dataMutex);m_mems2jValues.clear();m_mems2jFaults.clear();}
-            {QMutexLocker lock(&m_discrete2JMutex);m_workshopSwitch2JClosed=true;}
-            emit workshopSwitch2JLinkClosed(token);
+            // DDBR3908: DAUU0017 parameter 10 s after DAVP0048 shutdown.
+            // Delay the confirmation gate itself; the UI cannot shorten it.
+            if(timedIgnitionCycle){
+                QElapsedTimer offWait;offWait.start();
+                while(!cancelled()&&!ignitionCycleDelayComplete(offWait.elapsed()))QThread::msleep(25);
+                offWaitMs=offWait.elapsed();
+            }
+            if(!cancelled()){
+                {QMutexLocker lock(&m_discrete2JMutex);m_workshopSwitch2JClosed=true;}
+                emit workshopSwitch2JLinkClosed(token);
+            }
             // No queued command or ordinary read is serviced while the
             // operator restores contact II. Cancellation remains direct.
             QElapsedTimer wait;wait.start();
@@ -1171,8 +1183,9 @@ void MEMSInterface::service2JDiscreteTest()
             QMutexLocker lock(&m_discrete2JMutex);
             complete=complete&&!stoppedOrCancelled&&!m_discrete2JCancelled;
             m_discrete2JToken=0;m_discrete2JCancelled=false;
-            m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
+            m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;
         }
+        if(timedIgnitionCycle)report.insert(QStringLiteral("off_wait_ms"),offWaitMs);
         report.insert(QStringLiteral("link_closed"),closed);
         report.insert(QStringLiteral("link_reinitialized"),reopened);
         report.insert(QStringLiteral("phase2_complete"),complete);
@@ -2039,7 +2052,7 @@ void MEMSInterface::discardPending2JDiscreteTest()
         m_immobiliser2JLogPath.clear();
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
-        m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
+        m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;
     }
     // Called only outside the active transaction, after admission is closed.
     if(token){

@@ -55,7 +55,7 @@ private:
     void runTestBookLegacyBattery(const QString &title);
     void runTestBookActive(int kind,const QString &title);
     void runTestBookValveClicks(const QString &title,bool purge=false,bool acoustic=false);
-    void runTestBookSwitch(bool ignition,const QString &title);
+    void runTestBookSwitch(bool ignition,const QString &title,bool timedIgnitionCycle=false);
     void runTestBookCurrent(const QString &title,int fixedOutput=-1,int inheritedProfile=-1);
     void runTestBookElectrical(int kind,const QString &title);
     void runTestBookIdleCorrection(const QString &title);

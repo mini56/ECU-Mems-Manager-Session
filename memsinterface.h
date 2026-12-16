@@ -102,7 +102,7 @@ public:
     quint64 request2JRomChecksum(bool confirmed);
     quint64 request2JIdleCorrection(int target,bool automaticGearbox,bool confirmed);
     quint64 request2JIdleWorkshop(bool adjustment,bool confirmed,int testSteps=0);
-    quint64 request2JWorkshopSwitchRestart();
+    quint64 request2JWorkshopSwitchRestart(bool timedIgnitionCycle=false);
     void confirm2JWorkshopSwitchRestart(quint64 token);
     // Existing legacy read-only diagnostic; independent of 2J and 5AS sessions.
     bool legacySignalReadAvailable() const;
@@ -338,7 +338,7 @@ private:
     QString m_iac2JLogPath;
     QString m_immobiliser2JLogPath;
     bool m_discrete2JForcedOn=false,m_discrete2JCancelled=false;
-    bool m_workshopSwitch2JClosed=false,m_workshopSwitch2JConfirmed=false;
+    bool m_workshopSwitch2JClosed=false,m_workshopSwitch2JConfirmed=false,m_workshopSwitch2JTimed=false;
     QMutex m_legacySignalMutex;
     quint64 m_legacySignalSequence=0,m_legacySignalToken=0;
     bool m_legacySignalCancelled=false,m_legacyStepperRequested=false,m_legacyTemperatureRequested=false;

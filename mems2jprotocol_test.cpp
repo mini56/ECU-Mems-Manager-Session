@@ -6298,6 +6298,13 @@ int main(int argc, char **argv)
         Series resumed;
         ok&=require(switchRestartSeries(restarted,resumed)&&switchVerdict(resumed,true,2)==Verdict::Within,
             "DDBR4702 restarted link and qualified second phase");
+        ok&=require(!ignitionCycleDelayComplete(-1)&&!ignitionCycleDelayComplete(9999)&&ignitionCycleDelayComplete(10000)&&ignitionCycleDelayComplete(10001),
+            "DDBR3908 monotonic ten-second threshold");
+        ok&=require(!switchRestartSeries(restarted,resumed,true),"DDBR3908 missing closed-link delay rejected");
+        restarted.insert("off_wait_ms",9999);
+        ok&=require(!switchRestartSeries(restarted,resumed,true)&&switchRestartSeries(restarted,resumed),"DDBR3908 early restart rejected without changing DDBR4702");
+        restarted.insert("off_wait_ms",10000);
+        ok&=require(switchRestartSeries(restarted,resumed,true)&&switchVerdict(resumed,true,2)==Verdict::Within,"DDBR3908 qualified restart at delay boundary");
         restarted.insert("link_reinitialized",false);
         ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 no success without reinitialization");
         restarted.insert("link_reinitialized",true);restarted.insert("engine_stopped",false);

@@ -2908,12 +2908,14 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Relais régulateur : mesure externe","Cruise relay: external measurement","Tempomatrelais: externe Messung","Relè cruise control: misura esterna","Relé del control de crucero: medida externa","Relé do controlo de cruzeiro: medição externa","Cruiserelais: externe meting","クルーズリレー：外部測定")+QStringLiteral(" — DDBR5604"),
         tb("Test du capteur d’arbre à cames","Camshaft sensor test","Nockenwellensensortest","Test sensore albero a camme","Prueba sensor árbol de levas","Teste sensor árvore de cames","Nokkenassensortest","カムシャフトセンサーテスト")+QStringLiteral(" — DDBR5300"),
         tb("Moteur pas-à-pas : circuit électrique","Stepper motor: electrical circuit","Schrittmotor: Stromkreis","Motorino passo-passo: circuito elettrico","Motor paso a paso: circuito eléctrico","Motor passo a passo: circuito elétrico","Stappenmotor: elektrisch circuit","ステッパーモーター：電気回路")+QStringLiteral(" — DDBR9200"),
-        tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBR4301")};
+        tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBR4301"),
+        tb("Cycle contact OFF 10 secondes","Ignition OFF cycle 10 seconds","Zündung AUS 10 Sekunden","Quadro OFF 10 secondi","Contacto OFF 10 segundos","Ignição OFF 10 segundos","Contact UIT 10 seconden","イグニッションOFF 10秒")+QStringLiteral(" — DDBR3908")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==26){runTestBookSwitch(true,choice,true);return;}
     if(kind==24){runTestBookStepperCircuit(this,choice,EcuCommunicationLog::currentPath());return;}
     if(kind==25){
         auto *worker=m_testBookWorker;
@@ -3784,7 +3786,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
 }
 
 // Read-only adaptation of DDBR4702/5702. No security change.
-void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
+void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool timedIgnitionCycle)
 {
     using namespace TestBook2JSensors;
     auto *worker=m_testBookWorker;
@@ -3800,8 +3802,9 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
     connect(worker,&MEMSInterface::readError,&receiptGuard,interrupt,Qt::QueuedConnection);
     connect(worker,&MEMSInterface::disconnected,&receiptGuard,interrupt,Qt::QueuedConnection);
     const QString key=ignition?QStringLiteral("ignition_on"):QStringLiteral("ac_requested");
-    const QString first=ignition?
-        tb("Véhicule immobilisé, moteur arrêté. Couper le contact puis confirmer dans les 5 secondes.","Vehicle stationary, engine stopped. Turn ignition off and confirm within 5 seconds.","Fahrzeug steht, Motor aus. Zündung ausschalten und innerhalb von 5 Sekunden bestätigen.","Veicolo fermo, motore spento. Spegnere il quadro e confermare entro 5 secondi.","Vehículo inmóvil, motor parado. Quitar el contacto y confirmar en 5 segundos.","Veículo parado, motor parado. Desligar a ignição e confirmar em 5 segundos.","Voertuig stil, motor uit. Contact uitzetten en binnen 5 seconden bevestigen.","車両停止、エンジン停止。イグニッションOFF後5秒以内に確認。"):
+    const QString first=timedIgnitionCycle?
+        tb("Véhicule immobilisé, moteur arrêté. Couper le contact, confirmer immédiatement et le laisser coupé jusqu’à la consigne de remise du contact.","Vehicle stationary, engine stopped. Turn ignition off, confirm immediately and leave it off until instructed to switch on.","Fahrzeug steht, Motor aus. Zündung ausschalten, sofort bestätigen und bis zur Aufforderung ausgeschaltet lassen.","Veicolo fermo, motore spento. Spegnere il quadro, confermare subito e lasciarlo spento fino alla richiesta di riaccensione.","Vehículo inmóvil, motor parado. Quitar el contacto, confirmar de inmediato y mantenerlo quitado hasta la indicación de volver a ponerlo.","Veículo parado, motor parado. Desligar a ignição, confirmar imediatamente e manter desligada até à instrução de ligar.","Voertuig stil, motor uit. Contact uitzetten, onmiddellijk bevestigen en uit laten tot de instructie om in te schakelen.","車両停止、エンジン停止。イグニッションOFFにして直ちに確認し、ONの指示までOFFを維持。"):
+        ignition?tb("Véhicule immobilisé, moteur arrêté. Couper le contact puis confirmer dans les 5 secondes.","Vehicle stationary, engine stopped. Turn ignition off and confirm within 5 seconds.","Fahrzeug steht, Motor aus. Zündung ausschalten und innerhalb von 5 Sekunden bestätigen.","Veicolo fermo, motore spento. Spegnere il quadro e confermare entro 5 secondi.","Vehículo inmóvil, motor parado. Quitar el contacto y confirmar en 5 segundos.","Veículo parado, motor parado. Desligar a ignição e confirmar em 5 segundos.","Voertuig stil, motor uit. Contact uitzetten en binnen 5 seconden bevestigen.","車両停止、エンジン停止。イグニッションOFF後5秒以内に確認。"):
         tb("Véhicule immobilisé. Si la climatisation est présente, l'allumer, soufflerie sur 1. Rover 800 KV6 : température sur LO. Confirmer.","Vehicle stationary. If A/C is fitted, switch it on, blower at 1. Rover 800 KV6: temperature at LO. Confirm.","Fahrzeug steht. Falls Klimaanlage vorhanden, einschalten, Gebläse auf 1. Rover 800 KV6: Temperatur auf LO. Bestätigen.","Veicolo fermo. Se presente, accendere il climatizzatore, ventola su 1. Rover 800 KV6: temperatura LO. Confermare.","Vehículo inmóvil. Si tiene aire acondicionado, encenderlo, ventilador en 1. Rover 800 KV6: temperatura LO. Confirmar.","Veículo parado. Se equipado, ligar ar condicionado, ventilador em 1. Rover 800 KV6: temperatura LO. Confirmar.","Voertuig stil. Indien aanwezig, airco aan, aanjager op 1. Rover 800 KV6: temperatuur LO. Bevestig.","車両停止。装備車はエアコンON、送風1。Rover 800 KV6は温度LO。確認。");
     const QString second=ignition?
         tb("Remettre le contact en position II sans démarrer, puis confirmer.","Turn ignition to position II without starting, then confirm.","Zündung auf Stellung II, nicht starten, dann bestätigen.","Portare il quadro in posizione II senza avviare, poi confermare.","Poner contacto en posición II sin arrancar y confirmar.","Ligar ignição na posição II sem arrancar e confirmar.","Contact in stand II zonder starten, bevestig.","始動せずイグニッションIIにして確認。"):
@@ -3851,7 +3854,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
         if(!ready())return false;
         QDialog pending(this);pending.setWindowTitle(title);
         QVBoxLayout layout(&pending);
-        QLabel label(QStringLiteral("--"),&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QLabel label(timedIgnitionCycle?first:QStringLiteral("--"),&pending);label.setWordWrap(true);layout.addWidget(&label);
         QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
         auto *confirm=buttons.button(QDialogButtonBox::Ok);confirm->setEnabled(false);
         quint64 token=0;bool received=false;
@@ -3868,19 +3871,20 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
             if(t!=token||id!=Mems2JProtocol::switchWorkshopRestartId())return;
             received=true;restartReport=result;pending.accept();
         },Qt::QueuedConnection);
-        token=worker->request2JWorkshopSwitchRestart();
+        token=worker->request2JWorkshopSwitchRestart(timedIgnitionCycle);
         if(!token)return false;
         QTimer deadline;deadline.setSingleShot(true);
         connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
-        deadline.start(60000);const int outcome=pending.exec();deadline.stop();
+        deadline.start(timedIgnitionCycle?75000:60000);const int outcome=pending.exec();deadline.stop();
         if(!received)worker->cancel2JDiscreteTest(token);
-        return received&&outcome==QDialog::Accepted&&ready()&&switchRestartSeries(restartReport,phases[1]);
+        return received&&outcome==QDialog::Accepted&&ready()&&switchRestartSeries(restartReport,phases[1],timedIgnitionCycle);
     };
     completed[0]=collect(0,first,1000);
-    if(completed[0])completed[1]=ignition?restartAndCollect():collect(1,second,3000);
+    if(completed[0]&&(!timedIgnitionCycle||switchVerdict(phases[0],false,2)==Verdict::Within))
+        completed[1]=ignition?restartAndCollect():collect(1,second,3000);
     else QMessageBox::information(this,title,second);
     if(ignition&&EcuCommunicationLog::currentPath()==origin)
-        EcuCommunicationLog::note(QStringLiteral("DDBR4702 link restart ")+QString::fromUtf8(QJsonDocument::fromVariant(restartReport).toJson(QJsonDocument::Compact)));
+        EcuCommunicationLog::note((timedIgnitionCycle?QStringLiteral("DDBR3908 link restart "):QStringLiteral("DDBR4702 link restart "))+QString::fromUtf8(QJsonDocument::fromVariant(restartReport).toJson(QJsonDocument::Compact)));
     if(worker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopSwitch)worker->set2JAcquisitionScope(prior,false);
     const auto a=completed[0]&&!interrupted?switchVerdict(phases[0],!ignition,ignition?2:1):Verdict::Incomplete;
     const auto b=completed[1]&&!interrupted?switchVerdict(phases[1],ignition,ignition?2:1):Verdict::Incomplete;
@@ -3894,7 +3898,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
         .arg(phases[0].count?QString::number(phases[0].minimum):QStringLiteral("--")).arg(phases[0].count?QString::number(phases[0].maximum):QStringLiteral("--"))
         .arg(ignition?QStringLiteral("ON"):QStringLiteral("OFF")).arg(phases[1].count)
         .arg(phases[1].count?QString::number(phases[1].minimum):QStringLiteral("--")).arg(phases[1].count?QString::number(phases[1].maximum):QStringLiteral("--"));
-    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("%1 phase1=%2 phase2=%3 ").arg(ignition?QStringLiteral("DDBR4702"):QStringLiteral("DDBR5702")).arg(int(a)).arg(int(b))+details);
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("%1 phase1=%2 phase2=%3 ").arg(timedIgnitionCycle?QStringLiteral("DDBR3908"):ignition?QStringLiteral("DDBR4702"):QStringLiteral("DDBR5702")).arg(int(a)).arg(int(b))+details);
     QMessageBox::information(this,title,result+details);
 }
 // DDBR6901: external clamp measurement and existing one-second timed test.
