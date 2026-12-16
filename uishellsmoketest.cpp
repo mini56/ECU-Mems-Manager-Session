@@ -1171,8 +1171,9 @@ bool verifyUi(MainWindow &window)
         for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
         ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;
     }
-    auto *workshopRun=repair?repair->findChild<QPushButton*>(QStringLiteral("workshopRunTest")):nullptr;
-    ok=check(workshopRun&&!workshopRun->isEnabled(),"Workshop cannot launch ECU tests offline")&&ok;
+    auto *workshopScroll=repair?repair->findChild<QScrollArea*>(QStringLiteral("workshopCardsScroll")):nullptr;
+    auto *workshopReport=repair?repair->findChild<QPushButton*>(QStringLiteral("workshopReport")):nullptr;
+    ok=check(workshopScroll&&workshopReport&&!workshopReport->isEnabled(),"Workshop cards and empty report exist offline")&&ok;
 
     QWidget *otherPage=window.findChild<QWidget*>(QStringLiteral("other_ecus_tab"));
     QFrame *rc5Panel=window.findChild<QFrame*>(QStringLiteral("otherEcusAirbagRc5"));
@@ -3796,29 +3797,26 @@ int runUiShellSmokeTest(QApplication &app)
                 preview=preview&&workshopView;
                 if(workshopView){
                     workshopView->refresh();
-                    auto *filter=workshopView->findChild<QComboBox*>(QStringLiteral("workshopCategory"));
-                    auto *list=workshopView->findChild<QListWidget*>(QStringLiteral("workshopTestList"));
-                    auto *launch=workshopView->findChild<QPushButton*>(QStringLiteral("workshopRunTest"));
                     const auto group=structured?id:QStringLiteral("legacy");
                     const auto catalogue=DiagnosticPanel::workshopCatalog(group);
-                    preview=preview&&filter&&list&&launch;
-                    if(filter&&list&&launch){
-                        filter->setCurrentIndex(0);
-                        preview=preview&&list->count()==catalogue.size()&&!launch->isEnabled();
-                        for(int row=0;row<list->count();++row)
-                            preview=preview&&list->item(row)->data(Qt::UserRole).toInt()==row&&list->item(row)->text()==catalogue.at(row);
-                        for(int category=1;category<filter->count();++category){
-                            filter->setCurrentIndex(category);
-                            int count=0;
-                            for(int i=0;i<catalogue.size();++i)if(WorkshopTestPage::category(group,i)==category)++count;
-                            preview=preview&&list->count()==count&&!launch->isEnabled();
-                            for(int row=0;row<list->count();++row){
-                                const int index=list->item(row)->data(Qt::UserRole).toInt();
-                                preview=preview&&index>=0&&index<catalogue.size()&&WorkshopTestPage::category(group,index)==category;
-                            }
+                    auto *report=workshopView->findChild<QPushButton*>(QStringLiteral("workshopReport"));
+                    preview=preview&&report&&!report->isEnabled();
+                    int seen=0;
+                    for(int i=0;i<catalogue.size();++i){
+                        auto *run=workshopView->findChild<QPushButton*>(QStringLiteral("workshopRun_%1").arg(i));
+                        auto *help=workshopView->findChild<QPushButton*>(QStringLiteral("workshopHelp_%1").arg(i));
+                        auto *result=workshopView->findChild<QPushButton*>(QStringLiteral("workshopResult_%1").arg(i));
+                        auto *card=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(WorkshopTestPage::category(group,i)));
+                        preview=preview&&run&&help&&result&&card;
+                        if(run&&help&&result&&card){
+                            ++seen;
+                            preview=preview&&!run->isEnabled()&&!result->isEnabled()&&help->isEnabled()&&
+                                run->property("workshopIndex").toInt()==i&&card->isAncestorOf(run)&&
+                                run->toolTip()==catalogue.at(i)&&help->toolTip()==catalogue.at(i);
                         }
-                        filter->setCurrentIndex(0);
                     }
+                    preview=preview&&seen==catalogue.size()&&
+                        !workshopView->findChild<QPushButton*>(QStringLiteral("workshopRun_%1").arg(catalogue.size()));
                 }
                 // Both lambda cards use the nominal sensor estimate only for 2J.
                 for(const char *name:{"m_lambda_voltage","e_lambda"}){
