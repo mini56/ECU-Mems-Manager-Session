@@ -221,7 +221,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5702">Klimaanlagenschalterprüfung — DDBR5702</h4>
 <p>Bei vorhandener Klimaanlage: EIN, Gebläse 1 (Rover 800 KV6: LO), danach Klima und Gebläse AUS. Jede neue Zustandsantwort wird gelesen.</p>
 <h4 id="testbook-ddbr6901">Strommessung — DDBR6901</h4>
-<p>Fahrzeug und Ausgang wählen. Externe 500-A-DC-Zange an einem Leiter, Nullpunkt und Ausrichtung prüfen. Vor und während des zeitgesteuerten Impulses messen und Werte eingeben. Differenz mit vorhandenen Referenzen vergleichen. Orientierender Vergleich: etwa 1 s statt TestBook-Messung nach 2 s. Kein Ergebnis ohne externe Messung und bestätigte Freigabe.</p>
+<p>Fahrzeug und Ausgang wählen. Externe 500-A-DC-Zange an einem Leiter, Nullpunkt und Ausrichtung prüfen. Vor und während des zeitgesteuerten Impulses messen und Werte eingeben. Differenz mit vorhandenen Referenzen vergleichen. Orientierender Vergleich: etwa 1 s statt TestBook-Messung nach 2 s. Kein Ergebnis ohne externe Messung und bestätigte Freigabe. DDBR5401 (Kraftstoffpumpe und Relais) und DDBR5402 (Lambdasondenheizung) öffnen diese Messung direkt für den entsprechenden Ausgang nach Bestätigung seiner Ausstattung. Andere Diagnosezweige dieser Karten sind nicht nachgebildet.</p>
 <h4 id="testbook-ddbr3907">Batterietest — DDBR3907</h4>
 <p>Zündung ein, Fahrzeug steht. Vom Steuergerät gemeldete Spannung lesen. Herstellerminimum: 11 V. Spannung erfüllt TestBook-Mindestwert. Spannung zu niedrig: Batterie, Versorgung und Masse prüfen, dann erneut testen. Die Prüfung nutzt die erfasste Spannung (TestBook-ID 4048, zweites Wort von 61/10), nicht die Regelspannung.</p>
 <h4 id="testbook-ddbr5405">Lambdasondentest — DDBR5405</h4>
