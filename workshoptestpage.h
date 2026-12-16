@@ -3,6 +3,9 @@
 #include "i18n.h"
 #include "ecucommunicationlog.h"
 #include <QDateTime>
+#include <QFile>
+#include <QRegularExpression>
+#include <QTextBrowser>
 #include <QSizePolicy>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -156,7 +159,7 @@ private:
                 auto *label=new QLabel(name,line);label->setWordWrap(true);label->setMinimumWidth(60);label->setToolTip(full);row->addWidget(label,1);
                 auto *help=new QPushButton(QStringLiteral("?"),line);help->setObjectName(QStringLiteral("workshopHelp_%1").arg(index));help->setFixedWidth(26);
                 help->setAccessibleName(full);help->setToolTip(full);row->addWidget(help);
-                connect(help,&QPushButton::clicked,this,[this,full](){QMessageBox::information(this,repairTitle(),full+QStringLiteral("\n\n")+text("Les consignes propres au test sont affichées au lancement. Consulter l’aide du programme pour la procédure.","The test instructions are shown on launch. See program help for the procedure.","Die Prüfanweisungen erscheinen beim Start. Siehe Programmhilfe.","Le istruzioni sono mostrate all’avvio. Consultare la guida.","Las instrucciones aparecen al iniciar. Consulte la ayuda.","As instruções aparecem ao iniciar. Consulte a ajuda.","De instructies verschijnen bij starten. Raadpleeg de help.","開始時に手順を表示します。ヘルプを参照してください。"));});
+                connect(help,&QPushButton::clicked,this,[this,index,full](){showHelp(index,full);});
                 auto *result=new QPushButton(QStringLiteral("●"),line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));result->setFixedWidth(30);row->addWidget(result);
                 connect(result,&QPushButton::clicked,this,[this,index](){showDetails(index);});
                 auto *run=new QPushButton(runText(),line);run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);run->setToolTip(full);run->setAccessibleName(name);row->addWidget(run);
@@ -190,6 +193,59 @@ private:
             row.result->setAccessibleName(stateText(state));
         }
         m_report->setEnabled(!m_busy&&!m_states.isEmpty()&&m_group==m_resultGroup);
+    }
+    void showHelp(int index,const QString &full){
+        const auto lang=I18n::language().left(2).toLower();
+        const auto file=lang==QStringLiteral("fr")?QStringLiteral(":/help/help.html"):
+            QStringLiteral(":/help/help_%1.html").arg(lang);
+        QFile source(file);
+        QString excerpt;
+        if(source.open(QIODevice::ReadOnly)){
+            const auto html=QString::fromUtf8(source.readAll());
+            const QString familyId=m_group==QStringLiteral("legacy")?QStringLiteral("chapter-testbook-legacy"):
+                m_group==QStringLiteral("2J")?QStringLiteral("chapter-testbook-2j"):QStringLiteral("chapter-testbook-mems3");
+            const int begin=html.indexOf(QStringLiteral("id=\"")+familyId+QStringLiteral("\""));
+            if(begin>=0){
+                const int start=html.lastIndexOf(QStringLiteral("<h3"),begin);
+                if(start>=0){
+                    const QRegularExpression nextFamily(QStringLiteral("<h[23](?:\\s|>)"));
+                    const auto next=nextFamily.match(html,begin);
+                    const QString section=html.mid(start,next.hasMatch()?next.capturedStart()-start:-1);
+                    const QRegularExpression headings(QStringLiteral("<h4(?:\\s[^>]*)?>.*?</h4>"),QRegularExpression::DotMatchesEverythingOption);
+                    const QRegularExpression card(QStringLiteral("DDB[CR][0-9]{4}"));
+                    const auto code=card.match(full).captured(0);
+                    static const char *legacyAnchors[]={"legacy-tps","legacy-battery","legacy-pn","legacy-temperature","legacy-map","legacy-stepper","legacy-recurrence","legacy-lambda","legacy-crank","legacy-ac","legacy-regulation","legacy-idle","legacy-contact","legacy-lamps","legacy-injectors","legacy-current","legacy-hot-adjustment","legacy-lamps"};
+                    QString anchor;
+                    if(m_group==QStringLiteral("legacy")&&index>=0&&index<int(sizeof(legacyAnchors)/sizeof(legacyAnchors[0])))
+                        anchor=QString::fromLatin1(legacyAnchors[index]);
+                    if(m_group==QStringLiteral("2J")&&(index==14||(index>=17&&index<=21)))anchor=QStringLiteral("testbook-ddbr6901");
+                    auto matches=headings.globalMatch(section);
+                    while(matches.hasNext()){
+                        const auto heading=matches.next();
+                        if((!anchor.isEmpty()&&heading.captured().contains(QStringLiteral("id=\"")+anchor+QStringLiteral("\"")))||
+                           (anchor.isEmpty()&&!code.isEmpty()&&heading.captured().contains(code))){
+                            const auto end=headings.match(section,heading.capturedEnd());
+                            excerpt=section.mid(heading.capturedStart(),end.hasMatch()?end.capturedStart()-heading.capturedStart():-1);
+                            break;
+                        }
+                    }
+                    if(excerpt.isEmpty()&&!code.isEmpty()){
+                        const QRegularExpression paragraphs(QStringLiteral("<p(?:\\s[^>]*)?>.*?</p>"),QRegularExpression::DotMatchesEverythingOption);
+                        auto parts=paragraphs.globalMatch(section);
+                        while(parts.hasNext()){const auto p=parts.next().captured();if(p.contains(code))excerpt+=p;}
+                    }
+                    if(excerpt.isEmpty()&&m_group==QStringLiteral("3"))excerpt=section;
+                }
+            }
+        }
+        const auto fallback=text("Aide spécifique non encore documentée. Suivre les consignes affichées avant le test ; aucune conclusion n’est déduite d’une procédure incomplète.","Specific help not yet documented. Follow the instructions shown before the test; no conclusion is inferred from an incomplete procedure.","Spezifische Hilfe noch nicht dokumentiert. Anweisungen vor dem Test beachten; keine Schlussfolgerung aus unvollständiger Prüfung.","Guida specifica non ancora documentata. Seguire le istruzioni prima del test; nessuna conclusione da una procedura incompleta.","Ayuda específica aún no documentada. Seguir las instrucciones antes de la prueba; no concluir con una prueba incompleta.","Ajuda específica ainda não documentada. Seguir as instruções antes do teste; sem conclusão de teste incompleto.","Specifieke hulp nog niet gedocumenteerd. Volg de instructies voor de test; geen conclusie bij onvolledige procedure.","個別ヘルプは未整備です。試験前の指示に従い、未完了の手順から判定しません。");
+        QDialog dialog(this);dialog.setWindowTitle(full);dialog.resize(720,440);
+        auto *layout=new QVBoxLayout(&dialog);
+        auto *browser=new QTextBrowser(&dialog);
+        browser->setHtml(QStringLiteral("<h3>")+full.toHtmlEscaped()+QStringLiteral("</h3>")+
+            (excerpt.isEmpty()?QStringLiteral("<p>")+fallback.toHtmlEscaped()+QStringLiteral("</p>"):excerpt));
+        layout->addWidget(browser);
+        auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);layout->addWidget(buttons);dialog.exec();
     }
     void showDetails(int index){
         if(stateFor(index)<2)return;

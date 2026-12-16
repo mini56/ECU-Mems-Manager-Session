@@ -3536,6 +3536,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QStringList faults;
         for(const auto &fault:receipt.faults)faults.append(fault);
         const auto detail=status+QStringLiteral("\n")+faults.join(QStringLiteral("\n"));
+        workshopVerdict(QStringLiteral("2J"),34,faults.isEmpty()?WorkshopState::Incomplete:WorkshopState::Fault,detail);
         EcuCommunicationLog::note(QStringLiteral("DDBR3900 host fault summary | ")+detail);
         if(QMessageBox::question(this,choice,detail+QStringLiteral("\n\n")+caution+QStringLiteral("\n\n")+
             tb("Ouvrir l'orientation des défauts de capteurs DDBR3600 ?","Open DDBR3600 sensor fault guidance?","DDBR3600 Sensorfehler-Hilfe öffnen?","Aprire guida guasti sensori DDBR3600?","¿Abrir orientación de fallos de sensores DDBR3600?","Abrir orientação de falhas de sensores DDBR3600?","DDBR3600 sensorstoringsadvies openen?","DDBR3600センサー故障案内を開きますか？"),
@@ -4785,6 +4786,8 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool 
         .arg(ignition?QStringLiteral("ON"):QStringLiteral("OFF")).arg(phases[1].count)
         .arg(phases[1].count?QString::number(phases[1].minimum):QStringLiteral("--")).arg(phases[1].count?QString::number(phases[1].maximum):QStringLiteral("--"));
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("%1 phase1=%2 phase2=%3 ").arg(timedIgnitionCycle?QStringLiteral("DDBR3908"):ignition?QStringLiteral("DDBR4702"):QStringLiteral("DDBR5702")).arg(int(a)).arg(int(b))+details);
+    workshopVerdict(QStringLiteral("2J"),timedIgnitionCycle?26:ignition?12:13,
+        !complete?WorkshopState::Incomplete:passed?WorkshopState::Conform:WorkshopState::Fault,result+details);
     workshopInformation(this,title,result+details);
 }
 // DDBR6901: external clamp measurement and existing one-second timed test.
@@ -5221,6 +5224,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     else if(outcome==O::Limit)message=tb("Hors plage de cette procédure : aucune modification envoyée.","Outside this procedure's range: no change sent.","Außerhalb des Verfahrensbereichs: keine Änderung gesendet.","Fuori intervallo della procedura: nessuna modifica inviata.","Fuera del rango del procedimiento: no se envió cambio.","Fora do intervalo do procedimento: nenhuma alteração enviada.","Buiten procedurebereik: geen wijziging verzonden.","手順の範囲外：変更未送信。");
     else if(outcome==O::Refused)message=tb("Modification refusée par le calculateur.","Change refused by ECU.","Änderung vom Steuergerät abgelehnt.","Modifica rifiutata dalla centralina.","Cambio rechazado por la ECU.","Alteração recusada pela ECU.","Wijziging geweigerd door ECU.","ECU が変更を拒否しました。");
     else message=tb("Modification non confirmée. Contrôler la relecture avant tout nouvel essai.","Change unconfirmed. Check readback before another attempt.","Änderung unbestätigt. Vor erneutem Versuch Rücklesen prüfen.","Modifica non confermata. Controllare la rilettura prima di riprovare.","Cambio no confirmado. Comprobar relectura antes de repetir.","Alteração não confirmada. Verificar releitura antes de repetir.","Wijziging onbevestigd. Controleer uitlezing voor nieuwe poging.","変更未確認。再試行前に再読取を確認。");
+    workshopVerdict(QStringLiteral("2J"),7,confirmed?WorkshopState::Conform:WorkshopState::Incomplete,message);
     workshopInformation(this,title,message);
 }
 
