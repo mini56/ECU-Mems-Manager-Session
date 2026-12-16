@@ -3750,7 +3750,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
             QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
         if(!ready()||!diagnosticFresh())return;
         EcuCommunicationLog::note(QStringLiteral("DDBR5601 %1 operator_ac_fan=%2").arg(verdict==Verdict::Outside?QStringLiteral("TESTAC1FAILED"):QStringLiteral("TESTAC")).arg(ac==QMessageBox::Yes?QStringLiteral("fitted"):ac==QMessageBox::No?QStringLiteral("absent"):QStringLiteral("unknown_or_cancelled")));
-        if(ac==QMessageBox::Yes)runTestBookCurrent(title,3);
+        if(ac==QMessageBox::Yes)runTestBookCurrent(labels.at(3)+QStringLiteral(" — DDBR5601"),3);
         return;
     }
     // DDBR7999 v1.5 is only the original "option unavailable" screen.
