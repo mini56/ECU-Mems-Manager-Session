@@ -2,7 +2,6 @@
 #include "diagnosticpanel.h"
 #include "i18n.h"
 #include "ecucommunicationlog.h"
-#include <QAction>
 #include <QDateTime>
 #include <QSizePolicy>
 #include <QDialog>
@@ -11,7 +10,6 @@
 #include <QGroupBox>
 #include <QHash>
 #include <QHBoxLayout>
-#include <QMenu>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QResizeEvent>
@@ -85,7 +83,7 @@ public:
             (offline==QStringLiteral("1.3")||offline==QStringLiteral("1.6")||offline==QStringLiteral("1.9"))?QStringLiteral("legacy"):
             (offline==QStringLiteral("2J")||offline==QStringLiteral("3"))?offline:QString();
         const QString origin=live.isEmpty()?QString():EcuCommunicationLog::currentPath();
-        if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_origin=origin;m_resultGroup=group;}
+        if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_details.clear();m_origin=origin;m_resultGroup=group;}
         if(group!=m_group||language!=m_language){
             m_group=group;m_language=language;buildCards();
             m_report->setText(text("Rapport des tests atelier","Workshop test report","Werkstatttestbericht","Rapporto test di officina","Informe de pruebas de taller","Relatório de testes de oficina","Werkplaatstestrapport","整備テスト報告"));
@@ -109,19 +107,19 @@ private:
     struct Row {int index; QPushButton *run; QPushButton *result;};
     static QString stateText(int state){
         switch(state){
-        case 1:return text("Test ouvert — à qualifier","Test opened — unassessed","Test geöffnet — zu bewerten","Test aperto — da valutare","Prueba abierta — por evaluar","Teste aberto — por avaliar","Test geopend — te beoordelen","テスト開始・要判定");
-        case 2:return text("Conforme (manuel)","Pass (manual)","In Ordnung (manuell)","Conforme (manuale)","Conforme (manual)","Conforme (manual)","Goed (handmatig)","正常（手動）");
-        case 3:return text("Incomplet (manuel)","Incomplete (manual)","Unvollständig (manuell)","Incompleto (manuale)","Incompleto (manual)","Incompleto (manual)","Onvolledig (handmatig)","未完了（手動）");
-        case 4:return text("Anomalie (manuel)","Fault (manual)","Fehler (manuell)","Anomalia (manuale)","Anomalía (manual)","Anomalia (manual)","Afwijking (handmatig)","異常（手動）");
+        case 1:return text("Test en cours","Test running","Test läuft","Test in corso","Prueba en curso","Teste em curso","Test bezig","試験中");
+        case 2:return text("Conforme au contrôle","Check passed","Prüfung bestanden","Controllo conforme","Control conforme","Control conforme","Controle geslaagd","試験適合");
+        case 3:return text("Incomplet / non concluant","Incomplete / inconclusive","Unvollständig","Incompleto","Incompleto","Incompleto","Onvolledig","未完了・判定なし");
+        case 4:return text("Anomalie constatée","Fault observed","Fehler festgestellt","Anomalia rilevata","Anomalía detectada","Anomalia detetada","Afwijking vastgesteld","異常検出");
         default:return text("Non testé","Not tested","Nicht geprüft","Non testato","Sin probar","Não testado","Niet getest","未実施");
         }
     }
     static QString stateColor(int state){
-        const char *colors[]={"#858b91","#e8a12c","#36b66d","#e8a12c","#e35b55"};
+        const char *colors[]={"#858b91","#3988dc","#36b66d","#e8a12c","#e35b55"};
         return QString::fromLatin1(colors[qBound(0,state,4)]);
     }
     static QString runText(){return text("Lancer","Run","Starten","Avvia","Iniciar","Iniciar","Starten","開始");}
-    static QString qualifierText(){return text("Qualification manuelle du résultat affiché par le test","Manual assessment of the result shown by the test","Manuelle Bewertung des angezeigten Testergebnisses","Valutazione manuale del risultato visualizzato","Evaluación manual del resultado mostrado","Avaliação manual do resultado apresentado","Handmatige beoordeling van het getoonde testresultaat","表示された結果の手動判定");}
+    static QString qualifierText(){return text("Résultat calculé par la procédure ; un contrôle conforme ne certifie pas tout le système.","Result calculated by the procedure; a passed check does not certify the entire system.","Ergebnis der Prozedur; eine bestandene Prüfung bestätigt nicht das gesamte System.","Risultato della procedura; il controllo non certifica tutto il sistema.","Resultado de la prueba; no certifica todo el sistema.","Resultado do procedimento; não certifica todo o sistema.","Resultaat van de procedure; geen certificering van het hele systeem.","手順による結果。適合はシステム全体の保証ではありません。");}
     int stateFor(int index) const{return m_group==m_resultGroup?m_states.value(index,0):0;}
     bool sameOrigin(const QString &group,const QString &origin) const{
         return !origin.isEmpty()&&m_panel&&m_panel->workshopLiveGroup()==group&&m_group==group&&
@@ -160,13 +158,20 @@ private:
                 help->setAccessibleName(full);help->setToolTip(full);row->addWidget(help);
                 connect(help,&QPushButton::clicked,this,[this,full](){QMessageBox::information(this,repairTitle(),full+QStringLiteral("\n\n")+text("Les consignes propres au test sont affichées au lancement. Consulter l’aide du programme pour la procédure.","The test instructions are shown on launch. See program help for the procedure.","Die Prüfanweisungen erscheinen beim Start. Siehe Programmhilfe.","Le istruzioni sono mostrate all’avvio. Consultare la guida.","Las instrucciones aparecen al iniciar. Consulte la ayuda.","As instruções aparecem ao iniciar. Consulte a ajuda.","De instructies verschijnen bij starten. Raadpleeg de help.","開始時に手順を表示します。ヘルプを参照してください。"));});
                 auto *result=new QPushButton(QStringLiteral("●"),line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));result->setFixedWidth(30);row->addWidget(result);
-                connect(result,&QPushButton::clicked,this,[this,index,result](){qualify(index,result);});
+                connect(result,&QPushButton::clicked,this,[this,index](){showDetails(index);});
                 auto *run=new QPushButton(runText(),line);run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);run->setToolTip(full);run->setAccessibleName(name);row->addWidget(run);
                 connect(run,&QPushButton::clicked,this,[this,index](){
                     const auto group=m_group;const auto origin=EcuCommunicationLog::currentPath();
                     if(m_busy||!m_panel||!m_panel->workshopReady(group))return;
-                    {QScopedValueRollback<bool> busy(m_busy,true);updateEnabled();m_panel->runWorkshopTest(group,index);}
-                    if(sameOrigin(group,origin)){m_states[index]=1;m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);}
+                    if(!sameOrigin(group,origin))return;
+                    m_states[index]=1;m_details.remove(index);m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);
+                    DiagnosticPanel::WorkshopResult outcome;
+                    {QScopedValueRollback<bool> busy(m_busy,true);updateEnabled();outcome=m_panel->runWorkshopTest(group,index);}
+                    if(m_origin==origin&&m_resultGroup==group){
+                        m_states[index]=sameOrigin(group,origin)?int(outcome.state):3;
+                        m_details[index]=outcome.details;
+                        m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);
+                    }
                     refresh();
                 });
                 m_rows.append(Row{index,run,result});layout->addWidget(line);
@@ -176,27 +181,21 @@ private:
     }
     void updateEnabled(){
         const bool ready=!m_busy&&m_panel&&m_panel->workshopReady(m_group);
-        const bool current=sameOrigin(m_group,EcuCommunicationLog::currentPath());
         for(const auto &row:m_rows){
             const int state=stateFor(row.index);
             row.run->setEnabled(ready);
-            row.result->setEnabled(!m_busy&&current&&state>0);
+            row.result->setEnabled(!m_busy&&state>=2);
             row.result->setStyleSheet(QStringLiteral("QPushButton{color:%1;font-weight:bold;}").arg(stateColor(state)));
             row.result->setToolTip(stateText(state)+QStringLiteral(" — ")+qualifierText());
             row.result->setAccessibleName(stateText(state));
         }
         m_report->setEnabled(!m_busy&&!m_states.isEmpty()&&m_group==m_resultGroup);
     }
-    void qualify(int index,QPushButton *button){
-        const auto group=m_group;const auto origin=EcuCommunicationLog::currentPath();
-        if(m_busy||!sameOrigin(group,origin)||stateFor(index)==0)return;
-        QMenu menu(this);
-        for(int state=1;state<=4;++state){auto *action=menu.addAction(stateText(state));action->setData(state);}
-        auto *choice=menu.exec(button->mapToGlobal(QPoint(0,button->height())));
-        if(!choice||!sameOrigin(group,origin))return;
-        const int state=choice->data().toInt();m_states[index]=state;m_dates[index]=QDateTime::currentDateTime().toString(Qt::ISODate);
-        EcuCommunicationLog::note(QStringLiteral("Workshop operator assessment group=%1 index=%2 state=%3").arg(group).arg(index).arg(state));
-        updateEnabled();
+    void showDetails(int index){
+        if(stateFor(index)<2)return;
+        const auto catalogue=DiagnosticPanel::workshopCatalog(m_group);
+        if(index<0||index>=catalogue.size())return;
+        QMessageBox::information(this,catalogue.at(index),stateText(stateFor(index))+QStringLiteral("\n\n")+m_details.value(index).join(QStringLiteral("\n\n")));
     }
     void showReport(){
         if(m_group!=m_resultGroup||m_states.isEmpty())return;
@@ -205,7 +204,10 @@ private:
         auto *report=new QPlainTextEdit(&dialog);report->setReadOnly(true);
         QStringList lines{m_report->text(),QStringLiteral("MEMS ")+m_group,m_origin,qualifierText()};
         const auto choices=DiagnosticPanel::workshopCatalog(m_group);
-        for(int i=0;i<choices.size();++i)lines.append(choices.at(i)+QStringLiteral(" — ")+stateText(stateFor(i))+QStringLiteral("  ")+m_dates.value(i));
+        for(int i=0;i<choices.size();++i){
+            lines.append(choices.at(i)+QStringLiteral(" — ")+stateText(stateFor(i))+QStringLiteral("  ")+m_dates.value(i));
+            if(stateFor(i)>=2)lines.append(m_details.value(i));
+        }
         report->setPlainText(lines.join(QLatin1Char('\n')));layout->addWidget(report);
         auto *buttons=new QDialogButtonBox(QDialogButtonBox::Close,&dialog);connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);layout->addWidget(buttons);dialog.exec();
     }
@@ -219,6 +221,7 @@ private:
     QVector<Row> m_rows;
     QHash<int,int> m_states;
     QHash<int,QString> m_dates;
+    QHash<int,QStringList> m_details;
     QString m_group,m_language,m_origin,m_resultGroup;
     int m_columns=0;
     bool m_busy=false;
