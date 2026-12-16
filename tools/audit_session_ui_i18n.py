@@ -86,8 +86,27 @@ check(chevron.is_file() and chevron.read_bytes().startswith(bytes.fromhex('89504
       'Orange Options dropdown PNG is missing or invalid')
 usb,menu=map(read,('usbcablediagnostictab.h','uishell.cpp'))
 check('QLocale().language()' not in usb,'USB tied to Windows language')
-check('return I18n::text(16200);' in menu,'USB tab not translated')
-check('return I18n::text(16800);' in menu,'Other ECU tab not translated')
+# The reorganized shell resolves standard titles from its canonical table.
+# Check the actual identity/key mapping AND the shared translated-title path.
+tab_table = re.search(r'kTabs\[kFinalTabCount\]\s*=\s*\{(.*?)\};', menu, re.S)
+tab_entries = re.findall(r'\{\s*"([^"]+)"\s*,\s*(\d+)\s*\}', tab_table.group(1)) if tab_table else []
+check(len(tab_entries)==16 and len(dict(tab_entries))==16 and
+      'kFinalTabCount = 16' in menu, 'Official 16-entry menu mapping invalid')
+check(dict(tab_entries).get('usb_cable')=='16200','USB tab not translated')
+check(dict(tab_entries).get('other_ecus')=='16800','Other ECU tab not translated')
+check('return I18n::text(kTabs[rank].translationKey).trimmed();' in menu,
+      'Standard menu titles must use the selected language')
+check(tab_entries[-1:]==[('connection_tests','0')] and
+      'return WorkshopTestPage::connectionTitle();' in menu and
+      'return DiagnosticPanel::workshopTitle();' in menu,
+      'Grouped workshop or connection title missing')
+workshop=read('workshoptestpage.h')
+check(all(name in workshop for name in ('repairTitle()','technicalTitle()','connectionTitle()')),
+      'Translated grouped section titles missing')
+for lang in langs:
+    for identity,key in tab_entries:
+        if int(key):
+            check(bool(all_text[lang].get(key,'').strip()),f'{lang}: missing menu key {identity}/{key}')
 other=read('othercontrolunitstab.h')
 check('class OtherControlUnitsTab' in other and
       'I18n::text(16801+i)' in other and
