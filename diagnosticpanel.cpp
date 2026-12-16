@@ -1407,6 +1407,38 @@ static QString tb(const char *fr,const char *en,const char *de,const char *it,co
 }
 static QString tbTitle(){return DiagnosticPanel::workshopTitle();}
 static QString tbIncomplete(){return tb("Test incomplet : aucune conclusion.","Incomplete test: no conclusion.","Test unvollständig: keine Schlussfolgerung.","Test incompleto: nessuna conclusione.","Prueba incompleta: sin conclusión.","Teste incompleto: sem conclusão.","Test onvolledig: geen conclusie.","テスト未完了：判定なし。");}
+// Typed verdicts are published only by the directly selected procedure.
+namespace {
+using WorkshopState=DiagnosticPanel::WorkshopState;
+using WorkshopResult=DiagnosticPanel::WorkshopResult;
+struct WorkshopCapture {
+    WorkshopResult result;
+    QString group;
+    int index;
+    WorkshopCapture(const QString &g,int i):group(g),index(i){}
+};
+static thread_local WorkshopCapture *workshopCapture=nullptr;
+struct WorkshopCaptureScope {
+    WorkshopCapture *previous;
+    explicit WorkshopCaptureScope(WorkshopCapture *next):previous(workshopCapture){workshopCapture=next;}
+    ~WorkshopCaptureScope(){workshopCapture=previous;}
+};
+static void workshopVerdict(const QString &group,int index,WorkshopState state,const QString &detail){
+    if(!workshopCapture||workshopCapture->group!=group||workshopCapture->index!=index)return;
+    workshopCapture->result.state=state;
+    if(!detail.isEmpty())workshopCapture->result.details.append(detail);
+}
+static void workshopComparison(const QString &group,int index,TestBook2JSensors::Verdict verdict,const QString &detail){
+    workshopVerdict(group,index,verdict==TestBook2JSensors::Verdict::Within?WorkshopState::Conform:
+        verdict==TestBook2JSensors::Verdict::Outside?WorkshopState::Fault:WorkshopState::Incomplete,detail);
+}
+static QMessageBox::StandardButton workshopInformation(QWidget *parent,const QString &title,const QString &message,
+        QMessageBox::StandardButtons buttons=QMessageBox::Ok,QMessageBox::StandardButton defaultButton=QMessageBox::NoButton){
+    if(workshopCapture&&workshopCapture->result.details.size()<100&&!message.isEmpty())
+        workshopCapture->result.details.append(title+QStringLiteral("\n")+message);
+    return QMessageBox::information(parent,title,message,buttons,defaultButton);
+}
+}
 template<typename Fresh>
 static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
 {
@@ -1436,7 +1468,7 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         report=result;received=true;pending.accept();
     },Qt::QueuedConnection);
     token=worker->requestLegacyStepperTest(origin);
-    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    if(!token){workshopInformation(parent,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(45000);pending.exec();deadline.stop();
@@ -1471,7 +1503,7 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         tpsDetail+=QStringLiteral(" | Δ: %1 / %2").arg(target-initial).arg(returned-initial);
         if(initial==target)tpsDetail+=QStringLiteral("\n")+tb("Pas de variation TPS reçue à la cible.","No TPS change received at target.","Keine TPS-Änderung am Ziel empfangen.","Nessuna variazione TPS ricevuta all'obiettivo.","Sin variación TPS recibida en el objetivo.","Sem variação TPS recebida no alvo.","Geen TPS-verandering ontvangen op doel.","目標位置でTPS変化を受信していません。");
     }
-    QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details+QStringLiteral("\n")+tpsDetail);
+    workshopInformation(parent,title,result+QStringLiteral("\n\n")+details+QStringLiteral("\n")+tpsDetail);
 }
 template<typename Fresh>
 static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -1503,7 +1535,7 @@ static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,cons
         report=result;received=true;pending.accept();
     },Qt::QueuedConnection);
     token=worker->requestLegacyTemperatureTest(origin);
-    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    if(!token){workshopInformation(parent,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(45000);pending.exec();deadline.stop();
@@ -1551,7 +1583,7 @@ static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,cons
             .arg(bit,2,16,QLatin1Char('0')).arg(item.value(QStringLiteral("before")).toBool()?present:absent,
             item.value(QStringLiteral("after")).toBool()?present:absent).arg(hits).arg(report.value(QStringLiteral("samples")).toUInt()).arg(first);
     }
-    QMessageBox::information(parent,title,state+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+sensors.join(QLatin1Char('\n')));
+    workshopInformation(parent,title,state+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+sensors.join(QLatin1Char('\n')));
 }
 void DiagnosticPanel::runTestBookThrottleSweep()
 {
@@ -1706,7 +1738,7 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     case SweepResult::Contradictory:verdict=tb("Choix et mesures incompatibles : refaire le cycle complet.","Choice and readings disagree: repeat full sweep.","Auswahl und Messwerte widersprechen sich: vollständigen Hub wiederholen.","Scelta e misure discordanti: ripetere corsa completa.","Elección y lecturas contradictorias: repetir ciclo completo.","Escolha e leituras discordantes: repetir percurso completo.","Keuze en metingen tegenstrijdig: herhaal volledige slag.","選択と測定が矛盾：全行程を再試験。");break;
     default:break;
     }
-    QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+caution);
+    workshopInformation(this,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+caution);
 }
 void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
 {
@@ -1761,6 +1793,8 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     const auto result=outcome==QDialog::Accepted&&ready()?observation.result(now()):BatteryResult::Incomplete;
     const auto details=observation.range.count?QStringLiteral("n=%1 | avg=%2 V | min=%3 V | max=%4 V").arg(observation.range.count)
         .arg(observation.meanV(),0,'f',2).arg(observation.range.low/10.0,0,'f',1).arg(observation.range.high/10.0,0,'f',1):QStringLiteral("n=0");
+    workshopVerdict(QStringLiteral("legacy"),1,result==BatteryResult::WithinReference?WorkshopState::Conform:
+        (result==BatteryResult::BelowReference||result==BatteryResult::AboveReference)?WorkshopState::Fault:WorkshopState::Incomplete,details);
     EcuCommunicationLog::note(QStringLiteral("DDBC3907 reference observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details);
     if(outcome!=QDialog::Accepted&&!observation.interrupted)return;
     QString verdict=tbIncomplete();
@@ -1770,7 +1804,7 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     case BatteryResult::AboveReference:verdict=tb("Tension moyenne supérieure à 16 V : vérifier l'alimentation et la mesure au multimètre.","Mean voltage above 16 V: check the supply and measure with a multimeter.","Mittlere Spannung über 16 V: Versorgung und Messung mit Multimeter prüfen.","Tensione media sopra 16 V: verificare alimentazione e misura con multimetro.","Tensión media superior a 16 V: verificar alimentación y medida con multímetro.","Tensão média superior a 16 V: verificar alimentação e medição com multímetro.","Gemiddelde spanning boven 16 V: controleer voeding en meting met multimeter.","平均電圧16 V超：電源を確認し、テスターで測定。");break;
     default:break;
     }
-    QMessageBox::information(this,title,verdict+QStringLiteral("\n\n")+details);
+    workshopInformation(this,title,verdict+QStringLiteral("\n\n")+details);
 }
 template<typename Fresh>
 static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -1839,7 +1873,7 @@ static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &
     default:break;
     }
     EcuCommunicationLog::note(QStringLiteral("LEGACY CRANK 80 observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details());
-    if(outcome==QDialog::Accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+    if(outcome==QDialog::Accepted||observation.interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 // DDBC2906 ENGINESTART, LINKFAIL and TEMPGAUGE: independent passive host observations.
 template<typename Fresh>
@@ -1951,7 +1985,7 @@ static void runLegacyWorkshopObservation(QWidget *parent,MEMSInterface *worker,c
         "ECU表示温度と計器を比較。計器駆動・メーカー一致基準は未確定。");
     if(EcuCommunicationLog::currentPath()==origin)
         EcuCommunicationLog::note(QStringLiteral("Legacy workshop observation kind=%1 accepted=%2 ").arg(kind).arg(accepted?1:0)+details());
-    if(outcome==QDialog::Accepted||interrupted)QMessageBox::information(parent,title,(accepted?observed:tbIncomplete())+QStringLiteral("\n\n")+details()+(kind==2?QStringLiteral("\n\n")+gaugeNote:QString()));
+    if(outcome==QDialog::Accepted||interrupted)workshopInformation(parent,title,(accepted?observed:tbIncomplete())+QStringLiteral("\n\n")+details()+(kind==2?QStringLiteral("\n\n")+gaugeNote:QString()));
 }
 template<typename Fresh>
 static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool regulation=false)
@@ -2024,7 +2058,7 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
         "Metingen verkregen. Spanningsvariatie en regelkring alleen bewijzen de sensortoestand niet.",
         "測定完了。電圧変化と燃調ループだけではセンサー正常を保証しない。"):tbIncomplete();
     EcuCommunicationLog::note((regulation?QStringLiteral("DDBC5405 LAMBDA REGULATION observation family=%1 accepted=%2 "):QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 ")).arg(int(family)).arg(accepted?1:0)+details());
-    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+    if(accepted||observation.interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 // DDBC/F/G/W/K4301: passive warm-up observation, not the complete SML tactic.
 template<typename Fresh>
@@ -2101,7 +2135,7 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
     const auto verdict=reached?tb("Cible thermique indicative observée sur trois réceptions consécutives au minimum.","Indicative thermal target observed on at least three consecutive receipts.","Orientierender Temperaturwert bei mindestens drei aufeinanderfolgenden Empfängen beobachtet.","Obiettivo termico indicativo osservato in almeno tre ricezioni consecutive.","Objetivo térmico orientativo observado en al menos tres recepciones consecutivas.","Alvo térmico indicativo observado em pelo menos três receções consecutivas.","Indicatief temperatuurdoel bij minstens drie opeenvolgende ontvangsten waargenomen.","参考温度目標を3回以上連続受信。"):accepted?tb("Observation terminée sans confirmation de la cible thermique.","Observation ended without thermal target confirmation.","Beobachtung ohne Bestätigung des Temperaturziels beendet.","Osservazione conclusa senza conferma del valore termico.","Observación finalizada sin confirmar el objetivo térmico.","Observação concluída sem confirmar o alvo térmico.","Waarneming beëindigd zonder bevestiging van temperatuurdoel.","温度目標未確認で観察終了。"):tbIncomplete();
     const auto detail=profile+QStringLiteral("\nECT min/max: %1 / %2 °C | n=%3 | t=%4 s").arg(coolant.count?QString::number(coolant.low):QStringLiteral("--"),coolant.count?QString::number(coolant.high):QStringLiteral("--")).arg(coolant.count).arg(elapsed.elapsed()/1000);
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("Legacy4301 warmup accepted=%1 reached=%2 invalid=%3 ").arg(accepted?1:0).arg(reached?1:0).arg(invalid)+detail);
-    if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+targetText);
+    if(accepted||interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+targetText);
 }
 struct IdleRef { const char *profile; int limits[3][3]; };
 static const IdleRef legacyIdleRefs[]={
@@ -2148,7 +2182,7 @@ static void runLegacyReferences(QWidget *parent,MEMSInterface *worker,const QStr
     if(!chosen||!ready())return;
     const int i=profiles.indexOf(profile)-1;
     if(i<0||i>=15){
-        QMessageBox::information(parent,title,unknown);
+        workshopInformation(parent,title,unknown);
         return;
     }
     const QStringList bands{unknown,QStringLiteral("MILE1 — < 16 km (10 mi)"),QStringLiteral("MILE2 — > 16 km (10 mi), < 850 km (500 mi)"),QStringLiteral("MILE3 — > 850 km (500 mi)")};
@@ -2168,7 +2202,7 @@ static void runLegacyReferences(QWidget *parent,MEMSInterface *worker,const QStr
     }
     const auto caution=tb("Valeurs SML brutes du CD. Unités et échelles ECU non toutes confirmées. Consultation uniquement, aucun verdict ni réglage, aucune commande envoyée.","Raw CD SML values. ECU units and scales not all confirmed. Reference only, no verdict or adjustment, no command sent.","Rohe CD-SML-Werte. ECU-Einheiten und Skalen nicht alle bestätigt. Nur Referenz, kein Urteil oder Einstellen, kein Befehl gesendet.","Valori SML grezzi CD. Unità e scale ECU non tutte confermate. Solo consultazione, nessun verdetto o regolazione, nessun comando inviato.","Valores SML brutos del CD. Unidades y escalas ECU no todas confirmadas. Solo consulta, sin veredicto ni ajuste, sin enviar órdenes.","Valores SML brutos do CD. Unidades e escalas ECU não todas confirmadas. Só consulta, sem veredicto nem ajuste, nenhum comando enviado.","Ruwe CD-SML-waarden. ECU-eenheden en schalen niet allemaal bevestigd. Alleen naslag, geen oordeel of afstelling, geen opdracht verzonden.","CDのSML生値。ECU単位と尺度は全て確認されていない。参照のみ、判定・調整・指令送信なし。");
     EcuCommunicationLog::note(QStringLiteral("Legacy3902 reference only | ")+detail);
-    QMessageBox::information(parent,title,detail+QStringLiteral("\n\n")+caution);
+    workshopInformation(parent,title,detail+QStringLiteral("\n\n")+caution);
 }
 template<typename Fresh>
 static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -2287,7 +2321,7 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
         referenceDetails+=QStringLiteral("\n")+tb("Écart indicatif : aucune tolérance constructeur établie pour ce contrôle.","Indicative deviation: no OEM tolerance established for this check.","Orientierende Abweichung: keine Herstellertoleranz für diese Prüfung belegt.","Scarto indicativo: nessuna tolleranza del costruttore stabilita per questo controllo.","Desviación orientativa: tolerancia del fabricante no establecida para esta prueba.","Desvio indicativo: tolerância do fabricante não estabelecida para este teste.","Indicatieve afwijking: geen fabriekstolerantie vastgesteld voor deze test.","参考偏差：この試験のメーカー許容差は未確定。");
     }
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details()+referenceDetails);
-    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details()+referenceDetails);
+    if(accepted||observation.interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details()+referenceDetails);
 }
 template<typename Fresh>
 static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -2326,7 +2360,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
         received=true;report=result;pending.accept();
     },Qt::QueuedConnection);
     token=worker->requestLegacyOutputTest(output,origin);
-    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    if(!token){workshopInformation(parent,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(20000);pending.exec();deadline.stop();
@@ -2372,7 +2406,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     else result+=QStringLiteral("\n")+tb("Comparaison indicative des deux positions, sans réglage automatique ni certification du cycle TestBook.","Indicative comparison of the two positions, without automatic adjustment or certification of the TestBook cycle.","Orientierender Vergleich beider Positionen, keine automatische Einstellung oder Bestätigung des TestBook-Zyklus.","Confronto indicativo delle due posizioni, senza regolazione automatica né certificazione del ciclo TestBook.","Comparación orientativa de ambas posiciones, sin ajuste automático ni certificación del ciclo TestBook.","Comparação indicativa das duas posições, sem ajuste automático nem certificação do ciclo TestBook.","Indicatieve vergelijking van beide posities, zonder automatische afstelling of certificering van de TestBook-cyclus.","両位置の参考比較。自動調整・TestBookサイクル保証なし。");
     result+=QStringLiteral("\n")+uncertain+QStringLiteral("\n\n")+details;
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5921 host adjustment ")+result);
-    QMessageBox::information(parent,title,result);
+    workshopInformation(parent,title,result);
 }
 template<typename Fresh>
 static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool currentTest,bool lampTest=false,bool actuatorTest=false)
@@ -2418,7 +2452,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             result+=QStringLiteral("\nCHECKENGINETYPE: %1–%2 A\n").arg(range.low/1000.0).arg(range.high/1000.0)+comparisonText+QStringLiteral("\n")+tb("Comparaison indicative des mesures saisies ; aucune commande ECU envoyée, aucun verdict électrique automatique.","Indicative comparison of entered readings; no ECU command sent, no automatic electrical verdict.","Orientierender Vergleich eingegebener Messwerte; kein ECU-Befehl, kein automatisches elektrisches Urteil.","Confronto indicativo delle misure inserite; nessun comando ECU, nessun verdetto elettrico automatico.","Comparación orientativa de las mediciones introducidas; sin orden ECU ni diagnóstico eléctrico automático.","Comparação indicativa das medições introduzidas; sem comando ECU nem diagnóstico elétrico automático.","Indicatieve vergelijking van ingevoerde waarden; geen ECU-opdracht of automatisch elektrisch oordeel.","入力測定値の参考比較。ECU指令送信なし、電気的自動判定なし。");
             if(!sameSession())return;
             EcuCommunicationLog::note(QStringLiteral("DDBC6901 parallel fans manual readings; no ECU command | ")+result);
-            QMessageBox::information(parent,title,name+QStringLiteral("\n")+result);
+            workshopInformation(parent,title,name+QStringLiteral("\n")+result);
             return;
         }
         output=currentOutputs[labels.indexOf(name)];
@@ -2492,7 +2526,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         received=true;report=result;pending.accept();
     },Qt::QueuedConnection);
     token=worker->requestLegacyOutputTest(output,origin);
-    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    if(!token){workshopInformation(parent,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(20000);pending.exec();deadline.stop();
@@ -2544,7 +2578,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         result+=QStringLiteral("\n")+name;
     }
     EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):actuatorTest?QStringLiteral("DDBC4601 adapted output observation"):lampTest?QStringLiteral("DDBC5922 active"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
-    QMessageBox::information(parent,title,name+QStringLiteral("\n")+reply+QStringLiteral("\n")+result);
+    workshopInformation(parent,title,name+QStringLiteral("\n")+reply+QStringLiteral("\n")+result);
 }
 template<typename Fresh>
 static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,
@@ -2642,7 +2676,7 @@ static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QS
         "Perda de ligação, desligamento declarado e novas respostas ECM observadas. Autoteste interno de memória não executado nem certificado.",
         "Verbindingsverlies, verklaarde uitschakeling en nieuwe ECM-antwoorden waargenomen. Interne geheugenzelftest niet uitgevoerd of bevestigd.",
         "通信切断、申告された電源停止、新規ECM応答を確認。内部メモリ自己診断は未実行・未証明。"):tbIncomplete();
-    QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
+    workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+report);
 }
 template<typename Fresh>
 static void runLegacyTrimExercise(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -2664,7 +2698,7 @@ static void runLegacyTrimExercise(QWidget *parent,MEMSInterface *worker,const QS
         received=true;report=result;pending.accept();
     },Qt::QueuedConnection);
     token=worker->requestLegacyOutputTest(18,origin);
-    if(!token){QMessageBox::information(parent,title,tbIncomplete());return;}
+    if(!token){workshopInformation(parent,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(20000);pending.exec();deadline.stop();
@@ -2675,7 +2709,7 @@ static void runLegacyTrimExercise(QWidget *parent,MEMSInterface *worker,const QS
         tb("Test incomplet : restauration non confirmée. Vérifier la correction avant de démarrer ou de répéter.","Incomplete test: restoration unconfirmed. Verify trim before starting or repeating.","Test unvollständig: Rückstellung unbestätigt. Korrektur vor Start oder Wiederholung prüfen.","Test incompleto: ripristino non confermato. Verificare la correzione prima di avviare o ripetere.","Prueba incompleta: restauración sin confirmar. Verificar corrección antes de arrancar o repetir.","Teste incompleto: restauro não confirmado. Verificar correção antes de arrancar ou repetir.","Test onvolledig: herstel onbevestigd. Controleer correctie vóór starten of herhalen.","試験未完了：復元未確認。始動や再試験前に補正値を確認。");
     const auto details=QStringLiteral("7D/0B: %1 → %2 → %3").arg(value("before"),value("after"),value("restored_value"));
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DAVP0002 host reversible exercise restored=%1 ").arg(restored?1:0)+details);
-    QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
+    workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details);
 }
 template<typename Fresh>
 static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool lamps)
@@ -2750,7 +2784,7 @@ static void runLegacyContact(QWidget *parent,MEMSInterface *worker,const QString
     if(lamps)report+=QStringLiteral("\n")+lampTitle+QStringLiteral(": ")+(lampState>=0?lampStates.at(lampState):QStringLiteral("--"));
     const auto verdict=accepted?tb("Réponses ECM reçues, moteur arrêté. Aucune polarité universelle, aucun autotest interne ni bon état du témoin certifiés.","ECM responses received, engine stopped. No universal polarity, internal self-test or correct lamp operation certified.","ECM-Antworten bei stehendem Motor empfangen. Keine universelle Polarität, kein interner Selbsttest und keine Leuchtenfunktion bestätigt.","Risposte ECM ricevute a motore spento. Nessuna polarità universale, autotest interno o funzionalità spia certificati.","Respuestas ECM recibidas con motor parado. Sin certificar polaridad universal, autoprueba interna ni funcionamiento del testigo.","Respostas ECM recebidas com motor parado. Sem certificar polaridade universal, autoteste interno ou funcionamento da luz.","ECM-antwoorden ontvangen bij stilstaande motor. Geen universele polariteit, interne zelftest of lampwerking bevestigd.","停止中のECM応答を受信。共通極性、内部自己診断、警告灯の正常動作は未確認。"):tbIncomplete();
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 lamp=%4 ").arg(lamps?QStringLiteral("DDBC5922 visual"):QStringLiteral("DDBC4702 contact observation")).arg(int(family)).arg(accepted?1:0).arg(lampState)+report);
-    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+report);
+    if(accepted||observation.interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+report);
     if(accepted&&!lamps&&ready()){
         runLegacyContactCycle(parent,worker,title,fresh,family,beforeId,observation);
         if(ready())runLegacyTrimExercise(parent,worker,title,fresh);
@@ -2839,7 +2873,7 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
     case PnResult::Inconsistent:verdict=tb("Signal instable ou retour différent. Contrôler le circuit et répéter le test.","Unstable signal or different return state. Check circuit and repeat test.","Instabiles Signal oder abweichender Rückkehrzustand. Stromkreis prüfen und Test wiederholen.","Segnale instabile o ritorno diverso. Controllare il circuito e ripetere la prova.","Señal inestable o retorno distinto. Comprobar circuito y repetir la prueba.","Sinal instável ou retorno diferente. Verificar circuito e repetir o teste.","Instabiel signaal of afwijkende terugkeer. Controleer circuit en herhaal test.","信号不安定または復帰状態不一致。回路を確認し再試験。");break;
     default:break;
     }
-    QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+safety);
+    workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+safety);
 }
 template<typename Fresh>
 static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,const QString &title,bool mapTest,Fresh fresh)
@@ -3055,7 +3089,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         }else details+=QStringLiteral("\n")+tbIncomplete();
     }
     EcuCommunicationLog::note(QStringLiteral("%1 family=%2 accepted=%3 ").arg(mapTest?QStringLiteral("DDBC5101 observation"):QStringLiteral("DDBC5301 observation")).arg(int(family)).arg(accepted?1:0)+details);
-    if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details);
+    if(accepted||interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details);
 }
 template<typename Fresh>
 static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QString &title,unsigned id,Fresh fresh)
@@ -3154,7 +3188,7 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
     const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&packets.ready(now())&&(!idleDeviationTest||ranges[0].ready(now()));
     const auto verdict=accepted?tb("Acquisition terminée. Les valeurs absentes ne sont pas remplacées ; aucun verdict constructeur.","Acquisition complete. Missing values are not substituted; no OEM verdict.","Erfassung beendet. Fehlende Werte werden nicht ersetzt; kein Herstellerurteil.","Acquisizione terminata. Valori mancanti non sostituiti; nessun verdetto costruttore.","Adquisición terminada. Los valores ausentes no se sustituyen; sin veredicto del fabricante.","Aquisição concluída. Valores ausentes não substituídos; sem veredito do fabricante.","Acquisitie voltooid. Ontbrekende waarden niet vervangen; geen fabrieksoordeel.","取得完了。欠落値は補完しない。メーカー判定なし。"):tbIncomplete();
     EcuCommunicationLog::note(QStringLiteral("MEMS3 61/%1 observation accepted=%2 ").arg(block).arg(accepted?1:0)+details());
-    if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+    if(accepted||interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
 static bool testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card);
 static QString testBookPowerIsolationReminder()
@@ -3199,13 +3233,13 @@ static void runTestBookStepperCircuit(QWidget *parent,const QString &choice,cons
         EcuCommunicationLog::note(QStringLiteral("DDBR9200 LASTTEST external ")+
             QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     if(cancelled){
-        QMessageBox::information(parent,choice,testBookPowerIsolationReminder());
+        workshopInformation(parent,choice,testBookPowerIsolationReminder());
         return;
     }
     // ISO0008 DDBR9200 LASTTEST calls LASTPOST. The shared guide remains
     // external and cancellable; retain the initiating session for both reports.
     if(!testBookLastPost(parent,choice,origin,QStringLiteral("DDBR9200")))return;
-    QMessageBox::information(parent,choice,tb("Couper et isoler l’alimentation avant tout rebranchement. Si le faisceau et les connecteurs sont confirmés conformes, TestBook préconise un contrôle par substitution avec des composants compatibles connus fonctionnels (moteur pas-à-pas, puis ECU). Aucun verdict automatique ni remplacement commandé par le logiciel.","Isolate power before reconnecting. If wiring and connectors are confirmed sound, TestBook suggests checking by substitution with compatible known-good components (stepper, then ECU). No automatic verdict or software-commanded replacement.","Vor Wiederanschließen Versorgung trennen. Bei bestätigtem intaktem Kabelbaum und Steckern empfiehlt TestBook den Vergleich mit passenden funktionsfähigen Teilen (Schrittmotor, dann ECU). Kein automatisches Urteil oder softwaregesteuerter Austausch.","Isolare alimentazione prima di ricollegare. Se cablaggio e connettori sono confermati integri, TestBook suggerisce confronto con componenti compatibili funzionanti (motorino, poi ECU). Nessun verdetto o sostituzione automatica.","Aislar alimentación antes de reconectar. Si cableado y conectores están confirmados correctos, TestBook propone sustitución de comprobación con componentes compatibles conocidos (motor, luego ECU). Sin veredicto ni sustitución automática.","Isolar alimentação antes de ligar. Se cablagem e fichas estiverem confirmadas em bom estado, TestBook sugere substituição de teste por componentes compatíveis funcionais (motor, depois ECU). Sem veredito ou substituição automática.","Isoleer voeding vóór aansluiten. Als bedrading en stekkers aantoonbaar goed zijn, adviseert TestBook vergelijking met passende werkende onderdelen (stappenmotor, daarna ECU). Geen automatisch oordeel of vervanging.","再接続前に電源を遮断・分離。配線とコネクターが正常と確認できた場合、TestBookは適合する正常部品（ステッパー、次にECU）での比較を推奨。自動判定・交換なし。"));
+    workshopInformation(parent,choice,tb("Couper et isoler l’alimentation avant tout rebranchement. Si le faisceau et les connecteurs sont confirmés conformes, TestBook préconise un contrôle par substitution avec des composants compatibles connus fonctionnels (moteur pas-à-pas, puis ECU). Aucun verdict automatique ni remplacement commandé par le logiciel.","Isolate power before reconnecting. If wiring and connectors are confirmed sound, TestBook suggests checking by substitution with compatible known-good components (stepper, then ECU). No automatic verdict or software-commanded replacement.","Vor Wiederanschließen Versorgung trennen. Bei bestätigtem intaktem Kabelbaum und Steckern empfiehlt TestBook den Vergleich mit passenden funktionsfähigen Teilen (Schrittmotor, dann ECU). Kein automatisches Urteil oder softwaregesteuerter Austausch.","Isolare alimentazione prima di ricollegare. Se cablaggio e connettori sono confermati integri, TestBook suggerisce confronto con componenti compatibili funzionanti (motorino, poi ECU). Nessun verdetto o sostituzione automatica.","Aislar alimentación antes de reconectar. Si cableado y conectores están confirmados correctos, TestBook propone sustitución de comprobación con componentes compatibles conocidos (motor, luego ECU). Sin veredicto ni sustitución automática.","Isolar alimentação antes de ligar. Se cablagem e fichas estiverem confirmadas em bom estado, TestBook sugere substituição de teste por componentes compatíveis funcionais (motor, depois ECU). Sem veredito ou substituição automática.","Isoleer voeding vóór aansluiten. Als bedrading en stekkers aantoonbaar goed zijn, adviseert TestBook vergelijking met passende werkende onderdelen (stappenmotor, daarna ECU). Geen automatisch oordeel of vervanging.","再接続前に電源を遮断・分離。配線とコネクターが正常と確認できた場合、TestBookは適合する正常部品（ステッパー、次にECU）での比較を推奨。自動判定・交換なし。"));
 }
 QString DiagnosticPanel::workshopTitle(){return tb("Tests atelier","Workshop tests","Werkstatttests","Test di officina","Pruebas de taller","Testes de oficina","Werkplaatstests","整備テスト");}
 QStringList DiagnosticPanel::workshopCatalog(const QString &group)
@@ -3302,12 +3336,22 @@ bool DiagnosticPanel::workshopReady(const QString &group) const
     // Preserve the established guided-test access for those legacy ECUs.
     return !m_showing2J||m_structuredEcuName.endsWith(QStringLiteral("80/7D"));
 }
-void DiagnosticPanel::runWorkshopTest(const QString &group,int selected)
+DiagnosticPanel::WorkshopResult DiagnosticPanel::runWorkshopTest(const QString &group,int selected)
 {
-    if(selected<0||selected>=workshopCatalog(group).size()||!workshopReady(group))return;
-    dispatchWorkshopTest(selected,group);
+    WorkshopCapture capture(group,selected);
+    const QString origin=EcuCommunicationLog::currentPath();
+    if(workshopCapture||origin.isEmpty()||selected<0||selected>=workshopCatalog(group).size()||!workshopReady(group))return capture.result;
+    {
+        WorkshopCaptureScope scope(&capture);
+        dispatchWorkshopTest(selected,group);
+    }
+    const bool same=workshopLiveGroup()==group&&EcuCommunicationLog::currentPath()==origin;
+    if(!same)capture.result.state=WorkshopState::Incomplete;
+    if(capture.result.details.isEmpty())capture.result.details.append(tbIncomplete());
+    if(same)EcuCommunicationLog::note(QStringLiteral("Workshop automatic result group=%1 index=%2 state=%3").arg(group).arg(selected).arg(int(capture.result.state)));
+    return capture.result;
 }
-void DiagnosticPanel::runTestBookSensor(){dispatchWorkshopTest(-1,QString());}
+void DiagnosticPanel::runTestBookSensor(){if(!workshopCapture)dispatchWorkshopTest(-1,QString());}
 void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
 {
     const auto origin=EcuCommunicationLog::currentPath();
@@ -3430,10 +3474,14 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         const bool complete=outcome==QDialog::Accepted&&qualified&&sameScope&&ready()&&MemsStructuredSample::fresh(lastAt,QDateTime::currentMSecsSinceEpoch());
         if(sameScope)worker->set2JAcquisitionScope(prior,false);
         if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3905 stopped observation qualified=%1 n=%2").arg(complete?1:0).arg(samples));
-        QMessageBox::information(this,title,complete?tb("Moteur arrêté confirmé par les réceptions ECU (régime zéro).","Engine stopped confirmed by ECU receipts (zero RPM).","Motorstillstand durch ECU-Empfänge bestätigt (Drehzahl null).","Motore fermo confermato dalle ricezioni ECU (giri zero).","Motor parado confirmado por recepciones ECU (cero rpm).","Motor parado confirmado por receções ECU (zero rpm).","Motorstilstand bevestigd door ECU-ontvangsten (nul rpm).","ECU受信でエンジン停止確認（回転数ゼロ）。"):tbIncomplete());
+        workshopInformation(this,title,complete?tb("Moteur arrêté confirmé par les réceptions ECU (régime zéro).","Engine stopped confirmed by ECU receipts (zero RPM).","Motorstillstand durch ECU-Empfänge bestätigt (Drehzahl null).","Motore fermo confermato dalle ricezioni ECU (giri zero).","Motor parado confirmado por recepciones ECU (cero rpm).","Motor parado confirmado por receções ECU (zero rpm).","Motorstilstand bevestigd door ECU-ontvangsten (nul rpm).","ECU受信でエンジン停止確認（回転数ゼロ）。"):tbIncomplete());
         return complete&&ready();
     };
-    if(kind==33){stoppedCheck(choice);return;}
+    if(kind==33){
+        const bool complete=stoppedCheck(choice);
+        workshopVerdict(QStringLiteral("2J"),33,complete?WorkshopState::Conform:WorkshopState::Incomplete,QString());
+        return;
+    }
     if(kind==34){
         const auto origin=EcuCommunicationLog::currentPath();
         auto *const worker=m_testBookWorker;
@@ -3482,7 +3530,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             "通常読取りの故障一覧。消去・故障なし判定は行わない。CDの元のグループと分岐は未完全再現。");
         if(!receipt.current||!receipt.complete){
             EcuCommunicationLog::note(QStringLiteral("DDBR3900 incomplete | ")+status);
-            QMessageBox::information(this,choice,tbIncomplete()+QStringLiteral("\n")+status);
+            workshopInformation(this,choice,tbIncomplete()+QStringLiteral("\n")+status);
             return;
         }
         QStringList faults;
@@ -3517,7 +3565,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             QStringLiteral("\nECT / OIL: %1 / %2 °C\nMAP: %3–%4 kPa\nIAC min/nom/max: %5/%6/%7\nIS_TESTSTEPS: %8 | FTHROTPOTRANGE: 80").arg(coolant).arg(oil).arg(mapLow).arg(mapHigh).arg(stepper.low).arg(stepper.nominal).arg(stepper.high).arg(index==0?50:index==1?25:13);
         const auto note=tb("Références du CD uniquement. Les paramètres SML bruts ne sont pas des commandes. Le critère TPS de DDBR5704 reste une ouverture de 85 degrés ; le paramètre 80 ne le remplace pas. Aucun réglage ni écriture de calibration.","CD references only. Raw SML parameters are not commands. DDBR5704 TPS criterion remains 85 degrees opening; parameter 80 does not replace it. No adjustment or calibration write.","Nur CD-Referenzen. SML-Rohparameter sind keine Befehle. DDBR5704 verlangt weiterhin 85 Grad Öffnung; Parameter 80 ersetzt dies nicht. Keine Einstellung oder Kalibrierungsschreibung.","Solo riferimenti CD. Parametri SML grezzi non sono comandi. DDBR5704 richiede 85 gradi di apertura; il parametro 80 non lo sostituisce. Nessuna regolazione o scrittura calibrazione.","Solo referencias CD. Parámetros SML brutos no son órdenes. DDBR5704 requiere apertura de 85 grados; el parámetro 80 no lo sustituye. Sin ajuste ni escritura de calibración.","Apenas referências CD. Parâmetros SML brutos não são comandos. DDBR5704 mantém abertura de 85 graus; parâmetro 80 não substitui. Sem ajuste nem escrita de calibração.","Alleen CD-referenties. Ruwe SML-parameters zijn geen opdrachten. DDBR5704 vereist 85 graden opening; parameter 80 vervangt dit niet. Geen afstelling of kalibratieschrijving.","CD基準のみ。SML生パラメータは指令ではない。DDBR5704の開度85度基準を80で置換しない。調整・校正書込なし。");
         EcuCommunicationLog::note(QStringLiteral("DDBR3902 reference only | ")+detail);
-        QMessageBox::information(this,choice,detail+QStringLiteral("\n\n")+note);
+        workshopInformation(this,choice,detail+QStringLiteral("\n\n")+note);
         return;
     }
     bool subsystemWarmTarget=false;
@@ -3656,19 +3704,19 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
                 .arg(Mems2JProtocol::analogFaultComponent(low[i],masks[i]),state)
                 .arg(historical?1:0).arg(detected?1:0));
         if(!current||(!present&&detected)||(!present&&!historical)){
-            QMessageBox::information(this,choice,selected+QStringLiteral("\n\n")+
+            workshopInformation(this,choice,selected+QStringLiteral("\n\n")+
                 (!current?tb("Lecture DTC actuelle complète requise. Aucun diagnostic conclu.","A current complete DTC read is required. No diagnosis concluded.","Aktuelle vollständige DTC-Lesung erforderlich. Keine Diagnose.","Serve lettura DTC attuale completa. Nessuna diagnosi.","Se requiere lectura DTC actual completa. Sin diagnóstico.","É necessária leitura DTC atual completa. Sem diagnóstico.","Actuele volledige DTC-uitlezing vereist. Geen diagnose.","現在の完全なDTC読取りが必要。診断未確定。"):
                  detected?tb("Détection mémorisée : état actif ou intermittent non établi.","Latched detection: active or intermittent state not established.","Gespeicherte Erkennung: aktiv oder sporadisch nicht geklärt.","Rilevazione memorizzata: stato attivo o intermittente non accertato.","Detección registrada: estado activo o intermitente no establecido.","Deteção registada: estado ativo ou intermitente não estabelecido.","Opgeslagen detectie: actief of intermitterend niet vastgesteld.","記録済み検出：現在故障か間欠故障か未確定。"):
                  tb("Aucun défaut documenté reçu pour ce circuit. Cela ne prouve pas son bon fonctionnement.","No documented fault received for this circuit. This does not prove correct operation.","Kein dokumentierter Fehler für diesen Stromkreis empfangen. Kein Funktionsnachweis.","Nessun guasto documentato ricevuto. Non prova il funzionamento.","No se recibió fallo documentado. No demuestra el funcionamiento.","Nenhuma falha documentada recebida. Não comprova funcionamento.","Geen gedocumenteerde storing ontvangen. Geen bewijs van werking.","該当の記録済み故障なし。正常動作の証明ではない。")));
             return;
         }
         if(!present){
-            QMessageBox::information(this,choice,selected+QStringLiteral("\n\n")+
+            workshopInformation(this,choice,selected+QStringLiteral("\n\n")+
                 tb("Historique seul (orientation INTFAULT) : moteur arrêté, alimentation isolée avant débranchement. Contrôler verrouillage, engagement des contacts, corrosion, saleté, courts-circuits et dommages des connecteurs et du faisceau. L'intermittence n'est pas prouvée par une seule lecture.","History only (INTFAULT guidance): engine stopped, isolate power before unplugging. Inspect connector locking, pin seating, corrosion, dirt, shorts and harness damage. One read does not prove intermittency.","Nur Historie (INTFAULT-Hilfe): Motor aus, Versorgung vor Abstecken trennen. Verriegelung, Kontaktsitz, Korrosion, Schmutz, Kurzschlüsse und Kabelschäden prüfen. Eine Lesung beweist keinen sporadischen Fehler.","Solo storico (guida INTFAULT): motore spento, isolare alimentazione prima di scollegare. Controllare blocchi, contatti, corrosione, sporco, corti e cablaggio. Una lettura non prova intermittenza.","Solo histórico (orientación INTFAULT): motor parado, aislar alimentación antes de desconectar. Revisar cierres, terminales, corrosión, suciedad, cortos y cableado. Una lectura no prueba intermitencia.","Só histórico (orientação INTFAULT): motor parado, isolar alimentação antes de desligar. Verificar travas, contactos, corrosão, sujidade, curtos e cablagem. Uma leitura não prova intermitência.","Alleen historie (INTFAULT-advies): motor uit, voeding isoleren vóór losnemen. Controleer sluiting, contacten, corrosie, vuil, kortsluiting en kabelschade. Eén uitlezing bewijst geen intermitterende storing.","履歴のみ（INTFAULT案内）：エンジン停止、電源を遮断してから外す。ロック、端子、腐食、汚れ、短絡、配線損傷を点検。一度の読取りでは間欠故障を証明しない。"));
             return;
         }
         if(i>=4){
-            QMessageBox::information(this,choice,selected+QStringLiteral("\n\n")+
+            workshopInformation(this,choice,selected+QStringLiteral("\n\n")+
                 tb("Défaut présent. DDBR7999 : contrôle détaillé non disponible dans ce TestBook.","Present fault. DDBR7999: detailed check unavailable in this TestBook.","Aktiver Fehler. DDBR7999: Detailprüfung in diesem TestBook nicht verfügbar.","Guasto presente. DDBR7999: controllo dettagliato non disponibile in questo TestBook.","Fallo presente. DDBR7999: comprobación detallada no disponible en este TestBook.","Falha presente. DDBR7999: verificação detalhada indisponível neste TestBook.","Actieve storing. DDBR7999: detailcontrole niet beschikbaar in dit TestBook.","現在故障。DDBR7999：このTestBookでは詳細点検不可。"));
             return;
         }
@@ -3772,7 +3820,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
             EcuCommunicationLog::note(QStringLiteral("DDBR4301 warmup ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
         const auto result=complete?tb("Cibles ECU atteintes. Observation uniquement, pas de diagnostic des sondes.","ECU targets reached. Observation only, not a sensor diagnosis.","ECU-Zielwerte erreicht. Nur Beobachtung, keine Sensordiagnose.","Obiettivi ECU raggiunti. Solo osservazione, non diagnosi sensori.","Objetivos ECU alcanzados. Solo observación, sin diagnóstico de sensores.","Alvos ECU atingidos. Só observação, sem diagnóstico de sensores.","ECU-doelen bereikt. Alleen observatie, geen sensordiagnose.","ECU目標温度に到達。観察のみ、センサー診断ではありません。"):tbIncomplete();
-        QMessageBox::information(this,choice,result+QStringLiteral("\n")+details());
+        workshopInformation(this,choice,result+QStringLiteral("\n")+details());
         return complete&&ready();
     };
     const auto running=[&](const QString &choice,bool runningCheck)->bool{
@@ -3822,14 +3870,14 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         const bool sameScope=worker->acquisitionNeeds2J()==scope;
         const bool complete=outcome==QDialog::Accepted&&value>=0&&ready()&&sameScope;
         if(sameScope)worker->set2JAcquisitionScope(prior,false);
-        if(!complete){QMessageBox::information(this,choice,tbIncomplete());return false;}
+        if(!complete){workshopInformation(this,choice,tbIncomplete());return false;}
         const QString state=value==0?
             tb("Synchronisation indiquée par l’ECU.","Synchronization indicated by ECU.","Synchronisation vom ECU gemeldet.","Sincronizzazione indicata dalla ECU.","Sincronización indicada por la ECU.","Sincronização indicada pela ECU.","Synchronisatie gemeld door ECU.","ECUは同期を示しています。"):
             tb("Absence de synchronisation indiquée par l’ECU : contrôler le signal et le circuit.","ECU indicates no synchronization: check signal and circuit.","ECU meldet fehlende Synchronisation: Signal und Stromkreis prüfen.","ECU indica assenza di sincronizzazione: controllare segnale e circuito.","ECU indica falta de sincronización: comprobar señal y circuito.","ECU indica ausência de sincronização: verificar sinal e circuito.","ECU meldt geen synchronisatie: controleer signaal en circuit.","ECUは同期なしを示しています。信号と回路を点検。");
         const QString limit=tb("Observation du signal uniquement, pas de verdict physique sur le capteur.","Signal observation only, no physical sensor verdict.","Nur Signalbeobachtung, kein physisches Sensorurteil.","Solo osservazione del segnale, nessun verdetto fisico sul sensore.","Solo observación de señal, sin veredicto físico del sensor.","Apenas observação do sinal, sem veredicto físico do sensor.","Alleen signaalobservatie, geen fysiek sensoroordeel.","信号観察のみ。センサー自体の判定ではありません。");
         const QString details=(runningCheck?QStringLiteral("DDBR3906 | 4050=%1 | RPM=%2"):QStringLiteral("DDBR5300 / DDBR3906 | 4050=%1 | RPM=%2")).arg(value).arg(rpm);
         EcuCommunicationLog::note(details+QStringLiteral(" observation_only"));
-        QMessageBox::information(this,choice,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
+        workshopInformation(this,choice,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
         return value==0&&ready();
     };
     int chainProfile=-1;
@@ -3851,7 +3899,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QString selected;
         if(requestedTarget>=0){
             if(!targets.contains(requestedTarget)){
-                QMessageBox::information(this,chainTitle,tb("Butée réglable non prévue pour ce profil dans ce parcours.","Adjustable stop not provided for this profile in this sequence.","Einstellbarer Anschlag für dieses Profil in diesem Ablauf nicht vorgesehen.","Battuta regolabile non prevista per questo profilo nel percorso.","Tope ajustable no previsto para este perfil en esta secuencia.","Batente ajustável não previsto para este perfil nesta sequência.","Verstelbare aanslag niet voorzien voor dit profiel in deze procedure.","このプロファイルの手順では調整式ストップは対象外です。"));
+                workshopInformation(this,chainTitle,tb("Butée réglable non prévue pour ce profil dans ce parcours.","Adjustable stop not provided for this profile in this sequence.","Einstellbarer Anschlag für dieses Profil in diesem Ablauf nicht vorgesehen.","Battuta regolabile non prevista per questo profilo nel percorso.","Tope ajustable no previsto para este perfil en esta secuencia.","Batente ajustável não previsto para este perfil nesta sequência.","Verstelbare aanslag niet voorzien voor dit profiel in deze procedure.","このプロファイルの手順では調整式ストップは対象外です。"));
                 return;
             }
             selected=choices.at(target);
@@ -3926,8 +3974,9 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             tb("Variation dans la plage de référence. Fonctionnement du régulateur non vérifié.","Change within reference range. Cruise function not verified.","Änderung im Referenzbereich. Tempomatfunktion nicht geprüft.","Variazione nel campo di riferimento. Funzione cruise non verificata.","Variación dentro del intervalo de referencia. Función del control de crucero no verificada.","Variação dentro da referência. Função do controlo de cruzeiro não verificada.","Verandering binnen referentie. Cruisefunctie niet geverifieerd.","変化量は基準範囲内。クルーズ機能は未確認。"):
             verdict==Verdict::Outside?
             tb("Variation hors référence. Contrôler le relais selon la documentation. DDBR7999 : option constructeur non disponible.","Change outside reference. Check relay using documentation. DDBR7999: manufacturer option unavailable.","Änderung außerhalb der Referenz. Relais laut Dokumentation prüfen. DDBR7999: Herstelleroption nicht verfügbar.","Variazione fuori riferimento. Controllare il relè secondo la documentazione. DDBR7999: opzione costruttore non disponibile.","Variación fuera de referencia. Comprobar relé según documentación. DDBR7999: opción del fabricante no disponible.","Variação fora da referência. Verificar relé conforme documentação. DDBR7999: opção do fabricante indisponível.","Verandering buiten referentie. Controleer relais volgens documentatie. DDBR7999: fabrikantoptie niet beschikbaar.","基準外。資料に従いリレーを点検。DDBR7999：メーカーオプション利用不可。"):tbIncomplete();
+        workshopComparison(QStringLiteral("2J"),22,verdict,result+QStringLiteral("\n")+details);
         EcuCommunicationLog::note(QStringLiteral("DDBR5604 external_bench_only no_ECM_override comparison=%1 ").arg(int(verdict))+details);
-        QMessageBox::information(this,choice,result+QStringLiteral("\n")+details);
+        workshopInformation(this,choice,result+QStringLiteral("\n")+details);
         return;
     }
     if(kind==19||kind==20){runTestBookCurrent(choice,kind==19?2:3);return;}
@@ -3944,7 +3993,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             "車両停止、エンジン停止。エアコン装備車はON、送風1。可動部から離れる。確認して続行。"),
             QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel);
         if(start==QMessageBox::Ok&&EcuCommunicationLog::currentPath()==session)runTestBookCurrent(choice,1);
-        QMessageBox::information(this,choice,tb(
+        workshopInformation(this,choice,tb(
             "Couper la climatisation et remettre la soufflerie sur arrêt, même si le test a été annulé.",
             "Switch A/C and blower off, even if the test was cancelled.",
             "Klimaanlage und Gebläse ausschalten, auch bei abgebrochener Prüfung.",
@@ -3982,7 +4031,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(!chosen)return;
         const int mapIndex=profiles.indexOf(mapProfile);
         if(chainProfile>=0&&(!(chainProfile==0?(mapIndex==0||mapIndex==1):chainProfile==1?(mapIndex>=4&&mapIndex<=6):mapIndex==3)||EcuCommunicationLog::currentPath()!=chainOrigin)){
-            QMessageBox::information(this,choice,tb("Profil ou session différent : parcours interrompu.","Profile or session differs: sequence stopped.","Profil oder Sitzung abweichend: Ablauf beendet.","Profilo o sessione diversi: percorso interrotto.","Perfil o sesión distintos: secuencia interrumpida.","Perfil ou sessão diferentes: sequência interrompida.","Profiel of sessie wijkt af: procedure gestopt.","プロファイルまたはセッション不一致：手順中止。"));return;
+            workshopInformation(this,choice,tb("Profil ou session différent : parcours interrompu.","Profile or session differs: sequence stopped.","Profil oder Sitzung abweichend: Ablauf beendet.","Profilo o sessione diversi: percorso interrotto.","Perfil o sesión distintos: secuencia interrumpida.","Perfil ou sessão diferentes: sequência interrompida.","Profiel of sessie wijkt af: procedure gestopt.","プロファイルまたはセッション不一致：手順中止。"));return;
         }
         switch(mapIndex){
         case 0:break;
@@ -4006,11 +4055,11 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const QString key=kind==0?QStringLiteral("map_kpa"):kind==1?QStringLiteral("throttle_deg"):QStringLiteral("rpm");
     const auto mapInhibited=[&](){
-        QMessageBox::information(this,choice,tb("Test MAP inhibé : défaut MAP ou état des défauts non confirmé.","MAP test inhibited: MAP fault or fault status unconfirmed.","MAP-Test gesperrt: MAP-Fehler oder Fehlerstatus unbestätigt.","Test MAP inibito: guasto MAP o stato non confermato.","Prueba MAP inhibida: fallo MAP o estado no confirmado.","Teste MAP inibido: avaria MAP ou estado não confirmado.","MAP-test geblokkeerd: MAP-storing of status onbevestigd.","MAP テスト禁止：MAP 故障または故障状態未確認。"));
+        workshopInformation(this,choice,tb("Test MAP inhibé : défaut MAP ou état des défauts non confirmé.","MAP test inhibited: MAP fault or fault status unconfirmed.","MAP-Test gesperrt: MAP-Fehler oder Fehlerstatus unbestätigt.","Test MAP inibito: guasto MAP o stato non confermato.","Prueba MAP inhibida: fallo MAP o estado no confirmado.","Teste MAP inibido: avaria MAP ou estado não confirmado.","MAP-test geblokkeerd: MAP-storing of status onbevestigd.","MAP テスト禁止：MAP 故障または故障状態未確認。"));
     };
     Reading rpm;
     if(kind!=2&&(!reading(m_mems2jValues,QStringLiteral("rpm"),now(),rpm)||(kind==0?rpm.value<=0:rpm.value!=0))){
-        QMessageBox::information(this,choice,tbIncomplete());return;
+        workshopInformation(this,choice,tbIncomplete());return;
     }
     QDialog dialog(this);dialog.setWindowTitle(choice);
     QVBoxLayout layout(&dialog);
@@ -4027,11 +4076,11 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     const int sensorScope=kind==0?Mems2JAcquisition::WorkshopMap:Mems2JAcquisition::WorkshopThrottle;
     if(kind!=2&&(!sensorWorker||!sensorWorker->isConnected()||sensorWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
                  sensorWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
-        QMessageBox::information(this,choice,tbIncomplete());return;
+        workshopInformation(this,choice,tbIncomplete());return;
     }
     if(kind==2&&(!crankWorker||!crankWorker->isConnected()||crankWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
                  crankWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
-        QMessageBox::information(this,choice,tbIncomplete());return;
+        workshopInformation(this,choice,tbIncomplete());return;
     }
     const QString crankOrigin=EcuCommunicationLog::currentPath();
     CrankObservation crankTest;crankTest.begin((crankWorker?crankWorker->mems2jValues():m_mems2jValues).value(QStringLiteral("_receipt_sequence")).toULongLong());
@@ -4133,7 +4182,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             sensorWorker->set2JAcquisitionScope(priorScope,false);
     }
     if(mapRejected){mapInhibited();return;}
-    if(interrupted){QMessageBox::information(this,choice,tbIncomplete());return;}
+    if(interrupted){workshopInformation(this,choice,tbIncomplete());return;}
     if(outcome!=QDialog::Accepted)return;
     const auto t=now();
     if(kind==2){
@@ -4172,7 +4221,10 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             original==ConstructorCrankVerdict::IntermittentFault?
             tb("Branche constructeur : défaut intermittent","Manufacturer branch: intermittent fault","Herstellerzweig: sporadischer Fehler","Ramo costruttore: guasto intermittente","Rama fabricante: fallo intermitente","Ramo fabricante: falha intermitente","Fabriekstak: intermitterende fout","メーカー分岐：断続故障"):
             tb("Échantillons constructeur insuffisants","Insufficient manufacturer samples","Nicht genügend Herstellermessungen","Campioni costruttore insufficienti","Muestras del fabricante insuficientes","Amostras do fabricante insuficientes","Onvoldoende fabrieksmetingen","メーカー試験サンプル不足");
-        QMessageBox::information(this,choice,diagnosis+details+QStringLiteral("\n")+constructorLabel+originalDetails+QStringLiteral("\n61/11 secondary sync (min/max): %1").arg(observed(secondary)));return;
+        workshopVerdict(QStringLiteral("2J"),2,original==ConstructorCrankVerdict::CrankPassed?WorkshopState::Conform:
+            (original==ConstructorCrankVerdict::CrankFailed||original==ConstructorCrankVerdict::IntermittentFault)?WorkshopState::Fault:WorkshopState::Incomplete,
+            diagnosis+details+QStringLiteral("\n")+constructorLabel+originalDetails);
+        workshopInformation(this,choice,diagnosis+details+QStringLiteral("\n")+constructorLabel+originalDetails+QStringLiteral("\n61/11 secondary sync (min/max): %1").arg(observed(secondary)));return;
     }
     const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(mapLast,t),t,mapMileage):Verdict::Incomplete):throttleVerdict(series,true,t);
     if(kind==0)EcuCommunicationLog::note(QStringLiteral("DDBR5101 global=4010 61/07 mean=%1 kPa n=%2 duration=%3 verdict=%4 profile=%5")
@@ -4193,12 +4245,13 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         tb("Mesure dans la référence constructeur.","Measurement within manufacturer reference.","Messwert im Herstellerreferenzbereich.","Misura nel riferimento del costruttore.","Medida dentro de referencia del fabricante.","Medição dentro da referência do fabricante.","Meting binnen fabrieksreferentie.","測定値はメーカー基準内。"):
         verdict==Verdict::Outside?
         tb("Mesure hors référence : contrôler le circuit et la mécanique.","Measurement outside reference: check circuit and mechanics.","Messwert außerhalb der Referenz: Stromkreis und Mechanik prüfen.","Misura fuori riferimento: controllare circuito e meccanica.","Medida fuera de referencia: comprobar circuito y mecánica.","Medição fora da referência: verificar circuito e mecânica.","Meting buiten referentie: controleer circuit en mechaniek.","基準外：回路と機械系を点検。"):tbIncomplete();
-    QMessageBox::information(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°"))+
+    workshopComparison(QStringLiteral("2J"),kind,verdict,result+QStringLiteral("\nn=%1 | min=%2 | max=%3").arg(series.count).arg(series.minimum).arg(series.maximum));
+    workshopInformation(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°"))+
         (kind==0?QStringLiteral("\n")+mapProfile:QString()));
     if(offerLastPost&&sensorReady()&&diagnosticFresh()&&QMessageBox::question(this,choice,
         tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
-        if(!sensorReady()||!diagnosticFresh()){QMessageBox::information(this,choice,tbIncomplete());return;}
+        if(!sensorReady()||!diagnosticFresh()){workshopInformation(this,choice,tbIncomplete());return;}
         testBookLastPost(this,choice,crankOrigin,QStringLiteral("DDBR5704"));
     }
 }
@@ -4272,23 +4325,23 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         },Qt::QueuedConnection);
         // Subscribe before dispatch so an immediate refusal cannot be lost.
         token=actuator?worker->request2JMaintenanceActuator(coil?0xc1:0xc2,channel,topology,true):worker->request2JRomChecksum(true);
-        if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+        if(!token){workshopInformation(this,title,tbIncomplete());return;}
         QTimer deadline;deadline.setSingleShot(true);
         connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
         deadline.start(20000);pending.exec();deadline.stop();
-        if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,tbIncomplete());return;}
+        if(!received){worker->cancel2JDiscreteTest(token);workshopInformation(this,title,tbIncomplete());return;}
         const auto card=coil?QStringLiteral("DDBR5913"):injector?QStringLiteral("DDBR4101"):QStringLiteral("DDBR4406");
-        if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
+        if(EcuCommunicationLog::currentPath()!=origin){workshopInformation(this,title,tbIncomplete());return;}
         EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+QStringLiteral(" channel=%1 ").arg(channel)+
             QString::fromUtf8(QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact)));
         if(result.value("interrupted").toBool()||result.value("recovery_required").toBool()){
-            QMessageBox::information(this,title,tbIncomplete());return;
+            workshopInformation(this,title,tbIncomplete());return;
         }
         if(coil){
             int charge=0;
             const auto verdict=TestBook2JSensors::coilChargeVerdict(result,&charge);
             if(verdict==TestBook2JSensors::Verdict::Incomplete){
-                QMessageBox::information(this,title,tbIncomplete());return;
+                workshopInformation(this,title,tbIncomplete());return;
             }
             const auto classification=verdict==TestBook2JSensors::Verdict::Within?
                 tb("Valeur reçue dans la plage","Received value within range","Empfangener Wert im Bereich","Valore ricevuto nell’intervallo","Valor recibido dentro del intervalo","Valor recebido dentro do intervalo","Ontvangen waarde binnen bereik","受信値は範囲内"):
@@ -4299,7 +4352,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         if(!actuator){
             if(!result.value("ecu_self_test_start_acknowledged").toBool()||
                result.value("ecu_self_test_read_state").toString()!=QStringLiteral("received")){
-                QMessageBox::information(this,title,tbIncomplete());return;
+                workshopInformation(this,title,tbIncomplete());return;
             }
             const auto state=[&](const char *key){
                 return result.value(QString::fromLatin1(key)).toBool()?
@@ -4339,26 +4392,28 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
                     tb("Variation observée ; nouvel autotest non prouvé.","Change observed; new self-test not proven.","Änderung beobachtet; neuer Selbsttest nicht bewiesen.","Variazione osservata; nuovo autotest non provato.","Cambio observado; nueva autoprueba no demostrada.","Variação observada; novo autoteste não provado.","Verandering waargenomen; nieuwe zelftest niet bewezen.","変化を観察、新規自己診断は未証明。"):
                     tb("Indicateurs inchangés ; nouvel autotest non prouvé.","Flags unchanged; new self-test not proven.","Flags unverändert; neuer Selbsttest nicht bewiesen.","Indicatori invariati; nuovo autotest non provato.","Indicadores sin cambios; nueva autoprueba no demostrada.","Indicadores inalterados; novo autoteste não provado.","Vlaggen ongewijzigd; nieuwe zelftest niet bewezen.","フラグ不変、新規自己診断は未証明。"));
             }
+            workshopVerdict(QStringLiteral("2J"),3,
+                (code==QStringLiteral("ROMFAULT")||code==QStringLiteral("ADCFAULT")||code==QStringLiteral("BOTHFAULTS"))?WorkshopState::Fault:WorkshopState::Incomplete,details);
             if(code!=QStringLiteral("TESTPASSED")&&sameSession()){
                 if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
-            }else QMessageBox::information(this,title,details);
+            }else workshopInformation(this,title,details);
             return;
         }
         if(!result.value("start").toMap().value("acknowledged").toBool()){
-            QMessageBox::information(this,title,tbIncomplete());return;
+            workshopInformation(this,title,tbIncomplete());return;
         }
         const auto heard=QMessageBox::question(this,title,
             tb("Commande acceptée. As-tu entendu l'injecteur sélectionné ?","Command accepted. Did you hear the selected injector?","Befehl angenommen. War der gewählte Injektor hörbar?","Comando accettato. Hai sentito l'iniettore selezionato?","Orden aceptada. ¿Se oyó el inyector seleccionado?","Comando aceite. Ouviu o injetor selecionado?","Opdracht aanvaard. Heb je de geselecteerde injector gehoord?","要求受理。選択したインジェクターの音を確認しましたか？"),
             QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
-        if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
+        if(EcuCommunicationLog::currentPath()!=origin){workshopInformation(this,title,tbIncomplete());return;}
         EcuCommunicationLog::note(QStringLiteral("DDBR4101 channel=%1 operator_audible=%2").arg(channel).arg(heard==QMessageBox::Yes?"yes":heard==QMessageBox::No?"no":"unknown"));
         if(heard==QMessageBox::Cancel)return;
         injectorResults.insert(channel,tb("Voie ","Channel ","Kanal ","Canale ","Canal ","Canal ","Kanaal ","チャンネル")+
             QString::number(channel)+QStringLiteral(" : ")+(heard==QMessageBox::Yes?
                 tb("Clic confirmé","Click confirmed","Klicken bestätigt","Clic confermato","Clic confirmado","Clique confirmado","Klik bevestigd","作動音確認"):
                 tb("Clic non confirmé","Click not confirmed","Klicken nicht bestätigt","Clic non confermato","Clic no confirmado","Clique não confirmado","Klik niet bevestigd","作動音未確認")));
-        if(heard==QMessageBox::No)QMessageBox::information(this,title,
+        if(heard==QMessageBox::No)workshopInformation(this,title,
             tb("Aucun bruit confirmé : contrôler le circuit et l'injecteur. La commande seule ne prouve pas l'action physique.","No sound confirmed: check circuit and injector. Command alone does not prove physical action.","Kein Geräusch bestätigt: Schaltung und Injektor prüfen. Befehl allein beweist keine Wirkung.","Nessun rumore confermato: controllare circuito e iniettore. Il comando non prova l'azione fisica.","Sin ruido confirmado: comprobar circuito e inyector. La orden no prueba acción física.","Sem ruído confirmado: verificar circuito e injetor. O comando não prova ação física.","Geen geluid bevestigd: controleer circuit en injector. Opdracht bewijst geen werking.","作動音未確認：回路とインジェクターを点検。要求だけでは実作動を証明しません。"));
         if(!sameSession())return;
         if(QMessageBox::question(this,title,
@@ -4369,14 +4424,14 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     if(!coil){
         QStringList results;
         for(auto it=injectorResults.cbegin();it!=injectorResults.cend();++it)results<<it.value();
-        if(!results.isEmpty())QMessageBox::information(this,title,results.join(QLatin1Char('\n')));
+        if(!results.isEmpty())workshopInformation(this,title,results.join(QLatin1Char('\n')));
         return;
     }
     QStringList summary;
     for(auto it=coilResults.cbegin();it!=coilResults.cend();++it)summary<<it.value();
     const QString details=summary.join(QLatin1Char('\n'))+QStringLiteral("\n\n")+coilLimits+QStringLiteral("\n")+
         tb("Résultats mémorisés : âge inconnu. Ne certifient ni l’étincelle ni la réussite physique du test.","Stored results: age unknown. They certify neither spark nor physical test success.","Gespeicherte Ergebnisse: Alter unbekannt. Kein Nachweis von Funken oder physischem Testerfolg.","Risultati memorizzati: età ignota. Non certificano scintilla o esito fisico.","Resultados guardados: antigüedad desconocida. No certifican chispa ni éxito físico.","Resultados memorizados: idade desconhecida. Não certificam faísca nem sucesso físico.","Opgeslagen resultaten: ouderdom onbekend. Geen bewijs van vonk of fysieke werking.","保存結果：時期不明。火花や実作動の成功は保証しません。");
-    if(!sameSession()){QMessageBox::information(this,title,details);return;}
+    if(!sameSession()){workshopInformation(this,title,details);return;}
     if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     }while(sameSession());
@@ -4473,7 +4528,7 @@ static bool testBookLastPost(QWidget *parent,const QString &title,const QString 
         "Externe controles: ingevoerde waarden vergeleken met grenzen, zonder ECU-meting of automatische diagnose van onderdeel of ECU.",
         "外部点検：入力値を基準と比較。ECUによる測定や部品・ECUの自動診断はありません。");
     if(cancelled)summary<<tb("Procédure interrompue.","Procedure interrupted.","Prüfung abgebrochen.","Procedura interrotta.","Procedimiento interrumpido.","Procedimento interrompido.","Procedure afgebroken.","手順中断。");
-    QMessageBox::information(parent,heading,summary.join(QStringLiteral("\n\n"))+QStringLiteral("\n\n")+notice+
+    workshopInformation(parent,heading,summary.join(QStringLiteral("\n\n"))+QStringLiteral("\n\n")+notice+
         QStringLiteral("\n\n")+testBookPowerIsolationReminder());
     return !cancelled;
 }
@@ -4513,11 +4568,11 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
         const quint8 id=purge?0xb1:valve==1?0xa7:0xa8;
         const QString label=acoustic?QStringLiteral("DDBR5501 — %1/5").arg(valve):purge?QStringLiteral("DDBR5502 — 50 %"):QStringLiteral("VIS/VVC %1").arg(valve);
         for(;;){
-            if(!ready()){if(acoustic)QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!ready()){if(acoustic)workshopInformation(this,title,tbIncomplete());return;}
             if((!acoustic||valve==1)&&QMessageBox::question(this,title,label+QStringLiteral("\n\n")+precautions+
                 (acoustic?QStringLiteral("\n\n")+tb("Écouter la vanne pendant les cinq activations successives. La carte indique environ cinq clics par demi-seconde et dix secondes au total ; la durée réelle du programme dépend des échanges.","Listen during five successive activations. The card specifies about five clicks per half-second and ten seconds overall; actual software duration depends on exchanges.","Bei fünf aufeinanderfolgenden Aktivierungen zuhören. Die Karte nennt etwa fünf Klicks pro halber Sekunde und zehn Sekunden insgesamt; die tatsächliche Dauer hängt vom Datenaustausch ab.","Ascoltare durante cinque attivazioni successive. La scheda indica circa cinque clic ogni mezzo secondo e dieci secondi totali; la durata reale dipende dagli scambi.","Escuchar durante cinco activaciones sucesivas. La tarjeta indica unos cinco clics por medio segundo y diez segundos en total; la duración real depende de los intercambios.","Ouvir durante cinco ativações sucessivas. A ficha indica cerca de cinco cliques por meio segundo e dez segundos no total; a duração real depende das trocas.","Luister tijdens vijf opeenvolgende activeringen. De kaart vermeldt circa vijf klikken per halve seconde en tien seconden totaal; de werkelijke duur hangt af van de uitwisseling.","5回の連続作動中に音を確認。カードは約0.5秒に5回の作動音、全体約10秒を示します。実際の時間は通信に依存します。"):QString()),
                 QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-            if(!ready()){if(acoustic)QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!ready()){if(acoustic)workshopInformation(this,title,tbIncomplete());return;}
             QDialog pending(this);pending.setWindowTitle(title);
             QVBoxLayout layout(&pending);
             QLabel message(label+QStringLiteral(" — ")+tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&message);
@@ -4533,7 +4588,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 buttons.setEnabled(false);
             });
             token=purge?worker->request2JPurgeTest(5000,true):worker->request2JDiscreteTest(id,true,true);
-            if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!token){workshopInformation(this,title,tbIncomplete());return;}
             QTimer deadline;deadline.setSingleShot(true);
             connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
             deadline.start(20000);pending.exec();deadline.stop();
@@ -4542,7 +4597,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 QMessageBox::warning(this,title,tb("Retour normal non confirmé : vérifier et sécuriser la sortie.","Normal return unconfirmed: verify and secure output.","Normalbetrieb unbestätigt: Ausgang prüfen und sichern.","Ritorno normale non confermato: verificare e mettere in sicurezza l’uscita.","Retorno normal no confirmado: comprobar y asegurar salida.","Retorno normal não confirmado: verificar e proteger saída.","Normale regeling onbevestigd: uitgang controleren en beveiligen.","通常復帰未確認：出力を点検し安全を確保してください。"));
                 return;
             }
-            if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(EcuCommunicationLog::currentPath()!=origin){workshopInformation(this,title,tbIncomplete());return;}
             if(cancelRequested)report.insert(QStringLiteral("interrupted"),true);
             EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+(acoustic?QStringLiteral(" cycle=%1 duty_requested=50% ").arg(valve):purge?QStringLiteral(" duty_requested=50% "):QStringLiteral(" valve=%1 ").arg(valve))+
                 QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
@@ -4564,12 +4619,12 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             }
             if(acoustic){
-                if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+                if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
                 if(valve<5)break;
             }
             if(purge&&!acoustic){
-                if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
-                QMessageBox::information(this,title,label+QStringLiteral("\n")+tb(
+                if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
+                workshopInformation(this,title,label+QStringLiteral("\n")+tb(
                     "Commande 50 % acceptée. Retour normal contrôlé ; effet physique et rapport cyclique réel non mesurés.",
                     "50% request accepted. Normal return checked; physical effect and actual duty cycle not measured.",
                     "50-%-Anforderung angenommen. Normalbetrieb geprüft; physische Wirkung und tatsächliches Tastverhältnis nicht gemessen.",
@@ -4581,12 +4636,12 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 return;
             }
             const QString resultLabel=acoustic?acousticLabel:label;
-            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
             const auto answer=QMessageBox::question(this,title,resultLabel+QStringLiteral(" — ")+(acoustic?tb(
                 "As-tu entendu les clics pendant les cinq cycles ?","Did you hear the clicks during the five cycles?","Waren die Klicks während der fünf Zyklen hörbar?","Hai sentito i clic durante i cinque cicli?","¿Oíste los clics durante los cinco ciclos?","Ouviste os cliques durante os cinco ciclos?","Heb je de klikken tijdens de vijf cycli gehoord?","5サイクル中に作動音を確認しましたか？"):tb(
                 "As-tu entendu le clic de la vanne ?","Did you hear the valve click?","War das Ventilklicken hörbar?","Hai sentito il clic della valvola?","¿Se oyó el clic de la válvula?","Ouviu o clique da válvula?","Heb je de klep horen klikken?","バルブの作動音を確認しましたか？")),
                 QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
-            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
             const QString audible=answer==QMessageBox::Yes?QStringLiteral("yes"):answer==QMessageBox::No?QStringLiteral("no"):QStringLiteral("unknown");
             EcuCommunicationLog::note(acoustic?card+QStringLiteral(" cycles_completed=5 operator_audible=")+audible:
                 (card+QStringLiteral(" valve=%1 operator_audible=%2")).arg(valve).arg(audible));
@@ -4596,16 +4651,16 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 tb("Clic non confirmé : contrôler le circuit et la vanne.","Click not confirmed: check circuit and valve.","Klicken nicht bestätigt: Schaltung und Ventil prüfen.","Clic non confermato: verificare circuito e valvola.","Clic no confirmado: comprobar circuito y válvula.","Clique não confirmado: verificar circuito e válvula.","Klik niet bevestigd: controleer circuit en klep.","作動音未確認：回路とバルブを点検。");
             const QString repeatPrompt=acoustic?tb("Répéter les cinq cycles ?","Repeat all five cycles?","Alle fünf Zyklen wiederholen?","Ripetere tutti e cinque i cicli?","¿Repetir los cinco ciclos?","Repetir os cinco ciclos?","Alle vijf cycli herhalen?","5サイクルすべてを再実行しますか？"):
                 tb("Répéter cette voie ?","Repeat this channel?","Diesen Kanal wiederholen?","Ripetere questo canale?","¿Repetir este canal?","Repetir este canal?","Dit kanaal herhalen?","このチャンネルを再試験しますか？");
-            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
             const auto repeat=QMessageBox::question(this,title,resultLabel+QStringLiteral(" — ")+outcome+QStringLiteral("\n\n")+repeatPrompt,
                 QMessageBox::Yes|QMessageBox::No,QMessageBox::No);
-            if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+            if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
             if(repeat==QMessageBox::Yes){if(acoustic){valve=0;break;}continue;}
             summary<<resultLabel+QStringLiteral(" — ")+outcome;
             if(acoustic&&answer==QMessageBox::No){
                 if(QMessageBox::question(this,title,tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
-                    if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+                    if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
                     testBookLastPost(this,title,origin,card);
                     return;
                 }
@@ -4613,7 +4668,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
             break;
         }
     }
-    QMessageBox::information(this,title,summary.join(QLatin1Char('\n')));
+    workshopInformation(this,title,summary.join(QLatin1Char('\n')));
 }
 
 // Read-only adaptation of DDBR4702/5702. No security change.
@@ -4628,7 +4683,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool 
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
         m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin;};
     if(!ready()||!diagnosticFresh())return;
-    if(ignition){Reading speed;if(!reading(worker->mems2jValues(),QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch(),speed)||speed.value!=0){QMessageBox::information(this,title,tbIncomplete());return;}}
+    if(ignition){Reading speed;if(!reading(worker->mems2jValues(),QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch(),speed)||speed.value!=0){workshopInformation(this,title,tbIncomplete());return;}}
     const auto interrupt=[&](){interrupted=true;};
     connect(worker,&MEMSInterface::readError,&receiptGuard,interrupt,Qt::QueuedConnection);
     connect(worker,&MEMSInterface::disconnected,&receiptGuard,interrupt,Qt::QueuedConnection);
@@ -4713,7 +4768,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool 
     completed[0]=collect(0,first,1000);
     if(completed[0]&&(!timedIgnitionCycle||switchVerdict(phases[0],false,2)==Verdict::Within))
         completed[1]=ignition?restartAndCollect():collect(1,second,3000);
-    else QMessageBox::information(this,title,second);
+    else workshopInformation(this,title,second);
     if(ignition&&EcuCommunicationLog::currentPath()==origin)
         EcuCommunicationLog::note((timedIgnitionCycle?QStringLiteral("DDBR3908 link restart "):QStringLiteral("DDBR4702 link restart "))+QString::fromUtf8(QJsonDocument::fromVariant(restartReport).toJson(QJsonDocument::Compact)));
     if(worker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopSwitch)worker->set2JAcquisitionScope(prior,false);
@@ -4730,7 +4785,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool 
         .arg(ignition?QStringLiteral("ON"):QStringLiteral("OFF")).arg(phases[1].count)
         .arg(phases[1].count?QString::number(phases[1].minimum):QStringLiteral("--")).arg(phases[1].count?QString::number(phases[1].maximum):QStringLiteral("--"));
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("%1 phase1=%2 phase2=%3 ").arg(timedIgnitionCycle?QStringLiteral("DDBR3908"):ignition?QStringLiteral("DDBR4702"):QStringLiteral("DDBR5702")).arg(int(a)).arg(int(b))+details);
-    QMessageBox::information(this,title,result+details);
+    workshopInformation(this,title,result+details);
 }
 // DDBR6901: external clamp measurement and existing one-second timed test.
 // This is an indicative comparison, not TestBook's original 2 s acquisition.
@@ -4814,7 +4869,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         buttons.setEnabled(false);
     });
     token=worker->request2JDiscreteTest(id,true,true);
-    if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!token){workshopInformation(this,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(20000);pending.exec();deadline.stop();
@@ -4832,10 +4887,10 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     const auto release=report.value("release").toMap();
     if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)&&
         QMessageBox::question(this,title,tb("Vérifier physiquement que la sortie est revenue à l'état normal. Retour confirmé ?","Physically verify output returned to normal. Confirmed?","Normale Ausgangsstellung physisch prüfen. Bestätigt?","Verificare fisicamente il ritorno normale. Confermato?","Verificar físicamente el retorno normal. ¿Confirmado?","Verificar fisicamente o retorno normal. Confirmado?","Controleer fysiek normale uitgangstoestand. Bevestigd?","通常状態への復帰を実際に確認しましたか？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
-    if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!ready()||!diagnosticFresh()){workshopInformation(this,title,tbIncomplete());return;}
     const double active=QInputDialog::getDouble(this,title,tb("Courant stable réellement enregistré pendant l’activation (A). Annuler si non mesuré.","Stable current actually recorded during activation (A). Cancel if not measured.","Tatsächlich aufgezeichneter stabiler Strom während Aktivierung (A). Abbrechen, falls nicht gemessen.","Corrente stabile realmente registrata durante l'attivazione (A). Annullare se non misurata.","Corriente estable realmente registrada durante activación (A). Cancelar si no se midió.","Corrente estável realmente registada durante ativação (A). Cancelar se não medida.","Werkelijk geregistreerde stabiele stroom tijdens activering (A). Annuleer indien niet gemeten.","作動中に実測した安定電流 (A)。未測定ならキャンセル。"),baseline,0,500,3,&ok);
     if(!ok)return;
-    if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!ready()||!diagnosticFresh()){workshopInformation(this,title,tbIncomplete());return;}
     double low=0,high=0;const bool hasReference=currentReference(profiles.indexOf(profile),id,low,high);
     const auto verdict=hasReference?measuredCurrentVerdict(baseline,active,low,high):Verdict::Incomplete;
     const QString details=QStringLiteral("%1 | %2\nI0=%3 A | I1=%4 A | ΔI=%5 A").arg(profile,output).arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3)+
@@ -4845,8 +4900,14 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         verdict==Verdict::Outside?
         tb("Variation hors plage : contrôler le circuit. Comparaison indicative.","Change outside range: check circuit. Indicative comparison.","Änderung außerhalb des Bereichs: Stromkreis prüfen. Orientierender Vergleich.","Variazione fuori campo: controllare circuito. Confronto indicativo.","Variación fuera de intervalo: comprobar circuito. Comparación orientativa.","Variação fora do intervalo: verificar circuito. Comparação indicativa.","Verandering buiten bereik: controleer circuit. Indicatieve vergelijking.","範囲外：回路を点検。参考比較。"):
         tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
+    if(workshopCapture&&workshopCapture->group==QStringLiteral("2J")){
+        const int index=workshopCapture->index;
+        if((index==14&&fixedOutput<0)||(index==17&&fixedOutput==0)||(index==18&&fixedOutput==4)||
+           (index==20&&fixedOutput==3)||(index==21&&fixedOutput==1))
+            workshopComparison(QStringLiteral("2J"),index,verdict,result+QStringLiteral("\n")+details);
+    }
     EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
-    QMessageBox::information(this,title,result+QStringLiteral("\n")+details);
+    workshopInformation(this,title,result+QStringLiteral("\n")+details);
     const QString unavailable=tb("Option constructeur actuellement non disponible (DDBR7999).","Manufacturer option currently unavailable (DDBR7999).","Herstelleroption derzeit nicht verfügbar (DDBR7999).","Opzione del costruttore attualmente non disponibile (DDBR7999).","Opción del fabricante no disponible actualmente (DDBR7999).","Opção do fabricante atualmente indisponível (DDBR7999).","Fabrikantoptie momenteel niet beschikbaar (DDBR7999).","メーカーのオプションは現在利用不可（DDBR7999）。");
     // DDBR5601 TESTAC / TESTAC1FAILED: continue only when A/C fan is fitted.
     // Host adaptation: a separate confirmed manual measurement, not a simultaneous output test.
@@ -4869,7 +4930,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     // DDBR7999 v1.5 is only the original "option unavailable" screen.
     if((fixedOutput==1||fixedOutput==4||fixedOutput==6)&&verdict==Verdict::Outside&&ready()&&diagnosticFresh()){
         EcuCommunicationLog::note(source+QStringLiteral("DDBR7999 original_option_unavailable"));
-        QMessageBox::information(this,title,unavailable);
+        workshopInformation(this,title,unavailable);
     }
     if(fixedOutput!=0||verdict!=Verdict::Outside||!ready()||!diagnosticFresh())return;
     const auto heard=QMessageBox::question(this,title,tb(
@@ -4882,7 +4943,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         "Heb je het brandstofpomprelais tijdens de test horen klikken?",
         "試験中に燃料ポンプリレーのクリック音を確認しましたか？"),
         QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
-    if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!ready()||!diagnosticFresh()){workshopInformation(this,title,tbIncomplete());return;}
     const QString branch=heard==QMessageBox::Yes?QStringLiteral("CSPUMP"):heard==QMessageBox::No?QStringLiteral("CSRELAY"):QStringLiteral("unknown");
     EcuCommunicationLog::note(QStringLiteral("DDBR5401 operator_relay_observation=")+branch);
     if(heard==QMessageBox::Cancel)return;
@@ -4903,11 +4964,11 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         "Clique não ouvido: verificar circuito de comando do relé. A ausência de ruído não prova avaria do relé.",
         "Geen klik gehoord: controleer relaisstuurcircuit. Geen geluid bewijst geen defect relais.",
         "クリック音なし：リレー制御回路を点検。無音だけではリレー故障を証明できない。");
-    if(heard==QMessageBox::Yes){EcuCommunicationLog::note(QStringLiteral("DDBR5401 CSPUMP DDBR7999 original_option_unavailable"));QMessageBox::information(this,title,guidance+QStringLiteral("\n\n")+unavailable);return;}
+    if(heard==QMessageBox::Yes){EcuCommunicationLog::note(QStringLiteral("DDBR5401 CSPUMP DDBR7999 original_option_unavailable"));workshopInformation(this,title,guidance+QStringLiteral("\n\n")+unavailable);return;}
     if(QMessageBox::question(this,title,guidance+QStringLiteral("\n\n")+tb(
         "Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
-        if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
+        if(!ready()||!diagnosticFresh()){workshopInformation(this,title,tbIncomplete());return;}
         testBookLastPost(this,title,origin,QStringLiteral("DDBR5401 CSRELAY"));
     }
 }
@@ -5040,24 +5101,25 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
     });
     timer.start();const int outcome=dialog.exec();timer.stop();
     if(worker->acquisitionNeeds2J()==scope)worker->set2JAcquisitionScope(priorScope,false);
-    if(interrupted){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(interrupted){workshopInformation(this,title,tbIncomplete());return;}
     if(outcome!=QDialog::Accepted)return;
     const auto t=now();
-    if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
     if(battery){
         const auto verdict=batteryVerdict(batt,t);
-        if(verdict==Verdict::Incomplete){QMessageBox::information(this,title,tbIncomplete());return;}
+        if(verdict==Verdict::Incomplete){workshopInformation(this,title,tbIncomplete());return;}
         const QString result=verdict==Verdict::Within?
             tb("Tension conforme au minimum TestBook.","Voltage meets TestBook minimum.","Spannung erfüllt TestBook-Mindestwert.","Tensione conforme al minimo TestBook.","Tensión conforme al mínimo TestBook.","Tensão conforme ao mínimo TestBook.","Spanning voldoet aan TestBook-minimum.","TestBook 最低電圧を満たします。"):
             tb("Tension insuffisante : contrôler batterie, alimentation et masses, puis refaire le test.","Voltage too low: check battery, supply and grounds, then repeat test.","Spannung zu niedrig: Batterie, Versorgung und Masse prüfen, dann erneut testen.","Tensione bassa: controllare batteria, alimentazione e masse, poi ripetere.","Tensión insuficiente: revisar batería, alimentación y masas, repetir prueba.","Tensão insuficiente: verificar bateria, alimentação e massas, repetir teste.","Spanning te laag: controleer accu, voeding en massa, herhaal test.","電圧不足：バッテリー、電源、アースを確認し再試験。");
+        workshopComparison(QStringLiteral("2J"),5,verdict,QStringLiteral("%1 V / 11 V").arg(batt.value,0,'f',3)+QStringLiteral("\n")+result);
         EcuCommunicationLog::note(QStringLiteral("DDBR3907 global=4048 61/10 data_offset=2 V=%1 minimum=11 verdict=%2").arg(batt.value,0,'f',3).arg(verdict==Verdict::Within?"within":"below"));
-        QMessageBox::information(this,title,QStringLiteral("%1 V / 11 V\n").arg(batt.value,0,'f',3)+result);
+        workshopInformation(this,title,QStringLiteral("%1 V / 11 V\n").arg(batt.value,0,'f',3)+result);
         if(batteryPassed)*batteryPassed=verdict==Verdict::Within&&ready();
         return;
     }
     if(lambdaPreflight==LambdaPreflight::Bank1Clamped||lambdaPreflight==LambdaPreflight::Bank2Clamped){
         const int bank=lambdaPreflight==LambdaPreflight::Bank1Clamped?1:2;
-        QMessageBox::information(this,title,tb(
+        workshopInformation(this,title,tb(
             "Banc %1 : régulation de richesse bloquée en butée, défaut actuel signalé par le calculateur. Diagnostiquer ce défaut avant le test lambda.",
             "Bank %1: fuel feedback clamped, current fault reported by the ECU. Diagnose this fault before the oxygen sensor test.",
             "Bank %1: Gemischregelung am Anschlag, aktueller Fehler vom Steuergerät gemeldet. Fehler vor dem Lambdasondentest diagnostizieren.",
@@ -5068,11 +5130,13 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
             "バンク %1：燃料補正が限界に達し、ECU が現在の故障を報告。ラムダセンサー試験前に故障を診断してください。").arg(bank));
         return;
     }
-    if(lambdaPreflight!=LambdaPreflight::Clear){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(lambdaPreflight!=LambdaPreflight::Clear){workshopInformation(this,title,tbIncomplete());return;}
     QStringList report;
+    bool allSwitching=true;
     for(int i=0;i<(six?2:1);++i){
         const auto state=lambdaFeedbackState(feedback[i],t);
         if(state==LambdaFeedbackState::Inactive){
+            allSwitching=false;
             report<<QStringLiteral("B%1: ").arg(i+1)+tb(
                 "Régulation inactive signalée par le calculateur. Liquide de refroidissement >20 °C requis, entre autres conditions. Aucun verdict sur la sonde.",
                 "Inactive feedback reported by the ECU. Coolant >20 °C required, among other conditions. No sensor verdict.",
@@ -5086,15 +5150,16 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
                 .arg(six?QStringLiteral("FBK6INACTIVE"):QStringLiteral("FBKINACTIVE")).arg(i+1).arg(feedback[i].sequence));
             continue;
         }
-        if(state!=LambdaFeedbackState::Active||!validBanks[i]||!banks[i].samples.current(t)){report<<tbIncomplete();continue;}
-        const auto &b=banks[i];report<<line(i);
+        if(state!=LambdaFeedbackState::Active||!validBanks[i]||!banks[i].samples.current(t)){allSwitching=false;report<<tbIncomplete();continue;}
+        const auto &b=banks[i];report<<line(i);allSwitching=allSwitching&&b.switching(t);
         if(b.switching(t))report<<tb("Commutation observée dans la plage constructeur.","Switching observed across manufacturer thresholds.","Umschaltung über Herstellerschwellen beobachtet.","Commutazione osservata oltre le soglie del costruttore.","Conmutación observada entre umbrales del fabricante.","Comutação observada entre limites do fabricante.","Omschakeling over fabrieksdrempels waargenomen.","メーカーしきい値をまたぐ切替を確認。");
         else if(b.stationaryInOpenCircuitBand(t))report<<tb("Échantillons constants entre 1,8 et 2,2 V : suspicion de circuit ouvert, à confirmer au multimètre ou à l'oscilloscope.","Constant samples between 1.8 and 2.2 V: suspected open circuit; verify with meter or oscilloscope.","Konstante Stichproben zwischen 1,8 und 2,2 V: Unterbrechung vermutet; mit Messgerät oder Oszilloskop prüfen.","Campioni costanti tra 1,8 e 2,2 V: sospetto circuito aperto; verificare con multimetro o oscilloscopio.","Muestras constantes entre 1,8 y 2,2 V: posible circuito abierto; verificar con multímetro u osciloscopio.","Amostras constantes entre 1,8 e 2,2 V: suspeita de circuito aberto; verificar com multímetro ou osciloscópio.","Constante monsters tussen 1,8 en 2,2 V: mogelijk open circuit; controleer met meter of oscilloscoop.","1.8〜2.2 V で一定：断線の疑い。計測器またはオシロスコープで確認。");
         else report<<tb("Commutation complète non observée : vérifier le circuit et la cadence de lecture. Pas de panne certaine.","Full switching not observed: check circuit and sampling rate. No definite fault.","Vollständige Umschaltung nicht beobachtet: Schaltung und Abtastrate prüfen. Kein sicherer Fehler.","Commutazione completa non osservata: verificare circuito e campionamento. Guasto non certo.","Conmutación completa no observada: comprobar circuito y muestreo. Fallo no confirmado.","Comutação completa não observada: verificar circuito e amostragem. Avaria não confirmada.","Volledige omschakeling niet waargenomen: controleer circuit en bemonstering. Geen zekere storing.","完全な切替未観測：回路とサンプリングを確認。故障確定ではありません。");
         EcuCommunicationLog::note(QStringLiteral("DDBR5405 internal ECM voltage cylinders=%1 bank=%2 min=%3 max=%4 n=%5 transitions=%6 global=4016/4019 active=4056/4057")
             .arg(six?6:4).arg(i+1).arg(b.samples.minimum,0,'f',3).arg(b.samples.maximum,0,'f',3).arg(b.samples.count).arg(b.transitions));
     }
-    QMessageBox::information(this,title,report.join(QLatin1Char('\n')));
+    workshopVerdict(QStringLiteral("2J"),6,allSwitching?WorkshopState::Conform:WorkshopState::Incomplete,report.join(QLatin1Char('\n')));
+    workshopInformation(this,title,report.join(QLatin1Char('\n')));
 }
 
 void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
@@ -5129,7 +5194,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     if(QMessageBox::question(this,title,tb("Confirmer cette modification unique ?","Confirm this single change?","Diese einzelne Änderung bestätigen?","Confermare questa singola modifica?","¿Confirmar este único cambio?","Confirmar esta alteração única?","Deze eenmalige wijziging bevestigen?","この1回の変更を確認しますか？")+QStringLiteral("\n")+choice,
         QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
     const auto token=worker->request2JIdleCorrection(target,automatic,true);
-    if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!token){workshopInformation(this,title,tbIncomplete());return;}
     QDialog pending(this);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
     QLabel label(tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&label);
@@ -5145,7 +5210,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     deadline.start(20000);pending.exec();deadline.stop();
     if(!received){
         worker->cancel2JDiscreteTest(token);
-        QMessageBox::information(this,title,tb("Modification non confirmée. Ne pas répéter sans contrôler la valeur relue.","Change unconfirmed. Do not repeat without checking readback.","Änderung unbestätigt. Nicht ohne Rücklesen wiederholen.","Modifica non confermata. Non ripetere senza rilettura.","Cambio no confirmado. No repetir sin relectura.","Alteração não confirmada. Não repetir sem releitura.","Wijziging onbevestigd. Niet herhalen zonder uitlezing.","変更未確認。再読取前に繰り返さないでください。"));return;
+        workshopInformation(this,title,tb("Modification non confirmée. Ne pas répéter sans contrôler la valeur relue.","Change unconfirmed. Do not repeat without checking readback.","Änderung unbestätigt. Nicht ohne Rücklesen wiederholen.","Modifica non confermata. Non ripetere senza rilettura.","Cambio no confirmado. No repetir sin relectura.","Alteração não confirmada. Não repetir sem releitura.","Wijziging onbevestigd. Niet herhalen zonder uitlezing.","変更未確認。再読取前に繰り返さないでください。"));return;
     }
     EcuCommunicationLog::note(QStringLiteral("TestBook DDBR5202 absolute C6 ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     using O=Mems2JProtocol::LearnedSettingOutcome;
@@ -5156,7 +5221,7 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     else if(outcome==O::Limit)message=tb("Hors plage de cette procédure : aucune modification envoyée.","Outside this procedure's range: no change sent.","Außerhalb des Verfahrensbereichs: keine Änderung gesendet.","Fuori intervallo della procedura: nessuna modifica inviata.","Fuera del rango del procedimiento: no se envió cambio.","Fora do intervalo do procedimento: nenhuma alteração enviada.","Buiten procedurebereik: geen wijziging verzonden.","手順の範囲外：変更未送信。");
     else if(outcome==O::Refused)message=tb("Modification refusée par le calculateur.","Change refused by ECU.","Änderung vom Steuergerät abgelehnt.","Modifica rifiutata dalla centralina.","Cambio rechazado por la ECU.","Alteração recusada pela ECU.","Wijziging geweigerd door ECU.","ECU が変更を拒否しました。");
     else message=tb("Modification non confirmée. Contrôler la relecture avant tout nouvel essai.","Change unconfirmed. Check readback before another attempt.","Änderung unbestätigt. Vor erneutem Versuch Rücklesen prüfen.","Modifica non confermata. Controllare la rilettura prima di riprovare.","Cambio no confirmado. Comprobar relectura antes de repetir.","Alteração não confirmada. Verificar releitura antes de repetir.","Wijziging onbevestigd. Controleer uitlezing voor nieuwe poging.","変更未確認。再試行前に再読取を確認。");
-    QMessageBox::information(this,title,message);
+    workshopInformation(this,title,message);
 }
 
 void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &title,int chainProfile)
@@ -5190,9 +5255,9 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&chosen);
         if(!chosen||!ready())return;
         const int profile=profiles.indexOf(profileLabel);
-        if(chainProfile>=0&&profile!=chainProfile){QMessageBox::information(this,title,tbIncomplete());return;}
+        if(chainProfile>=0&&profile!=chainProfile){workshopInformation(this,title,tbIncomplete());return;}
         if(profile==2){
-            QMessageBox::information(this,title,tb("Le Rover 800 KV6 n'a pas de butée réglable. Utiliser le test du pas à pas.","The Rover 800 KV6 has no adjustable stop. Use the stepper test.","Der Rover 800 KV6 hat keinen verstellbaren Anschlag. Schrittmotortest verwenden.","Il Rover 800 KV6 non ha battuta regolabile. Usare il test motorino.","El Rover 800 KV6 no tiene tope ajustable. Usar la prueba del motor paso a paso.","O Rover 800 KV6 não tem batente ajustável. Usar teste do motor passo a passo.","De Rover 800 KV6 heeft geen verstelbare aanslag. Gebruik de stappenmotortest.","Rover 800 KV6には調整式ストップなし。ステッパーテストを使用。"));return;
+            workshopInformation(this,title,tb("Le Rover 800 KV6 n'a pas de butée réglable. Utiliser le test du pas à pas.","The Rover 800 KV6 has no adjustable stop. Use the stepper test.","Der Rover 800 KV6 hat keinen verstellbaren Anschlag. Schrittmotortest verwenden.","Il Rover 800 KV6 non ha battuta regolabile. Usare il test motorino.","El Rover 800 KV6 no tiene tope ajustable. Usar la prueba del motor paso a paso.","O Rover 800 KV6 não tem batente ajustável. Usar teste do motor passo a passo.","De Rover 800 KV6 heeft geen verstelbare aanslag. Gebruik de stappenmotortest.","Rover 800 KV6には調整式ストップなし。ステッパーテストを使用。"));return;
         }
         if(profile==0||profile==1){
             mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
@@ -5207,7 +5272,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             tb("Véhicule réel : limite constructeur en pas","Actual vehicle: manufacturer step limit","Tatsächliches Fahrzeug: Herstellerschrittgrenze","Veicolo reale: limite passi costruttore","Vehículo real: límite de pasos del fabricante","Veículo real: limite de passos do fabricante","Werkelijk voertuig: fabriekslimiet stappen","実車：メーカーのステップ上限"),
             profiles,0,false,&chosen);
         if(!chosen||!ready())return;
-        const int index=profiles.indexOf(profile);if(index<0||(chainProfile>=0&&index!=chainProfile)){QMessageBox::information(this,title,tbIncomplete());return;}
+        const int index=profiles.indexOf(profile);if(index<0||(chainProfile>=0&&index!=chainProfile)){workshopInformation(this,title,tbIncomplete());return;}
         testSteps=index==0?50:index==1?25:13;
         profileLabel=profile;
         mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
@@ -5284,12 +5349,12 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         live.setText(tb("Arrêt demandé, contrôle de libération…","Stop requested, checking release…","Stopp angefordert, Freigabe wird geprüft…","Arresto richiesto, verifica rilascio…","Parada solicitada, verificando liberación…","Paragem solicitada, a verificar libertação…","Stop gevraagd, vrijgave controleren…","停止要求、解除確認中…"));
     });
     token=worker->request2JIdleWorkshop(adjustment,true,testSteps);
-    if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
+    if(!token){workshopInformation(this,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(adjustment?30000:45000);pending.exec();deadline.stop();
     const auto warning=tb("Libération non confirmée : arrêter le moteur avant toute nouvelle intervention.","Release unconfirmed: stop the engine before any further work.","Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen.","Rilascio non confermato: spegnere il motore prima di altri interventi.","Liberación no confirmada: apagar el motor antes de otra intervención.","Libertação não confirmada: desligar o motor antes de nova intervenção.","Vrijgave onbevestigd: motor stoppen voor verdere werkzaamheden.","解除未確認：次の作業前にエンジンを停止してください。");
-    if(!received){worker->cancel2JDiscreteTest(token);QMessageBox::information(this,title,warning);return;}
+    if(!received){worker->cancel2JDiscreteTest(token);workshopInformation(this,title,warning);return;}
     if(adjustment){
         report.insert(QStringLiteral("target_vehicle"),profileLabel);
         report.insert(QStringLiteral("target_mileage"),mileageLabel);
@@ -5300,7 +5365,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     if(adjustment){
         if(report.value(QStringLiteral("recovery_required")).toBool()||
            (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool())){
-            QMessageBox::information(this,title,warning);return;
+            workshopInformation(this,title,warning);return;
         }
         if(throttleStopCorrectiveProcedureNeeded(report)){
             const auto corrective=tb(
@@ -5313,23 +5378,23 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
                 "Het ECM herkent de gesloten gasklep niet meer. Indien veroorzaakt door schroefafstelling, volg DDBR5203 met stilstaand voertuig: stel af op ongeveer 1200 t/min, stop de motor, zet contact op II zonder te starten, trap het pedaal vijfmaal binnen tien seconden volledig in en laat het los. Start en herhaal de test. Draai de schroef daarna alleen in sluitrichting tot de doelwaarde. Bij hernieuwde onderbreking pedaalcyclus herhalen zonder de schroef te verstellen. Controleer bij aanhoudende storing stationair en stappenmotor.",
                 "ECMがスロットル全閉を認識していません。ねじ調整が原因の場合は車両を停止しDDBR5203に従います。約1200rpmに調整しエンジンを停止、始動せずキーをIIにし、10秒以内にペダルを5回全踏みして完全に戻します。再始動してテストを再実行し、目標位置まで閉方向にのみねじを回します。再中断時はねじを動かさずペダル操作を繰り返します。改善しない場合はアイドルとステッパーを点検してください。");
             EcuCommunicationLog::note(QStringLiteral("DDBR5203 MEMSREJECT3 corrective procedure offered after verified release"));
-            QMessageBox::information(this,title,tbIncomplete()+QStringLiteral("\n\n")+corrective);
+            workshopInformation(this,title,tbIncomplete()+QStringLiteral("\n\n")+corrective);
             return;
         }
         if(!report.value(QStringLiteral("force_submitted")).toBool()||report.value(QStringLiteral("active_samples")).toInt()==0){
-            QMessageBox::information(this,title,tbIncomplete()+QStringLiteral("\n")+format(report.value(QStringLiteral("initial")).toMap())+QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());return;
+            workshopInformation(this,title,tbIncomplete()+QStringLiteral("\n")+format(report.value(QStringLiteral("initial")).toMap())+QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString());return;
         }
         const auto confirmed=report.value(QStringLiteral("last_confirmed")).toMap();
         const bool finished=finishRequested&&stableSamples>=2&&throttleStopFinished(report,nominal);
         const QString result=finished?
             tb("Position constructeur atteinte pendant le forçage, libération B5 confirmée. Vérifier le réglage mécanique après retour au ralenti. TestBook conseille ensuite la réinitialisation des adaptations.","Manufacturer target reached during override, B5 release confirmed. Verify mechanical adjustment after return to idle. TestBook then recommends resetting adaptations.","Herstellersollposition beim Override erreicht, B5-Freigabe bestätigt. Mechanische Einstellung nach Rückkehr zum Leerlauf prüfen. TestBook empfiehlt danach Adaptionsreset.","Posizione costruttore raggiunta durante forzatura, rilascio B5 confermato. Verificare regolazione meccanica al ritorno al minimo. TestBook consiglia poi azzeramento adattamenti.","Posición del fabricante alcanzada durante forzado, liberación B5 confirmada. Verificar ajuste mecánico al volver al ralentí. TestBook recomienda después reiniciar adaptaciones.","Posição do fabricante alcançada durante forçamento, libertação B5 confirmada. Verificar ajuste mecânico após retorno ao ralenti. TestBook recomenda depois repor adaptações.","Fabriekspositie bereikt tijdens override, B5-vrijgave bevestigd. Controleer mechanische afstelling na terugkeer naar stationair. TestBook adviseert daarna adaptaties te resetten.","強制中にメーカー目標到達、B5解除確認。アイドル復帰後に機械調整確認。その後TestBookは学習値リセットを推奨。"):
             tb("B5 libéré par relecture du masque. Réglage mécanique non certifié.","B5 released by mask readback. Mechanical adjustment not certified.","B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt.","B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata.","B5 liberado por relectura de máscara. Ajuste mecánico no certificado.","B5 libertado por releitura da máscara. Ajuste mecânico não certificado.","B5 vrijgegeven volgens maskeruitlezing. Mechanische afstelling niet bevestigd.","マスク再読取でB5解除確認。機械調整の合格は未確認。");
-        QMessageBox::information(this,title,result+QStringLiteral("\n")+format(confirmed)+targetText(confirmed));
+        workshopInformation(this,title,result+QStringLiteral("\n")+format(confirmed)+targetText(confirmed));
         return;
     }
     if(report.value(QStringLiteral("recovery_required")).toBool()||
        (report.value(QStringLiteral("force_submitted")).toBool()&&!report.value(QStringLiteral("release_verified")).toBool())){
-        QMessageBox::information(this,title,warning);return;
+        workshopInformation(this,title,warning);return;
     }
     QString result=tbIncomplete();
     if(report.value(QStringLiteral("complete")).toBool()&&!report.value(QStringLiteral("interrupted")).toBool()){
@@ -5343,6 +5408,9 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         .arg(report.value(QStringLiteral("rpm_rise"),QStringLiteral("--")).toString())
         .arg(report.value(QStringLiteral("active_samples")).toInt());
     const auto referenceVerdict=initialStepperReferenceVerdict(report,idleReference);
+    const bool completeCycle=report.value(QStringLiteral("complete")).toBool()&&!report.value(QStringLiteral("interrupted")).toBool();
+    workshopVerdict(QStringLiteral("2J"),8,!completeCycle||referenceVerdict==Verdict::Incomplete?WorkshopState::Incomplete:
+        (!report.value(QStringLiteral("rpm_rise_reached")).toBool()||referenceVerdict==Verdict::Outside)?WorkshopState::Fault:WorkshopState::Conform,result+numbers);
     const auto initial=report.value(QStringLiteral("initial")).toMap();
     const QString position=referenceVerdict==Verdict::Incomplete?QStringLiteral("--"):QString::number(initial.value(QStringLiteral("idle_steps")).toDouble(),'f',1);
     const QString referenceStatus=referenceVerdict==Verdict::Within?
@@ -5353,7 +5421,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         .arg(idleReference.low).arg(idleReference.high).arg(referenceStatus);
     if(EcuCommunicationLog::currentPath()==origin)
         EcuCommunicationLog::note(QStringLiteral("DDBR5201 initial position reference (independent observation) ")+referenceDetails);
-    QMessageBox::information(this,title,result+numbers+QStringLiteral("\n")+format(report.value(QStringLiteral("final")).toMap())+
+    workshopInformation(this,title,result+numbers+QStringLiteral("\n")+format(report.value(QStringLiteral("final")).toMap())+
         QStringLiteral("\n")+report.value(QStringLiteral("reason")).toString()+referenceDetails);
     // DDBR5201 CORRECTIVESERV -> DDBR9200. Only an observed failure after
     // confirmed release may offer the external circuit check.

@@ -28,7 +28,12 @@ public:
     static QStringList workshopCatalog(const QString &group);
     QString workshopLiveGroup() const;
     bool workshopReady(const QString &group) const;
-    void runWorkshopTest(const QString &group,int selected);
+    enum class WorkshopState { NotTested=0, Running=1, Conform=2, Incomplete=3, Fault=4 };
+    struct WorkshopResult {
+        WorkshopState state=WorkshopState::Incomplete;
+        QStringList details;
+    };
+    WorkshopResult runWorkshopTest(const QString &group,int selected);
     void updateData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
     void endNaSession();
     void showOfflinePresentation(const QString &family);
