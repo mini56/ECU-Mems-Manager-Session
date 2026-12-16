@@ -1636,14 +1636,14 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         if(referenceThreshold)throttleReference=reference;
         homologousThreshold=index>=3;
     }
-    const auto instruction=tb("Contact mis, moteur arrêté, véhicule immobilisé. Pédale relâchée au départ : attendre une mesure, enfoncer lentement à fond puis relâcher lentement jusqu'en butée. Observer le signal pendant tout le trajet. Choisir le résultat seulement après le cycle complet.",
-        "Ignition on, engine stopped, vehicle stationary. Start with pedal released: wait for a reading, slowly press fully, then slowly release fully. Observe the signal throughout. Select a result only after the complete sweep.",
-        "Zündung ein, Motor aus, Fahrzeug steht. Pedal zunächst loslassen, Messwert abwarten, langsam ganz drücken und ganz loslassen. Signal durchgehend beobachten. Ergebnis erst nach vollständigem Weg wählen.",
-        "Quadro acceso, motore spento, veicolo fermo. Pedale rilasciato: attendere una misura, premere lentamente a fondo e rilasciare lentamente del tutto. Osservare il segnale durante tutta la corsa. Scegliere solo dopo il ciclo completo.",
-        "Contacto puesto, motor parado, vehículo inmóvil. Pedal suelto: esperar una lectura, pisar lentamente a fondo y soltar lentamente por completo. Observar la señal durante todo el recorrido. Elegir solo tras el ciclo completo.",
-        "Ignição ligada, motor parado, veículo imobilizado. Pedal solto: aguardar leitura, pressionar lentamente até ao fundo e soltar lentamente. Observar o sinal durante todo o percurso. Escolher só após o ciclo completo.",
-        "Contact aan, motor uit, voertuig stil. Pedaal los: wacht op een meting, trap langzaam volledig in en laat langzaam geheel los. Observeer het signaal gedurende de hele slag. Kies pas na de volledige cyclus.",
-        "イグニッションON、エンジン停止、車両停止。ペダルを離して測定を待ち、ゆっくり全開にし、ゆっくり完全に戻す。全行程で信号を観察し、完了後に結果を選ぶ。");
+    const auto instruction=tb("Contact mis, moteur arrêté, véhicule immobilisé. Pédale relâchée au départ : attendre une mesure, enfoncer lentement à fond puis relâcher lentement jusqu'en butée. Après le cycle complet, confirmer uniquement le déplacement de la pédale. Le logiciel analyse les mesures.",
+        "Ignition on, engine stopped, vehicle stationary. Start with pedal released: wait for a reading, slowly press fully, then slowly release fully. After the complete sweep, confirm pedal movement only. The software evaluates the readings.",
+        "Zündung ein, Motor aus, Fahrzeug steht. Pedal zunächst loslassen, Messwert abwarten, langsam ganz drücken und ganz loslassen. Nach vollständigem Weg nur Pedalbewegung bestätigen. Software wertet Messwerte aus.",
+        "Quadro acceso, motore spento, veicolo fermo. Pedale rilasciato: attendere una misura, premere lentamente a fondo e rilasciare lentamente del tutto. Dopo la corsa completa confermare solo il movimento del pedale. Il software valuta le misure.",
+        "Contacto puesto, motor parado, vehículo inmóvil. Pedal suelto: esperar una lectura, pisar lentamente a fondo y soltar lentamente por completo. Tras el recorrido completo confirmar solo el movimiento del pedal. El programa evalúa las medidas.",
+        "Ignição ligada, motor parado, veículo imobilizado. Pedal solto: aguardar leitura, pressionar lentamente até ao fundo e soltar lentamente. Após o curso completo confirmar apenas o movimento do pedal. O software avalia as medições.",
+        "Contact aan, motor uit, voertuig stil. Pedaal los: wacht op een meting, trap langzaam volledig in en laat langzaam geheel los. Bevestig na de volledige slag alleen de pedaalbeweging. Software beoordeelt de metingen.",
+        "イグニッションON、エンジン停止、車両停止。ペダルを離して測定を待ち、ゆっくり全開にし、ゆっくり完全に戻す。全行程完了後はペダル操作のみ確認。測定値はソフトウェアが判定する。");
     auto caution=referenceThreshold?tb("Comparaison de l'amplitude reçue au seuil TestBook sélectionné. Les extrema non transmis et la course mécanique ne sont pas certifiés.",
         "Comparison of received amplitude with the selected TestBook threshold. Untransmitted extrema and mechanical travel are not certified.",
         "Vergleich der empfangenen Amplitude mit der gewählten TestBook-Schwelle. Nicht übertragene Extremwerte und mechanischer Weg sind nicht bestätigt.",
@@ -1665,22 +1665,19 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     QLabel instructions(instruction+QStringLiteral("\n\n")+caution,&dialog);instructions.setWordWrap(true);layout.addWidget(&instructions);
     QLabel live(QStringLiteral("--"),&dialog);layout.addWidget(&live);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
-    auto *regular=buttons.addButton(tb("Signal régulier","Regular signal","Gutes Signal","Segnale regolare","Señal regular","Sinal regular","Regelmatig signaal","正常な信号"),QDialogButtonBox::ActionRole);
-    auto *irregular=buttons.addButton(tb("Signal irrégulier","Irregular signal","Schlechtes Signal","Segnale irregolare","Señal irregular","Sinal irregular","Onregelmatig signaal","不規則な信号"),QDialogButtonBox::ActionRole);
-    auto *noSignal=buttons.addButton(tb("Aucune variation","No variation","Keine Änderung","Nessuna variazione","Sin variación","Sem variação","Geen variatie","変化なし"),QDialogButtonBox::ActionRole);
-    for(auto *button:{regular,irregular,noSignal})button->setEnabled(false);
+    auto *finished=buttons.addButton(tb("Cycle de pédale effectué","Pedal sweep completed","Pedalweg abgeschlossen","Corsa pedale completata","Recorrido del pedal realizado","Curso do pedal concluído","Pedaalslag voltooid","ペダル往復完了"),QDialogButtonBox::ActionRole);
+    finished->setEnabled(false);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
-    SweepChoice selection=SweepChoice::Regular;
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const auto started=now();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin;};
     ThrottleSweep sweep;
     bool active=true;
     const auto abort=[&](){sweep.interrupted=true;dialog.reject();};
-    const auto choose=[&](SweepChoice choice){if(!ready()||!diagnosticFresh()||!sweep.ready(now())){abort();return;}selection=choice;dialog.accept();};
-    connect(regular,&QPushButton::clicked,&dialog,[&](){choose(SweepChoice::Regular);});
-    connect(irregular,&QPushButton::clicked,&dialog,[&](){choose(SweepChoice::Irregular);});
-    connect(noSignal,&QPushButton::clicked,&dialog,[&](){choose(SweepChoice::NoSignal);});
+    connect(finished,&QPushButton::clicked,&dialog,[&](){
+        if(!ready()||!diagnosticFresh()||!sweep.ready(now())){abort();return;}
+        dialog.accept();
+    });
     connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
     connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
     qulonglong sequence=mems3?MemsStructuredSample::fieldReceiptSequence(worker->mems2jValues(),QStringLiteral("throttle_mv")):0;
@@ -1717,12 +1714,12 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         const auto t=now();
         if(!ready()||!diagnosticFresh()||t-started>60000||sweep.interrupted||(sweep.last&&t-sweep.last>3000)){abort();return;}
         const bool canFinish=sweep.ready(t);
-        for(auto *button:{regular,irregular,noSignal})button->setEnabled(canFinish);
+        finished->setEnabled(canFinish);
         if(sweep.range.count)live.setText(QStringLiteral("%1 | n=%2 | min=%3 | max=%4 | %5").arg(sweep.range.last).arg(sweep.range.count).arg(sweep.range.low).arg(sweep.range.high).arg(unit));
     });
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const bool accepted=outcome==QDialog::Accepted&&ready()&&diagnosticFresh();
-    const auto result=accepted?sweep.result(selection,now()):SweepResult::Incomplete;
+    const auto result=sweep.automaticResult(accepted,now());
     auto details=QStringLiteral("n=%1 | min=%2 | max=%3 | first=%4 | last=%5 | %6").arg(sweep.range.count)
         .arg(sweep.range.count?QString::number(sweep.range.low):QStringLiteral("--")).arg(sweep.range.count?QString::number(sweep.range.high):QStringLiteral("--"))
         .arg(sweep.range.count?QString::number(sweep.range.first):QStringLiteral("--")).arg(sweep.range.count?QString::number(sweep.range.last):QStringLiteral("--")).arg(unit);
@@ -1739,14 +1736,12 @@ void DiagnosticPanel::runTestBookThrottleSweep()
         details+=QStringLiteral(" | reference_comparison=%1 | ").arg(int(comparison))+throttleReference;
         if(homologousThreshold)details+=QStringLiteral("\n")+caution;
     }
-    EcuCommunicationLog::note(QStringLiteral("THROTTLE_SWEEP family=%1 procedure=%2 result=%3 operator=%4 ").arg(int(family)).arg(mems3?QStringLiteral("signal_observation"):QStringLiteral("DDBC5704_BYPASS")).arg(int(result)).arg(accepted?int(selection):-1)+details);
+    EcuCommunicationLog::note(QStringLiteral("THROTTLE_SWEEP family=%1 procedure=%2 result=%3 physical_sweep_confirmed=%4 ").arg(int(family)).arg(mems3?QStringLiteral("signal_observation"):QStringLiteral("DDBC5704_BYPASS")).arg(int(result)).arg(accepted?1:0)+details);
     if(outcome!=QDialog::Accepted&&!sweep.interrupted)return;
     QString verdict=tbIncomplete();
     switch(result){
-    case SweepResult::RegularObserved:verdict=tb("Variation aller-retour observée, signal jugé régulier par l'opérateur.","Both directions observed, signal judged regular by operator.","Hin- und Rücklauf beobachtet, Signal vom Bediener als gut beurteilt.","Andata e ritorno osservati, segnale regolare secondo l'operatore.","Ida y vuelta observadas, señal regular según el operador.","Ida e volta observadas, sinal regular segundo o operador.","Heen- en terugloop waargenomen, signaal volgens bediener regelmatig.","往復変化を観察、作業者が信号を正常と判断。");break;
-    case SweepResult::IrregularReported:verdict=tb("Signal irrégulier signalé : vérifier capteur et câblage, puis répéter.","Irregular signal reported: check sensor and wiring, then repeat.","Schlechtes Signal gemeldet: Sensor und Verkabelung prüfen, erneut testen.","Segnale irregolare segnalato: controllare sensore e cablaggio, ripetere.","Señal irregular: comprobar sensor y cableado y repetir.","Sinal irregular: verificar sensor e cablagem e repetir.","Onregelmatig signaal: controleer sensor en bedrading, herhaal.","不規則な信号：センサーと配線を確認し再試験。");break;
+    case SweepResult::RegularObserved:verdict=tb("Variation aller-retour mesurée. La régularité complète du signal n'est pas certifiée par cet échantillonnage.","Both directions measured. Full signal regularity is not certified by this sampling.","Hin- und Rücklauf gemessen. Vollständige Signalgleichmäßigkeit nicht durch Stichproben bestätigt.","Andata e ritorno misurati. Il campionamento non certifica la regolarità completa del segnale.","Ida y vuelta medidas. El muestreo no certifica la regularidad completa.","Ida e volta medidas. A amostragem não certifica a regularidade completa.","Heen- en terugloop gemeten. Volledige signaalregelmaat niet bevestigd door steekproeven.","往復変化を測定。サンプリングのみでは信号全体の滑らかさを保証しない。");break;
     case SweepResult::NoVariation:verdict=tb("Aucune variation reçue pendant le cycle confirmé. Contrôler le capteur et son alimentation.","No variation received during confirmed sweep. Check sensor and supply.","Keine Änderung beim bestätigten Hub empfangen. Sensor und Versorgung prüfen.","Nessuna variazione ricevuta durante la corsa confermata. Controllare sensore e alimentazione.","Sin variación durante el recorrido confirmado. Comprobar sensor y alimentación.","Sem variação durante o percurso confirmado. Verificar sensor e alimentação.","Geen variatie tijdens bevestigde slag. Controleer sensor en voeding.","確認済みの行程で変化なし。センサーと電源を確認。");break;
-    case SweepResult::Contradictory:verdict=tb("Choix et mesures incompatibles : refaire le cycle complet.","Choice and readings disagree: repeat full sweep.","Auswahl und Messwerte widersprechen sich: vollständigen Hub wiederholen.","Scelta e misure discordanti: ripetere corsa completa.","Elección y lecturas contradictorias: repetir ciclo completo.","Escolha e leituras discordantes: repetir percurso completo.","Keuze en metingen tegenstrijdig: herhaal volledige slag.","選択と測定が矛盾：全行程を再試験。");break;
     default:break;
     }
     workshopVerdict(mems3?QStringLiteral("3"):QStringLiteral("legacy"),0,

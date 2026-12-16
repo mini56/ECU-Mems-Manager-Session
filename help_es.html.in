@@ -159,7 +159,7 @@ small{color:#aebcc5}
 <h3 id="chapter-testbook-legacy">Pruebas guiadas TestBook — MEMS 1.3, 1.6 y 1.9</h3>
 <p>En Pruebas de taller → Diagnóstico y reparación, elija un grupo y pulse ▶ junto a la prueba. Botón desactivado sin conexión. Inmovilice el vehículo, freno de estacionamiento, punto muerto o P, ventilación suficiente. No conduzca durante las pruebas. Resultados registrados; ausencia de datos o interrupción no equivalen a éxito.</p>
 <h4 id="legacy-tps">Potenciómetro mariposa — DDBC5704</h4>
-<p>Contacto puesto, motor parado. Pedal suelto, espere lectura, pise lentamente a fondo y suelte. Seleccione señal regular, irregular o sin variación tras el recorrido completo. Compare amplitud con 100 o 130 unidades solo para referencia TestBook confirmada; si no, sin referencia. Revise alimentación y cableado.</p>
+<p>Contacto puesto, motor parado. Pedal suelto, espere lectura, pise lentamente a fondo y suelte. Confirme solo que se realizó el recorrido del pedal; el programa evalúa las nuevas medidas. Compare amplitud con 100 o 130 unidades solo para referencia TestBook confirmada; si no, sin referencia. Revise alimentación y cableado.</p>
 <h4 id="legacy-battery">Batería — DDBC3907</h4>
 <p>Contacto puesto, motor parado. Al menos tres lecturas en 500 ms como mínimo; media, mínimo y máximo. Referencia 11–16 V. Fuera de rango, compruebe alimentación y masas con multímetro; no certifica batería.</p>
 <h4 id="legacy-pn">Interruptor P/N — DDBC5703</h4>

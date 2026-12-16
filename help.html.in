@@ -175,7 +175,7 @@ small{color:#aebcc5}
 <h3 id="chapter-testbook-legacy">Tests guidés TestBook — MEMS 1.3, 1.6 et 1.9</h3>
 <p>Dans Tests atelier → Diagnostic et réparation, choisir un groupe, puis le bouton ▶ du test. Hors connexion, le bouton est désactivé. Immobiliser le véhicule, serrer le frein, sélectionner le point mort ou P et ventiler. Ne pas conduire pendant les tests. Les résultats sont journalisés ; une mesure absente ou une interruption ne constitue pas un résultat favorable.</p>
 <h4 id="legacy-tps">Potentiomètre papillon — DDBC5704</h4>
-<p>Contact mis, moteur arrêté. Pédale relâchée, attendre une mesure, enfoncer lentement à fond puis relâcher. Indiquer signal régulier, irrégulier ou sans variation après le cycle. Comparer l’amplitude reçue à 100 ou 130 unités uniquement pour la référence TestBook sélectionnée et confirmée ; sinon aucune référence. Contrôler alimentation et câblage en cas d’anomalie.</p>
+<p>Contact mis, moteur arrêté. Pédale relâchée, attendre une mesure, enfoncer lentement à fond puis relâcher. Confirmer uniquement que le cycle de pédale a été effectué ; le logiciel analyse les nouvelles mesures. Comparer l’amplitude reçue à 100 ou 130 unités uniquement pour la référence TestBook sélectionnée et confirmée ; sinon aucune référence. Contrôler alimentation et câblage en cas d’anomalie.</p>
 <h4 id="legacy-battery">Batterie — DDBC3907</h4>
 <p>Contact mis, moteur arrêté. Trois mesures au minimum sur au moins 500 ms ; moyenne, minimum et maximum. Référence 11–16 V. Hors plage, vérifier alimentation et masses au multimètre ; ce test ne certifie pas la batterie.</p>
 <h4 id="legacy-pn">Contacteur P/N — DDBC5703</h4>

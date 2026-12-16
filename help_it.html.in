@@ -156,7 +156,7 @@ small{color:#aebcc5}
 <h3 id="chapter-testbook-legacy">Test guidati TestBook — MEMS 1.3, 1.6 e 1.9</h3>
 <p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ accanto al test. Pulsante disattivato offline. Immobilizzare il veicolo, freno inserito, folle o P, ventilare. Non guidare durante le prove. Risultati registrati; dati mancanti o interruzione non equivalgono a esito positivo.</p>
 <h4 id="legacy-tps">Potenziometro farfalla — DDBC5704</h4>
-<p>Quadro acceso, motore spento. Pedale rilasciato, attendere una misura, premere lentamente a fondo e rilasciare. Scegliere segnale regolare, irregolare o senza variazione dopo la corsa completa. Confrontare l’ampiezza con 100 o 130 unità solo per il riferimento TestBook confermato; altrimenti nessun riferimento. Controllare alimentazione e cablaggio.</p>
+<p>Quadro acceso, motore spento. Pedale rilasciato, attendere una misura, premere lentamente a fondo e rilasciare. Confermare solo la corsa completa del pedale; il software valuta le nuove misure. Confrontare l’ampiezza con 100 o 130 unità solo per il riferimento TestBook confermato; altrimenti nessun riferimento. Controllare alimentazione e cablaggio.</p>
 <h4 id="legacy-battery">Batteria — DDBC3907</h4>
 <p>Quadro acceso, motore spento. Almeno tre misure in almeno 500 ms; media, minimo e massimo. Riferimento 11–16 V. Fuori intervallo verificare alimentazione e masse con multimetro; non certifica la batteria.</p>
 <h4 id="legacy-pn">Interruttore P/N — DDBC5703</h4>

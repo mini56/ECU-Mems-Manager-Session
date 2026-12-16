@@ -634,6 +634,12 @@ struct ThrottleSweep {
         const int amplitude=range.high-range.low;
         return amplitude<threshold?SweepReference::Below:amplitude>threshold?SweepReference::Above:SweepReference::Equal;
     }
+    // The operator confirms pedal movement, not the electrical verdict.
+    SweepResult automaticResult(bool physicalSweepConfirmed,std::int64_t now)const{
+        if(!physicalSweepConfirmed||!ready(now))return SweepResult::Incomplete;
+        if(!range.changed())return SweepResult::NoVariation;
+        return rising&&falling?SweepResult::RegularObserved:SweepResult::Incomplete;
+    }
     SweepResult result(SweepChoice choice,std::int64_t now)const{
         if(!ready(now))return SweepResult::Incomplete;
         if(choice==SweepChoice::NoSignal)return range.changed()?SweepResult::Contradictory:SweepResult::NoVariation;

@@ -175,7 +175,7 @@ small{color:#aebcc5}
 <h3 id="chapter-testbook-legacy">TestBook guided tests — MEMS 1.3, 1.6 and 1.9</h3>
 <p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ button. The button is disabled offline. Secure the vehicle, apply the parking brake, select neutral or P and ventilate. Do not drive during tests. Results are logged; missing readings or interruption are not a pass.</p>
 <h4 id="legacy-tps">Throttle potentiometer — DDBC5704</h4>
-<p>Ignition on, engine stopped. With pedal released, wait for a reading, slowly press fully and release. Select regular, irregular or no variation after the complete sweep. Compare received amplitude with 100 or 130 units only for the confirmed selected TestBook reference; otherwise no reference. Check supply and wiring if abnormal.</p>
+<p>Ignition on, engine stopped. With pedal released, wait for a reading, slowly press fully and release. Confirm only that the pedal sweep was completed; the software evaluates fresh readings. Compare received amplitude with 100 or 130 units only for the confirmed selected TestBook reference; otherwise no reference. Check supply and wiring if abnormal.</p>
 <h4 id="legacy-battery">Battery — DDBC3907</h4>
 <p>Ignition on, engine stopped. At least three readings over at least 500 ms; mean, minimum and maximum. Reference 11–16 V. Outside range, check supply and grounds with a multimeter; this does not certify battery condition.</p>
 <h4 id="legacy-pn">P/N switch — DDBC5703</h4>

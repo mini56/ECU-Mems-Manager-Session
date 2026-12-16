@@ -138,6 +138,9 @@ int main(){
     sweep.add(true,true,20,1600);
     assert(sweep.ready(1600)&&sweep.range.count==3&&sweep.range.low==20&&sweep.range.high==120);
     assert(sweep.result(SweepChoice::Regular,1600)==SweepResult::RegularObserved);
+    assert(sweep.automaticResult(true,1600)==SweepResult::RegularObserved);
+    assert(sweep.automaticResult(false,1600)==SweepResult::Incomplete);
+    assert(sweep.automaticResult(true,4601)==SweepResult::Incomplete);
     assert(sweep.result(SweepChoice::Irregular,1600)==SweepResult::IrregularReported);
     assert(sweep.result(SweepChoice::NoSignal,1600)==SweepResult::Contradictory);
     sweep.add(true,true,220,1600);assert(sweep.range.high==120&&sweep.range.count==3);
@@ -155,6 +158,8 @@ int main(){
     assert(refSweep.referenceComparison(true,130,2500)==SweepReference::Unavailable);
     ThrottleSweep noChange;noChange.add(true,true,0,1000);noChange.add(true,true,0,1300);noChange.add(true,true,0,1700);
     assert(noChange.result(SweepChoice::NoSignal,1700)==SweepResult::NoVariation);
+    assert(noChange.automaticResult(true,1700)==SweepResult::NoVariation);
+    assert(noChange.automaticResult(false,1700)==SweepResult::Incomplete);
     assert(noChange.result(SweepChoice::Regular,1700)==SweepResult::Contradictory);
     ThrottleSweep running;running.add(true,true,0,1000);running.add(false,true,1,1400);
     assert(running.interrupted&&!running.ready(1400));
@@ -162,6 +167,7 @@ int main(){
     ThrottleSweep gap;gap.add(true,true,0,1000);gap.add(true,true,20,4001);assert(gap.interrupted);
     ThrottleSweep rising;rising.add(true,true,0,1000);rising.add(true,true,50,1300);rising.add(true,true,100,1700);
     assert(rising.result(SweepChoice::Regular,1700)==SweepResult::Contradictory);
+    assert(rising.automaticResult(true,1700)==SweepResult::Incomplete);
     // DDBC3907: only received voltage, exact average boundaries and freshness.
     Mems16Na::SessionEvidence volts;std::vector<std::uint8_t> voltageFrame(28);voltageFrame[0]=28;voltageFrame[8]=125;
     volts.setExtended80(voltageFrame);unsigned voltage=0;

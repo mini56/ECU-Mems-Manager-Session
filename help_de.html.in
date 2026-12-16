@@ -154,7 +154,7 @@ small{color:#aebcc5}
 <h3 id="chapter-testbook-legacy">TestBook-geführte Tests — MEMS 1.3, 1.6 und 1.9</h3>
 <p>Unter Werkstatttests → Diagnose und Reparatur die Gruppe wählen und ▶ am Test drücken. Offline ist die Schaltfläche deaktiviert. Fahrzeug sichern, Feststellbremse, Leerlauf oder P, ausreichend belüften. Nicht fahren. Ergebnisse werden protokolliert; fehlende Werte oder Abbruch gelten nicht als Erfolg.</p>
 <h4 id="legacy-tps">Drosselklappenpotentiometer — DDBC5704</h4>
-<p>Zündung ein, Motor aus. Pedal loslassen, Messwert abwarten, langsam ganz durchtreten und loslassen. Nach vollständigem Hub regelmäßiges, unregelmäßiges oder unverändertes Signal wählen. Amplitude nur bei bestätigter TestBook-Referenz mit 100 oder 130 Einheiten vergleichen. Sonst keine Referenz. Bei Abweichung Versorgung und Kabel prüfen.</p>
+<p>Zündung ein, Motor aus. Pedal loslassen, Messwert abwarten, langsam ganz durchtreten und loslassen. Nur den vollständigen Pedalweg bestätigen; die Software wertet neue Messwerte aus. Amplitude nur bei bestätigter TestBook-Referenz mit 100 oder 130 Einheiten vergleichen. Sonst keine Referenz. Bei Abweichung Versorgung und Kabel prüfen.</p>
 <h4 id="legacy-battery">Batterie — DDBC3907</h4>
 <p>Zündung ein, Motor aus. Mindestens drei Messungen über mindestens 500 ms; Mittelwert, Minimum und Maximum. Referenz 11–16 V. Außerhalb Versorgung und Masse per Multimeter prüfen; kein Batteriezustandsnachweis.</p>
 <h4 id="legacy-pn">P/N-Schalter — DDBC5703</h4>
