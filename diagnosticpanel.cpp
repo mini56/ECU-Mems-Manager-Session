@@ -1512,6 +1512,7 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         tpsDetail+=QStringLiteral(" | Δ: %1 / %2").arg(target-initial).arg(returned-initial);
         if(initial==target)tpsDetail+=QStringLiteral("\n")+tb("Pas de variation TPS reçue à la cible.","No TPS change received at target.","Keine TPS-Änderung am Ziel empfangen.","Nessuna variazione TPS ricevuta all'obiettivo.","Sin variación TPS recibida en el objetivo.","Sem variação TPS recebida no alvo.","Geen TPS-verandering ontvangen op doel.","目標位置でTPS変化を受信していません。");
     }
+    workshopVerdict(QStringLiteral("legacy"),5,report.value(QStringLiteral("complete")).toBool()?WorkshopState::Conform:WorkshopState::Incomplete,details+QStringLiteral("\n")+tpsDetail);
     workshopInformation(parent,title,result+QStringLiteral("\n\n")+details+QStringLiteral("\n")+tpsDetail);
 }
 template<typename Fresh>
@@ -1747,6 +1748,8 @@ void DiagnosticPanel::runTestBookThrottleSweep()
     case SweepResult::Contradictory:verdict=tb("Choix et mesures incompatibles : refaire le cycle complet.","Choice and readings disagree: repeat full sweep.","Auswahl und Messwerte widersprechen sich: vollständigen Hub wiederholen.","Scelta e misure discordanti: ripetere corsa completa.","Elección y lecturas contradictorias: repetir ciclo completo.","Escolha e leituras discordantes: repetir percurso completo.","Keuze en metingen tegenstrijdig: herhaal volledige slag.","選択と測定が矛盾：全行程を再試験。");break;
     default:break;
     }
+    workshopVerdict(mems3?QStringLiteral("3"):QStringLiteral("legacy"),0,
+        result==SweepResult::NoVariation?WorkshopState::Fault:WorkshopState::Incomplete,verdict+QStringLiteral("\n")+details);
     workshopInformation(this,title,verdict+QStringLiteral("\n\n")+details+QStringLiteral("\n\n")+caution);
 }
 void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
@@ -1994,7 +1997,9 @@ static void runLegacyWorkshopObservation(QWidget *parent,MEMSInterface *worker,c
         "Vergelijk ECU-temperatuur met de meter. Geen aansturing of vastgestelde fabriekstolerantie.",
         "ECU表示温度と計器を比較。計器駆動・メーカー一致基準は未確定。");
     if(EcuCommunicationLog::currentPath()==origin)
-        EcuCommunicationLog::note(QStringLiteral("Legacy workshop observation kind=%1 accepted=%2 ").arg(kind).arg(accepted?1:0)+details());
+        workshopVerdict(QStringLiteral("legacy"),22+kind,
+        accepted&&(kind==0||kind==1||kind==3)?WorkshopState::Conform:WorkshopState::Incomplete,details());
+    EcuCommunicationLog::note(QStringLiteral("Legacy workshop observation kind=%1 accepted=%2 ").arg(kind).arg(accepted?1:0)+details());
     if(outcome==QDialog::Accepted||interrupted)workshopInformation(parent,title,(accepted?observed:tbIncomplete())+QStringLiteral("\n\n")+details()+(kind==2?QStringLiteral("\n\n")+gaugeNote:QString()));
 }
 template<typename Fresh>
@@ -2415,6 +2420,9 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     if(automatic)result+=QStringLiteral("\n")+tb("Adaptation du cycle TestBook avec limites hôte ; aucune sauvegarde automatique.","Adapted TestBook cycle with host limits; no automatic save.","Angepasster TestBook-Zyklus mit Host-Grenzen; keine automatische Speicherung.","Ciclo TestBook adattato con limiti host; nessun salvataggio automatico.","Ciclo TestBook adaptado con límites host; sin guardado automático.","Ciclo TestBook adaptado com limites host; sem gravação automática.","Aangepaste TestBook-cyclus met hostlimieten; geen automatische opslag.","ホスト制限付きTestBook手順の適用。自動保存なし。");
     else result+=QStringLiteral("\n")+tb("Comparaison indicative des deux positions, sans réglage automatique ni certification du cycle TestBook.","Indicative comparison of the two positions, without automatic adjustment or certification of the TestBook cycle.","Orientierender Vergleich beider Positionen, keine automatische Einstellung oder Bestätigung des TestBook-Zyklus.","Confronto indicativo delle due posizioni, senza regolazione automatica né certificazione del ciclo TestBook.","Comparación orientativa de ambas posiciones, sin ajuste automático ni certificación del ciclo TestBook.","Comparação indicativa das duas posições, sem ajuste automático nem certificação do ciclo TestBook.","Indicatieve vergelijking van beide posities, zonder automatische afstelling of certificering van de TestBook-cyclus.","両位置の参考比較。自動調整・TestBookサイクル保証なし。");
     result+=QStringLiteral("\n")+uncertain+QStringLiteral("\n\n")+details;
+    const bool targetConfirmed=automatic&&received&&!report.value("interrupted").toBool()&&sameSession()&&
+        (report.value("auto_reached").toBool()||report.value("auto_already").toBool());
+    workshopVerdict(QStringLiteral("legacy"),16,targetConfirmed?WorkshopState::Conform:WorkshopState::Incomplete,result);
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5921 host adjustment ")+result);
     workshopInformation(parent,title,result);
 }
@@ -2571,6 +2579,8 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             tb("Actionnement absent ou anormal","Actuation absent or abnormal","Betätigung fehlt oder ist auffällig","Azionamento assente o anomalo","Accionamiento ausente o anormal","Atuação ausente ou anormal","Bediening afwezig of afwijkend","作動なし又は異常")};
         const auto observed=QInputDialog::getItem(parent,title,name+QStringLiteral("\n")+tb("Observation physique adaptée à la sortie, sans toucher les pièces mobiles","Physical observation appropriate to the output, without touching moving parts","Zum Ausgang passende Beobachtung ohne Berührung beweglicher Teile","Osservazione fisica adatta all'uscita senza toccare parti mobili","Observación física apropiada a la salida sin tocar piezas móviles","Observação física adequada à saída sem tocar peças móveis","Passende fysieke waarneming zonder bewegende delen aan te raken","出力に適した実作動観察、可動部には触れない"),answers,0,false,&ok);
         if(!ok||!sameSession())return;
+        const int observation=answers.indexOf(observed);
+        workshopVerdict(QStringLiteral("legacy"),19,observation==1?WorkshopState::Conform:observation==2?WorkshopState::Fault:WorkshopState::Incomplete,observed);
         result=observed+QStringLiteral("\n")+tb("Réponse et libération ECU reçues ; observation opérateur, pas de mesure de courant ni de verdict électrique.","ECU response and release received; operator observation, no current measurement or electrical verdict.","ECU-Antwort und Freigabe empfangen; Bedienerbeobachtung, keine Strommessung oder elektrische Bewertung.","Risposta e rilascio ECU ricevuti; osservazione operatore, nessuna misura di corrente o verdetto elettrico.","Respuesta y liberación ECU recibidas; observación del operador, sin medida de corriente ni diagnóstico eléctrico.","Resposta e libertação ECU recebidas; observação do operador, sem medição de corrente ou veredicto elétrico.","ECU-antwoord en vrijgave ontvangen; waarneming door bediener, geen stroommeting of elektrisch oordeel.","ECU応答・解除受信。作業者観察のみ、電流測定や電気的判定なし。");
     }else if(lampTest){
         const QStringList answers={
@@ -2579,12 +2589,16 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             tb("Cycle incomplet ou absent","Incomplete or absent cycle","Zyklus unvollständig oder fehlt","Ciclo incompleto o assente","Ciclo incompleto o ausente","Ciclo incompleto ou ausente","Onvolledige of ontbrekende cyclus","サイクル不完全・なし")};
         result=QInputDialog::getItem(parent,title,name,answers,0,false,&ok);
         if(!ok||!sameSession())return;
+        const int observation=answers.indexOf(result);
+        workshopVerdict(QStringLiteral("legacy"),17,observation==1?WorkshopState::Conform:observation==2?WorkshopState::Fault:WorkshopState::Incomplete,result);
     }else{
         const QStringList answers={tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),
             tb("Tous les injecteurs sélectionnés ont cliqué","All selected injectors clicked","Alle gewählten Injektoren klickten","Tutti gli iniettori selezionati hanno scattato","Todos los inyectores seleccionados hicieron clic","Todos os injetores selecionados clicaram","Alle gekozen injectoren klikten","選択した全インジェクターの作動音あり"),
             tb("Un ou plusieurs clics absents","One or more clicks missing","Ein oder mehrere Klicks fehlen","Uno o più scatti mancanti","Falta uno o más clics","Um ou mais cliques ausentes","Een of meer klikken ontbreken","作動音が一つ以上欠落")};
         result=QInputDialog::getItem(parent,title,tb("Observation auditive de la commande collective","Audible observation of collective command","Hörprüfung des Sammelbefehls","Osservazione acustica del comando collettivo","Observación auditiva de orden colectiva","Observação sonora do comando coletivo","Geluidswaarneming gezamenlijke opdracht","一括指令の作動音確認"),answers,0,false,&ok);
         if(!ok||!sameSession())return;
+        const int observation=answers.indexOf(result);
+        workshopVerdict(QStringLiteral("legacy"),14,observation==1?WorkshopState::Conform:observation==2?WorkshopState::Fault:WorkshopState::Incomplete,result);
         result+=QStringLiteral("\n")+name;
     }
     EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):actuatorTest?QStringLiteral("DDBC4601 adapted output observation"):lampTest?QStringLiteral("DDBC5922 active"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
@@ -2677,6 +2691,7 @@ static void runLegacyContactCycle(QWidget *parent,MEMSInterface *worker,const QS
         trimState==Trim::Variable?tb("Variable","Variable","Variabel","Variabile","Variable","Variável","Variabel","変動あり"):
         tb("Non comparable","Not comparable","Nicht vergleichbar","Non confrontabile","No comparable","Não comparável","Niet vergelijkbaar","比較不可");
     report+=QStringLiteral("\n7D/0B: ")+range(before.trim)+QStringLiteral(" -> ")+range(cycle.after.trim)+QStringLiteral(" | ")+trimText;
+    workshopVerdict(QStringLiteral("legacy"),12,success&&identityMatched?WorkshopState::Conform:WorkshopState::Incomplete,report);
     EcuCommunicationLog::note(QStringLiteral("DDBC4702 ignition cycle recovery=%1 identity_match=%2 phase=%3 ").arg(success?1:0).arg(identityMatched?1:0).arg(int(cycle.phase))+report);
     const auto verdict=success?tb("Coupure du dialogue, extinction déclarée et nouvelles réponses ECM observées. Autotest mémoire interne non exécuté ni certifié.",
         "Link loss, declared power-down and new ECM responses observed. Internal memory self-test neither executed nor certified.",
@@ -3055,6 +3070,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             if(mapReference>12)details+=QStringLiteral("\n")+provisionalMapReference;
             if(accepted&&closedNow&&map.ready(now())&&map.idle.count>=3&&!map.storedFault&&!map.faultUnknown){
                 const bool within=map.idle.low>=referenceLow[mapReference]&&map.idle.high<=referenceHigh[mapReference];
+                if(mapReference<=12&&!within)workshopVerdict(QStringLiteral("legacy"),4,WorkshopState::Fault,details);
                 details+=QStringLiteral("\n")+ (within?
                     tb("Toutes les mesures reçues au ralenti sont dans la plage de référence.","All received idle readings are within the reference range.","Alle empfangenen Leerlaufwerte liegen im Referenzbereich.","Tutte le misure al minimo ricevute rientrano nel riferimento.","Todas las medidas recibidas al ralentí están en el intervalo de referencia.","Todas as medições recebidas ao ralenti estão no intervalo de referência.","Alle ontvangen stationaire waarden liggen binnen het referentiebereik.","受信したアイドル値はすべて基準範囲内。"):
                     tb("Au moins une mesure reçue au ralenti est hors de la plage de référence.","At least one received idle reading is outside the reference range.","Mindestens ein empfangener Leerlaufwert liegt außerhalb des Referenzbereichs.","Almeno una misura al minimo ricevuta è fuori riferimento.","Al menos una medida recibida al ralentí está fuera del intervalo de referencia.","Pelo menos uma medição recebida ao ralenti está fora do intervalo de referência.","Minstens één ontvangen stationaire waarde ligt buiten het referentiebereik.","受信アイドル値の少なくとも一つが基準範囲外。"));
@@ -3710,6 +3726,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             else if(bit.role==Role::Detected)detected=true;
         }
         const bool current=receipt.current&&receipt.complete&&!missing;
+        workshopVerdict(QStringLiteral("2J"),27,current&&present?WorkshopState::Fault:WorkshopState::Incomplete,selected);
         const QString state=!current?QStringLiteral("incomplete"):
             present?QStringLiteral("present"):detected?QStringLiteral("detected_only"):
             historical?QStringLiteral("historical_only"):QStringLiteral("no_documented_fault");
@@ -3890,6 +3907,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             tb("Absence de synchronisation indiquée par l’ECU : contrôler le signal et le circuit.","ECU indicates no synchronization: check signal and circuit.","ECU meldet fehlende Synchronisation: Signal und Stromkreis prüfen.","ECU indica assenza di sincronizzazione: controllare segnale e circuito.","ECU indica falta de sincronización: comprobar señal y circuito.","ECU indica ausência de sincronização: verificar sinal e circuito.","ECU meldt geen synchronisatie: controleer signaal en circuit.","ECUは同期なしを示しています。信号と回路を点検。");
         const QString limit=tb("Observation du signal uniquement, pas de verdict physique sur le capteur.","Signal observation only, no physical sensor verdict.","Nur Signalbeobachtung, kein physisches Sensorurteil.","Solo osservazione del segnale, nessun verdetto fisico sul sensore.","Solo observación de señal, sin veredicto físico del sensor.","Apenas observação do sinal, sem veredicto físico do sensor.","Alleen signaalobservatie, geen fysiek sensoroordeel.","信号観察のみ。センサー自体の判定ではありません。");
         const QString details=(runningCheck?QStringLiteral("DDBR3906 | 4050=%1 | RPM=%2"):QStringLiteral("DDBR5300 / DDBR3906 | 4050=%1 | RPM=%2")).arg(value).arg(rpm);
+        workshopVerdict(QStringLiteral("2J"),runningCheck?30:23,value==0?WorkshopState::Conform:WorkshopState::Fault,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
         EcuCommunicationLog::note(details+QStringLiteral(" observation_only"));
         workshopInformation(this,choice,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
         return value==0&&ready();
@@ -3937,7 +3955,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided prerequisites observed; final test offered | ")+selected);
         kind=target;choice=choices.at(kind);
     }
-    if(kind==25){warmup(choice,-1);return;}
+    if(kind==25){const bool reached=warmup(choice,-1);workshopVerdict(QStringLiteral("2J"),25,reached?WorkshopState::Conform:WorkshopState::Incomplete,QString());return;}
     if(kind==23||kind==30){running(choice,kind==30);return;}
     if(kind==22){
         // DDBR5604: retain the independent external comparison, or use the proven
@@ -4583,6 +4601,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
         "Alleen als het voertuig beide VIS/VVC-uitgangen heeft. Motor uit, handrem, neutraal of P. Controleer installatie en kanalen, blijf uit de buurt van bewegende delen, geschikte belasting, onafhankelijke bescherming en uitschakeling. Luister naar de mogelijk zachte klik. Bevestig elke activering.",
         "実際に両方のVIS/VVC出力を備えた車両のみ。エンジン停止、駐車ブレーキ、ニュートラルまたはP。取り付けとチャンネル確認、可動部から離れ、適切な負荷、独立保護と遮断手段。小さな作動音に注意。各作動を確認。");
     QStringList summary;
+    QMap<int,bool> valveAudible;
     const QString acousticLabel=QStringLiteral("DDBR5501 — ")+tb("5 cycles","5 cycles","5 Zyklen","5 cicli","5 ciclos","5 ciclos","5 cycli","5サイクル");
     const QString card=acoustic?QStringLiteral("DDBR5501"):purge?QStringLiteral("DDBR5502"):QStringLiteral("DDBR5904");
     for(int valve=1;valve<=(acoustic?5:purge?1:2);++valve){
@@ -4678,7 +4697,9 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
             if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
             if(repeat==QMessageBox::Yes){if(acoustic){valve=0;break;}continue;}
             summary<<resultLabel+QStringLiteral(" — ")+outcome;
+            valveAudible.insert(valve,answer==QMessageBox::Yes);
             if(acoustic&&answer==QMessageBox::No){
+                workshopVerdict(QStringLiteral("2J"),16,WorkshopState::Fault,summary.join(QLatin1Char('\n')));
                 if(QMessageBox::question(this,title,tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
                     if(!ready()){workshopInformation(this,title,tbIncomplete());return;}
@@ -4689,6 +4710,9 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
             break;
         }
     }
+    bool silent=false,allAudible=valveAudible.size()==(acoustic?1:2);
+    for(auto it=valveAudible.cbegin();it!=valveAudible.cend();++it){silent=silent||!it.value();allAudible=allAudible&&it.value();}
+    workshopVerdict(QStringLiteral("2J"),acoustic?16:11,silent?WorkshopState::Fault:allAudible?WorkshopState::Conform:WorkshopState::Incomplete,summary.join(QLatin1Char('\n')));
     workshopInformation(this,title,summary.join(QLatin1Char('\n')));
 }
 
@@ -4926,7 +4950,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     if(workshopCapture&&workshopCapture->group==QStringLiteral("2J")){
         const int index=workshopCapture->index;
         if((index==14&&fixedOutput<0)||(index==17&&fixedOutput==0)||(index==18&&fixedOutput==4)||
-           (index==20&&fixedOutput==3)||(index==21&&fixedOutput==1))
+           (index==20&&fixedOutput==3)||(index==21&&fixedOutput==1)||(index==22&&fixedOutput==6))
             workshopComparison(QStringLiteral("2J"),index,verdict,result+QStringLiteral("\n")+details);
     }
     EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
@@ -5413,6 +5437,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         const QString result=finished?
             tb("Position constructeur atteinte pendant le forçage, libération B5 confirmée. Vérifier le réglage mécanique après retour au ralenti. TestBook conseille ensuite la réinitialisation des adaptations.","Manufacturer target reached during override, B5 release confirmed. Verify mechanical adjustment after return to idle. TestBook then recommends resetting adaptations.","Herstellersollposition beim Override erreicht, B5-Freigabe bestätigt. Mechanische Einstellung nach Rückkehr zum Leerlauf prüfen. TestBook empfiehlt danach Adaptionsreset.","Posizione costruttore raggiunta durante forzatura, rilascio B5 confermato. Verificare regolazione meccanica al ritorno al minimo. TestBook consiglia poi azzeramento adattamenti.","Posición del fabricante alcanzada durante forzado, liberación B5 confirmada. Verificar ajuste mecánico al volver al ralentí. TestBook recomienda después reiniciar adaptaciones.","Posição do fabricante alcançada durante forçamento, libertação B5 confirmada. Verificar ajuste mecânico após retorno ao ralenti. TestBook recomenda depois repor adaptações.","Fabriekspositie bereikt tijdens override, B5-vrijgave bevestigd. Controleer mechanische afstelling na terugkeer naar stationair. TestBook adviseert daarna adaptaties te resetten.","強制中にメーカー目標到達、B5解除確認。アイドル復帰後に機械調整確認。その後TestBookは学習値リセットを推奨。"):
             tb("B5 libéré par relecture du masque. Réglage mécanique non certifié.","B5 released by mask readback. Mechanical adjustment not certified.","B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt.","B5 rilasciato da rilettura maschera. Regolazione meccanica non certificata.","B5 liberado por relectura de máscara. Ajuste mecánico no certificado.","B5 libertado por releitura da máscara. Ajuste mecânico não certificado.","B5 vrijgegeven volgens maskeruitlezing. Mechanische afstelling niet bevestigd.","マスク再読取でB5解除確認。機械調整の合格は未確認。");
+        workshopVerdict(QStringLiteral("2J"),9,finished?WorkshopState::Conform:WorkshopState::Incomplete,result+QStringLiteral("\n")+format(confirmed)+targetText(confirmed));
         workshopInformation(this,title,result+QStringLiteral("\n")+format(confirmed)+targetText(confirmed));
         return;
     }
