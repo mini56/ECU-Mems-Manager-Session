@@ -2850,12 +2850,15 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBR5702"),
         tb("Mesure de courant des actionneurs","Actuator current measurement","Strommessung der Stellglieder","Misura corrente attuatori","Medición de corriente de actuadores","Medição de corrente dos atuadores","Stroommeting actuatoren","アクチュエータ電流測定")+QStringLiteral(" — DDBR6901"),
         tb("Réglage temporaire de purge à 50 %","Temporary purge duty at 50%","Spülventil vorübergehend auf 50 %","Comando spurgo temporaneo al 50%","Purga temporal al 50%","Purga temporária a 50%","Tijdelijke spoelklepaansturing op 50%","パージ一時制御50%")+QStringLiteral(" — DDBR5502"),
-        tb("Test acoustique de purge","Purge valve click test","Spülventil-Klicktest","Test acustico valvola di spurgo","Prueba acústica de purga","Teste acústico da purga","Spoelklep-kliktest","パージバルブ作動音テスト")+QStringLiteral(" — DDBR5501")};
+        tb("Test acoustique de purge","Purge valve click test","Spülventil-Klicktest","Test acustico valvola di spurgo","Prueba acústica de purga","Teste acústico da purga","Spoelklep-kliktest","パージバルブ作動音テスト")+QStringLiteral(" — DDBR5501"),
+        tb("Pompe et relais carburant : courant","Fuel pump and relay: current","Kraftstoffpumpe und Relais: Strom","Pompa e relè carburante: corrente","Bomba y relé de combustible: corriente","Bomba e relé de combustível: corrente","Brandstofpomp en relais: stroom","燃料ポンプ・リレー電流")+QStringLiteral(" — DDBR5401"),
+        tb("Chauffage lambda : courant","Oxygen sensor heater: current","Lambdasondenheizung: Strom","Riscaldatore lambda: corrente","Calefactor lambda: corriente","Aquecedor lambda: corrente","Lambdaverwarming: stroom","O2ヒーター電流")+QStringLiteral(" — DDBR5402")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==17||kind==18){runTestBookCurrent(choice,kind==17?0:4);return;}
     if(kind==16){runTestBookValveClicks(choice,true,true);return;}
     if(kind==15){runTestBookValveClicks(choice,true);return;}
     if(kind==14){runTestBookCurrent(choice);return;}
@@ -3603,7 +3606,7 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title)
 }
 // DDBR6901: external clamp measurement and existing one-second timed test.
 // This is an indicative comparison, not TestBook's original 2 s acquisition.
-void DiagnosticPanel::runTestBookCurrent(const QString &title)
+void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput)
 {
     using namespace TestBook2JSensors;
     auto *worker=m_testBookWorker;
@@ -3625,9 +3628,14 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title)
     bool ok=false;
     const QString profile=QInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
     if(!ok||!ready())return;
-    const QString output=QInputDialog::getItem(this,title,tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力"),labels,0,false,&ok);
+    if(fixedOutput<-1||fixedOutput>=labels.size())return;
+    const QString fitted=tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力");
+    const QString output=fixedOutput<0?QInputDialog::getItem(this,title,fitted,labels,0,false,&ok):labels.at(fixedOutput);
     const int index=labels.indexOf(output);
     if(!ok||index<0||!ready())return;
+    if(fixedOutput>=0&&(QMessageBox::question(this,title,fitted+QStringLiteral(" : ")+output,
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
+    const QString source=fixedOutput==0?QStringLiteral("DDBR5401 "):fixedOutput==4?QStringLiteral("DDBR5402 "):QString();
     const quint8 id=ids[index];
     const QString precaution=tb(
         "Moteur arrêté, véhicule immobilisé, frein serré, point mort ou P. Montage et voie vérifiés, charge adaptée, pièces mobiles dégagées, circuit carburant étanche, aucune source d'ignition, protection et coupure électrique indépendantes. Pince CC externe 500 A orientée, mise à zéro, sur un seul conducteur. Ne pas modifier le câblage sous tension. Préparer l'enregistrement durant l'impulsion d'environ une seconde.",
@@ -3667,7 +3675,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title)
     if(cancelRequested)report.insert(QStringLiteral("interrupted"),true);
     const bool released=received&&report.value("release_accepted").toBool()&&!report.value("recovery_required").toBool();
     const bool acknowledged=received&&!cancelRequested&&report.value("start").toMap().value("acknowledged").toBool()&&!report.value("interrupted").toBool();
-    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR6901 output=%1 ").arg(int(id))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 output=%1 ").arg(int(id))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     if(!released||!acknowledged||!ready()){
         QMessageBox::warning(this,title,tbIncomplete()+QStringLiteral("\n")+tb("Vérifier et sécuriser physiquement la sortie.","Physically verify and secure output.","Ausgang physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida.","Verificar fisicamente e proteger a saída.","Controleer en beveilig de uitgang fysiek.","出力を実際に確認し安全を確保。"));return;
     }
@@ -3687,7 +3695,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title)
         verdict==Verdict::Outside?
         tb("Variation hors plage : contrôler le circuit. Comparaison indicative.","Change outside range: check circuit. Indicative comparison.","Änderung außerhalb des Bereichs: Stromkreis prüfen. Orientierender Vergleich.","Variazione fuori campo: controllare circuito. Confronto indicativo.","Variación fuera de intervalo: comprobar circuito. Comparación orientativa.","Variação fora do intervalo: verificar circuito. Comparação indicativa.","Verandering buiten bereik: controleer circuit. Indicatieve vergelijking.","範囲外：回路を点検。参考比較。"):
         tb("Mesure consignée, référence ou conditions insuffisantes pour conclure.","Measurement recorded, reference or conditions insufficient to conclude.","Messung protokolliert, Referenz oder Bedingungen unzureichend.","Misura registrata, riferimento o condizioni insufficienti.","Medición registrada, referencia o condiciones insuficientes.","Medição registada, referência ou condições insuficientes.","Meting geregistreerd, referentie of voorwaarden onvoldoende.","測定を記録、基準または条件不足。");
-    EcuCommunicationLog::note(QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
+    EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 manual_clamp_1s output=%1 comparison=%2 ").arg(int(id)).arg(int(verdict))+details);
     QMessageBox::information(this,title,result+QStringLiteral("\n")+details);
 }
 void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title)
