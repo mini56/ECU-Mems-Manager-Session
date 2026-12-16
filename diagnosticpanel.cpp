@@ -2214,7 +2214,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     QMessageBox::information(parent,title,result);
 }
 template<typename Fresh>
-static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool currentTest,bool lampTest=false)
+static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool currentTest,bool lampTest=false,bool actuatorTest=false)
 {
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
     const auto family=worker->ecuFamily();
@@ -2275,6 +2275,14 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         standardBatteryReference=mode!=modes.at(0)&&!xdevReference;
         seriesFans=standardBatteryReference&&output==2&&mode==modes.at(2);
         parallelFans=standardBatteryReference&&output==3&&mode==parallelLabel;
+    }else if(actuatorTest){
+        // DDBC4601 is the original actuator-test entry. Reuse qualified
+        // legacy commands only; no claim to duplicate the SML branch order.
+        QStringList fitted=labels;fitted.removeLast();
+        name=QInputDialog::getItem(parent,title,tb("Actionneur réellement équipé","Actuator actually fitted","Vorhandenes Stellglied","Attuatore presente","Actuador instalado","Atuador equipado","Aanwezige actuator","実装アクチュエータ"),fitted,0,false,&ok);
+        const int index=fitted.indexOf(name);
+        if(!ok||index<0||index>=8||!ready())return;
+        output=currentOutputs[index];
     }else if(lampTest){
         const QStringList lamps={
             tb("Témoin moteur (MIL)","Engine warning lamp (MIL)","Motorkontrollleuchte (MIL)","Spia motore (MIL)","Testigo motor (MIL)","Luz do motor (MIL)","Motorstoringslamp (MIL)","エンジン警告灯（MIL）"),
@@ -2302,13 +2310,15 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         "エンジン停止、車両または試験台を固定、負荷・配線確認、独立保護・遮断。可動部から離れる。インジェクター：燃料供給遮断・残圧なし。測定：外部DCクランプを単一導線に装着しパルス中記録。通電中の配線変更禁止。");
     if(QMessageBox::question(parent,title,precaution,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
     double baseline=0;
-    if(currentTest){
+    if(currentTest||actuatorTest){
         if(output==15&&(
             QMessageBox::question(parent,title,tb("Circuit carburant fermé et étanche, aucun raccord ouvert, ventilation et absence de source d'ignition confirmées. Confirmer avant activation de la pompe.","Fuel system closed and leak-free, no open fittings, ventilation and no ignition sources confirmed. Confirm before pump activation.","Kraftstoffsystem geschlossen und dicht, keine offenen Anschlüsse, Lüftung und keine Zündquellen bestätigt. Vor Pumpenaktivierung bestätigen.","Circuito carburante chiuso e a tenuta, nessun raccordo aperto, ventilazione e assenza di fonti di accensione confermate. Confermare prima di attivare la pompa.","Circuito de combustible cerrado y estanco, sin conexiones abiertas, ventilación y ausencia de fuentes de ignición confirmadas. Confirmar antes de activar la bomba.","Circuito de combustível fechado e estanque, sem ligações abertas, ventilação e ausência de fontes de ignição confirmadas. Confirmar antes de ativar a bomba.","Brandstofsysteem gesloten en lekvrij, geen open aansluitingen, ventilatie en geen ontstekingsbronnen bevestigd. Bevestig vóór pompactivering.","燃料系密閉・漏れなし、開放接続なし、換気・着火源なしを確認。ポンプ作動前に確認。"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
-        if((standardBatteryReference||xdevReference)&&(
+        if(currentTest&&(standardBatteryReference||xdevReference)&&(
             QMessageBox::question(parent,title,tb("Pince CC mise à zéro sur le câble négatif batterie, flèche vers la borne, consommateurs coupés. Montage sélectionné confirmé, courant stabilisé enregistré pendant l'impulsion. Conditions réunies ?","DC clamp zeroed on negative battery lead, arrow toward terminal, other loads off. Selected installation confirmed, stable current recorded during pulse. Conditions met?","DC-Zange genullt an Batterie-Minusleitung, Pfeil zur Klemme, Verbraucher aus. Gewählter Aufbau bestätigt, stabilen Strom im Impuls aufzeichnen. Bedingungen erfüllt?","Pinza CC azzerata sul cavo negativo batteria, freccia verso morsetto, utenze spente. Impianto selezionato confermato, registrare corrente stabile durante impulso. Condizioni soddisfatte?","Pinza CC a cero en cable negativo de batería, flecha hacia borne, consumidores apagados. Montaje seleccionado confirmado, registrar corriente estable durante impulso. ¿Condiciones cumplidas?","Pinça CC a zero no cabo negativo da bateria, seta para o borne, consumidores desligados. Montagem selecionada confirmada, registar corrente estável durante impulso. Condições cumpridas?","DC-tang genuld om negatieve accukabel, pijl naar pool, verbruikers uit. Gekozen montage bevestigd, stabiele stroom tijdens puls registreren. Voorwaarden vervuld?","DCクランプをゼロ調整して負極ケーブルに装着、矢印は端子向き、他の負荷OFF。選択構成を確認しパルス中の安定電流を記録。条件を満たす？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
+        if(currentTest){
         baseline=QInputDialog::getDouble(parent,title,tb("Courant réellement mesuré avant (A)","Measured current before (A)","Gemessener Strom vorher (A)","Corrente misurata prima (A)","Corriente medida antes (A)","Corrente medida antes (A)","Gemeten stroom vooraf (A)","作動前実測電流 (A)"),0,-500,500,3,&ok);
         if(!ok||!ready())return;
+        }
     }
     QDialog pending(parent);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
@@ -2349,6 +2359,14 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
                 tb("Comparaison indisponible : vérifier sens et stabilité du courant.","Comparison unavailable: check current direction and stability.","Vergleich nicht möglich: Stromrichtung und Stabilität prüfen.","Confronto non disponibile: verificare verso e stabilità della corrente.","Comparación no disponible: comprobar sentido y estabilidad de corriente.","Comparação indisponível: verificar sentido e estabilidade da corrente.","Vergelijking niet beschikbaar: controleer stroomrichting en stabiliteit.","比較不可：電流方向と安定性を確認。");
             result+=QStringLiteral("\n")+comparisonText+QStringLiteral("\n")+tb("Comparaison indicative du ΔI ; tactique TestBook originale non reproduite, aucun verdict électrique automatique.","Indicative ΔI comparison; original TestBook routine not reproduced, no automatic electrical verdict.","Orientierender ΔI-Vergleich; originale TestBook-Routine nicht reproduziert, kein automatisches elektrisches Urteil.","Confronto indicativo ΔI; routine TestBook originale non riprodotta, nessun verdetto elettrico automatico.","Comparación orientativa ΔI; rutina TestBook original no reproducida, sin diagnóstico eléctrico automático.","Comparação indicativa ΔI; rotina TestBook original não reproduzida, sem diagnóstico elétrico automático.","Indicatieve ΔI-vergelijking; originele TestBook-routine niet gereproduceerd, geen automatisch elektrisch oordeel.","ΔI参考比較。元のTestBook手順は未再現、電気的自動判定なし。");
         }else result+=QStringLiteral("\n")+tb("Mesure libre ; aucune plage applicable sélectionnée.","Free measurement; no applicable range selected.","Freie Messung; kein anwendbarer Bereich gewählt.","Misura libera; nessun intervallo applicabile selezionato.","Medición libre; sin intervalo aplicable seleccionado.","Medição livre; nenhum intervalo aplicável selecionado.","Vrije meting; geen toepasselijk bereik geselecteerd.","自由測定。適用範囲未選択。");
+    }else if(actuatorTest){
+        const QStringList answers={
+            tb("Fonctionnement non vérifié","Operation not verified","Funktion nicht geprüft","Funzionamento non verificato","Funcionamiento no verificado","Funcionamento não verificado","Werking niet gecontroleerd","作動未確認"),
+            tb("Actionnement observé","Actuation observed","Betätigung beobachtet","Azionamento osservato","Accionamiento observado","Atuação observada","Bediening waargenomen","作動を観察"),
+            tb("Actionnement absent ou anormal","Actuation absent or abnormal","Betätigung fehlt oder ist auffällig","Azionamento assente o anomalo","Accionamiento ausente o anormal","Atuação ausente ou anormal","Bediening afwezig of afwijkend","作動なし又は異常")};
+        const auto observed=QInputDialog::getItem(parent,title,name+QStringLiteral("\n")+tb("Observation physique adaptée à la sortie, sans toucher les pièces mobiles","Physical observation appropriate to the output, without touching moving parts","Zum Ausgang passende Beobachtung ohne Berührung beweglicher Teile","Osservazione fisica adatta all'uscita senza toccare parti mobili","Observación física apropiada a la salida sin tocar piezas móviles","Observação física adequada à saída sem tocar peças móveis","Passende fysieke waarneming zonder bewegende delen aan te raken","出力に適した実作動観察、可動部には触れない"),answers,0,false,&ok);
+        if(!ok||!sameSession())return;
+        result=observed+QStringLiteral("\n")+tb("Réponse et libération ECU reçues ; observation opérateur, pas de mesure de courant ni de verdict électrique.","ECU response and release received; operator observation, no current measurement or electrical verdict.","ECU-Antwort und Freigabe empfangen; Bedienerbeobachtung, keine Strommessung oder elektrische Bewertung.","Risposta e rilascio ECU ricevuti; osservazione operatore, nessuna misura di corrente o verdetto elettrico.","Respuesta y liberación ECU recibidas; observación del operador, sin medida de corriente ni diagnóstico eléctrico.","Resposta e libertação ECU recebidas; observação do operador, sem medição de corrente ou veredicto elétrico.","ECU-antwoord en vrijgave ontvangen; waarneming door bediener, geen stroommeting of elektrisch oordeel.","ECU応答・解除受信。作業者観察のみ、電流測定や電気的判定なし。");
     }else if(lampTest){
         const QStringList answers={
             tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),
@@ -2364,7 +2382,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         if(!ok||!sameSession())return;
         result+=QStringLiteral("\n")+name;
     }
-    EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):lampTest?QStringLiteral("DDBC5922 active"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
+    EcuCommunicationLog::note(QStringLiteral("%1 output=%2 ").arg(currentTest?QStringLiteral("DDBC6901"):actuatorTest?QStringLiteral("DDBC4601 adapted output observation"):lampTest?QStringLiteral("DDBC5922 active"):QStringLiteral("DDBC4101")).arg(output)+reply+QStringLiteral(" | ")+result);
     QMessageBox::information(parent,title,name+QStringLiteral("\n")+reply+QStringLiteral("\n")+result);
 }
 template<typename Fresh>
@@ -3071,9 +3089,20 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Courant des actionneurs (pince externe)","Actuator current (external clamp)","Stellgliedstrom (externe Zange)","Corrente attuatori (pinza esterna)","Corriente de actuadores (pinza externa)","Corrente dos atuadores (pinça externa)","Actuatorstroom (externe tang)","アクチュエータ電流（外部クランプ）")+QStringLiteral(" — DDBC6901"),
                 tb("Réglage de la position à chaud","Hot idle position adjustment","Warmleerlaufposition einstellen","Regolazione posizione a caldo","Ajuste de posición en caliente","Ajuste da posição a quente","Warme stationairpositie afstellen","暖機アイドル位置調整")+QStringLiteral(" — DDBC5921"),
                 tb("Test actif des témoins","Active warning lamp test","Aktiver Warnleuchtentest","Test attivo spie","Prueba activa de testigos","Teste ativo de luzes","Actieve waarschuwingslamptest","警告灯アクティブテスト")+QStringLiteral(" — DDBC5922"),
-                tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBC4301")};
+                tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBC4301"),
+                tb("Test actif des actionneurs","Active actuator test","Aktiver Stellgliedtest","Test attivo attuatori","Prueba activa de actuadores","Teste ativo de atuadores","Actieve actuatortest","アクチュエータ能動テスト")+QStringLiteral(" — DDBC4601"),
+                tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Begeleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBC2906")};
             bool chosen=false;
-            const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            if(chosen&&choices.indexOf(choice)==20){
+                // Directly identified DDBC2906 card calls; no automatic sequence.
+                const auto session=EcuCommunicationLog::currentPath();
+                const int mapped[]={11,19,14,3,18,4,10,12};
+                QStringList available;for(int index:mapped)available.append(choices.at(index));
+                choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
+                if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
+                EcuCommunicationLog::note(QStringLiteral("DDBC2906 manual dispatch selected=")+choice);
+            }
             if(chosen){
                 if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
                 else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
@@ -3091,6 +3120,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
                 else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==19)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,false,true);
             }
             return;
         }
