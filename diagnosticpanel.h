@@ -57,7 +57,7 @@ private:
     void runTestBookValveClicks(const QString &title,bool purge=false,bool acoustic=false);
     void runTestBookSwitch(bool ignition,const QString &title,bool timedIgnitionCycle=false);
     void runTestBookCurrent(const QString &title,int fixedOutput=-1,int inheritedProfile=-1);
-    void runTestBookElectrical(int kind,const QString &title);
+    void runTestBookElectrical(int kind,const QString &title,bool *batteryPassed=nullptr);
     void runTestBookIdleCorrection(const QString &title);
     void runTestBookIdleWorkshop(bool adjustment,const QString &title,int chainProfile=-1);
     MEMSInterface *m_testBookWorker=nullptr;
