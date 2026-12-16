@@ -242,7 +242,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5702">A/C switch test — DDBR5702</h4>
 <p>If fitted, A/C ON, blower 1 (Rover 800 KV6: LO), then A/C and blower OFF. The program reads each new received state.</p>
 <h4 id="testbook-ddbr6901">Current measurement — DDBR6901</h4>
-<p>Select vehicle and output. External 500 A DC clamp on one conductor, zero and orientation checked. Measure before and during the existing timed pulse, then enter measurements. The difference is compared with available references. Indicative comparison: the approximately 1 s pulse does not reproduce the TestBook 2 s acquisition. No conclusion without external measurement and verified release.</p>
+<p>Select vehicle and output. External 500 A DC clamp on one conductor, zero and orientation checked. Measure before and during the existing timed pulse, then enter measurements. The difference is compared with available references. Indicative comparison: the approximately 1 s pulse does not reproduce the TestBook 2 s acquisition. No conclusion without external measurement and verified release. DDBR5401 (fuel pump and relay) and DDBR5402 (oxygen sensor heater) open this measurement directly for the corresponding output after confirming it is fitted. The other diagnostic branches of these cards are not reproduced.</p>
 <h4 id="testbook-ddbr3907">Battery test — DDBR3907</h4>
 <p>Ignition on, vehicle stationary. Read ECU-reported voltage. Manufacturer minimum: 11 V. Voltage meets TestBook minimum. Voltage too low: check battery, supply and grounds, then repeat test. The test uses acquired voltage (TestBook ID 4048, second word of 61/10), not the managed voltage.</p>
 <h4 id="testbook-ddbr5405">Oxygen sensor test — DDBR5405</h4>
