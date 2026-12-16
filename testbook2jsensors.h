@@ -200,6 +200,7 @@ inline bool currentReference(int profile,quint8 output,double &low,double &high)
     case 0xa5:low=1;high=25;return true;
     case 0xa6:if(profile==2)return false;low=0.5;high=7;return true;
     case 0xa9:if(profile!=1)return false;low=0.5;high=5;return true;
+    case 0xaa:low=0.5;high=5;return true; // DDBR3902: Mini, PR3, R17KV6; DDBR5604.
     default:return false;
     }
 }
