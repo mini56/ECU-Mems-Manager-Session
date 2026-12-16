@@ -3156,14 +3156,45 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBR4301"),
         tb("Cycle contact OFF 10 secondes","Ignition OFF cycle 10 seconds","Zündung AUS 10 Sekunden","Quadro OFF 10 secondi","Contacto OFF 10 segundos","Ignição OFF 10 segundos","Contact UIT 10 seconden","イグニッションOFF 10秒")+QStringLiteral(" — DDBR3908"),
         tb("Orientation des défauts de capteurs","Sensor fault guidance","Sensorfehler-Hilfe","Guida guasti sensori","Orientación de fallos de sensores","Orientação de falhas de sensores","Sensorstoringsadvies","センサー故障案内")+QStringLiteral(" — DDBR3600"),
-        tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Geleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBR8002")};
+        tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Geleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBR8002"),
+        tb("Références constructeur par motorisation","Manufacturer references by engine","Herstellerreferenzen nach Motor","Riferimenti costruttore per motore","Referencias del fabricante por motor","Referências do fabricante por motor","Fabrieksreferenties per motor","エンジン別メーカー基準")+QStringLiteral(" — DDBR3902"),
+        tb("Contrôle moteur tournant et synchronisation","Running engine and synchronization check","Motorlauf und Synchronisation prüfen","Controllo motore in moto e sincronizzazione","Control de motor en marcha y sincronización","Controlo motor em funcionamento e sincronização","Motorloop en synchronisatie controleren","エンジン運転・同期点検")+QStringLiteral(" — DDBR3906"),
+        tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     int kind=choices.indexOf(choice);
     if(kind<0)return;
-    if(kind==28){
-        // DDBR8002 direct map references only; DAXX0006 dependency ordering is not decoded.
+    if(kind==29){
+        // Reference view of the existing DDBR3902 parameters; no programming.
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&m_testBookWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
+        bool confirmed=false;
+        const auto profile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel, sans modifier le calculateur","Select actual vehicle without changing the ECM","Tatsächliches Fahrzeug wählen, ohne ECU zu ändern","Selezionare il veicolo reale senza modificare ECM","Seleccionar vehículo real sin modificar ECM","Selecionar veículo real sem alterar ECM","Werkelijk voertuig kiezen zonder ECM te wijzigen","ECMを変更せず実車を選択"),profiles,0,false,&confirmed);
+        const int index=profiles.indexOf(profile);
+        if(!confirmed||index<0||!ready())return;
+        const QStringList bands{QStringLiteral("MILE3 >500 mi (~850 km)"),QStringLiteral("MILE2 100–500 mi (~160–850 km)"),QStringLiteral("MILE1 <100 mi (~160 km)")};
+        const auto band=QInputDialog::getItem(this,choice,tb("Tranche du CD correspondant au kilométrage réel ; annuler si incertaine.","CD band matching actual mileage; cancel if uncertain.","CD-Bereich der tatsächlichen Laufleistung; bei Zweifel abbrechen.","Fascia CD del chilometraggio reale; annullare se incerta.","Tramo CD del kilometraje real; cancelar si incierto.","Faixa CD da quilometragem real; cancelar se incerta.","CD-klasse bij werkelijke kilometerstand; annuleer bij twijfel.","実走行距離に対応するCD区分。不明なら取消。"),bands,0,false,&confirmed);
+        const int bandIndex=bands.indexOf(band);
+        if(!confirmed||bandIndex<0||!ready())return;
+        const auto vehicle=index==0?Vehicle::Mini:index==1?Vehicle::PR3:Vehicle::R17KV6;
+        const auto mileage=mileageFromDescendingChoice(bandIndex);
+        double mapLow=0,mapHigh=0;mapLimits(vehicle,mapLow,mapHigh,mileage);
+        const auto stepper=stepperReference(vehicle,mileage);
+        int coolant=0,oil=0;if(!warmupTargets(index,coolant,oil))return;
+        const auto detail=profile+QStringLiteral(" | ")+band+
+            QStringLiteral("\nECT / OIL: %1 / %2 °C\nMAP: %3–%4 kPa\nIAC min/nom/max: %5/%6/%7\nIS_TESTSTEPS: %8 | FTHROTPOTRANGE: 80").arg(coolant).arg(oil).arg(mapLow).arg(mapHigh).arg(stepper.low).arg(stepper.nominal).arg(stepper.high).arg(index==0?50:index==1?25:13);
+        const auto note=tb("Références du CD uniquement. Les paramètres SML bruts ne sont pas des commandes. Le critère TPS de DDBR5704 reste une ouverture de 85 degrés ; le paramètre 80 ne le remplace pas. Aucun réglage ni écriture de calibration.","CD references only. Raw SML parameters are not commands. DDBR5704 TPS criterion remains 85 degrees opening; parameter 80 does not replace it. No adjustment or calibration write.","Nur CD-Referenzen. SML-Rohparameter sind keine Befehle. DDBR5704 verlangt weiterhin 85 Grad Öffnung; Parameter 80 ersetzt dies nicht. Keine Einstellung oder Kalibrierungsschreibung.","Solo riferimenti CD. Parametri SML grezzi non sono comandi. DDBR5704 richiede 85 gradi di apertura; il parametro 80 non lo sostituisce. Nessuna regolazione o scrittura calibrazione.","Solo referencias CD. Parámetros SML brutos no son órdenes. DDBR5704 requiere apertura de 85 grados; el parámetro 80 no lo sustituye. Sin ajuste ni escritura de calibración.","Apenas referências CD. Parâmetros SML brutos não são comandos. DDBR5704 mantém abertura de 85 graus; parâmetro 80 não substitui. Sem ajuste nem escrita de calibração.","Alleen CD-referenties. Ruwe SML-parameters zijn geen opdrachten. DDBR5704 vereist 85 graden opening; parameter 80 vervangt dit niet. Geen afstelling of kalibratieschrijving.","CD基準のみ。SML生パラメータは指令ではない。DDBR5704の開度85度基準を80で置換しない。調整・校正書込なし。");
+        EcuCommunicationLog::note(QStringLiteral("DDBR3902 reference only | ")+detail);
+        QMessageBox::information(this,choice,detail+QStringLiteral("\n\n")+note);
+        return;
+    }
+    if(kind==28||kind==31){
+        // DDBR8002 scheduler and DDBR2907 direct calls are separate cards.
+        const bool subsystem=kind==31;
+        // Direct map references only; no automatic ordering. 
         const QString origin=EcuCommunicationLog::currentPath();
         const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&
             m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&
@@ -3171,7 +3202,7 @@ void DiagnosticPanel::runTestBookSensor()
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&
             EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
-        const int mapped[]={4,13,17,0,1,8,9,6,12,10};
+        const QList<int> mapped=subsystem?QList<int>{4,13,1,0,8,6,12,10,2,23,3,9}:QList<int>{4,13,17,0,1,8,9,6,12,10};
         QStringList available;
         for(int index:mapped)available.append(choices.at(index));
         bool accepted=false;
@@ -3190,7 +3221,7 @@ void DiagnosticPanel::runTestBookSensor()
         kind=mapped[selectedIndex];
         choice=choices.at(kind);
         if(!origin.isEmpty())
-            EcuCommunicationLog::note(QStringLiteral("DDBR8002 manual dispatch selected=%1").arg(choice));
+            EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907 manual dispatch selected="):QStringLiteral("DDBR8002 manual dispatch selected="))+choice);
         // Continue through the existing test handler, preserving its individual prerequisites.
     }
     if(kind==27){
@@ -3361,7 +3392,9 @@ void DiagnosticPanel::runTestBookSensor()
         QMessageBox::information(this,choice,result+QStringLiteral("\n")+details());
         return;
     }
-    if(kind==23){
+    if(kind==23||kind==30){
+        // DDBR3906 checks running engine and 4050 synchronization.
+        const bool runningCheck=kind==30;
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();
         const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
@@ -3412,7 +3445,7 @@ void DiagnosticPanel::runTestBookSensor()
             tb("Synchronisation indiquée par l’ECU.","Synchronization indicated by ECU.","Synchronisation vom ECU gemeldet.","Sincronizzazione indicata dalla ECU.","Sincronización indicada por la ECU.","Sincronização indicada pela ECU.","Synchronisatie gemeld door ECU.","ECUは同期を示しています。"):
             tb("Absence de synchronisation indiquée par l’ECU : contrôler le signal et le circuit.","ECU indicates no synchronization: check signal and circuit.","ECU meldet fehlende Synchronisation: Signal und Stromkreis prüfen.","ECU indica assenza di sincronizzazione: controllare segnale e circuito.","ECU indica falta de sincronización: comprobar señal y circuito.","ECU indica ausência de sincronização: verificar sinal e circuito.","ECU meldt geen synchronisatie: controleer signaal en circuit.","ECUは同期なしを示しています。信号と回路を点検。");
         const QString limit=tb("Observation du signal uniquement, pas de verdict physique sur le capteur.","Signal observation only, no physical sensor verdict.","Nur Signalbeobachtung, kein physisches Sensorurteil.","Solo osservazione del segnale, nessun verdetto fisico sul sensore.","Solo observación de señal, sin veredicto físico del sensor.","Apenas observação do sinal, sem veredicto físico do sensor.","Alleen signaalobservatie, geen fysiek sensoroordeel.","信号観察のみ。センサー自体の判定ではありません。");
-        const QString details=QStringLiteral("DDBR5300 / DDBR3906 | 4050=%1 | RPM=%2").arg(value).arg(rpm);
+        const QString details=(runningCheck?QStringLiteral("DDBR3906 | 4050=%1 | RPM=%2"):QStringLiteral("DDBR5300 / DDBR3906 | 4050=%1 | RPM=%2")).arg(value).arg(rpm);
         EcuCommunicationLog::note(details+QStringLiteral(" observation_only"));
         QMessageBox::information(this,choice,state+QStringLiteral("\n")+limit+QStringLiteral("\n")+details);
         return;
