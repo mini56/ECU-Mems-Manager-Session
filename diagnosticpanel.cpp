@@ -1405,7 +1405,7 @@ static QString tb(const char *fr,const char *en,const char *de,const char *it,co
     const auto l=I18n::language();
     return QString::fromUtf8(l=="fr"?fr:l=="de"?de:l=="it"?it:l=="es"?es:l=="pt"?pt:l=="nl"?nl:l=="ja"?ja:en);
 }
-static QString tbTitle(){return tb("Tests guidés TestBook","TestBook guided tests","TestBook-geführte Tests","Test guidati TestBook","Pruebas guiadas TestBook","Testes guiados TestBook","TestBook-geleide tests","TestBook ガイドテスト");}
+static QString tbTitle(){return DiagnosticPanel::workshopTitle();}
 static QString tbIncomplete(){return tb("Test incomplet : aucune conclusion.","Incomplete test: no conclusion.","Test unvollständig: keine Schlussfolgerung.","Test incompleto: nessuna conclusione.","Prueba incompleta: sin conclusión.","Teste incompleto: sem conclusão.","Test onvolledig: geen conclusie.","テスト未完了：判定なし。");}
 template<typename Fresh>
 static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -3207,29 +3207,17 @@ static void runTestBookStepperCircuit(QWidget *parent,const QString &choice,cons
     if(!testBookLastPost(parent,choice,origin,QStringLiteral("DDBR9200")))return;
     QMessageBox::information(parent,choice,tb("Couper et isoler l’alimentation avant tout rebranchement. Si le faisceau et les connecteurs sont confirmés conformes, TestBook préconise un contrôle par substitution avec des composants compatibles connus fonctionnels (moteur pas-à-pas, puis ECU). Aucun verdict automatique ni remplacement commandé par le logiciel.","Isolate power before reconnecting. If wiring and connectors are confirmed sound, TestBook suggests checking by substitution with compatible known-good components (stepper, then ECU). No automatic verdict or software-commanded replacement.","Vor Wiederanschließen Versorgung trennen. Bei bestätigtem intaktem Kabelbaum und Steckern empfiehlt TestBook den Vergleich mit passenden funktionsfähigen Teilen (Schrittmotor, dann ECU). Kein automatisches Urteil oder softwaregesteuerter Austausch.","Isolare alimentazione prima di ricollegare. Se cablaggio e connettori sono confermati integri, TestBook suggerisce confronto con componenti compatibili funzionanti (motorino, poi ECU). Nessun verdetto o sostituzione automatica.","Aislar alimentación antes de reconectar. Si cableado y conectores están confirmados correctos, TestBook propone sustitución de comprobación con componentes compatibles conocidos (motor, luego ECU). Sin veredicto ni sustitución automática.","Isolar alimentação antes de ligar. Se cablagem e fichas estiverem confirmadas em bom estado, TestBook sugere substituição de teste por componentes compatíveis funcionais (motor, depois ECU). Sem veredito ou substituição automática.","Isoleer voeding vóór aansluiten. Als bedrading en stekkers aantoonbaar goed zijn, adviseert TestBook vergelijking met passende werkende onderdelen (stappenmotor, daarna ECU). Geen automatisch oordeel of vervanging.","再接続前に電源を遮断・分離。配線とコネクターが正常と確認できた場合、TestBookは適合する正常部品（ステッパー、次にECU）での比較を推奨。自動判定・交換なし。"));
 }
-void DiagnosticPanel::runTestBookSensor()
+QString DiagnosticPanel::workshopTitle(){return tb("Tests atelier","Workshop tests","Werkstatttests","Test di officina","Pruebas de taller","Testes de oficina","Werkplaatstests","整備テスト");}
+QStringList DiagnosticPanel::workshopCatalog(const QString &group)
 {
-    if(m_testBookWorker){
-        const auto family=m_testBookWorker->ecuFamily();
-        if(family==MemsEcuFamily::Mems3){
-            const QStringList choices={
+    if(group==QStringLiteral("3"))return {
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
                 tb("Contrôle des températures","Temperature check","Temperaturprüfung","Controllo temperature","Comprobación de temperaturas","Verificação de temperaturas","Temperatuurcontrole","温度確認")+QStringLiteral(" — 61/00"),
                 tb("Contrôle de la pression MAP","MAP pressure check","MAP-Druckprüfung","Controllo pressione MAP","Comprobación presión MAP","Verificação pressão MAP","MAP-drukcontrole","MAP圧力確認")+QStringLiteral(" — 61/06"),
                 tb("Contrôle des mesures lambda","Lambda measurement check","Lambdamesswerte prüfen","Controllo misure lambda","Comprobación de medidas lambda","Verificação das medições lambda","Lambdametingen controleren","ラムダ測定値確認")+QStringLiteral(" — 61/0A"),
                 tb("Contrôle des durées de charge des bobines","Coil charge duration check","Zündspulenladezeit prüfen","Controllo durata carica bobine","Comprobación de duración de carga de bobinas","Verificação da duração de carga das bobinas","Bobinelaadtijden controleren","コイル充電時間確認")+QStringLiteral(" — 61/0B"),
                 tb("Contrôle de l’écart de régime brut","Raw engine speed deviation check","Rohwert der Drehzahlabweichung prüfen","Controllo scostamento regime grezzo","Comprobación de desviación de régimen bruta","Verificação do desvio de rotação bruto","Ruwe toerentalafwijking controleren","回転数偏差の生値確認")+QStringLiteral(" — 61/21")};
-            bool chosen=false;
-            const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
-            if(chosen){
-                const int index=choices.indexOf(choice);
-                if(index==0)runTestBookThrottleSweep();
-                else if(index>=1&&index<=5){const unsigned ids[]={0x00,0x06,0x0a,0x0b,0x21};runMems3Observation(this,m_testBookWorker,choice,ids[index-1],[this](){return diagnosticFresh();});}
-            }
-            return;
-        }
-        if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
-            const QStringList choices={
+    if(group==QStringLiteral("legacy"))return {
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
                 tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907"),
                 tb("Contrôle du contacteur P/N","P/N switch check","P/N-Schalterprüfung","Controllo interruttore P/N","Comprobación del interruptor P/N","Verificação do interruptor P/N","P/N-schakelaarcontrole","P/Nスイッチ点検")+QStringLiteral(" — DDBC5703"),
@@ -3257,44 +3245,7 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Observation de la jauge de température","Temperature gauge observation","Temperaturanzeige beobachten","Osservazione indicatore temperatura","Observación indicador temperatura","Observação indicador temperatura","Temperatuurmeter observeren","温度計観察")+QStringLiteral(" — DDBC5901"),
                 tb("Contrôle préalable moteur arrêté et tension","Precheck: stopped engine and voltage","Vorprüfung: Motor aus und Spannung","Precontrollo motore fermo e tensione","Control previo motor parado y tensión","Pré-verificação motor parado e tensão","Voorcontrole motor uit en spanning","事前点検：停止と電圧")+QStringLiteral(" — DDBC3903"),
                 tb("Observation des conditions de ralenti","Idle condition observation","Leerlaufbedingungen beobachten","Osservazione condizioni minimo","Observación condiciones de ralentí","Observação condições de ralenti","Stationaire omstandigheden observeren","アイドル条件観察")+QStringLiteral(" — DDBC4701")};
-            bool chosen=false;
-            auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
-            if(chosen&&choices.indexOf(choice)==20){
-                // Directly identified DDBC2906 card calls; no automatic sequence.
-                const auto session=EcuCommunicationLog::currentPath();
-                const int mapped[]={11,19,14,3,18,4,10,12,21,22,23,24,25,26};
-                QStringList available;for(int index:mapped)available.append(choices.at(index));
-                choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
-                if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
-                EcuCommunicationLog::note(QStringLiteral("DDBC2906 manual dispatch selected=")+choice);
-            }
-            if(chosen){
-                if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
-                else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
-                else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
-                else if(choices.indexOf(choice)==10)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
-                else if(choices.indexOf(choice)==11)runLegacyIdle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==12||choices.indexOf(choice)==13)runLegacyContact(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==13);
-                else if(choices.indexOf(choice)==14||choices.indexOf(choice)==15)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==15);
-                else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
-                else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==19)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,false,true);
-                else if(choices.indexOf(choice)==21)runLegacyReferences(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)>=22&&choices.indexOf(choice)<=26)runLegacyWorkshopObservation(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)-22);
-            }
-            return;
-        }
-    }
-    using namespace TestBook2JSensors;
-    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
-    const QStringList choices={
+    if(group==QStringLiteral("2J"))return {
         tb("Test MAP","MAP test","MAP-Test","Test MAP","Prueba MAP","Teste MAP","MAP-test","MAP テスト")+QStringLiteral(" — DDBR5101"),
         tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト")+QStringLiteral(" — DDBR5704"),
         tb("Test circuit capteur vilebrequin","Crankshaft sensor circuit test","Kurbelwellensensor-Stromkreistest","Test circuito sensore albero motore","Prueba circuito sensor cigüeñal","Teste circuito sensor cambota","Krukassensorcircuittest","クランク角センサー回路テスト")+QStringLiteral(" — DDBR5305"),
@@ -3330,9 +3281,95 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301"),
         tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905"),
         tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900")};
-    bool chosen=false;
-    auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
-    if(!chosen)return;
+    return {};
+}
+QString DiagnosticPanel::workshopLiveGroup() const
+{
+    if(!m_testBookWorker||!m_testBookWorker->isConnected())return {};
+    switch(m_testBookWorker->ecuFamily()){
+    case MemsEcuFamily::Rosco13_16:case MemsEcuFamily::Mems19:return QStringLiteral("legacy");
+    case MemsEcuFamily::Mems2J:return QStringLiteral("2J");
+    case MemsEcuFamily::Mems3:return QStringLiteral("3");
+    default:return {};
+    }
+}
+bool DiagnosticPanel::workshopReady(const QString &group) const
+{
+    if(group.isEmpty()||workshopLiveGroup()!=group||!diagnosticFresh()||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)return false;
+    if(group==QStringLiteral("2J"))return m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J");
+    if(group==QStringLiteral("3"))return m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 3");
+    return !m_showing2J;
+}
+void DiagnosticPanel::runWorkshopTest(const QString &group,int selected)
+{
+    if(selected<0||selected>=workshopCatalog(group).size()||!workshopReady(group))return;
+    dispatchWorkshopTest(selected,group);
+}
+void DiagnosticPanel::runTestBookSensor(){dispatchWorkshopTest(-1,QString());}
+void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
+{
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto *const owner=m_testBookWorker;
+    const auto group=workshopLiveGroup();
+    if(selected>=0&&(expected!=group||!workshopReady(group)))return;
+    const auto sameSession=[&](){return owner==m_testBookWorker&&workshopLiveGroup()==group&&workshopReady(group)&&EcuCommunicationLog::currentPath()==origin;};
+    if(m_testBookWorker){
+        const auto family=m_testBookWorker->ecuFamily();
+        if(family==MemsEcuFamily::Mems3){
+            const QStringList choices=workshopCatalog(QStringLiteral("3"));
+            bool chosen=selected>=0&&selected<choices.size();
+            const auto choice=chosen?choices.at(selected):QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            if(chosen&&sameSession()){
+                const int index=choices.indexOf(choice);
+                if(index==0)runTestBookThrottleSweep();
+                else if(index>=1&&index<=5){const unsigned ids[]={0x00,0x06,0x0a,0x0b,0x21};runMems3Observation(this,m_testBookWorker,choice,ids[index-1],[this](){return diagnosticFresh();});}
+            }
+            return;
+        }
+        if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
+            const QStringList choices=workshopCatalog(QStringLiteral("legacy"));
+            bool chosen=selected>=0&&selected<choices.size();
+            auto choice=chosen?choices.at(selected):QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            if(chosen&&!sameSession())return;
+            if(chosen&&choices.indexOf(choice)==20){
+                // Directly identified DDBC2906 card calls; no automatic sequence.
+                const auto session=EcuCommunicationLog::currentPath();
+                const int mapped[]={11,19,14,3,18,4,10,12,21,22,23,24,25,26};
+                QStringList available;for(int index:mapped)available.append(choices.at(index));
+                choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
+                if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
+                EcuCommunicationLog::note(QStringLiteral("DDBC2906 manual dispatch selected=")+choice);
+            }
+            if(chosen&&sameSession()){
+                if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
+                else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
+                else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
+                else if(choices.indexOf(choice)==10)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
+                else if(choices.indexOf(choice)==11)runLegacyIdle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==12||choices.indexOf(choice)==13)runLegacyContact(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==13);
+                else if(choices.indexOf(choice)==14||choices.indexOf(choice)==15)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==15);
+                else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
+                else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==19)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,false,true);
+                else if(choices.indexOf(choice)==21)runLegacyReferences(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)>=22&&choices.indexOf(choice)<=26)runLegacyWorkshopObservation(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)-22);
+            }
+            return;
+        }
+    }
+    using namespace TestBook2JSensors;
+    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
+    const QStringList choices=workshopCatalog(QStringLiteral("2J"));
+    bool chosen=selected>=0&&selected<choices.size();
+    auto choice=chosen?choices.at(selected):QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+    if(!chosen||!sameSession())return;
     int kind=choices.indexOf(choice);
     if(kind<0)return;
     // DDBR8002 DEPENDK -> ENGOFF -> DDBR3905. Passive host adaptation:
