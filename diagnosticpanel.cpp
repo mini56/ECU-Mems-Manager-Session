@@ -2928,14 +2928,14 @@ void DiagnosticPanel::runTestBookSensor()
         int coolantTarget=0,oilTarget=0;
         if(!confirmed||!ready()||!warmupTargets(profiles.indexOf(vehicle),coolantTarget,oilTarget))return;
         const QString instruction=tb(
-            "Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Laisser tourner au ralenti, surveiller la température réelle et arrêter en cas d’anomalie. Aucun ordre ECU. Annuler à tout moment.",
-            "Vehicle stationary, parking brake, neutral or P, ventilated area. Let the engine idle, monitor actual temperature and stop if abnormal. No ECU command. Cancel at any time.",
-            "Fahrzeug steht, Feststellbremse, N oder P, belüftet. Im Leerlauf laufen lassen, tatsächliche Temperatur überwachen und bei Auffälligkeit abstellen. Kein ECU-Befehl. Jederzeit abbrechbar.",
-            "Veicolo fermo, freno, N o P, area ventilata. Lasciare al minimo, sorvegliare la temperatura reale e fermare in caso di anomalia. Nessun comando ECU. Annullabile.",
-            "Vehículo inmóvil, freno, N o P, zona ventilada. Dejar al ralentí, vigilar temperatura real y parar si hay anomalía. Sin orden ECU. Cancelable.",
-            "Veículo parado, travão, N ou P, zona ventilada. Deixar ao ralenti, vigiar temperatura real e parar se houver anomalia. Sem comando ECU. Cancelável.",
-            "Voertuig stil, handrem, N of P, ventilatie. Stationair laten draaien, werkelijke temperatuur bewaken en stoppen bij afwijking. Geen ECU-opdracht. Annuleerbaar.",
-            "車両固定、駐車ブレーキ、NまたはP、換気。アイドル運転し実温度を監視、異常時停止。ECUコマンドなし。いつでも中止可能。");
+            "Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Laisser tourner au ralenti, surveiller la température réelle et arrêter en cas d’anomalie. Aucun forçage ECU. Annuler à tout moment.",
+            "Vehicle stationary, parking brake, neutral or P, ventilated area. Let the engine idle, monitor actual temperature and stop if abnormal. No ECU override. Cancel at any time.",
+            "Fahrzeug steht, Feststellbremse, N oder P, belüftet. Im Leerlauf laufen lassen, tatsächliche Temperatur überwachen und bei Auffälligkeit abstellen. Keine ECU-Zwangssteuerung. Jederzeit abbrechbar.",
+            "Veicolo fermo, freno, N o P, area ventilata. Lasciare al minimo, sorvegliare la temperatura reale e fermare in caso di anomalia. Nessun forzamento ECU. Annullabile.",
+            "Vehículo inmóvil, freno, N o P, zona ventilada. Dejar al ralentí, vigilar temperatura real y parar si hay anomalía. Sin forzado ECU. Cancelable.",
+            "Veículo parado, travão, N ou P, zona ventilada. Deixar ao ralenti, vigiar temperatura real e parar se houver anomalia. Sem forçamento ECU. Cancelável.",
+            "Voertuig stil, handrem, N of P, ventilatie. Stationair laten draaien, werkelijke temperatuur bewaken en stoppen bij afwijking. Geen ECU-forcering. Annuleerbaar.",
+            "車両固定、駐車ブレーキ、NまたはP、換気。アイドル運転し実温度を監視、異常時停止。ECU強制作動なし。いつでも中止可能。");
         if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
         const auto baseline=worker->mems2jValues().value("_receipt_sequence").toULongLong();
         const auto startedAt=QDateTime::currentMSecsSinceEpoch();

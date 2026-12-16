@@ -124,6 +124,14 @@ inline bool warmupCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint
        v.value("_measurement_sources").toMap().value("engine_started").toUInt()!=0x14u||
        !warmupWord(v,now,QStringLiteral("rpm"),0x09,baseline,startedAt,rpm)||
        rpm.value<600||rpm.sequence!=started.sequence+1)return false;
+    const QString stateBlock=QStringLiteral("14");
+    const auto packet=v.value("_measurement_packets").toMap().value(stateBlock).toByteArray();
+    const auto packetAt=v.value("_measurement_packets_at").toMap().value(stateBlock).toLongLong();
+    if(!v.value("_measurement_block_available").toMap().value(stateBlock).toBool()||
+       packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x14||
+       !(quint8(packet.at(2))&0x10u)||
+       v.value("_measurement_packets_sequence").toMap().value(stateBlock).toULongLong()!=started.sequence||
+       packetAt<startedAt||packetAt>started.at||!MemsStructuredSample::fresh(packetAt,now))return false;
     WarmupObservation next;next.rpm=rpm;
     next.coolantReceived=warmupWord(v,now,QStringLiteral("coolant_c"),0x01,baseline,startedAt,coolant)&&
         coolant.sequence==rpm.sequence+1;

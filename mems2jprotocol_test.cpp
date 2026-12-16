@@ -6157,6 +6157,14 @@ int main(int argc, char **argv)
             partial=sample;partial.insert("coolant_c",90.0);
             ok&=require(warmupCycle(partial,now,0,start,observation)&&!observation.coolantReceived&&
                 !observation.targetsReached(85,88),"DDBR4301 inconsistent decoded word cannot pass");
+            partial=sample;auto packets=partial.value("_measurement_packets").toMap();
+            packets.insert("14",QByteArray::fromHex("611400"));partial.insert("_measurement_packets",packets);
+            ok&=require(!warmupCycle(partial,now,0,start,observation),"DDBR4301 contradictory engine-running packet rejected");
+            partial=sample;partial.insert("_terminal_receipt",true);
+            ok&=require(!warmupCycle(partial,now,0,start,observation),"DDBR4301 terminal evidence rejected");
+            partial=sample;decodeMeasurement(0x02,QByteArray::fromHex("61020e1b"),&partial);
+            ok&=require(warmupCycle(partial,now,0,start,observation)&&!observation.oilReceived&&
+                !observation.targetsReached(85,88),"DDBR4301 oil from another cycle rejected");
             const auto plan=scopedPollPlan(Mems2JAcquisition::WorkshopWarmup,1,true);
             ok&=require(plan.ids==QList<quint8>({0x14,0x09,0x01,0x02})&&
                 !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopWarmup),"DDBR4301 targeted warmup acquisition");
