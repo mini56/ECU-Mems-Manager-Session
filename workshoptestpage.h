@@ -21,6 +21,7 @@ public:
     }
     static QString repairTitle(){return text("Diagnostic et réparation","Diagnostics and repair","Diagnose und Reparatur","Diagnosi e riparazione","Diagnóstico y reparación","Diagnóstico e reparação","Diagnose en reparatie","診断と修理");}
     static QString technicalTitle(){return text("Tests techniques","Technical tests","Technische Tests","Test tecnici","Pruebas técnicas","Testes técnicos","Technische tests","技術テスト");}
+    static QString connectionTitle(){return text("Tests de connexion","Connection tests","Verbindungstests","Test di connessione","Pruebas de conexión","Testes de ligação","Verbindingstests","接続テスト");}
     static QStringList categoryLabels(){
         return {text("Tous les tests","All tests","Alle Tests","Tutti i test","Todas las pruebas","Todos os testes","Alle tests","全テスト"),
                 text("Alimentation et communication","Power and communication","Versorgung und Kommunikation","Alimentazione e comunicazione","Alimentación y comunicación","Alimentação e comunicação","Voeding en communicatie","電源と通信"),

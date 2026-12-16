@@ -62,6 +62,7 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow();
     MEMSInterface *memsInterface() const { return m_mems; }
+    void refreshConnectionTestAcquisition() { update2JAcquisitionNeeds(); }
     bool isEcuDisconnected() const;
     QString communicationPortForDisplay() const;
     bool requestInteractive2J(const QByteArray &request,bool secure,int confirmedTopology);
