@@ -24,6 +24,11 @@ class DiagnosticPanel : public QWidget
 public:
     explicit DiagnosticPanel(QWidget *parent = nullptr);
     void setTestBookWorker(MEMSInterface *worker){m_testBookWorker=worker;}
+    static QString workshopTitle();
+    static QStringList workshopCatalog(const QString &group);
+    QString workshopLiveGroup() const;
+    bool workshopReady(const QString &group) const;
+    void runWorkshopTest(const QString &group,int selected);
     void updateData(const mems_data *data, const Mems16Na::SessionEvidence *na = nullptr);
     void endNaSession();
     void showOfflinePresentation(const QString &family);
@@ -51,6 +56,7 @@ private:
     QPushButton *m_export;
     QPushButton *m_testBook;
     void runTestBookSensor();
+    void dispatchWorkshopTest(int selected,const QString &expected);
     void runTestBookThrottleSweep();
     void runTestBookLegacyBattery(const QString &title);
     void runTestBookActive(int kind,const QString &title);
