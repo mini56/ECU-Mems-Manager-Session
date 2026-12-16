@@ -1991,6 +1991,73 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("Legacy4301 warmup accepted=%1 reached=%2 invalid=%3 ").arg(accepted?1:0).arg(reached?1:0).arg(invalid)+detail);
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+targetText);
 }
+struct IdleRef { const char *profile; int limits[3][3]; };
+static const IdleRef legacyIdleRefs[]={
+    {"DDBC3902 R17LTI20",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBC3902 R17LTI20 AUTO",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBC3902 R17LTI20_T",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBC3902 R17LTI20_T200PS",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBF3902 R6TBI11_8",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBF3902 R6TBI14_8",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBF3902 R6TBI14_8CVT",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBF3902 R6TBI14_16",{{30,40,60},{20,35,55},{15,30,50}}},
+    {"DDBG3902 R6MPC14_16",{{30,40,55},{20,35,55},{15,30,50}}},
+    {"DDBG3902 R6MPB14_16",{{20,30,50},{15,30,45},{10,20,40}}},
+    {"DDBW3902 R8GMPI1416",{{20,30,55},{15,30,50},{10,20,35}}},
+    {"DDBW3902 R8GMPI1616",{{20,30,65},{15,30,60},{10,20,35}}},
+    {"DDBW3902 R8GMPI1616CVT",{{20,30,65},{15,30,60},{10,20,55}}},
+    {"DDBW3902 R8GMPI1816",{{20,30,65},{15,30,60},{10,20,35}}},
+    {"DDBK3902 SYNCHRO_T2PS",{{30,40,60},{20,35,55},{15,30,50}}}
+};
+static_assert(sizeof(legacyIdleRefs)/sizeof(legacyIdleRefs[0])==15,"IAC profile count");
+
+static const int legacyMapLow[]={0,37,34,34,37,34,33,37,33,33,37,33,33,28,28,28,28,28,28,28,28,28,28,28,28,30,30,30,30,30,30,36,34,32,36,32,31,36,34,32,34,32,27,37,33,33};
+static const int legacyMapHigh[]={0,52,48,41,52,48,41,50,45,38,50,45,38,42,38,35,42,38,35,42,38,35,42,38,35,45,42,39,45,42,39,45,43,39,43,40,38,47,45,41,42,40,36,50,45,40};
+static_assert(sizeof(legacyMapLow)/sizeof(legacyMapLow[0])==46,"MAP reference count");
+static_assert(sizeof(legacyMapHigh)/sizeof(legacyMapHigh[0])==46,"MAP reference count");
+
+
+// Read-only view of the existing legacy 3902 reference tables (lots 134–135).
+template<typename Fresh>
+static void runLegacyReferences(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+{
+    if(!worker||!worker->isConnected()||!fresh())return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    if(!ready())return;
+    const auto unknown=tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定");
+    QStringList profiles{unknown};
+    for(const auto &ref:legacyIdleRefs)profiles.append(QString::fromLatin1(ref.profile));
+    bool chosen=false;
+    const auto profile=QInputDialog::getItem(parent,title,
+        tb("Référence exacte du véhicule, si connue","Exact vehicle reference, if known","Exakte Fahrzeugreferenz, falls bekannt","Riferimento esatto del veicolo, se noto","Referencia exacta del vehículo, si se conoce","Referência exata do veículo, se conhecida","Exacte voertuigreferentie, indien bekend","実車の正確な基準（既知の場合）"),profiles,0,false,&chosen);
+    if(!chosen||!ready())return;
+    const int i=profiles.indexOf(profile)-1;
+    if(i<0||i>=15){
+        QMessageBox::information(parent,title,unknown);
+        return;
+    }
+    const QStringList bands{unknown,QStringLiteral("MILE1 — < 16 km (10 mi)"),QStringLiteral("MILE2 — > 16 km (10 mi), < 850 km (500 mi)"),QStringLiteral("MILE3 — > 850 km (500 mi)")};
+    const auto band=QInputDialog::getItem(parent,title,
+        tb("Tranche du CD ; km et miles non équivalents. En cas de doute ou limite choisir inconnue.","CD band; km and miles not equivalent. At a boundary or if in doubt choose unknown.","CD-Bereich; km und Meilen nicht gleichwertig. Bei Grenze oder Zweifel unbekannt wählen.","Fascia CD; km e miglia non equivalenti. Al limite o in dubbio scegliere sconosciuta.","Tramo CD; km y millas no equivalentes. En límite o duda elegir desconocida.","Faixa CD; km e milhas não equivalentes. No limite ou em dúvida escolher desconhecida.","CD-klasse; km en mijlen niet equivalent. Bij grens of twijfel onbekend kiezen.","CD区分：kmとマイルは非等価。境界または不明なら未確定を選択。"),bands,0,false,&chosen);
+    if(!chosen||!ready())return;
+    const int b=bands.indexOf(band)-1;
+    const int nominalRpm=i==14?800:875;
+    const int tpsRange=(i>=10&&i<=13)?130:100;
+    QString detail=profile+QStringLiteral("\nEngineWarm: 88 | HotIdleSpeed: %1 | ThrotPotRange: %2 | HalfAirBypass: 10").arg(nominalRpm).arg(tpsRange);
+    if(b>=0&&b<3){
+        const int mapIndex=1+3*i+b;
+        const auto &iac=legacyIdleRefs[i].limits[b];
+        detail+=QStringLiteral("\n%1\nMAP min/max: %2/%3\nIAC min/nom/max: %4/%5/%6").arg(band).arg(legacyMapLow[mapIndex]).arg(legacyMapHigh[mapIndex]).arg(iac[0]).arg(iac[1]).arg(iac[2]);
+    }else{
+        detail+=QStringLiteral("\nMAP / IAC: ")+unknown;
+    }
+    const auto caution=tb("Valeurs SML brutes du CD. Unités et échelles ECU non toutes confirmées. Consultation uniquement, aucun verdict ni réglage, aucune commande envoyée.","Raw CD SML values. ECU units and scales not all confirmed. Reference only, no verdict or adjustment, no command sent.","Rohe CD-SML-Werte. ECU-Einheiten und Skalen nicht alle bestätigt. Nur Referenz, kein Urteil oder Einstellen, kein Befehl gesendet.","Valori SML grezzi CD. Unità e scale ECU non tutte confermate. Solo consultazione, nessun verdetto o regolazione, nessun comando inviato.","Valores SML brutos del CD. Unidades y escalas ECU no todas confirmadas. Solo consulta, sin veredicto ni ajuste, sin enviar órdenes.","Valores SML brutos do CD. Unidades e escalas ECU não todas confirmadas. Só consulta, sem veredicto nem ajuste, nenhum comando enviado.","Ruwe CD-SML-waarden. ECU-eenheden en schalen niet allemaal bevestigd. Alleen naslag, geen oordeel of afstelling, geen opdracht verzonden.","CDのSML生値。ECU単位と尺度は全て確認されていない。参照のみ、判定・調整・指令送信なし。");
+    EcuCommunicationLog::note(QStringLiteral("Legacy3902 reference only | ")+detail);
+    QMessageBox::information(parent,title,detail+QStringLiteral("\n\n")+caution);
+}
 template<typename Fresh>
 static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
 {
@@ -2002,25 +2069,7 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
     // ISO0008 lots 134–135: StepLow/StepNom/StepHigh, original SML integers.
     // The relationship to ordinary 80/12 units is not established.
-    struct IdleRef { const char *profile; int limits[3][3]; };
-    static const IdleRef refs[]={
-        {"DDBC3902 R17LTI20",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBC3902 R17LTI20 AUTO",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBC3902 R17LTI20_T",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBC3902 R17LTI20_T200PS",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBF3902 R6TBI11_8",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBF3902 R6TBI14_8",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBF3902 R6TBI14_8CVT",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBF3902 R6TBI14_16",{{30,40,60},{20,35,55},{15,30,50}}},
-        {"DDBG3902 R6MPC14_16",{{30,40,55},{20,35,55},{15,30,50}}},
-        {"DDBG3902 R6MPB14_16",{{20,30,50},{15,30,45},{10,20,40}}},
-        {"DDBW3902 R8GMPI1416",{{20,30,55},{15,30,50},{10,20,35}}},
-        {"DDBW3902 R8GMPI1616",{{20,30,65},{15,30,60},{10,20,35}}},
-        {"DDBW3902 R8GMPI1616CVT",{{20,30,65},{15,30,60},{10,20,55}}},
-        {"DDBW3902 R8GMPI1816",{{20,30,65},{15,30,60},{10,20,35}}},
-        {"DDBK3902 SYNCHRO_T2PS",{{30,40,60},{20,35,55},{15,30,50}}}
-    };
-    static_assert(sizeof(refs)/sizeof(refs[0])==15,"IAC profile count");
+    const auto &refs=legacyIdleRefs;
     const auto unknown=tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定");
     const QStringList bands{QStringLiteral("MILE1 — < 16 km (10 mi)"),QStringLiteral("MILE2 — > 16 km (10 mi), < 850 km (500 mi)"),QStringLiteral("MILE3 — > 850 km (500 mi)")};
     QStringList profiles{unknown};
@@ -2725,10 +2774,8 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         QStringLiteral("DDBW3902 R8GMPI1816 MILE1")+mile1,QStringLiteral("DDBW3902 R8GMPI1816 MILE2")+mile2,QStringLiteral("DDBW3902 R8GMPI1816 MILE3")+mile3,
         QStringLiteral("DDBK3902 SYNCHRO_T2PS MILE1")+mile1,QStringLiteral("DDBK3902 SYNCHRO_T2PS MILE2")+mile2,QStringLiteral("DDBK3902 SYNCHRO_T2PS MILE3")+mile3};
     // Lots 134–136: common DAVP0014 argument positions, but the other families’ MAP units are not independently certified.
-    const int referenceLow[]={0,37,34,34,37,34,33,37,33,33,37,33,33,28,28,28,28,28,28,28,28,28,28,28,28,30,30,30,30,30,30,36,34,32,36,32,31,36,34,32,34,32,27,37,33,33};
-    const int referenceHigh[]={0,52,48,41,52,48,41,50,45,38,50,45,38,42,38,35,42,38,35,42,38,35,42,38,35,45,42,39,45,42,39,45,43,39,43,40,38,47,45,41,42,40,36,50,45,40};
-    static_assert(sizeof(referenceLow)/sizeof(referenceLow[0])==46,"MAP reference count");
-    static_assert(sizeof(referenceHigh)/sizeof(referenceHigh[0])==46,"MAP reference count");
+    const auto &referenceLow=legacyMapLow;
+    const auto &referenceHigh=legacyMapHigh;
     if(mapReferences.size()!=46)return;
     const auto provisionalMapReference=tb("Comparaison indicative : unité kPa supposée pour cette carte homologue, non confirmée indépendamment. Aucun verdict constructeur.","Indicative comparison: kPa assumed for this related card, not independently confirmed. No OEM verdict.","Orientierender Vergleich: kPa für diese verwandte Karte angenommen, nicht unabhängig bestätigt. Kein Herstellerurteil.","Confronto indicativo: kPa presunti per questa scheda analoga, non confermati indipendentemente. Nessun verdetto del costruttore.","Comparación orientativa: kPa supuestos para esta tarjeta homóloga, sin confirmación independiente. Sin veredicto del fabricante.","Comparação indicativa: kPa presumidos para esta ficha homóloga, sem confirmação independente. Sem veredicto do fabricante.","Indicatieve vergelijking: kPa aangenomen voor deze verwante kaart, niet onafhankelijk bevestigd. Geen fabrieksoordeel.","参考比較：同系統カードの単位をkPaと仮定、独立確認なし。メーカー判定ではない。");
     if(mapTest){
@@ -3091,13 +3138,14 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Test actif des témoins","Active warning lamp test","Aktiver Warnleuchtentest","Test attivo spie","Prueba activa de testigos","Teste ativo de luzes","Actieve waarschuwingslamptest","警告灯アクティブテスト")+QStringLiteral(" — DDBC5922"),
                 tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBC4301"),
                 tb("Test actif des actionneurs","Active actuator test","Aktiver Stellgliedtest","Test attivo attuatori","Prueba activa de actuadores","Teste ativo de atuadores","Actieve actuatortest","アクチュエータ能動テスト")+QStringLiteral(" — DDBC4601"),
-                tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Begeleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBC2906")};
+                tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Begeleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBC2906"),
+                tb("Références constructeur par motorisation","Manufacturer references by engine","Herstellerreferenzen nach Motor","Riferimenti costruttore per motore","Referencias del fabricante por motor","Referências do fabricante por motor","Fabrieksreferenties per motor","エンジン別メーカー基準")+QStringLiteral(" — DDBC/F/G/W/K3902")};
             bool chosen=false;
             auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen&&choices.indexOf(choice)==20){
                 // Directly identified DDBC2906 card calls; no automatic sequence.
                 const auto session=EcuCommunicationLog::currentPath();
-                const int mapped[]={11,19,14,3,18,4,10,12};
+                const int mapped[]={11,19,14,3,18,4,10,12,21};
                 QStringList available;for(int index:mapped)available.append(choices.at(index));
                 choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
                 if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
@@ -3121,6 +3169,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
                 else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==19)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,false,true);
+                else if(choices.indexOf(choice)==21)runLegacyReferences(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
             }
             return;
         }
