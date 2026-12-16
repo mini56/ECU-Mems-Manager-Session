@@ -1850,7 +1850,7 @@ bool verifyUi(MainWindow &window)
                      navigation->width()==236,
                      "Every page must preserve the original 236px menu width") && ok;
     }
-    for (int i=16;i>=0;i--){
+    for (int i=tabs->count()-1;i>=0;i--){
         tabs->setCurrentIndex(i);
         QCoreApplication::processEvents();
         ok=check(navigation->currentRow()==i &&
@@ -1891,7 +1891,7 @@ bool verifyUi(MainWindow &window)
                  "Expand must restore the original sidebar width") && ok;
     }
 
-    for (const QSize size : {QSize(1024,700),QSize(1200,768),QSize(1280,800),QSize(1366,768),QSize(1920,1080)}){
+    for (const QSize size : {QSize(1024,700),QSize(1024,768),QSize(1200,768),QSize(1280,800),QSize(1366,768),QSize(1920,1080)}){
         window.resize(size);
         QCoreApplication::processEvents();
         ok=check(tabs->count()==16 && navigation->count()==16,
@@ -1915,6 +1915,27 @@ bool verifyUi(MainWindow &window)
         // Verify real geometry with the Database tab visible after layout and
         // resize, rather than merely inspecting section resize modes.
         const int previousTab=tabs->currentIndex();
+        if(connectionTabs && connectionTabs->count()==2){
+            const int previousConnection=connectionTabs->currentIndex();
+            navigation->setCurrentRow(tabs->count()-1);
+            QCoreApplication::processEvents();
+            for(int section=0;section<connectionTabs->count();++section){
+                connectionTabs->setCurrentIndex(section);
+                QCoreApplication::processEvents();
+                auto *selector=connectionTabs->tabBar();
+                auto *bench=connectionTabs->widget(section);
+                ok=check(tabs->currentIndex()==tabs->count()-1 &&
+                         navigation->currentRow()==tabs->count()-1 &&
+                         connectionTabs->currentWidget()==bench &&
+                         bench && bench->isVisibleTo(connectionTabs) &&
+                         selector && selector->isVisibleTo(connectionTabs) &&
+                         selector->rect().contains(selector->tabRect(section)),
+                         "Both connection benches must remain selectable at each tested resolution") && ok;
+            }
+            connectionTabs->setCurrentIndex(previousConnection);
+            tabs->setCurrentIndex(previousTab);
+            QCoreApplication::processEvents();
+        }
         if(size.width()>=1200){
             QWidget *actuatorPage=window.findChild<QWidget*>(QStringLiteral("actuators"));
             int actuatorIndex=-1;
@@ -2453,6 +2474,16 @@ bool verifyUi(MainWindow &window)
             ok=check(tabs->tabText(i)==(i==9?DiagnosticPanel::workshopTitle():i==15?WorkshopTestPage::connectionTitle():I18n::text(officialTitleKeys[i])),
                      "Page title does not match selected SESSION language") && ok;
         }
+        ok=check(connectionTabs && connectionTabs->count()==2 &&
+                 connectionTabs->tabText(0)==QStringLiteral("MEMS 1.9") &&
+                 connectionTabs->tabText(1)==QStringLiteral("MEMS 2J") &&
+                 !connectionTabs->tabBar()->isHidden(),
+                 "Language change must preserve both native connection selectors") && ok;
+        auto *translatedWorkshop=window.findChild<QTabWidget*>(QStringLiteral("workshopSections"));
+        ok=check(translatedWorkshop && translatedWorkshop->count()==2 &&
+                 translatedWorkshop->tabText(0)==WorkshopTestPage::repairTitle() &&
+                 translatedWorkshop->tabText(1)==WorkshopTestPage::technicalTitle(),
+                 "Both workshop section titles must follow selected language") && ok;
         QWidget *adjust = window.findChild<QWidget*>(QStringLiteral("settingsAdjust"));
         QPushButton *save = adjust ? adjust->findChild<QPushButton*>(
             QStringLiteral("m_saveAdjustmentsButton")) : nullptr;
