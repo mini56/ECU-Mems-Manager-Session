@@ -3740,6 +3740,35 @@ int runUiShellSmokeTest(QApplication &app)
                 const QString id=QString::fromLatin1(selection);
                 preview=window.showOfflineEcuPresentation(id)&&preview;
                 const bool structured=id==QStringLiteral("2J")||id==QStringLiteral("3");
+                // Exercise the real filtered workshop list in every offline family.
+                auto *workshopView=dynamic_cast<WorkshopTestPage*>(window.findChild<QWidget*>(QStringLiteral("workshop_tests_page")));
+                preview=preview&&workshopView;
+                if(workshopView){
+                    workshopView->refresh();
+                    auto *filter=workshopView->findChild<QComboBox*>(QStringLiteral("workshopCategory"));
+                    auto *list=workshopView->findChild<QListWidget*>(QStringLiteral("workshopTestList"));
+                    auto *launch=workshopView->findChild<QPushButton*>(QStringLiteral("workshopRunTest"));
+                    const auto group=structured?id:QStringLiteral("legacy");
+                    const auto catalogue=DiagnosticPanel::workshopCatalog(group);
+                    preview=preview&&filter&&list&&launch;
+                    if(filter&&list&&launch){
+                        filter->setCurrentIndex(0);
+                        preview=preview&&list->count()==catalogue.size()&&!launch->isEnabled();
+                        for(int row=0;row<list->count();++row)
+                            preview=preview&&list->item(row)->data(Qt::UserRole).toInt()==row&&list->item(row)->text()==catalogue.at(row);
+                        for(int category=1;category<filter->count();++category){
+                            filter->setCurrentIndex(category);
+                            int count=0;
+                            for(int i=0;i<catalogue.size();++i)if(WorkshopTestPage::category(group,i)==category)++count;
+                            preview=preview&&list->count()==count&&!launch->isEnabled();
+                            for(int row=0;row<list->count();++row){
+                                const int index=list->item(row)->data(Qt::UserRole).toInt();
+                                preview=preview&&index>=0&&index<catalogue.size()&&WorkshopTestPage::category(group,index)==category;
+                            }
+                        }
+                        filter->setCurrentIndex(0);
+                    }
+                }
                 // Both lambda cards use the nominal sensor estimate only for 2J.
                 for(const char *name:{"m_lambda_voltage","e_lambda"}){
                     auto *g=window.findChild<QObject*>(QString::fromLatin1(name));
