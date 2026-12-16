@@ -1,6 +1,11 @@
 #include "tooltipbubblemanager.h"
 #include "styles.h"
 #include "i18n.h"
+#include "nativewindowstyle.h"
+#include <QInputDialog>
+#include <QFileDialog>
+#include <QPushButton>
+#include <QComboBox>
 
 #include <QApplication>
 #include <QEvent>
@@ -56,6 +61,87 @@ QStringList helpLines(QWidget *widget,const QString &detail,const QString &title
     return lines;
 }
 
+// Dialogs without their own approved stylesheet inherit the SESSION palette,
+// rather than the old Qt blue controls. Preserve specialised dialogs.
+QString standardDialogStyle(bool dark)
+{
+    return QStringLiteral(
+        "QDialog{background:%1;color:%2;}"
+        "QLabel{background:transparent;color:%2;}"
+        "QGroupBox{background:%3;color:%2;border:1px solid %4;border-radius:6px;margin-top:15px;font-weight:700;}"
+        "QGroupBox::title{subcontrol-origin:margin;left:12px;padding:0 6px;color:%5;}"
+        "QPushButton{background:%3;color:%2;border:1px solid %4;border-radius:5px;padding:6px 12px;font-weight:700;min-height:20px;}"
+        "QPushButton:hover{border-color:%5;}"
+        "QPushButton:pressed{background:%6;}"
+        "QPushButton:default{border:1px solid %5;}"
+        "QPushButton:disabled{color:%7;border-color:%4;}"
+        "QLineEdit,QComboBox,QSpinBox,QDoubleSpinBox,QTextEdit,QPlainTextEdit,QTextBrowser{background:%1;color:%2;border:1px solid %4;border-radius:5px;padding:5px 7px;selection-background-color:%6;selection-color:%2;}"
+        "QLineEdit:focus,QComboBox:focus,QSpinBox:focus,QDoubleSpinBox:focus{border-color:%5;}"
+        "QComboBox{padding-right:26px;}"
+        "QComboBox::drop-down{border:none;width:24px;subcontrol-origin:padding;subcontrol-position:top right;}"
+        "QComboBox::down-arrow{image:url(:/icons/options_combo_chevron.png);width:12px;height:8px;}"
+        "QAbstractItemView{background:%1;color:%2;border:1px solid %4;selection-background-color:%6;selection-color:%2;}"
+        "QCheckBox,QRadioButton{color:%2;background:transparent;}"
+        "QProgressBar{background:%3;color:%2;border:1px solid %4;border-radius:4px;text-align:center;}"
+        "QProgressBar::chunk{background:#ff8a1c;border-radius:3px;}"
+        "QTabWidget::pane{border:1px solid %4;}"
+        "QTabBar::tab{background:%3;color:%2;border:1px solid %4;padding:7px 12px;}"
+        "QTabBar::tab:selected{color:%5;border-bottom:2px solid %5;}"
+        "QTabBar::tab:hover{color:%5;}")
+        .arg(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff"),
+             dark?QStringLiteral("#e7ecef"):QStringLiteral("#202936"),
+             dark?QStringLiteral("#18232b"):QStringLiteral("#f0f4f8"),
+             dark?QStringLiteral("#3b4b58"):QStringLiteral("#bfcbd7"),
+             dark?QStringLiteral("#ff9828"):QStringLiteral("#a95800"),
+             dark?QStringLiteral("#3a2918"):QStringLiteral("#ffead4"),
+             dark?QStringLiteral("#7b8790"):QStringLiteral("#87939f"));
+}
+bool workshopDialog(const QDialog *dialog)
+{
+    for(auto *parent=dialog->parentWidget();parent;parent=parent->parentWidget())
+        if(parent->property("sessionWorkshopDialogOwner").toBool()||
+           parent->objectName()==QStringLiteral("workshop_tests_page"))return true;
+    return false;
+}
+void applyDialogTheme(QDialog *dialog,bool native)
+{
+    if(!dialog)return;
+    const bool dark=qApp->property("ecuDarkTheme").toBool();
+    // Native file choosers are controlled by the operating system.
+    if(!qobject_cast<QFileDialog*>(dialog)){
+        const auto previous=dialog->property("_sessionStandardDialogStyle").toString();
+        if(dialog->styleSheet().isEmpty()||(!previous.isEmpty()&&dialog->styleSheet()==previous)){
+            const auto style=standardDialogStyle(dark);
+            if(dialog->styleSheet()!=style){
+                dialog->setProperty("_sessionStandardDialogStyle",style);
+                dialog->setStyleSheet(style);
+            }
+            QPalette p=dialog->palette();
+            p.setColor(QPalette::Window,QColor(dark?"#090e13":"#ffffff"));
+            p.setColor(QPalette::WindowText,QColor(dark?"#e7ecef":"#202936"));
+            p.setColor(QPalette::Base,QColor(dark?"#090e13":"#ffffff"));
+            p.setColor(QPalette::Text,QColor(dark?"#e7ecef":"#202936"));
+            p.setColor(QPalette::Highlight,QColor(dark?"#754016":"#ffead4"));
+            p.setColor(QPalette::HighlightedText,QColor(dark?"#ffffff":"#202936"));
+            if(dialog->palette()!=p)dialog->setPalette(p);
+        }
+        if(workshopDialog(dialog)){
+            // Keep selection and confirmation dialogs readable on compact
+            // screens. Do not change their return values, modality or actions.
+            QScreen *screen=QGuiApplication::screenAt(dialog->parentWidget()->mapToGlobal(dialog->parentWidget()->rect().center()));
+            if(!screen)screen=QGuiApplication::primaryScreen();
+            const int width=screen?qMin(520,qMax(160,screen->availableGeometry().width()-48)):520;
+            if(auto *input=qobject_cast<QInputDialog*>(dialog)){
+                if(input->minimumWidth()<width)input->setMinimumWidth(width);
+                if(input->width()<width)input->resize(width,input->height());
+                for(auto *button:input->findChildren<QPushButton*>())button->setMinimumHeight(qMax(button->minimumHeight(),32));
+                for(auto *combo:input->findChildren<QComboBox*>())combo->setMinimumHeight(qMax(combo->minimumHeight(),32));
+            }
+        }
+        if(native)applyNativeTitleBar(dialog,dark);
+    }
+}
+
 // One presenter for widget and item-view help, including dialogs created later.
 // Native Qt tooltip owns its lifetime, palette and screen-edge repositioning.
 class HelpPresenter final : public QObject
@@ -85,8 +171,22 @@ protected:
         }
         // A dialog created after MainWindow (Help, zoom, database, options)
         // must also use the same icon manager; never depend on construction order.
+        if(event->type()==QEvent::Polish)
+            if(auto *dialog=qobject_cast<QDialog*>(watched)){
+                if(workshopDialog(dialog)&&qobject_cast<QInputDialog*>(dialog))
+                    dialog->setWindowFlag(Qt::WindowContextHelpButtonHint,false);
+                applyDialogTheme(dialog,false);
+            }
         if(event->type()==QEvent::Show)
-            if(auto *dialog=qobject_cast<QDialog*>(watched))TooltipBubbleManager::install(dialog);
+            if(auto *dialog=qobject_cast<QDialog*>(watched)){
+                applyDialogTheme(dialog,true);
+                TooltipBubbleManager::install(dialog);
+            }
+        if(watched==qApp&&event->type()==QEvent::DynamicPropertyChange){
+            for(auto *surface:QApplication::topLevelWidgets())
+                if(auto *dialog=qobject_cast<QDialog*>(surface))
+                    if(dialog->isVisible())applyDialogTheme(dialog,true);
+        }
         if(event->type()!=QEvent::ToolTip)return false;
         QWidget *widget=qobject_cast<QWidget*>(watched);
         if(!widget)return false;

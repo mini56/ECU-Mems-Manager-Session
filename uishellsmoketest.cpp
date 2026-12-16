@@ -48,6 +48,7 @@
 #include <QApplication>
 #include <QAction>
 #include <QDialog>
+#include <QInputDialog>
 #include <QSlider>
 #include <QUrl>
 #include <QCoreApplication>
@@ -1536,6 +1537,39 @@ bool verifyUi(MainWindow &window)
                  "Language restart and program update dialogs must display a visible orange information letter, button and themed title") && ok;
     }
     qApp->setProperty("ecuDarkTheme",priorInformationDialogTheme);
+
+    // Real Qt dialogs created after startup must follow both chosen themes.
+    // The test uses no ECU connection and sends no diagnostic commands.
+    {
+        const bool previous=qApp->property("ecuDarkTheme").toBool();
+        QWidget owner(&window);
+        owner.setProperty("sessionWorkshopDialogOwner",true);
+        for(bool dark:{true,false}){
+            qApp->setProperty("ecuDarkTheme",dark);
+            QInputDialog selection(&owner);
+            selection.setWindowTitle(QStringLiteral("Workshop vehicle selection"));
+            selection.setLabelText(QStringLiteral("Vehicle"));
+            selection.setComboBoxItems(QStringList{QStringLiteral("Mini"),QStringLiteral("Other")});
+            selection.show();QCoreApplication::processEvents();
+            ok=check(selection.minimumWidth()>=480&&selection.width()>=480&&
+                     selection.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff"))&&
+                     selection.styleSheet().contains(QStringLiteral("options_combo_chevron.png"))&&
+                     !selection.windowFlags().testFlag(Qt::WindowContextHelpButtonHint),
+                     "Workshop selection dialog follows theme and compact minimum width")&&ok;
+            selection.hide();
+            QDialog generic(&owner);
+            generic.show();QCoreApplication::processEvents();
+            ok=check(generic.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff")),
+                     "Late generic dialog follows the selected theme")&&ok;
+            generic.hide();
+            QDialog custom(&owner);
+            const QString customStyle=QStringLiteral("QDialog{border:2px solid #ff9828;}");
+            custom.setStyleSheet(customStyle);custom.show();QCoreApplication::processEvents();
+            ok=check(custom.styleSheet()==customStyle,"Existing dedicated dialog styles remain intact")&&ok;
+            custom.hide();
+        }
+        qApp->setProperty("ecuDarkTheme",previous);
+    }
 
     // The actual Help-menu actions must use the native SESSION orange
     // outline icons in both themes, not blue/grey platform QStyle art.

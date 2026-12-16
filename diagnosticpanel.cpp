@@ -112,6 +112,7 @@ QString stateFor(bool ok, bool warn = false)
 static QString tbTitle();
 DiagnosticPanel::DiagnosticPanel(QWidget *parent) : QWidget(parent)
 {
+    setProperty("sessionWorkshopDialogOwner",true);
     QVBoxLayout *root = new QVBoxLayout(this);
 
     QHBoxLayout *top = new QHBoxLayout;
