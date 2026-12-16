@@ -3836,6 +3836,9 @@ int runUiShellSmokeTest(QApplication &app)
                             auto *card=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(cat));
                             preview=preview&&(bool(button)==expected)&&(bool(card)==expected);
                             if(button&&card){
+                                int count=0;
+                                for(int i=0;i<catalogue.size();++i)if(WorkshopTestPage::category(group,i)==cat)++count;
+                                preview=preview&&button->property("workshopTestCount").toInt()==count&&!button->icon().isNull();
                                 button->click();
                                 preview=preview&&stack->currentIndex()==1&&!card->isHidden();
                                 for(int other=1;other<WorkshopTestPage::categoryLabels().size();++other){

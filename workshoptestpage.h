@@ -4,6 +4,9 @@
 #include "ecucommunicationlog.h"
 #include <QDateTime>
 #include <QFile>
+#include <QIcon>
+#include <QPainter>
+#include <QPixmap>
 #include <QRegularExpression>
 #include <QTextBrowser>
 #include <QSizePolicy>
@@ -120,7 +123,7 @@ public:
             live.isEmpty()?text("Hors connexion — consultation uniquement","Offline — reference only","Offline — nur Ansicht","Offline — sola consultazione","Sin conexión — solo consulta","Offline — só consulta","Offline — alleen raadplegen","未接続・参照のみ"):
             text("Attente des données ECU en mode normal","Waiting for ECU data in normal mode","Warte auf ECU-Daten im Normalmodus","Attesa dati ECU in modalità normale","Espera de datos ECU en modo normal","A aguardar dados ECU em modo normal","Wachten op ECU-gegevens in normale modus","通常モードのECUデータ待機");
         m_status->setText(label.isEmpty()?status:label+QStringLiteral(" — ")+status);
-        updateEnabled();
+        arrangeCards();updateEnabled();
     }
 protected:
     void resizeEvent(QResizeEvent *event) override {QWidget::resizeEvent(event);arrangeCards();}
@@ -145,6 +148,29 @@ private:
     bool sameOrigin(const QString &group,const QString &origin) const{
         return !origin.isEmpty()&&m_panel&&m_panel->workshopLiveGroup()==group&&m_group==group&&
                EcuCommunicationLog::currentPath()==origin&&m_origin==origin&&m_resultGroup==group;
+    }
+    static QIcon groupIcon(int cat){
+        static const char *symbols[]={"","±","▣","◴","♨","∿","⛽","ϟ","λ","⚙","⇄","❄","!","✓"};
+        if(cat<1||cat>13)return QIcon();
+        QPixmap pix(48,48);pix.fill(Qt::transparent);
+        QPainter paint(&pix);paint.setRenderHint(QPainter::Antialiasing);
+        paint.setPen(QColor(QStringLiteral("#ff941f")));
+        QFont font(QStringLiteral("Segoe UI Symbol"));font.setPixelSize(34);font.setBold(true);paint.setFont(font);
+        paint.drawText(pix.rect(),Qt::AlignCenter,QString::fromUtf8(symbols[cat]));paint.end();
+        return QIcon(pix);
+    }
+    static QString groupButtonTitle(const QString &label,int count){
+        QString title=label;
+        if(title.size()>26){
+            const int midpoint=title.size()/2;
+            const int before=title.lastIndexOf(QLatin1Char(' '),midpoint);
+            const int after=title.indexOf(QLatin1Char(' '),midpoint);
+            const int split=before<0?after:after<0?before:midpoint-before<=after-midpoint?before:after;
+            if(split>0)title[split]=QLatin1Char('\n');
+        }
+        const QString noun=count==1?text("test","test","Test","test","prueba","teste","test","テスト"):
+            text("tests","tests","Tests","test","pruebas","testes","tests","テスト");
+        return title+QStringLiteral("\n%1 %2").arg(count).arg(noun);
     }
     void arrangeCards(){
         if(!m_grid||!m_scroll)return;
@@ -185,11 +211,15 @@ private:
                     layout=new QVBoxLayout(box);layout->setContentsMargins(8,12,8,8);layout->setSpacing(5);
                     box->setProperty("workshopCategory",cat);
                     m_groups.append(box);m_detailLayout->addWidget(box);
-                    auto *selector=new QPushButton(labels.at(cat),m_home);
+                    int count=0;
+                    for(int i=0;i<choices.size();++i)if(category(m_group,i)==cat)++count;
+                    auto *selector=new QPushButton(groupIcon(cat),groupButtonTitle(labels.at(cat),count),m_home);
+                    selector->setIconSize(QSize(26,26));selector->setAccessibleName(labels.at(cat));
+                    selector->setProperty("workshopTestCount",count);
                     selector->setObjectName(QStringLiteral("workshopGroup_%1").arg(cat));
                     selector->setProperty("workshopCategory",cat);
                     selector->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
-                    selector->setMinimumHeight(54);
+                    selector->setMinimumHeight(72);
                     selector->setToolTip(labels.at(cat));
                     connect(selector,&QPushButton::clicked,this,[this,cat](){if(!m_busy)showGroup(cat);});
                     m_groupButtons.append(selector);
@@ -231,7 +261,7 @@ private:
             const int state=stateFor(row.index);
             row.run->setEnabled(ready);
             row.result->setEnabled(!m_busy&&state>=2);
-            row.result->setStyleSheet(QStringLiteral("QPushButton{color:%1;font-weight:bold;}").arg(stateColor(state)));
+            row.result->setStyleSheet(QStringLiteral("QPushButton{color:%1;font-weight:bold;} QPushButton:disabled{color:%1;}").arg(stateColor(state)));
             row.result->setToolTip(stateText(state)+QStringLiteral(" — ")+qualifierText());
             row.result->setAccessibleName(stateText(state));
         }

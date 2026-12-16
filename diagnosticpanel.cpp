@@ -1874,6 +1874,7 @@ static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &
     });
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const auto result=observation.result(outcome==QDialog::Accepted&&ready(),now());
+    workshopVerdict(QStringLiteral("legacy"),8,result==CrankResult::RotationAndSignal?WorkshopState::Conform:WorkshopState::Incomplete,details());
     QString verdict=tbIncomplete();
     switch(result){
     case CrankResult::RotationAndSignal:verdict=tb("Régime et signal vilebrequin reçus ensemble. Ne certifie pas la synchronisation complète.","RPM and crank signal received together. Full synchronization not certified.","Drehzahl und Kurbelwellensignal gemeinsam empfangen. Vollständige Synchronisierung nicht bestätigt.","Giri e segnale albero motore ricevuti insieme. Sincronizzazione completa non certificata.","RPM y señal de cigüeñal recibidas juntas. Sincronización completa no certificada.","RPM e sinal da cambota recebidos juntos. Sincronização completa não certificada.","Toerental en krukassignaal samen ontvangen. Volledige synchronisatie niet bevestigd.","回転数とクランク信号を同時受信。完全同期は未確認。");break;
@@ -2871,6 +2872,9 @@ static void runLegacyPn(QWidget *parent,MEMSInterface *worker,const QString &tit
     });
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const auto result=outcome==QDialog::Accepted&&ready()?observation.result():PnResult::Incomplete;
+    workshopVerdict(QStringLiteral("legacy"),acTest?9:2,
+        result==PnResult::ResponseObserved?WorkshopState::Conform:
+        (result==PnResult::NoChange||result==PnResult::Inconsistent)?WorkshopState::Fault:WorkshopState::Incomplete,QString());
     QStringList states;
     for(unsigned i=0;i<observation.stages;++i)states<<QString::number(observation.positions[i]!=0?1:0);
     const auto details=offLabel+QStringLiteral(" / ")+onLabel+QStringLiteral(" / ")+offLabel+QStringLiteral(" : ")+states.join(QStringLiteral(" / "));
@@ -4314,6 +4318,8 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     const auto retryText=tb("Répéter le test ?","Repeat the test?","Prüfung wiederholen?","Ripetere la prova?","¿Repetir la prueba?","Repetir o teste?","Test herhalen?","再試験しますか？");
     do{
     QMap<int,QString> coilResults,injectorResults;
+    QMap<int,bool> injectorAudible;
+    workshopVerdict(QStringLiteral("2J"),kind,WorkshopState::Incomplete,QString());
     for(int selected:channels){
     channel=selected;
     for(;;){
@@ -4419,6 +4425,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         if(EcuCommunicationLog::currentPath()!=origin){workshopInformation(this,title,tbIncomplete());return;}
         EcuCommunicationLog::note(QStringLiteral("DDBR4101 channel=%1 operator_audible=%2").arg(channel).arg(heard==QMessageBox::Yes?"yes":heard==QMessageBox::No?"no":"unknown"));
         if(heard==QMessageBox::Cancel)return;
+        injectorAudible.insert(channel,heard==QMessageBox::Yes);
         injectorResults.insert(channel,tb("Voie ","Channel ","Kanal ","Canale ","Canal ","Canal ","Kanaal ","チャンネル")+
             QString::number(channel)+QStringLiteral(" : ")+(heard==QMessageBox::Yes?
                 tb("Clic confirmé","Click confirmed","Klicken bestätigt","Clic confermato","Clic confirmado","Clique confirmado","Klik bevestigd","作動音確認"):
@@ -4434,6 +4441,10 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     if(!coil){
         QStringList results;
         for(auto it=injectorResults.cbegin();it!=injectorResults.cend();++it)results<<it.value();
+        bool allAudible=injectorAudible.size()==channels.size();
+        bool silent=false;
+        for(auto it=injectorAudible.cbegin();it!=injectorAudible.cend();++it){allAudible=allAudible&&it.value();silent=silent||!it.value();}
+        workshopVerdict(QStringLiteral("2J"),4,silent?WorkshopState::Fault:allAudible?WorkshopState::Conform:WorkshopState::Incomplete,results.join(QLatin1Char('\n')));
         if(!results.isEmpty())workshopInformation(this,title,results.join(QLatin1Char('\n')));
         return;
     }
