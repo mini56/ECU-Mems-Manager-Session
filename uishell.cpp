@@ -848,7 +848,8 @@ static bool usesDedicatedLayout(QWidget *page,int index)
     if (index>=0 && index<=9) return true;
     if (name==QStringLiteral("overview_tab") || name==QStringLiteral("emission_tab") ||
         name==QStringLiteral("errors") || name==QStringLiteral("actuators") ||
-        name==QStringLiteral("raw") || name==QStringLiteral("ECU")) return true;
+        name==QStringLiteral("raw") || name==QStringLiteral("ECU") ||
+        name==QStringLiteral("connection_tests_tab")) return true;
     return cls==QStringLiteral("SummaryTab") || cls==QStringLiteral("AnalysisTab") || cls==QStringLiteral("DiagnosticPanel");
 }
 
