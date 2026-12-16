@@ -126,7 +126,8 @@ small{color:#aebcc5}
 <p>I registri TXT/CSV conservano identità ECU, misure e disponibilità. I file storici restano leggibili. Le curve omettono le misure mancanti; Colonne mostra misure e guasti. I registri comunicazione ECU rimangono separati.</p>
 
 <h2 id="chapter-9">9. Test di officina — ECU / ROSCO</h2>
-<p>Aprire Test di officina, quindi Diagnosi e riparazione, scegliere un gruppo e premere ▶ accanto al test. Il catalogo segue la centralina connessa o l’anteprima offline; offline è di sola consultazione. Test tecnici conserva i comandi ECU / ROSCO esistenti. I banchi MEMS 1.9 e MEMS 2J sono in Test di connessione, ultima voce del menu. Anche Diagnostica automatica conserva l’accesso ai test.</p>
+<p>Aprire Test di officina, quindi Diagnosi e riparazione, scegliere un gruppo e premere ▶ Avvia test accanto al test. Il catalogo segue la centralina connessa o l’anteprima offline; offline è di sola consultazione. Test tecnici conserva i comandi ECU / ROSCO esistenti. I banchi MEMS 1.9 e MEMS 2J sono in Test di connessione, ultima voce del menu. Anche Diagnostica automatica conserva l’accesso ai test.</p>
+<p>Ogni test mostra il pulsante arancione di avvio, lo stato e i risultati disponibili. Guida apre condizioni e limiti; selezionare un esito concluso per i dettagli. I controlli interrompibili conservano i propri comandi.</p>
 <p>Ogni gruppo mostra il numero di test. La freccia indietro torna ai gruppi. Indicatore automatico a sinistra: grigio non testato, blu in corso, verde conforme, arancione incompleto, rosso anomalia. Fare clic sull’indicatore per i dettagli, su ? per la guida e sul rapporto per il riepilogo della sessione. Possono servire osservazioni fisiche o misure esterne; nessuna selezione manuale del verdetto.</p>
 <p>Il rapporto di officina viene salvato automaticamente come testo nella cartella della sessione prima e dopo ogni test. Se la connessione cambia o il test si interrompe, il risultato resta inconcludente. Il pulsante del rapporto mostra anche il percorso o un messaggio di errore di salvataggio.</p>
 <p>Questa pagina offre le funzioni diagnostiche avanzate disponibili agli utenti esperti. La ricodifica ECU rimane disattivata.</p>
@@ -155,7 +156,7 @@ small{color:#aebcc5}
 <p>Illustrazione precedente: disposizione e pulsanti attuali possono essere diversi.</p>
 <p>Il rapporto di diagnosi presenta identificazione, guasti e controlli, poi sensori, iniezione, accensione, stati ricevuti degli attuatori, avviamento e conclusioni. L’asterisco (*) indica una misura non aggiornata. L’appendice tecnica conserva misure, date, riferimenti e dati grezzi. I risultati delle prove attive restano nei registri di sessione. Esporta rapporto salva lo stesso rilevamento in TXT UTF-8 nella cartella originale della sessione. Un nome già usato riceve un suffisso.</p>
 <h3 id="chapter-testbook-legacy">Test guidati TestBook — MEMS 1.3, 1.6 e 1.9</h3>
-<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ accanto al test. Pulsante disattivato offline. Immobilizzare il veicolo, freno inserito, folle o P, ventilare. Non guidare durante le prove. Risultati registrati; dati mancanti o interruzione non equivalgono a esito positivo.</p>
+<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ Avvia test accanto al test. Pulsante disattivato offline. Immobilizzare il veicolo, freno inserito, folle o P, ventilare. Non guidare durante le prove. Risultati registrati; dati mancanti o interruzione non equivalgono a esito positivo.</p>
 <h4 id="legacy-tps">Potenziometro farfalla — DDBC5704</h4>
 <p>Quadro acceso, motore spento. Pedale rilasciato, attendere una misura, premere lentamente a fondo e rilasciare. Confermare solo la corsa completa del pedale; il software valuta le nuove misure. Confrontare l’ampiezza con 100 o 130 unità solo per il riferimento TestBook confermato; altrimenti nessun riferimento. Controllare alimentazione e cablaggio.</p>
 <h4 id="legacy-battery">Batteria — DDBC3907</h4>
@@ -230,7 +231,7 @@ small{color:#aebcc5}
 <h4 id="workshop-extra-3-5">61/21</h4>
 <p>Osservare scostamento giri grezzo; segno e unità ignoti. Non interpretare come scarto numerico in giri/min.</p>
 <h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
-<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ accanto al test. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le procedure valgono solo per questa generazione.</p>
+<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ Avvia test accanto al test. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le procedure valgono solo per questa generazione.</p>
 <p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>
 <h4 id="testbook-ddbr5101">Test MAP — DDBR5101</h4>
 <p>Selezionare il veicolo effettivo. Media: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motore al minimo, farfalla chiusa, climatizzatore e utenze spenti. Mantenere 10 secondi. Test MAP inibito: guasto MAP o stato non confermato. Misura nel riferimento del costruttore. Misura fuori riferimento: controllare circuito e meccanica.</p>

@@ -113,7 +113,8 @@ small{color:#aebcc5}
 <h3>Opname en analyse</h3>
 <p>TXT-/CSV-opnamen behouden ECU-identificatie, meetwaarden en beschikbaarheid. Historische bestanden blijven leesbaar. Analysegrafieken slaan ontbrekende meetwaarden over; Kolommen toont meetwaarden en storingen. ECU-communicatielogboeken blijven afzonderlijk.</p>
 <h2 id="chapter-9">9. Werkplaatstests — ECU / ROSCO</h2>
-<p>Open Werkplaatstests, vervolgens Diagnose en reparatie, kies een groep en druk op ▶ bij de test. De catalogus volgt de aangesloten ECU of offline-weergave; offline alleen raadplegen. Technische tests behoudt de bestaande ECU-/ROSCO-bediening. De MEMS 1.9- en MEMS 2J-testbanken staan onder Verbindingstests, de laatste menukeuze. Automatische diagnose behoudt eveneens toegang tot de tests.</p>
+<p>Open Werkplaatstests, vervolgens Diagnose en reparatie, kies een groep en druk op ▶ Test starten bij de test. De catalogus volgt de aangesloten ECU of offline-weergave; offline alleen raadplegen. Technische tests behoudt de bestaande ECU-/ROSCO-bediening. De MEMS 1.9- en MEMS 2J-testbanken staan onder Verbindingstests, de laatste menukeuze. Automatische diagnose behoudt eveneens toegang tot de tests.</p>
+<p>Elke test toont de oranje startknop, status en beschikbare resultaten. Help opent de voorwaarden en beperkingen; klik op een afgerond resultaat voor details. Onderbreekbare tests behouden hun eigen bediening.</p>
 <p>Elke groep toont het aantal tests. De terugpijl opent het groepenoverzicht. Automatische indicator links: grijs niet getest, blauw bezig, groen geslaagd, oranje onvolledig, rood afwijking. Klik op de indicator voor details, ? voor hulp en het werkplaatstestrapport voor het sessieoverzicht. Fysieke waarnemingen of externe metingen kunnen nodig zijn; geen handmatige resultaatkeuze.</p>
 <p>Het werkplaatsrapport wordt voor en na elke test automatisch als tekst in de sessiemap opgeslagen. Bij een gewijzigde verbinding of afgebroken test blijft het resultaat onbeslist. De rapportknop toont ook het bestandspad of een melding als opslaan mislukt.</p>
 <p>Deze pagina biedt de beschikbare geavanceerde diagnosefuncties voor ervaren gebruikers. Herprogrammering van de ECU blijft uitgeschakeld.</p>
@@ -137,7 +138,7 @@ small{color:#aebcc5}
 <p>Eerdere afbeelding: huidige indeling en knoppen kunnen verschillen.</p>
 <p>Het diagnoserapport begint met identificatie, storingen en controles, gevolgd door sensoren, injectie, ontsteking, ontvangen actuatortoestanden, starten en conclusies. Een sterretje (*) markeert een niet-actuele meting. De technische bijlage bewaart meetwaarden, datums, referenties en ruwe gegevens. Resultaten van actieve tests blijven in de sessielogboeken. Rapport exporteren bewaart hetzelfde verslag als UTF-8-TXT in de oorspronkelijke sessiemap. Een hergebruikte naam krijgt een achtervoegsel.</p>
 <h3 id="chapter-testbook-legacy">TestBook-geleide tests — MEMS 1.3, 1.6 en 1.9</h3>
-<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ bij de test. Offline is de knop uitgeschakeld. Zet voertuig vast, handrem aan, neutraal of P en ventileer. Niet rijden tijdens tests. Resultaten worden gelogd; ontbrekende waarden of afbreken betekenen geen geslaagde test.</p>
+<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ Test starten bij de test. Offline is de knop uitgeschakeld. Zet voertuig vast, handrem aan, neutraal of P en ventileer. Niet rijden tijdens tests. Resultaten worden gelogd; ontbrekende waarden of afbreken betekenen geen geslaagde test.</p>
 <h4 id="legacy-tps">Gaskleppotentiometer — DDBC5704</h4>
 <p>Contact aan, motor uit. Pedaal los, wacht op meting, trap langzaam volledig in en laat los. Bevestig alleen de volledige pedaalslag; software beoordeelt nieuwe metingen. Vergelijk amplitude met 100 of 130 eenheden alleen bij bevestigde TestBook-referentie; anders geen referentie. Controleer voeding en bedrading.</p>
 <h4 id="legacy-battery">Accu — DDBC3907</h4>
@@ -212,7 +213,7 @@ small{color:#aebcc5}
 <h4 id="workshop-extra-3-5">61/21</h4>
 <p>Observeer ruwe toerentalafwijking; teken en eenheid onbekend. Niet als numerieke rpm-afwijking interpreteren.</p>
 <h3 id="chapter-testbook-2j">TestBook-geleide tests — MEMS 2J</h3>
-<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ bij de test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De procedures gelden alleen voor deze generatie.</p>
+<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ Test starten bij de test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De procedures gelden alleen voor deze generatie.</p>
 <p>Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden. Test onvolledig: geen conclusie.</p>
 <h4 id="testbook-ddbr5101">MAP-test — DDBR5101</h4>
 <p>Kies het werkelijke voertuig. Gemiddelde: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor stationair, gasklep gesloten, airco en verbruikers uit. Houd 10 seconden aan. MAP-test geblokkeerd: MAP-storing of status onbevestigd. Meting binnen fabrieksreferentie. Meting buiten referentie: controleer circuit en mechaniek.</p>

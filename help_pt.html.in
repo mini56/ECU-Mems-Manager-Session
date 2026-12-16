@@ -124,7 +124,8 @@ small{color:#aebcc5}
 <p>Os registos TXT/CSV conservam a identidade ECU, as medições e a disponibilidade. Os ficheiros antigos continuam legíveis. As curvas omitem medições ausentes; Colunas mostra medições e avarias. Os registos de comunicação ECU permanecem separados.</p>
 
 <h2 id="chapter-9">9. Testes de oficina — ECU / ROSCO</h2>
-<p>Abrir Testes de oficina, depois Diagnóstico e reparação, escolher um grupo e premir ▶ junto ao teste. O catálogo segue a ECU ligada ou a apresentação offline; offline é só para consulta. Testes técnicos mantém os comandos ECU / ROSCO existentes. Os bancos MEMS 1.9 e MEMS 2J estão em Testes de ligação, última entrada do menu. Diagnóstico automático também mantém o acesso aos testes.</p>
+<p>Abrir Testes de oficina, depois Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste junto ao teste. O catálogo segue a ECU ligada ou a apresentação offline; offline é só para consulta. Testes técnicos mantém os comandos ECU / ROSCO existentes. Os bancos MEMS 1.9 e MEMS 2J estão em Testes de ligação, última entrada do menu. Diagnóstico automático também mantém o acesso aos testes.</p>
+<p>Cada teste apresenta o botão laranja de início, o estado e os resultados disponíveis. Ajuda abre as condições e limitações; clique num resultado concluído para ver detalhes. Os testes interrompíveis mantêm os seus próprios comandos.</p>
 <p>Cada grupo mostra o número de testes. A seta permite voltar aos grupos. Indicador automático à esquerda: cinzento não testado, azul em curso, verde conforme, laranja incompleto, vermelho anomalia. Premir o indicador para detalhes, ? para ajuda e o relatório para o resumo da sessão. Podem ser necessárias observações físicas ou medições externas; não há seleção manual do veredito.</p>
 <p>O relatório de oficina é guardado automaticamente como texto na pasta da sessão antes e depois de cada teste. Se a ligação mudar ou o teste for interrompido, o resultado fica inconclusivo. O botão do relatório mostra também o caminho do ficheiro ou uma mensagem de falha de gravação.</p>
 <p>Esta página apresenta as funções de diagnóstico avançadas disponíveis para utilizadores experientes. A recodificação ECU permanece desativada.</p>
@@ -153,7 +154,7 @@ small{color:#aebcc5}
 <p>Ilustração anterior: a disposição e os botões atuais podem ser diferentes.</p>
 <p>O relatório de diagnóstico apresenta primeiro a identificação, avarias e verificações, seguidas de sensores, injeção, ignição, estados recebidos dos atuadores, arranque e conclusões. Um asterisco (*) indica uma medição não atualizada. O anexo técnico conserva medições, datas, referências e dados brutos. Os resultados de testes ativos permanecem nos registos de sessão. Exportar relatório guarda o mesmo registo em TXT UTF-8 na pasta original da sessão. Um nome repetido recebe um sufixo.</p>
 <h3 id="chapter-testbook-legacy">Testes guiados TestBook — MEMS 1.3, 1.6 e 1.9</h3>
-<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ junto ao teste. Botão desativado offline. Imobilizar veículo, travão de estacionamento, ponto morto ou P, ventilação adequada. Não conduzir durante testes. Resultados registados; dados ausentes ou interrupção não significam sucesso.</p>
+<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste junto ao teste. Botão desativado offline. Imobilizar veículo, travão de estacionamento, ponto morto ou P, ventilação adequada. Não conduzir durante testes. Resultados registados; dados ausentes ou interrupção não significam sucesso.</p>
 <h4 id="legacy-tps">Potenciómetro borboleta — DDBC5704</h4>
 <p>Ignição ligada, motor parado. Pedal solto, aguardar leitura, pressionar lentamente até ao fundo e soltar. Confirmar apenas o curso completo do pedal; o programa avalia as novas medições. Comparar amplitude com 100 ou 130 unidades só para referência TestBook confirmada; caso contrário sem referência. Verificar alimentação e cablagem.</p>
 <h4 id="legacy-battery">Bateria — DDBC3907</h4>
@@ -228,7 +229,7 @@ small{color:#aebcc5}
 <h4 id="workshop-extra-3-5">61/21</h4>
 <p>Observar desvio bruto de rpm; sinal e unidade desconhecidos. Não interpretar como desvio numérico em rpm.</p>
 <h3 id="chapter-testbook-2j">Testes guiados TestBook — MEMS 2J</h3>
-<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ junto ao teste. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os procedimentos aplicam-se apenas a esta geração.</p>
+<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste junto ao teste. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os procedimentos aplicam-se apenas a esta geração.</p>
 <p>Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir. Teste incompleto: sem conclusão.</p>
 <h4 id="testbook-ddbr5101">Teste MAP — DDBR5101</h4>
 <p>Selecionar o veículo real. Média: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor ao ralenti, borboleta fechada, ar condicionado e consumidores desligados. Manter 10 segundos. Teste MAP inibido: avaria MAP ou estado não confirmado. Medição dentro da referência do fabricante. Medição fora da referência: verificar circuito e mecânica.</p>

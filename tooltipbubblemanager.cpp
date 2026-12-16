@@ -157,7 +157,7 @@ protected:
             if(title==overflow)title.clear();
             if(!lines.contains(overflow))lines.prepend(overflow);
         }
-        if(lines.isEmpty()&&isRawDataLabel(widget)){
+        if(lines.isEmpty()&&overflow.isEmpty()&&!detail.trimmed().isEmpty()){
             QToolTip::hideText();event->accept();return true;
         }
         if(title.size()>100)title.clear(); // do not turn long explanatory labels into headings
@@ -308,9 +308,15 @@ void TooltipBubbleManager::ensureBubble(QWidget *widget)
         }
     }
 
-    const auto *rawLabel=isRawDataLabel(widget)?qobject_cast<QLabel*>(widget):nullptr;
-    if (widget->toolTip().isEmpty() ||
-        (rawLabel&&helpLines(widget,widget->toolTip(),rawLabel->text()).isEmpty()))
+    // Hide an icon only when its current help adds nothing to the visible text.
+    // Re-evaluate on tooltip changes so dynamic diagnostic help stays available.
+    QString visibleTitle=widget->property("session2JErrorHelpTitle").toString();
+    if(visibleTitle.isEmpty()){
+        if(auto *label=qobject_cast<QLabel*>(widget))visibleTitle=label->text();
+        else if(auto *button=qobject_cast<QAbstractButton*>(widget))visibleTitle=button->text();
+    }
+    if (widget->toolTip().trimmed().isEmpty() ||
+        (!visibleTitle.isEmpty()&&helpLines(widget,widget->toolTip(),visibleTitle).isEmpty()))
     {
         if (bubble) bubble->hide();
         return;

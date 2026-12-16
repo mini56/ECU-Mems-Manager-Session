@@ -144,7 +144,8 @@ small{color:#aebcc5}
 <p>TXT/CSV recordings retain ECU identity, readings and availability. Historical files remain readable. Analysis curves omit missing readings; Columns displays readings and faults. ECU communication logs remain separate.</p>
 
 <h2 id="chapter-9">9. Workshop tests — ECU / ROSCO</h2>
-<p>Open Workshop tests, then Diagnostics and repair, choose a group, then the test's ▶ button. The catalogue follows the connected ECU or offline preview; offline it is reference only. Technical tests retains the existing ECU / ROSCO controls. The MEMS 1.9 and MEMS 2J benches are in Connection tests, the last menu entry. Automatic diagnostics also retains its access to tests.</p>
+<p>Open Workshop tests, then Diagnostics and repair, choose a group, then the test's ▶ Run test button. The catalogue follows the connected ECU or offline preview; offline it is reference only. Technical tests retains the existing ECU / ROSCO controls. The MEMS 1.9 and MEMS 2J benches are in Connection tests, the last menu entry. Automatic diagnostics also retains its access to tests.</p>
+<p>Each test has an orange launch button, its status and available findings. Help opens the procedure conditions and limitations; click a completed result for details. Interruptible checks retain their own controls in the procedure.</p>
 <p>Each group shows its test count. Use the back arrow to return to the groups. The left indicator is automatic: grey not tested, blue running, green check passed, orange incomplete or inconclusive, red fault observed. Click the indicator for details, ? for help and Workshop test report for the session summary. Physical observations or external measurements may still be required; there is no manual verdict selection.</p>
 <p>The workshop report is automatically saved as text in the session folder before and after each test. A changed connection or interrupted test remains inconclusive. The report button also shows the file path or a message if saving failed.</p>
 <p>This page provides the available advanced diagnostic functions for experienced users. ECU recoding remains disabled.</p>
@@ -174,7 +175,7 @@ small{color:#aebcc5}
 <p>Earlier illustration: the current layout and buttons may differ.</p>
 <p>The diagnostic report begins with identification, faults and checks, followed by sensors, injection, ignition, received actuator states, starting and conclusions. An asterisk (*) marks a stale measurement. The technical appendix retains readings, dates, references and raw data. Active test results remain in the session logs. Export report saves the same record as UTF-8 TXT in its original session folder. Reusing a name adds a suffix to preserve the earlier file.</p>
 <h3 id="chapter-testbook-legacy">TestBook guided tests — MEMS 1.3, 1.6 and 1.9</h3>
-<p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ button. The button is disabled offline. Secure the vehicle, apply the parking brake, select neutral or P and ventilate. Do not drive during tests. Results are logged; missing readings or interruption are not a pass.</p>
+<p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ Run test button. The button is disabled offline. Secure the vehicle, apply the parking brake, select neutral or P and ventilate. Do not drive during tests. Results are logged; missing readings or interruption are not a pass.</p>
 <h4 id="legacy-tps">Throttle potentiometer — DDBC5704</h4>
 <p>Ignition on, engine stopped. With pedal released, wait for a reading, slowly press fully and release. Confirm only that the pedal sweep was completed; the software evaluates fresh readings. Compare received amplitude with 100 or 130 units only for the confirmed selected TestBook reference; otherwise no reference. Check supply and wiring if abnormal.</p>
 <h4 id="legacy-battery">Battery — DDBC3907</h4>
@@ -249,7 +250,7 @@ small{color:#aebcc5}
 <h4 id="workshop-extra-3-5">61/21</h4>
 <p>Observe raw RPM deviation; sign and unit unknown. Do not interpret it as a numeric deviation in RPM.</p>
 <h3 id="chapter-testbook-2j">TestBook guided tests — MEMS 2J</h3>
-<p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ button. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These procedures apply only to this generation.</p>
+<p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ Run test button. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These procedures apply only to this generation.</p>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test. Incomplete test: no conclusion.</p>
 <h4 id="testbook-ddbr5101">MAP test — DDBR5101</h4>
 <p>Select the actual vehicle. Mean: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Engine idling, throttle closed, A/C and electrical loads off. Maintain for 10 seconds. MAP test inhibited: MAP fault or fault status unconfirmed. Measurement within manufacturer reference. Measurement outside reference: check circuit and mechanics.</p>

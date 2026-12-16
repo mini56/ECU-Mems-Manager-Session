@@ -684,6 +684,9 @@ m_mems(0), m_diagnosticPanel(0), m_options(0), m_pleaseWaitBox(0), m_helpViewerD
   workshopLayout->setContentsMargins(0,0,0,0);
   auto *sections=new QTabWidget(workshopHost);
   sections->setObjectName(QStringLiteral("workshopSections"));
+  sections->tabBar()->setElideMode(Qt::ElideNone);
+  sections->tabBar()->setUsesScrollButtons(true);
+  sections->tabBar()->setExpanding(false);
   auto *repair=new WorkshopTestPage(m_diagnosticPanel,sections);
   sections->addTab(repair,WorkshopTestPage::repairTitle());
   protocolTab->setObjectName(QStringLiteral("workshopRoscoProtocol"));

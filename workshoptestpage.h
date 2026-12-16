@@ -2,6 +2,8 @@
 #include "diagnosticpanel.h"
 #include "i18n.h"
 #include "ecucommunicationlog.h"
+#include "tooltipbubblemanager.h"
+#include <QApplication>
 #include <QDateTime>
 #include <QFile>
 #include <QIcon>
@@ -128,7 +130,7 @@ public:
 protected:
     void resizeEvent(QResizeEvent *event) override {QWidget::resizeEvent(event);arrangeCards();}
 private:
-    struct Row {int index; QPushButton *run; QPushButton *result;};
+    struct Row {int index; QPushButton *run; QPushButton *result; QLabel *summary;};
     static QString stateText(int state){
         switch(state){
         case 1:return text("Test en cours","Test running","Test läuft","Test in corso","Prueba en curso","Teste em curso","Test bezig","試験中");
@@ -142,7 +144,8 @@ private:
         const char *colors[]={"#858b91","#3988dc","#36b66d","#e8a12c","#e35b55"};
         return QString::fromLatin1(colors[qBound(0,state,4)]);
     }
-    static QString runText(){return text("Lancer","Run","Starten","Avvia","Iniciar","Iniciar","Starten","開始");}
+    static QString runText(){return text("Lancer le test","Run test","Test starten","Avvia test","Iniciar prueba","Iniciar teste","Test starten","テスト開始");}
+    static QString helpText(){return text("Aide","Help","Hilfe","Guida","Ayuda","Ajuda","Help","ヘルプ");}
     static QString qualifierText(){return text("Résultat calculé par la procédure ; un contrôle conforme ne certifie pas tout le système.","Result calculated by the procedure; a passed check does not certify the entire system.","Ergebnis der Prozedur; eine bestandene Prüfung bestätigt nicht das gesamte System.","Risultato della procedura; il controllo non certifica tutto il sistema.","Resultado de la prueba; no certifica todo el sistema.","Resultado do procedimento; não certifica todo o sistema.","Resultaat van de procedure; geen certificering van het hele systeem.","手順による結果。適合はシステム全体の保証ではありません。");}
     int stateFor(int index) const{return m_group==m_resultGroup?m_states.value(index,0):0;}
     bool sameOrigin(const QString &group,const QString &origin) const{
@@ -220,20 +223,33 @@ private:
                     selector->setProperty("workshopCategory",cat);
                     selector->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
                     selector->setMinimumHeight(72);
-                    selector->setToolTip(labels.at(cat));
+                    selector->setToolTip(QString());
                     connect(selector,&QPushButton::clicked,this,[this,cat](){if(!m_busy)showGroup(cat);});
                     m_groupButtons.append(selector);
                 }
-                auto *line=new QWidget(box);auto *row=new QHBoxLayout(line);row->setContentsMargins(0,0,0,0);row->setSpacing(5);
+                auto *line=new QWidget(box);
+                auto *testLayout=new QVBoxLayout(line);testLayout->setContentsMargins(4,4,4,7);testLayout->setSpacing(5);
+                auto *row=new QHBoxLayout;row->setContentsMargins(0,0,0,0);row->setSpacing(8);
                 const auto full=choices.at(index);const int sep=full.indexOf(QStringLiteral(" — "));
                 const auto name=sep<0?full:full.left(sep);
-                auto *label=new QLabel(name,line);label->setWordWrap(true);label->setMinimumWidth(60);label->setToolTip(full);row->addWidget(label,1);
-                auto *help=new QPushButton(QStringLiteral("?"),line);help->setObjectName(QStringLiteral("workshopHelp_%1").arg(index));help->setFixedWidth(26);
-                help->setAccessibleName(full);help->setToolTip(full);row->addWidget(help);
+                auto *label=new QLabel(name,line);label->setWordWrap(true);label->setMinimumWidth(60);
+                QFont titleFont=label->font();titleFont.setBold(true);label->setFont(titleFont);
+                testLayout->addWidget(label);testLayout->addLayout(row);
+                auto *help=new QPushButton(QIcon(TooltipBubbleManager::helpBubblePixmap(qApp->property("ecuDarkTheme").toBool())),helpText(),line);
+                help->setObjectName(QStringLiteral("workshopHelp_%1").arg(index));
+                help->setProperty("helpBubbleNoIcon",true);help->setMinimumHeight(34);
+                help->setAccessibleName(helpText()+QStringLiteral(" — ")+name);
                 connect(help,&QPushButton::clicked,this,[this,index,full](){showHelp(index,full);});
-                auto *result=new QPushButton(QStringLiteral("●"),line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));result->setFixedWidth(26);row->insertWidget(0,result);
+                auto *result=new QPushButton(line);result->setObjectName(QStringLiteral("workshopResult_%1").arg(index));
+                result->setMinimumHeight(34);result->setProperty("helpBubbleNoIcon",true);
                 connect(result,&QPushButton::clicked,this,[this,index](){showDetails(index);});
-                auto *run=new QPushButton(QStringLiteral("▶"),line);run->setFixedWidth(34);run->setStyleSheet(QStringLiteral("QPushButton:enabled{color:#ff941f;font-weight:bold;}"));run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);run->setToolTip(full);run->setAccessibleName(runText()+QStringLiteral(" — ")+name);row->addWidget(run);
+                auto *run=new QPushButton(QStringLiteral("▶ ")+runText(),line);
+                run->setMinimumHeight(34);run->setStyleSheet(QStringLiteral("QPushButton:enabled{background-color:#ff941f;color:#151515;border:1px solid #d87c12;border-radius:4px;padding:5px 12px;font-weight:bold;} QPushButton:enabled:hover{background-color:#ffb354;} QPushButton:enabled:pressed{background-color:#dd7a12;}"));
+                run->setObjectName(QStringLiteral("workshopRun_%1").arg(index));run->setProperty("workshopIndex",index);run->setProperty("workshopCategory",cat);
+                run->setAccessibleName(runText()+QStringLiteral(" — ")+name);row->addWidget(run,1);row->addWidget(help);
+                testLayout->addWidget(result,0,Qt::AlignLeft);
+                auto *summary=new QLabel(line);summary->setTextFormat(Qt::PlainText);summary->setWordWrap(true);
+                summary->setTextInteractionFlags(Qt::TextSelectableByMouse);summary->hide();testLayout->addWidget(summary);
                 connect(run,&QPushButton::clicked,this,[this,index](){
                     const auto group=m_group;const auto origin=EcuCommunicationLog::currentPath();
                     if(m_busy||!m_panel||!m_panel->workshopReady(group))return;
@@ -253,7 +269,7 @@ private:
                     }
                     refresh();
                 });
-                m_rows.append(Row{index,run,result});layout->addWidget(line);
+                m_rows.append(Row{index,run,result,summary});layout->addWidget(line);
             }
         }
         arrangeCards();showGroup(m_selectedCategory);updateEnabled();
@@ -267,8 +283,13 @@ private:
             row.run->setEnabled(ready);
             row.result->setEnabled(!m_busy&&state>=2);
             row.result->setStyleSheet(QStringLiteral("QPushButton{color:%1;font-weight:bold;} QPushButton:disabled{color:%1;}").arg(stateColor(state)));
-            row.result->setToolTip(stateText(state)+QStringLiteral(" — ")+qualifierText());
+            const QString status=QStringLiteral("● ")+stateText(state);
+            if(row.result->text()!=status)row.result->setText(status);
             row.result->setAccessibleName(stateText(state));
+            const auto details=m_details.value(row.index);
+            const QString summary=state>=2?details.join(QStringLiteral("\n")):QString();
+            if(row.summary->text()!=summary)row.summary->setText(summary);
+            row.summary->setVisible(!summary.isEmpty());
         }
         m_report->setEnabled(!m_busy&&!m_states.isEmpty()&&m_group==m_resultGroup);
     }
