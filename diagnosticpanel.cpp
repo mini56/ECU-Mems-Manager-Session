@@ -3640,25 +3640,33 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title)
         "エンジン停止、車両停止、駐車ブレーキ、NまたはP。取付と出力確認、適切な負荷、可動部から離れ、燃料漏れと着火源なし、独立保護と遮断。外部500A DCクランプをゼロ調整し単一導線に正しい向きで装着。通電中の配線変更禁止。約1秒のパルス中の記録を準備。");
     if(QMessageBox::question(this,title,precaution,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
     const double baseline=QInputDialog::getDouble(this,title,tb("Courant avant activation (A)","Current before activation (A)","Strom vor Aktivierung (A)","Corrente prima dell'attivazione (A)","Corriente antes de activación (A)","Corrente antes da ativação (A)","Stroom vóór activering (A)","作動前電流 (A)"),0,0,500,3,&ok);
-    if(!ok||!ready())return;
+    if(!ok||!ready()||!diagnosticFresh())return;
     QDialog pending(this);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
     QLabel label(output+QStringLiteral(" — ")+tb("Enregistrer le courant pendant l’impulsion.","Record current during the pulse.","Strom während des Impulses aufzeichnen.","Registrare la corrente durante l'impulso.","Registrar la corriente durante el impulso.","Registar corrente durante o impulso.","Registreer stroom tijdens de puls.","パルス中の電流を記録。"),&pending);label.setWordWrap(true);layout.addWidget(&label);
     QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
-    quint64 token=0;QVariantMap report;bool received=false;
+    quint64 token=0;QVariantMap report;bool received=false;bool cancelRequested=false;
     connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int idReceived,QVariantMap result){
         if(!token||t!=token||idReceived!=id)return;
         received=true;report=result;pending.accept();
     },Qt::QueuedConnection);
-    connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){if(token)worker->cancel2JDiscreteTest(token);buttons.setEnabled(false);});
+    connect(&buttons,&QDialogButtonBox::rejected,&pending,[&](){
+        cancelRequested=true;
+        if(token)worker->cancel2JDiscreteTest(token);
+        buttons.setEnabled(false);
+    });
     token=worker->request2JDiscreteTest(id,true,true);
     if(!token){QMessageBox::information(this,title,tbIncomplete());return;}
     QTimer deadline;deadline.setSingleShot(true);
     connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(20000);pending.exec();deadline.stop();
-    if(!received)worker->cancel2JDiscreteTest(token);
+    if(!received){
+        cancelRequested=true;
+        worker->cancel2JDiscreteTest(token);
+    }
+    if(cancelRequested)report.insert(QStringLiteral("interrupted"),true);
     const bool released=received&&report.value("release_accepted").toBool()&&!report.value("recovery_required").toBool();
-    const bool acknowledged=received&&report.value("start").toMap().value("acknowledged").toBool()&&!report.value("interrupted").toBool();
+    const bool acknowledged=received&&!cancelRequested&&report.value("start").toMap().value("acknowledged").toBool()&&!report.value("interrupted").toBool();
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR6901 output=%1 ").arg(int(id))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     if(!released||!acknowledged||!ready()){
         QMessageBox::warning(this,title,tbIncomplete()+QStringLiteral("\n")+tb("Vérifier et sécuriser physiquement la sortie.","Physically verify and secure output.","Ausgang physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida.","Verificar fisicamente e proteger a saída.","Controleer en beveilig de uitgang fysiek.","出力を実際に確認し安全を確保。"));return;
@@ -3666,8 +3674,10 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title)
     const auto release=report.value("release").toMap();
     if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)&&
         QMessageBox::question(this,title,tb("Vérifier physiquement que la sortie est revenue à l'état normal. Retour confirmé ?","Physically verify output returned to normal. Confirmed?","Normale Ausgangsstellung physisch prüfen. Bestätigt?","Verificare fisicamente il ritorno normale. Confermato?","Verificar físicamente el retorno normal. ¿Confirmado?","Verificar fisicamente o retorno normal. Confirmado?","Controleer fysiek normale uitgangstoestand. Bevestigd?","通常状態への復帰を実際に確認しましたか？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
     const double active=QInputDialog::getDouble(this,title,tb("Courant stable réellement enregistré pendant l’activation (A). Annuler si non mesuré.","Stable current actually recorded during activation (A). Cancel if not measured.","Tatsächlich aufgezeichneter stabiler Strom während Aktivierung (A). Abbrechen, falls nicht gemessen.","Corrente stabile realmente registrata durante l'attivazione (A). Annullare se non misurata.","Corriente estable realmente registrada durante activación (A). Cancelar si no se midió.","Corrente estável realmente registada durante ativação (A). Cancelar se não medida.","Werkelijk geregistreerde stabiele stroom tijdens activering (A). Annuleer indien niet gemeten.","作動中に実測した安定電流 (A)。未測定ならキャンセル。"),baseline,0,500,3,&ok);
-    if(!ok||!ready())return;
+    if(!ok)return;
+    if(!ready()||!diagnosticFresh()){QMessageBox::information(this,title,tbIncomplete());return;}
     double low=0,high=0;const bool hasReference=currentReference(profiles.indexOf(profile),id,low,high);
     const auto verdict=hasReference?measuredCurrentVerdict(baseline,active,low,high):Verdict::Incomplete;
     const QString details=QStringLiteral("%1 | %2\nI0=%3 A | I1=%4 A | ΔI=%5 A").arg(profile,output).arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3)+
