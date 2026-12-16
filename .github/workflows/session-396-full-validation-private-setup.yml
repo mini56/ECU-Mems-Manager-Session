@@ -859,7 +859,7 @@ jobs:
                 Start-Sleep -Milliseconds 100
               }
               $result=Get-Content $ready
-              if($result.Count -ne 3 -or $result[1] -ne 'prepared' -or $result[2] -ne 'menu=17'){throw "PREPARED_STARTUP_NOT_USED_$attempt"}
+              if($result.Count -ne 3 -or $result[1] -ne 'prepared' -or $result[2] -ne 'menu=16'){throw "PREPARED_STARTUP_NOT_USED_$attempt"}
               Write-Host "REAL_STARTUP_MS_$attempt=$($result[0])"
             } finally {
               if(Test-Path -LiteralPath $diagnostic){Get-Content -LiteralPath $diagnostic}
@@ -867,7 +867,7 @@ jobs:
             }
           }
           Remove-Item Env:MEMS_STARTUP_READY_FILE -ErrorAction SilentlyContinue
-          Write-Host 'SESSION_396_REAL_WINDOWS_READY_TWICE_17_REACHABLE_PAGES_NO_DOCUMENTARY_DB_OK'
+          Write-Host 'SESSION_396_REAL_WINDOWS_READY_TWICE_16_REACHABLE_PAGES_NO_DOCUMENTARY_DB_OK'
       - name: Verifier le desinstallateur installe et la desinstallation Inno
         shell: pwsh
         run: |

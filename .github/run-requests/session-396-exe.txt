@@ -1,0 +1,2 @@
+Relance SESSION 396 / 1.3.96 x64 en mode EXE seul pour essai sur banc MEMS 2J.
+Le run precedent a compile et passe les tests interface; la verification finale Setup attendait encore 17 pages au lieu de 16. Contrat Setup corrige pour validation ulterieure. Aucun changement de programme, DLL, catalogue externe ou publication.
