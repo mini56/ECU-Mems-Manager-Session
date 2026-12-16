@@ -2766,7 +2766,18 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
     EcuCommunicationLog::note(QStringLiteral("MEMS3 61/%1 observation accepted=%2 ").arg(block).arg(accepted?1:0)+details());
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
-static void testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card);
+static bool testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card);
+static QString testBookPowerIsolationReminder()
+{
+    return tb("Couper et isoler l’alimentation avant tout rebranchement.",
+        "Isolate power before reconnecting.",
+        "Vor Wiederanschließen Versorgung trennen.",
+        "Isolare alimentazione prima di ricollegare.",
+        "Aislar alimentación antes de reconectar.",
+        "Isolar alimentação antes de ligar.",
+        "Isoleer voeding vóór aansluiten.",
+        "再接続前に電源を遮断・分離。");
+}
 
 static void runTestBookStepperCircuit(QWidget *parent,const QString &choice,const QString &origin)
 {
@@ -2794,11 +2805,17 @@ static void runTestBookStepperCircuit(QWidget *parent,const QString &choice,cons
     }
     report.insert(QStringLiteral("cancelled"),cancelled);
     report.insert(QStringLiteral("nominal_supply_v"),12);
-    // Power isolation is required even if the operator cancels.
-    QMessageBox::information(parent,choice,tb("Couper et isoler l’alimentation avant tout rebranchement. Si le faisceau et les connecteurs sont confirmés conformes, TestBook préconise un contrôle par substitution avec des composants compatibles connus fonctionnels (moteur pas-à-pas, puis ECU). Aucun verdict automatique ni remplacement commandé par le logiciel.","Isolate power before reconnecting. If wiring and connectors are confirmed sound, TestBook suggests checking by substitution with compatible known-good components (stepper, then ECU). No automatic verdict or software-commanded replacement.","Vor Wiederanschließen Versorgung trennen. Bei bestätigtem intaktem Kabelbaum und Steckern empfiehlt TestBook den Vergleich mit passenden funktionsfähigen Teilen (Schrittmotor, dann ECU). Kein automatisches Urteil oder softwaregesteuerter Austausch.","Isolare alimentazione prima di ricollegare. Se cablaggio e connettori sono confermati integri, TestBook suggerisce confronto con componenti compatibili funzionanti (motorino, poi ECU). Nessun verdetto o sostituzione automatica.","Aislar alimentación antes de reconectar. Si cableado y conectores están confirmados correctos, TestBook propone sustitución de comprobación con componentes compatibles conocidos (motor, luego ECU). Sin veredicto ni sustitución automática.","Isolar alimentação antes de ligar. Se cablagem e fichas estiverem confirmadas em bom estado, TestBook sugere substituição de teste por componentes compatíveis funcionais (motor, depois ECU). Sem veredito ou substituição automática.","Isoleer voeding vóór aansluiten. Als bedrading en stekkers aantoonbaar goed zijn, adviseert TestBook vergelijking met passende werkende onderdelen (stappenmotor, daarna ECU). Geen automatisch oordeel of vervanging.","再接続前に電源を遮断・分離。配線とコネクターが正常と確認できた場合、TestBookは適合する正常部品（ステッパー、次にECU）での比較を推奨。自動判定・交換なし。"));
     if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
         EcuCommunicationLog::note(QStringLiteral("DDBR9200 LASTTEST external ")+
             QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+    if(cancelled){
+        QMessageBox::information(parent,choice,testBookPowerIsolationReminder());
+        return;
+    }
+    // ISO0008 DDBR9200 LASTTEST calls LASTPOST. The shared guide remains
+    // external and cancellable; retain the initiating session for both reports.
+    if(!testBookLastPost(parent,choice,origin,QStringLiteral("DDBR9200")))return;
+    QMessageBox::information(parent,choice,tb("Couper et isoler l’alimentation avant tout rebranchement. Si le faisceau et les connecteurs sont confirmés conformes, TestBook préconise un contrôle par substitution avec des composants compatibles connus fonctionnels (moteur pas-à-pas, puis ECU). Aucun verdict automatique ni remplacement commandé par le logiciel.","Isolate power before reconnecting. If wiring and connectors are confirmed sound, TestBook suggests checking by substitution with compatible known-good components (stepper, then ECU). No automatic verdict or software-commanded replacement.","Vor Wiederanschließen Versorgung trennen. Bei bestätigtem intaktem Kabelbaum und Steckern empfiehlt TestBook den Vergleich mit passenden funktionsfähigen Teilen (Schrittmotor, dann ECU). Kein automatisches Urteil oder softwaregesteuerter Austausch.","Isolare alimentazione prima di ricollegare. Se cablaggio e connettori sono confermati integri, TestBook suggerisce confronto con componenti compatibili funzionanti (motorino, poi ECU). Nessun verdetto o sostituzione automatica.","Aislar alimentación antes de reconectar. Si cableado y conectores están confirmados correctos, TestBook propone sustitución de comprobación con componentes compatibles conocidos (motor, luego ECU). Sin veredicto ni sustitución automática.","Isolar alimentação antes de ligar. Se cablagem e fichas estiverem confirmadas em bom estado, TestBook sugere substituição de teste por componentes compatíveis funcionais (motor, depois ECU). Sem veredito ou substituição automática.","Isoleer voeding vóór aansluiten. Als bedrading en stekkers aantoonbaar goed zijn, adviseert TestBook vergelijking met passende werkende onderdelen (stappenmotor, daarna ECU). Geen automatisch oordeel of vervanging.","再接続前に電源を遮断・分離。配線とコネクターが正常と確認できた場合、TestBookは適合する正常部品（ステッパー、次にECU）での比較を推奨。自動判定・交換なし。"));
 }
 void DiagnosticPanel::runTestBookSensor()
 {
@@ -3438,7 +3455,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
 
 // ISO0008 LASTPOST.TSG GENERALCHECKS: external checks, never ECU readings.
 // The operator may need to disconnect power; no active test is sent here.
-static void testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card)
+static bool testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card)
 {
     const QString heading=title+QStringLiteral(" — LASTPOST");
     const QStringList steps{
@@ -3493,12 +3510,13 @@ static void testBookLastPost(QWidget *parent,const QString &title,const QString 
         const int index=options.indexOf(choice);
         if(index<0){cancelled=true;break;}
         if(numeric&&index==choices.size()){
-            const double limit=i==1?11.7:10.0;
             const QString unit=i==1?QStringLiteral("V"):QStringLiteral("kΩ");
             const double value=QInputDialog::getDouble(parent,heading,options.last()+QStringLiteral(" (%1)").arg(unit),
                 0.0,i==1?-1000.0:0.0,i==1?1000.0:1000000000.0,3,&ok);
             if(!ok){cancelled=true;break;}
-            const bool pass=value>=limit;
+            const auto verdict=TestBook2JSensors::lastPostMeasurementVerdict(i==1,value);
+            if(verdict==TestBook2JSensors::Verdict::Incomplete){cancelled=true;break;}
+            const bool pass=verdict==TestBook2JSensors::Verdict::Within;
             report.insert(keys.at(i),codes.at(pass?1:2));
             report.insert(keys.at(i)+QStringLiteral("_minimum"),value);
             report.insert(keys.at(i)+QStringLiteral("_unit"),unit);
@@ -3508,6 +3526,10 @@ static void testBookLastPost(QWidget *parent,const QString &title,const QString 
             summary<<steps.at(i)+QStringLiteral("\n")+choice;
         }
     }
+    int answered=0;
+    for(const auto &key:keys)if(report.contains(key))++answered;
+    report.insert(QStringLiteral("steps_answered"),answered);
+    report.insert(QStringLiteral("steps_total"),int(keys.size()));
     report.insert(QStringLiteral("cancelled"),cancelled);
     // Do not attribute external work to a subsequently opened ECU session.
     if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
@@ -3522,7 +3544,9 @@ static void testBookLastPost(QWidget *parent,const QString &title,const QString 
         "Externe controles: ingevoerde waarden vergeleken met grenzen, zonder ECU-meting of automatische diagnose van onderdeel of ECU.",
         "外部点検：入力値を基準と比較。ECUによる測定や部品・ECUの自動診断はありません。");
     if(cancelled)summary<<tb("Procédure interrompue.","Procedure interrupted.","Prüfung abgebrochen.","Procedura interrotta.","Procedimiento interrumpido.","Procedimento interrompido.","Procedure afgebroken.","手順中断。");
-    QMessageBox::information(parent,heading,summary.join(QStringLiteral("\n\n"))+QStringLiteral("\n\n")+notice);
+    QMessageBox::information(parent,heading,summary.join(QStringLiteral("\n\n"))+QStringLiteral("\n\n")+notice+
+        QStringLiteral("\n\n")+testBookPowerIsolationReminder());
+    return !cancelled;
 }
 
 // DDBR5904 v1.12: VIS1CLICK/PASSORFAIL1 followed by VIS2CLICK/

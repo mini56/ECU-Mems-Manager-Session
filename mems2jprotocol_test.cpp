@@ -6424,6 +6424,16 @@ int main(int argc, char **argv)
         ok&=require(batteryPlan.ids==QList<quint8>{0x10}&&lambdaPlan.ids==QList<quint8>({0x00,0x09,0x0a,0x13})&&
             !Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopBattery)&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopLambda),
             "DDBR3907/5405 targeted acquisition without RAM");
+        ok&=require(lastPostMeasurementVerdict(true,11.699)==Verdict::Outside&&
+            lastPostMeasurementVerdict(true,11.7)==Verdict::Within&&
+            lastPostMeasurementVerdict(true,12.0)==Verdict::Within&&
+            lastPostMeasurementVerdict(true,-12.0)==Verdict::Outside,"LASTPOST supply minimum inclusive and polarity");
+        ok&=require(lastPostMeasurementVerdict(false,9.999)==Verdict::Outside&&
+            lastPostMeasurementVerdict(false,10.0)==Verdict::Within&&
+            lastPostMeasurementVerdict(false,100.0)==Verdict::Within&&
+            lastPostMeasurementVerdict(false,-1.0)==Verdict::Incomplete,"LASTPOST isolation minimum inclusive and valid resistance");
+        ok&=require(lastPostMeasurementVerdict(true,std::nan(""))==Verdict::Incomplete&&
+            lastPostMeasurementVerdict(false,std::nan(""))==Verdict::Incomplete,"LASTPOST invalid measurements cannot pass");
         double low=0,high=0;
         ok&=require(currentReference(0,0xa1,low,high)&&low==1&&high==12&&measuredCurrentVerdict(2,3,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14,low,high)==Verdict::Within&&measuredCurrentVerdict(2,14.01,low,high)==Verdict::Outside,"TestBook current inclusive pump limits");
         ok&=require(!currentReference(2,0xa6,low,high)&&!currentReference(0,0xa9,low,high)&&currentReference(1,0xa9,low,high)&&low==0.5&&high==5,"TestBook current profile evidence");

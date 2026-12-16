@@ -6,6 +6,13 @@ namespace TestBook2JSensors {
 enum class Vehicle { Mini, R3R8, R17KV6 };
 enum class Verdict { Incomplete, Within, Outside, Indeterminate };
 enum class MapFault { Unknown, Clear, Present };
+// ISO0008 LASTPOST.TSG GENERALCHECKS: externally entered minimum of
+// the applicable supply points (V) or signal-to-ground isolation (kOhm).
+// A negative supply reading is below reference; resistance cannot be negative.
+inline Verdict lastPostMeasurementVerdict(bool supply,double value){
+    if(!std::isfinite(value)||(!supply&&value<0))return Verdict::Incomplete;
+    return value>=(supply?11.7:10.0)?Verdict::Within:Verdict::Outside;
+}
 // ISO0008 DIAGTEXT/DDBR5913.TSG v1.15, RESULTS4/RESULTS6.
 // These limits classify the returned charge value, not physical operation
 // or the age of the stored result. Never use live dwell reference limits.
