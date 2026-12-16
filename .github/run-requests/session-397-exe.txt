@@ -1,0 +1,3 @@
+SESSION 397 - 1.3.97 x64
+Authorized EXE-only validation with workshop screenshots.
+Source: d2a17ac55e0416abbf0d076618e94a58ddf57989
