@@ -3252,6 +3252,7 @@ void DiagnosticPanel::runTestBookSensor()
         QMessageBox::information(this,choice,detail+QStringLiteral("\n\n")+note);
         return;
     }
+    bool subsystemWarmTarget=false;
     if(kind==28||kind==31){
         // DDBR8002 scheduler and DDBR2907 direct calls are separate cards.
         const bool subsystem=kind==31;
@@ -3281,6 +3282,7 @@ void DiagnosticPanel::runTestBookSensor()
         if(!accepted||selectedIndex<0||!ready())return;
         kind=mapped[selectedIndex];
         choice=choices.at(kind);
+        subsystemWarmTarget=subsystem&&(kind==0||kind==8||kind==9);
         if(!origin.isEmpty())
             EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907 manual dispatch selected="):QStringLiteral("DDBR8002 manual dispatch selected="))+choice);
         // The five one-letter orders are proven in DDBR2907 (lot 129).
@@ -3535,11 +3537,12 @@ void DiagnosticPanel::runTestBookSensor()
     };
     int chainProfile=-1;
     QString chainOrigin;
-    if(kind==32){
+    if(kind==32||subsystemWarmTarget){
         chainOrigin=EcuCommunicationLog::currentPath();
         auto *worker=m_testBookWorker;
         const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==chainOrigin;};
         if(!ready())return;
+        const int requestedTarget=subsystemWarmTarget?kind:-1;
         const QString chainTitle=choice;
         const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
         bool confirmed=false;
@@ -3547,11 +3550,22 @@ void DiagnosticPanel::runTestBookSensor()
         chainProfile=profiles.indexOf(profile);
         if(!confirmed||chainProfile<0||!ready())return;
         QList<int> targets{0,8};if(chainProfile!=2)targets.append(9);
-        QStringList available;for(int id:targets)available.append(choices.at(id));
-        const auto selected=QInputDialog::getItem(this,chainTitle,tb("Test final : contrôle moteur et mise en température exécutés auparavant. Chaque étape reste annulable.","Final test: engine check and warm-up run beforehand. Each stage remains cancellable.","Abschlusstest: Motorprüfung und Warmlauf vorher. Jeder Schritt abbrechbar.","Test finale: controllo motore e riscaldamento prima. Ogni fase annullabile.","Prueba final: control motor y calentamiento previos. Cada etapa cancelable.","Teste final: controlo motor e aquecimento prévios. Cada etapa cancelável.","Eindtest: eerst motorcontrole en opwarming. Elke stap annuleerbaar.","最終試験：先にエンジン確認と暖機。各段階中止可能。"),available,0,false,&confirmed);
-        const int selectedIndex=available.indexOf(selected);
-        if(!confirmed||selectedIndex<0||!ready())return;
-        const int target=targets.at(selectedIndex);
+        int target=requestedTarget;
+        QString selected;
+        if(requestedTarget>=0){
+            if(!targets.contains(requestedTarget)){
+                QMessageBox::information(this,chainTitle,tb("Butée réglable non prévue pour ce profil dans ce parcours.","Adjustable stop not provided for this profile in this sequence.","Einstellbarer Anschlag für dieses Profil in diesem Ablauf nicht vorgesehen.","Battuta regolabile non prevista per questo profilo nel percorso.","Tope ajustable no previsto para este perfil en esta secuencia.","Batente ajustável não previsto para este perfil nesta sequência.","Verstelbare aanslag niet voorzien voor dit profiel in deze procedure.","このプロファイルの手順では調整式ストップは対象外です。"));
+                return;
+            }
+            selected=choices.at(target);
+        }else{
+            QStringList available;for(int id:targets)available.append(choices.at(id));
+            selected=QInputDialog::getItem(this,chainTitle,tb("Test final : contrôle moteur et mise en température exécutés auparavant. Chaque étape reste annulable.","Final test: engine check and warm-up run beforehand. Each stage remains cancellable.","Abschlusstest: Motorprüfung und Warmlauf vorher. Jeder Schritt abbrechbar.","Test finale: controllo motore e riscaldamento prima. Ogni fase annullabile.","Prueba final: control motor y calentamiento previos. Cada etapa cancelable.","Teste final: controlo motor e aquecimento prévios. Cada etapa cancelável.","Eindtest: eerst motorcontrole en opwarming. Elke stap annuleerbaar.","最終試験：先にエンジン確認と暖機。各段階中止可能。"),available,0,false,&confirmed);
+            const int selectedIndex=available.indexOf(selected);
+            if(!confirmed||selectedIndex<0||!ready())return;
+            target=targets.at(selectedIndex);
+        }
+        if(!ready())return;
         EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided start | ")+profile+QStringLiteral(" | ")+selected);
         if(!running(choices.at(30),true)||!ready()){
             if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided stopped at DDBR3906"));
