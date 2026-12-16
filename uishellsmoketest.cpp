@@ -3821,11 +3821,24 @@ int runUiShellSmokeTest(QApplication &app)
                     const int capturePriorTab=captureTabs?captureTabs->currentIndex():-1;
                     const int capturePriorSection=captureSections?captureSections->currentIndex():-1;
                     const QSize capturePriorSize=window.size();
-                    const bool capture=id==QStringLiteral("2J")&&captureTabs&&captureSections;
+                    const bool captureRequested=id==QStringLiteral("2J");
+                    const bool capture=captureRequested&&captureTabs&&captureSections;
+                    if(captureRequested&&!capture){logSmoke(QStringLiteral("WORKSHOP_CAPTURE_NAVIGATION_MISSING"));preview=false;}
                     if(capture){
                         captureTabs->setCurrentIndex(9);captureSections->setCurrentIndex(0);
                         window.resize(1024,768);QCoreApplication::processEvents();workshopView->refresh();QCoreApplication::processEvents();
-                        preview=preview&&workshopView->isVisibleTo(&window)&&window.size()==QSize(1024,768)&&QDir().mkpath(QStringLiteral("session397-workshop-visual"));
+                        // Windows limits the client area on the 1024x768 display
+                        // to the work area (749 px high on the hosted runner).
+                        // Validate the real compact viewport, not the requested size.
+                        const QSize actual=window.size();
+                        const bool geometry=workshopView->isVisibleTo(&window)&&
+                            actual.width()>0&&actual.width()<=1024&&actual.height()>0&&actual.height()<=768&&
+                            workshopView->width()>0&&workshopView->height()>0;
+                        // Never short-circuit directory creation after a prior check.
+                        const bool folder=QDir().mkpath(QStringLiteral("session397-workshop-visual"));
+                        logSmoke(QStringLiteral("SESSION_397_WORKSHOP_CAPTURE requested=1024x768 actual=%1x%2 geometry=%3 folder=%4")
+                            .arg(actual.width()).arg(actual.height()).arg(geometry).arg(folder));
+                        preview=geometry&&folder&&preview;
                     }
                     const auto group=structured?id:QStringLiteral("legacy");
                     const auto catalogue=DiagnosticPanel::workshopCatalog(group);
@@ -3856,6 +3869,7 @@ int runUiShellSmokeTest(QApplication &app)
                         if(capture){
                             QCoreApplication::processEvents();
                             const bool saved=window.grab().save(QStringLiteral("session397-workshop-visual/2J-groupes-1024x768.png"),"PNG");
+                            logSmoke(QStringLiteral("SESSION_397_WORKSHOP_OVERVIEW_CAPTURE %1").arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
                             preview=saved&&preview;
                         }
                         for(int cat=1;cat<WorkshopTestPage::categoryLabels().size();++cat){
@@ -3873,6 +3887,7 @@ int runUiShellSmokeTest(QApplication &app)
                                 if(capture){
                                     QCoreApplication::processEvents();
                                     const bool saved=window.grab().save(QStringLiteral("session397-workshop-visual/2J-groupe-%1-1024x768.png").arg(cat),"PNG");
+                                    logSmoke(QStringLiteral("SESSION_397_WORKSHOP_GROUP_%1_CAPTURE %2").arg(cat).arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
                                     preview=saved&&preview;
                                 }
                                 for(int other=1;other<WorkshopTestPage::categoryLabels().size();++other){
