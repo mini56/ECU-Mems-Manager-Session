@@ -1914,6 +1914,52 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
     const auto origin=EcuCommunicationLog::currentPath();
     const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    // ISO0008 lots 134–135: StepLow/StepNom/StepHigh, original SML integers.
+    // The relationship to ordinary 80/12 units is not established.
+    struct IdleRef { const char *profile; int limits[3][3]; };
+    static const IdleRef refs[]={
+        {"DDBC3902 R17LTI20",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBC3902 R17LTI20 AUTO",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBC3902 R17LTI20_T",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBC3902 R17LTI20_T200PS",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBF3902 R6TBI11_8",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBF3902 R6TBI14_8",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBF3902 R6TBI14_8CVT",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBF3902 R6TBI14_16",{{30,40,60},{20,35,55},{15,30,50}}},
+        {"DDBG3902 R6MPC14_16",{{30,40,55},{20,35,55},{15,30,50}}},
+        {"DDBG3902 R6MPB14_16",{{20,30,50},{15,30,45},{10,20,40}}},
+        {"DDBW3902 R8GMPI1416",{{20,30,55},{15,30,50},{10,20,35}}},
+        {"DDBW3902 R8GMPI1616",{{20,30,65},{15,30,60},{10,20,35}}},
+        {"DDBW3902 R8GMPI1616CVT",{{20,30,65},{15,30,60},{10,20,55}}},
+        {"DDBW3902 R8GMPI1816",{{20,30,65},{15,30,60},{10,20,35}}},
+        {"DDBK3902 SYNCHRO_T2PS",{{30,40,60},{20,35,55},{15,30,50}}}
+    };
+    static_assert(sizeof(refs)/sizeof(refs[0])==15,"IAC profile count");
+    const auto unknown=tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定");
+    const QStringList bands{QStringLiteral("MILE1 — < 16 km (10 mi)"),QStringLiteral("MILE2 — > 16 km (10 mi), < 850 km (500 mi)"),QStringLiteral("MILE3 — > 850 km (500 mi)")};
+    QStringList profiles{unknown};
+    for(const auto &ref:refs)profiles.append(QString::fromLatin1(ref.profile));
+    bool chosen=false;
+    const auto profile=QInputDialog::getItem(parent,title,
+        tb("Référence IAC exacte du véhicule, si connue","Exact vehicle IAC reference, if known","Exakte IAC-Fahrzeugreferenz, falls bekannt","Riferimento IAC esatto del veicolo, se noto","Referencia IAC exacta del vehículo, si se conoce","Referência IAC exata do veículo, se conhecida","Exacte IAC-voertuigreferentie, indien bekend","車両の正確なIAC基準（既知の場合）"),
+        profiles,0,false,&chosen);
+    if(!chosen||!ready())return;
+    const int selected=profiles.indexOf(profile)-1;
+    int band=-1;
+    if(selected>=0&&selected<15){
+        QStringList bandChoices{unknown};bandChoices.append(bands);
+        const auto bandLabel=QInputDialog::getItem(parent,title,
+            tb("Tranche du CD : km et miles non équivalents ; en cas de doute ou limite choisir inconnue.","CD band: km and miles not equivalent; at a boundary or if in doubt choose unknown.","CD-Bereich: km und Meilen nicht gleichwertig; bei Grenze oder Zweifel unbekannt wählen.","Fascia CD: km e miglia non equivalenti; al limite o in dubbio scegliere sconosciuta.","Tramo CD: km y millas no equivalentes; en límite o duda elegir desconocido.","Faixa CD: km e milhas não equivalentes; no limite ou em dúvida escolher desconhecida.","CD-klasse: km en mijlen niet equivalent; bij grens of twijfel onbekend kiezen.","CD区分：kmとマイルは非等価。境界または不明なら未確定を選択。"),
+            bandChoices,0,false,&chosen);
+        if(!chosen||!ready())return;
+        band=bands.indexOf(bandLabel);
+    }
+    QString referenceDetails;
+    if(selected>=0&&selected<15&&band>=0&&band<3){
+        const auto &v=refs[selected].limits[band];
+        referenceDetails=QStringLiteral("\n%1 | %2 | IAC min/nom/max (SML): %3/%4/%5\n").arg(profile,bands.at(band)).arg(v[0]).arg(v[1]).arg(v[2])+
+            tb("Référence brute du CD. Échelle 80/12 non confirmée : comparaison visuelle seulement, aucun verdict ni réglage automatique.","Raw CD reference. 80/12 scale unconfirmed: visual comparison only, no verdict or automatic adjustment.","Rohe CD-Referenz. 80/12-Skala unbestätigt: nur visueller Vergleich, kein Urteil oder automatische Einstellung.","Riferimento grezzo CD. Scala 80/12 non confermata: solo confronto visivo, nessun verdetto o regolazione automatica.","Referencia bruta del CD. Escala 80/12 sin confirmar: solo comparación visual, sin veredicto ni ajuste automático.","Referência bruta do CD. Escala 80/12 não confirmada: comparação visual, sem veredicto ou ajuste automático.","Ruwe CD-referentie. Schaal 80/12 onbevestigd: alleen visuele vergelijking, geen oordeel of automatische afstelling.","CDの生基準値。80/12の尺度は未確認。目視比較のみ、判定や自動調整なし。");
+    }
     const auto instructions=tb("Véhicule immobilisé, ventilation suffisante, moteur chaud au ralenti, pédale relâchée. Observer les valeurs reçues pendant cinq secondes, sans commander le moteur pas-à-pas. Interrompre si les conditions changent.","Vehicle stationary, adequate ventilation, warm engine idling, pedal released. Observe received values for five seconds without commanding the stepper. Stop if conditions change.","Fahrzeug steht, ausreichende Belüftung, warmer Motor im Leerlauf, Pedal losgelassen. Empfangene Werte fünf Sekunden ohne Schrittmotorsteuerung beobachten. Bei Änderung der Bedingungen abbrechen.","Veicolo fermo, ventilazione adeguata, motore caldo al minimo, pedale rilasciato. Osservare i valori per cinque secondi senza comandare il motorino. Interrompere se cambiano le condizioni.","Vehículo inmóvil, ventilación suficiente, motor caliente al ralentí, pedal suelto. Observar los valores durante cinco segundos sin mandar el motor paso a paso. Interrumpir si cambian las condiciones.","Veículo imobilizado, ventilação suficiente, motor quente ao ralenti, pedal solto. Observar valores durante cinco segundos sem comandar o motor passo a passo. Interromper se mudarem as condições.","Voertuig stil, voldoende ventilatie, warme motor stationair, pedaal los. Observeer ontvangen waarden vijf seconden zonder de stappenmotor aan te sturen. Stop als omstandigheden veranderen.","車両停止、十分な換気、暖機後アイドル、ペダル解放。ステッパーを指令せず5秒間受信値を観察。条件が変化したら中止。");
     if(!ready()||QMessageBox::question(parent,title,instructions,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
     QDialog dialog(parent);dialog.setWindowTitle(title);
@@ -1956,8 +2002,8 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const bool accepted=outcome==QDialog::Accepted&&ready()&&observation.ready(now());
     const auto verdict=accepted?tb("Mesures reçues. La position et le régime ne certifient pas le déplacement mécanique ni le réglage constructeur. Une voie absente reste non contrôlée.","Measurements received. Position and speed do not certify mechanical travel or OEM adjustment. A missing channel remains unchecked.","Messwerte empfangen. Position und Drehzahl bestätigen weder mechanischen Weg noch Herstellereinstellung. Fehlender Kanal bleibt ungeprüft.","Misure ricevute. Posizione e regime non certificano la corsa meccanica né la regolazione costruttore. Un canale assente resta non controllato.","Medidas recibidas. Posición y régimen no certifican recorrido mecánico ni ajuste del fabricante. Canal ausente sin comprobar.","Medições recebidas. Posição e regime não certificam curso mecânico nem ajuste do fabricante. Canal ausente não verificado.","Metingen ontvangen. Positie en toerental bewijzen geen mechanische slag of fabrieksafstelling. Ontbrekend kanaal blijft ongecontroleerd.","測定受信。位置と回転数は機械的ストロークやメーカー調整を保証しない。欠落項目は未確認。"):tbIncomplete();
-    EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details());
-    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
+    EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details()+referenceDetails);
+    if(accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details()+referenceDetails);
 }
 template<typename Fresh>
 static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -2546,15 +2592,20 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     const QStringList transientReferences{
         tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
         tb("DDBC5101 — atmosphérique","DDBC5101 — naturally aspirated","DDBC5101 — Saugmotor","DDBC5101 — aspirato","DDBC5101 — atmosférico","DDBC5101 — aspirado","DDBC5101 — atmosferisch","DDBC5101 — 自然吸気"),
-        QStringLiteral("DDBC5101 — Turbo")};
+        QStringLiteral("DDBC5101 — Turbo"),
+        QStringLiteral("DDBF5101 — ")+tb("atmosphérique","naturally aspirated","Saugmotor","aspirato","atmosférico","aspirado","atmosferisch","自然吸気"),QStringLiteral("DDBF5101 — Turbo"),
+        QStringLiteral("DDBG5101 — ")+tb("atmosphérique","naturally aspirated","Saugmotor","aspirato","atmosférico","aspirado","atmosferisch","自然吸気"),QStringLiteral("DDBG5101 — Turbo"),
+        QStringLiteral("DDBW5101 — ")+tb("atmosphérique","naturally aspirated","Saugmotor","aspirato","atmosférico","aspirado","atmosferisch","自然吸気"),QStringLiteral("DDBW5101 — Turbo"),
+        QStringLiteral("DDBK5101 — ")+tb("atmosphérique","naturally aspirated","Saugmotor","aspirato","atmosférico","aspirado","atmosferisch","自然吸気"),QStringLiteral("DDBK5101 — Turbo")};
     if(mapTest){
         bool chosen=false;
         const auto reference=QInputDialog::getItem(parent,title,
-            tb("Branche TestBook DDBC5101 confirmée pour le véhicule réel","Confirmed TestBook DDBC5101 branch for the actual vehicle","Bestätigter TestBook-Zweig DDBC5101 für das Fahrzeug","Ramo TestBook DDBC5101 confermato per il veicolo","Rama TestBook DDBC5101 confirmada para el vehículo","Ramo TestBook DDBC5101 confirmado para o veículo","Bevestigde TestBook-tak DDBC5101 voor het voertuig","実車で確認済みのTestBook DDBC5101分岐"),
+            tb("Branche TestBook 5101 confirmée pour le véhicule réel","Confirmed TestBook 5101 branch for the actual vehicle","Bestätigter TestBook-Zweig 5101 für das Fahrzeug","Ramo TestBook 5101 confermato per il veicolo","Rama TestBook 5101 confirmada para el vehículo","Ramo TestBook 5101 confirmado para o veículo","Bevestigde TestBook-tak 5101 voor het voertuig","実車で確認済みのTestBook 5101分岐"),
             transientReferences,0,false,&chosen);
         if(!chosen||!ready())return;
         transientReference=transientReferences.indexOf(reference);
-        if(transientReference<0||transientReference>2)return;
+        if(transientReference<0||transientReference>=transientReferences.size())return;
+        if(transientReference>2&&(QMessageBox::question(parent,title,provisionalMapReference,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready()))return;
     }
     const auto instructions=mapTest?
         tb("Véhicule immobilisé, frein serré, point mort ou P, zone ventilée. Moteur au ralenti, pédale relâchée. Après acquisition du ralenti, démarrer la mesure transitoire puis effectuer une brève accélération adaptée au véhicule et relâcher. Ne jamais dépasser le régime autorisé. Le test relève le passage éventuel au-dessus de 3500 tr/min et les pressions reçues, sans commander le moteur.",
@@ -2657,9 +2708,10 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             // DDBC5101.SS NATASP: 70/25, TURBO: 90/25 kPa.
             // TSG TESTFAILMX/MN require strictly above/below respectively.
             // A missed peak in ordinary polling is not an ECU fault verdict.
-            const int upper=transientReference==1?70:90;
+            const int upper=(transientReference%2)==1?70:90;
             const int lower=25;
-            details+=QStringLiteral("\n%1 | max > %2 kPa | min < %3 kPa").arg(transientReferences.at(transientReference)).arg(upper).arg(lower);
+            details+=QStringLiteral("\n%1 | max > %2 | min < %3 %4").arg(transientReferences.at(transientReference)).arg(upper).arg(lower).arg(transientReference>2?QStringLiteral("raw"):QStringLiteral("kPa"));
+            if(transientReference>2)details+=QStringLiteral("\n")+provisionalMapReference;
             if(accepted&&closedNow&&map.ready(now())&&map.pressure.count>=3&&!map.storedFault&&!map.faultUnknown){
                 const auto observed=tb("Franchissement observé","Crossing observed","Überschreitung beobachtet","Attraversamento osservato","Cruce observado","Cruzamento observado","Grenspassage waargenomen","通過を観測");
                 const auto notObserved=tb("Franchissement non observé ; résultat non concluant","Crossing not observed; inconclusive","Grenzpassage nicht beobachtet; nicht schlüssig","Attraversamento non osservato; esito inconcludente","Cruce no observado; resultado no concluyente","Cruzamento não observado; inconclusivo","Grenspassage niet waargenomen; onbeslist","通過未観測・判定不能");
