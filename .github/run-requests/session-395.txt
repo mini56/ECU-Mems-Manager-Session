@@ -1,2 +1,6 @@
 Relance autorisee apres echec SESSION 394. SESSION 395 / 1.3.95 x64, Setup prive unique.
 Huit guides corriges pour conserver le contrat de presentation; tests cumulatifs inchanges, aucune publication.
+
+2026-12-16 : nouvelle compilation cumulative autorisee par l'utilisateur, lots TestBook jusqu'au 151 inclus.
+Source programme : 6adfd1c99055ee5e799abb4c5c5bd1802fc39fc2
+Reutilisation du workflow SESSION 395 sans modification, un Setup.exe prive, aucun changement DLL ni publication.
