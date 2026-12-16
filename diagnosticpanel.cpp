@@ -2847,12 +2847,14 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Test du contact d’allumage","Ignition switch test","Zündschalterprüfung","Test interruttore accensione","Prueba del contacto","Teste do interruptor de ignição","Contactschakelaartest","イグニッションスイッチテスト")+QStringLiteral(" — DDBR4702"),
         tb("Test du commutateur de climatisation","A/C switch test","Klimaanlagenschalterprüfung","Test interruttore climatizzatore","Prueba del interruptor del aire acondicionado","Teste do interruptor do ar condicionado","Aircoschakelaartest","エアコンスイッチテスト")+QStringLiteral(" — DDBR5702"),
         tb("Mesure de courant des actionneurs","Actuator current measurement","Strommessung der Stellglieder","Misura corrente attuatori","Medición de corriente de actuadores","Medição de corrente dos atuadores","Stroommeting actuatoren","アクチュエータ電流測定")+QStringLiteral(" — DDBR6901"),
-        tb("Réglage temporaire de purge à 50 %","Temporary purge duty at 50%","Spülventil vorübergehend auf 50 %","Comando spurgo temporaneo al 50%","Purga temporal al 50%","Purga temporária a 50%","Tijdelijke spoelklepaansturing op 50%","パージ一時制御50%")+QStringLiteral(" — DDBR5502")};
+        tb("Réglage temporaire de purge à 50 %","Temporary purge duty at 50%","Spülventil vorübergehend auf 50 %","Comando spurgo temporaneo al 50%","Purga temporal al 50%","Purga temporária a 50%","Tijdelijke spoelklepaansturing op 50%","パージ一時制御50%")+QStringLiteral(" — DDBR5502"),
+        tb("Test acoustique de purge","Purge valve click test","Spülventil-Klicktest","Test acustico valvola di spurgo","Prueba acústica de purga","Teste acústico da purga","Spoelklep-kliktest","パージバルブ作動音テスト")+QStringLiteral(" — DDBR5501")};
     bool chosen=false;
     const auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
     const int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind==16){runTestBookValveClicks(choice,true,true);return;}
     if(kind==15){runTestBookValveClicks(choice,true);return;}
     if(kind==14){runTestBookCurrent(choice);return;}
     if(kind==12||kind==13){runTestBookSwitch(kind==12,choice);return;}
@@ -3251,7 +3253,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
 // DDBR5904 v1.12: VIS1CLICK/PASSORFAIL1 followed by VIS2CLICK/
 // PASSORFAIL2. Reuse the qualified timed output test and its cleanup;
 // never infer a mechanical response from an acknowledgement.
-void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
+void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,bool acoustic)
 {
     auto *worker=m_testBookWorker;
     const QString origin=EcuCommunicationLog::currentPath();
@@ -3277,13 +3279,16 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
         "Alleen als het voertuig beide VIS/VVC-uitgangen heeft. Motor uit, handrem, neutraal of P. Controleer installatie en kanalen, blijf uit de buurt van bewegende delen, geschikte belasting, onafhankelijke bescherming en uitschakeling. Luister naar de mogelijk zachte klik. Bevestig elke activering.",
         "実際に両方のVIS/VVC出力を備えた車両のみ。エンジン停止、駐車ブレーキ、ニュートラルまたはP。取り付けとチャンネル確認、可動部から離れ、適切な負荷、独立保護と遮断手段。小さな作動音に注意。各作動を確認。");
     QStringList summary;
-    const QString card=purge?QStringLiteral("DDBR5502"):QStringLiteral("DDBR5904");
-    for(int valve=1;valve<=(purge?1:2);++valve){
+    const QString card=acoustic?QStringLiteral("DDBR5501"):purge?QStringLiteral("DDBR5502"):QStringLiteral("DDBR5904");
+    for(int valve=1;valve<=(acoustic?5:purge?1:2);++valve){
         const quint8 id=purge?0xb1:valve==1?0xa7:0xa8;
-        const QString label=purge?QStringLiteral("DDBR5502 — 50 %"):QStringLiteral("VIS/VVC %1").arg(valve);
+        const QString label=acoustic?QStringLiteral("DDBR5501 — %1/5").arg(valve):purge?QStringLiteral("DDBR5502 — 50 %"):QStringLiteral("VIS/VVC %1").arg(valve);
         for(;;){
-            if(!ready()||QMessageBox::question(this,title,label+QStringLiteral("\n\n")+precautions,
-                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+            if(!ready()){if(acoustic)QMessageBox::information(this,title,tbIncomplete());return;}
+            if((!acoustic||valve==1)&&QMessageBox::question(this,title,label+QStringLiteral("\n\n")+precautions+
+                (acoustic?QStringLiteral("\n\n")+tb("Écouter la vanne pendant les cinq activations successives. La carte indique environ cinq clics par demi-seconde et dix secondes au total ; la durée réelle du programme dépend des échanges.","Listen during five successive activations. The card specifies about five clicks per half-second and ten seconds overall; actual software duration depends on exchanges.","Bei fünf aufeinanderfolgenden Aktivierungen zuhören. Die Karte nennt etwa fünf Klicks pro halber Sekunde und zehn Sekunden insgesamt; die tatsächliche Dauer hängt vom Datenaustausch ab.","Ascoltare durante cinque attivazioni successive. La scheda indica circa cinque clic ogni mezzo secondo e dieci secondi totali; la durata reale dipende dagli scambi.","Escuchar durante cinco activaciones sucesivas. La tarjeta indica unos cinco clics por medio segundo y diez segundos en total; la duración real depende de los intercambios.","Ouvir durante cinco ativações sucessivas. A ficha indica cerca de cinco cliques por meio segundo e dez segundos no total; a duração real depende das trocas.","Luister tijdens vijf opeenvolgende activeringen. De kaart vermeldt circa vijf klikken per halve seconde en tien seconden totaal; de werkelijke duur hangt af van de uitwisseling.","5回の連続作動中に音を確認。カードは約0.5秒に5回の作動音、全体約10秒を示します。実際の時間は通信に依存します。"):QString()),
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+            if(!ready()){if(acoustic)QMessageBox::information(this,title,tbIncomplete());return;}
             QDialog pending(this);pending.setWindowTitle(title);
             QVBoxLayout layout(&pending);
             QLabel message(label+QStringLiteral(" — ")+tb("Commande en cours…","Request in progress…","Anfrage läuft…","Richiesta in corso…","Solicitud en curso…","Pedido em curso…","Aanvraag bezig…","要求処理中…"),&pending);layout.addWidget(&message);
@@ -3310,7 +3315,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
             }
             if(EcuCommunicationLog::currentPath()!=origin){QMessageBox::information(this,title,tbIncomplete());return;}
             if(cancelRequested)report.insert(QStringLiteral("interrupted"),true);
-            EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+(purge?QStringLiteral(" duty_requested=50% "):QStringLiteral(" valve=%1 ").arg(valve))+
+            EcuCommunicationLog::note(QStringLiteral("TestBook ")+card+(acoustic?QStringLiteral(" cycle=%1 duty_requested=50% ").arg(valve):purge?QStringLiteral(" duty_requested=50% "):QStringLiteral(" valve=%1 ").arg(valve))+
                 QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
             if(cancelRequested||report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
                !report.value("start").toMap().value("acknowledged").toBool()||!report.value("release_accepted").toBool()){
@@ -3329,7 +3334,11 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
                     "通常復帰は受理済み、再読取未確認。続行前に実際の解除を確認してください。"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             }
-            if(purge){
+            if(acoustic){
+                if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
+                if(valve<5)break;
+            }
+            if(purge&&!acoustic){
                 if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
                 QMessageBox::information(this,title,label+QStringLiteral("\n")+tb(
                     "Commande 50 % acceptée. Retour normal contrôlé ; effet physique et rapport cyclique réel non mesurés.",
@@ -3346,13 +3355,13 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge)
                 "As-tu entendu le clic de la vanne ?","Did you hear the valve click?","War das Ventilklicken hörbar?","Hai sentito il clic della valvola?","¿Se oyó el clic de la válvula?","Ouviu o clique da válvula?","Heb je de klep horen klikken?","バルブの作動音を確認しましたか？"),
                 QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
             if(EcuCommunicationLog::currentPath()!=origin)return;
-            EcuCommunicationLog::note(QStringLiteral("DDBR5904 valve=%1 operator_audible=%2").arg(valve).arg(answer==QMessageBox::Yes?"yes":answer==QMessageBox::No?"no":"unknown"));
+            EcuCommunicationLog::note((card+QStringLiteral(" valve=%1 operator_audible=%2")).arg(valve).arg(answer==QMessageBox::Yes?"yes":answer==QMessageBox::No?"no":"unknown"));
             if(answer==QMessageBox::Cancel)return;
             const auto outcome=answer==QMessageBox::Yes?
                 tb("Clic confirmé par l’opérateur.","Click confirmed by operator.","Klicken vom Bediener bestätigt.","Clic confermato dall’operatore.","Clic confirmado por el operador.","Clique confirmado pelo operador.","Klik door gebruiker bevestigd.","操作者が作動音を確認。"):
                 tb("Clic non confirmé : contrôler le circuit et la vanne.","Click not confirmed: check circuit and valve.","Klicken nicht bestätigt: Schaltung und Ventil prüfen.","Clic non confermato: verificare circuito e valvola.","Clic no confirmado: comprobar circuito y válvula.","Clique não confirmado: verificar circuito e válvula.","Klik niet bevestigd: controleer circuit en klep.","作動音未確認：回路とバルブを点検。");
             if(ready()&&QMessageBox::question(this,title,label+QStringLiteral(" — ")+outcome+QStringLiteral("\n\n")+tb("Répéter cette voie ?","Repeat this channel?","Diesen Kanal wiederholen?","Ripetere questo canale?","¿Repetir este canal?","Repetir este canal?","Dit kanaal herhalen?","このチャンネルを再試験しますか？"),
-                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
+                QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){if(acoustic){valve=0;break;}continue;}
             summary<<label+QStringLiteral(" — ")+outcome;break;
         }
     }
