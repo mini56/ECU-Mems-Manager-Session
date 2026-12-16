@@ -3256,9 +3256,10 @@ void DiagnosticPanel::runTestBookSensor()
     if(kind==28||kind==31){
         // DDBR8002 scheduler and DDBR2907 direct calls are separate cards.
         const bool subsystem=kind==31;
-        // Direct map references only; no automatic ordering. 
+        // Proven direct calls and single-test dependencies; no full scheduler emulation.
         const QString origin=EcuCommunicationLog::currentPath();
-        const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&
+        auto *const dispatchWorker=m_testBookWorker;
+        const auto ready=[&](){return dispatchWorker&&m_testBookWorker==dispatchWorker&&m_testBookWorker->isConnected()&&
             m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&
             m_testBookWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&
@@ -3269,14 +3270,14 @@ void DiagnosticPanel::runTestBookSensor()
         for(int index:mapped)available.append(choices.at(index));
         bool accepted=false;
         const QString selected=QInputDialog::getItem(this,choice,
-            tb("Sélection manuelle. Ordre constructeur non reproduit ; aucun test automatique.",
-               "Manual selection. Manufacturer order not reproduced; no automatic test.",
-               "Manuelle Auswahl. Herstellerreihenfolge nicht nachgebildet; kein automatischer Test.",
-               "Selezione manuale. Ordine del costruttore non riprodotto; nessun test automatico.",
-               "Selección manual. Orden del fabricante no reproducido; ninguna prueba automática.",
-               "Seleção manual. Ordem do fabricante não reproduzida; nenhum teste automático.",
-               "Handmatige selectie. Fabrieksvolgorde niet nagebootst; geen automatische test.",
-               "手動選択。メーカー指定順序は未再現。自動テストなし。"),
+            tb("Sélection manuelle. Les prérequis connus sont exécutés avant le test choisi ; chaque étape est annulable. Ordre complet du constructeur non reproduit.",
+               "Manual selection. Known prerequisites run before the selected test; each step is cancellable. Full manufacturer order not reproduced.",
+               "Manuelle Auswahl. Bekannte Voraussetzungen werden vor dem gewählten Test geprüft; jeder Schritt ist abbrechbar. Vollständige Herstellerreihenfolge nicht nachgebildet.",
+               "Selezione manuale. I prerequisiti noti precedono il test scelto; ogni fase è annullabile. Sequenza completa del costruttore non riprodotta.",
+               "Selección manual. Los requisitos conocidos preceden a la prueba elegida; cada etapa se puede cancelar. Orden completo del fabricante no reproducido.",
+               "Seleção manual. Os pré-requisitos conhecidos precedem o teste escolhido; cada etapa pode ser cancelada. Ordem completa do fabricante não reproduzida.",
+               "Handmatige selectie. Bekende voorwaarden worden vóór de gekozen test gecontroleerd; elke stap kan worden geannuleerd. Volledige fabrieksvolgorde niet nagebootst.",
+               "手動選択。選択した試験の前に既知の前提条件を確認します。各段階は中止可能。メーカーの全順序は未再現。"),
             available,0,false,&accepted);
         const int selectedIndex=available.indexOf(selected);
         if(!accepted||selectedIndex<0||!ready())return;
@@ -3285,6 +3286,35 @@ void DiagnosticPanel::runTestBookSensor()
         subsystemWarmTarget=subsystem&&(kind==0||kind==8||kind==9);
         if(!origin.isEmpty())
             EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907 manual dispatch selected="):QStringLiteral("DDBR8002 manual dispatch selected="))+choice);
+        // DDBR2907 ACSWTEST -> NOTFITTED before DOTESTS.
+        // Operator confirmation is a host adaptation, not the original SML operand.
+        if(kind==13){
+            const auto response=QMessageBox::question(this,choice,tb("Climatisation réellement équipée ?","A/C actually fitted?","Klimaanlage tatsächlich vorhanden?","Climatizzatore effettivamente presente?","¿Climatización realmente instalada?","Ar condicionado realmente equipado?","Airco daadwerkelijk aanwezig?","エアコン装備あり？"),QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+            if(!ready())return;
+            if(response!=QMessageBox::Yes){
+                EcuCommunicationLog::note(response==QMessageBox::No?QStringLiteral("DDBR2907 ACSWTEST host NOTFITTED"):QStringLiteral("DDBR2907 ACSWTEST cancelled"));
+                return;
+            }
+        }
+        // DDBR2907 O2STEST only calls O2STESTA for its positive branch.
+        // The exact SML predicate is unknown; ask whether the sensor is fitted.
+        // The standalone DDBR5405 assistant remains available independently.
+        if(subsystem&&kind==6){
+            const auto response=QMessageBox::question(this,choice,
+                tb("Confirmer que le véhicule possède une sonde lambda et poursuivre vers DDBR5405 ?",
+                   "Confirm that the vehicle has an oxygen sensor and continue to DDBR5405?",
+                   "Bestätigen, dass das Fahrzeug eine Lambdasonde hat, und mit DDBR5405 fortfahren?",
+                   "Confermare che il veicolo ha una sonda lambda e proseguire con DDBR5405?",
+                   "¿Confirmar que el vehículo dispone de sonda lambda y continuar con DDBR5405?",
+                   "Confirmar que o veículo tem uma sonda lambda e continuar para DDBR5405?",
+                   "Bevestigen dat het voertuig een lambdasonde heeft en doorgaan naar DDBR5405?",
+                   "車両に酸素センサーがあることを確認し、DDBR5405に進みますか？"),
+                QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
+            if(!ready())return;
+            EcuCommunicationLog::note(response==QMessageBox::Yes?QStringLiteral("DDBR2907 O2STEST host confirmation; DDBR5405 offered"):response==QMessageBox::No?QStringLiteral("DDBR2907 O2STEST host not fitted"):QStringLiteral("DDBR2907 O2STEST cancelled"));
+            if(response!=QMessageBox::Yes)return;
+        }
+        if(!ready())return;
         // The five one-letter orders are proven in DDBR2907 (lot 129).
         // Their positions in the DDBR8002 mask all select dependency K.
         int originalId=0;
@@ -3301,7 +3331,6 @@ void DiagnosticPanel::runTestBookSensor()
             if(!batteryPassed||!ready()){
                 if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3907 not met"));return;
             }
-            if(kind==13&&QMessageBox::question(this,choice,tb("Climatisation réellement équipée ?","A/C actually fitted?","Klimaanlage tatsächlich vorhanden?","Climatizzatore effettivamente presente?","¿Climatización realmente instalada?","Ar condicionado realmente equipado?","Airco daadwerkelijk aanwezig?","エアコン装備あり？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
             if(!ready()||!stoppedCheck(choices.at(33))||!ready()){
                 if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3905 not met"));return;
             }
