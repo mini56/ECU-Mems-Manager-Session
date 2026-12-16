@@ -2766,6 +2766,8 @@ static void runMems3Observation(QWidget *parent,MEMSInterface *worker,const QStr
     EcuCommunicationLog::note(QStringLiteral("MEMS3 61/%1 observation accepted=%2 ").arg(block).arg(accepted?1:0)+details());
     if(accepted||interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
+static void testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card);
+
 void DiagnosticPanel::runTestBookSensor()
 {
     if(m_testBookWorker){
@@ -3054,10 +3056,12 @@ void DiagnosticPanel::runTestBookSensor()
     const auto verdict=kind==0?(automatic?mapVerdict(series,vehicle,mapFault(mapLast,t),t):Verdict::Incomplete):throttleVerdict(series,true,t);
     if(kind==0)EcuCommunicationLog::note(QStringLiteral("DDBR5101 global=4010 61/07 mean=%1 kPa n=%2 duration=%3 verdict=%4")
         .arg(series.mean(),0,'f',2).arg(series.count).arg(series.last-series.start).arg(int(verdict)));
+    bool offerLastPost=false;
     if(kind==1){
         const auto observed=throttleObservation(series,true,t);
-        if(observed==ThrottleObservation::NoMovement)
-            EcuCommunicationLog::note(QStringLiteral("DDBR5704 NOMOVEMENT: LASTPOST general circuit checks; manual verification required (see DDBR5704 help)"));
+        offerLastPost=observed==ThrottleObservation::NoMovement&&sensorReady()&&diagnosticFresh();
+        if(offerLastPost)
+            EcuCommunicationLog::note(QStringLiteral("DDBR5704 NOMOVEMENT: LASTPOST general circuit checks; manual verification required"));
         const char *observation=observed==ThrottleObservation::NoMovement?"NOMOVEMENT":
             observed==ThrottleObservation::NotFullyOpened?"NOTFULLYOPENED":
             observed==ThrottleObservation::Within?"REFERENCE_WITHIN":"INCOMPLETE";
@@ -3069,6 +3073,12 @@ void DiagnosticPanel::runTestBookSensor()
         verdict==Verdict::Outside?
         tb("Mesure hors référence : contrôler le circuit et la mécanique.","Measurement outside reference: check circuit and mechanics.","Messwert außerhalb der Referenz: Stromkreis und Mechanik prüfen.","Misura fuori riferimento: controllare circuito e meccanica.","Medida fuera de referencia: comprobar circuito y mecánica.","Medição fora da referência: verificar circuito e mecânica.","Meting buiten referentie: controleer circuit en mechaniek.","基準外：回路と機械系を点検。"):tbIncomplete();
     QMessageBox::information(this,choice,result+QStringLiteral("\n%1 %2").arg(kind==0?series.mean():series.maximum,0,'f',2).arg(kind==0?QStringLiteral("kPa"):QStringLiteral("°")));
+    if(offerLastPost&&sensorReady()&&diagnosticFresh()&&QMessageBox::question(this,choice,
+        tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
+        if(!sensorReady()||!diagnosticFresh()){QMessageBox::information(this,choice,tbIncomplete());return;}
+        testBookLastPost(this,choice,crankOrigin,QStringLiteral("DDBR5704"));
+    }
 }
 
 void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
@@ -3252,7 +3262,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
 
 // ISO0008 LASTPOST.TSG GENERALCHECKS: external checks, never ECU readings.
 // The operator may need to disconnect power; no active test is sent here.
-static void testBookPurgeLastPost(QWidget *parent,const QString &title,const QString &origin)
+static void testBookLastPost(QWidget *parent,const QString &title,const QString &origin,const QString &card)
 {
     const QString heading=title+QStringLiteral(" — LASTPOST");
     const QStringList steps{
@@ -3299,26 +3309,42 @@ static void testBookPurgeLastPost(QWidget *parent,const QString &title,const QSt
     bool cancelled=false;
     for(int i=0;i<steps.size();++i){
         bool ok=false;
-        const QString choice=QInputDialog::getItem(parent,heading,steps.at(i),choices,0,false,&ok);
+        const bool numeric=i==1||i==3;
+        QStringList options=choices;
+        if(numeric)options<<tb("Saisir la valeur minimale mesurée (tous les points concernés)","Enter lowest measured value (all applicable points)","Kleinsten Messwert eingeben (alle relevanten Punkte)","Inserire valore minimo misurato (tutti i punti pertinenti)","Introducir valor mínimo medido (todos los puntos pertinentes)","Introduzir valor mínimo medido (todos os pontos aplicáveis)","Laagste meetwaarde invoeren (alle relevante punten)","最小実測値を入力（該当する全測定点）");
+        const QString choice=QInputDialog::getItem(parent,heading,steps.at(i),options,0,false,&ok);
         if(!ok){cancelled=true;break;}
-        const int index=choices.indexOf(choice);
+        const int index=options.indexOf(choice);
         if(index<0){cancelled=true;break;}
-        report.insert(keys.at(i),codes.at(index));
-        summary<<steps.at(i)+QStringLiteral("\n")+choice;
+        if(numeric&&index==choices.size()){
+            const double limit=i==1?11.7:10.0;
+            const QString unit=i==1?QStringLiteral("V"):QStringLiteral("kΩ");
+            const double value=QInputDialog::getDouble(parent,heading,options.last()+QStringLiteral(" (%1)").arg(unit),
+                0.0,i==1?-1000.0:0.0,i==1?1000.0:1000000000.0,3,&ok);
+            if(!ok){cancelled=true;break;}
+            const bool pass=value>=limit;
+            report.insert(keys.at(i),codes.at(pass?1:2));
+            report.insert(keys.at(i)+QStringLiteral("_minimum"),value);
+            report.insert(keys.at(i)+QStringLiteral("_unit"),unit);
+            summary<<steps.at(i)+QStringLiteral("\n%1 %2 — ").arg(value,0,'f',3).arg(unit)+choices.at(pass?1:2);
+        }else{
+            report.insert(keys.at(i),codes.at(index));
+            summary<<steps.at(i)+QStringLiteral("\n")+choice;
+        }
     }
     report.insert(QStringLiteral("cancelled"),cancelled);
     // Do not attribute external work to a subsequently opened ECU session.
     if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
-        EcuCommunicationLog::note(QStringLiteral("DDBR5501 LASTPOST external ")+
+        EcuCommunicationLog::note(card+QStringLiteral(" LASTPOST external ")+
             QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
-    const QString notice=tb("Contrôles manuels : aucune mesure ECU ni conclusion automatique sur la vanne ou le calculateur.",
-        "Manual checks: no ECU measurement or automatic conclusion about the valve or ECU.",
-        "Manuelle Prüfungen: keine ECU-Messung oder automatische Aussage zu Ventil oder Steuergerät.",
-        "Controlli manuali: nessuna misura ECU o conclusione automatica su valvola o centralina.",
-        "Comprobaciones manuales: sin medida ECU ni conclusión automática sobre válvula o centralita.",
-        "Controlos manuais: sem medição ECU nem conclusão automática sobre válvula ou centralina.",
-        "Handmatige controles: geen ECU-meting of automatische conclusie over klep of ECU.",
-        "手動点検：ECU測定やバルブ・ECUの自動判定はありません。");
+    const QString notice=tb("Contrôles externes : les valeurs saisies sont comparées aux seuils, sans mesure ECU ni verdict automatique sur le composant ou le calculateur.",
+        "External checks: entered values are compared with limits, without ECU measurement or automatic component or ECU diagnosis.",
+        "Externe Prüfungen: Eingabewerte werden mit Grenzwerten verglichen, ohne ECU-Messung oder automatische Bauteil- oder ECU-Diagnose.",
+        "Controlli esterni: valori inseriti confrontati con le soglie, senza misure ECU o diagnosi automatica del componente o della centralina.",
+        "Comprobaciones externas: valores introducidos comparados con límites, sin medición ECU ni diagnóstico automático del componente o de la centralita.",
+        "Controlos externos: valores introduzidos comparados com limites, sem medição ECU nem diagnóstico automático do componente ou da centralina.",
+        "Externe controles: ingevoerde waarden vergeleken met grenzen, zonder ECU-meting of automatische diagnose van onderdeel of ECU.",
+        "外部点検：入力値を基準と比較。ECUによる測定や部品・ECUの自動診断はありません。");
     if(cancelled)summary<<tb("Procédure interrompue.","Procedure interrupted.","Prüfung abgebrochen.","Procedura interrotta.","Procedimiento interrumpido.","Procedimento interrompido.","Procedure afgebroken.","手順中断。");
     QMessageBox::information(parent,heading,summary.join(QStringLiteral("\n\n"))+QStringLiteral("\n\n")+notice);
 }
@@ -3451,7 +3477,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 if(QMessageBox::question(this,title,tb("Ouvrir les contrôles électriques manuels LASTPOST ?","Open manual LASTPOST electrical checks?","Manuelle LASTPOST-Elektrikprüfungen öffnen?","Aprire i controlli elettrici manuali LASTPOST?","¿Abrir las comprobaciones eléctricas manuales LASTPOST?","Abrir os controlos elétricos manuais LASTPOST?","Handmatige elektrische LASTPOST-controles openen?","LASTPOST手動電気点検を開きますか？"),
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes){
                     if(!ready()){QMessageBox::information(this,title,tbIncomplete());return;}
-                    testBookPurgeLastPost(this,title,origin);
+                    testBookLastPost(this,title,origin,card);
                     return;
                 }
             }
