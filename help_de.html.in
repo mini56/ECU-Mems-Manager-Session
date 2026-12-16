@@ -126,6 +126,7 @@ small{color:#aebcc5}
 <h2 id="chapter-9">9. Werkstatttests — ECU / ROSCO</h2>
 <p>Unter Werkstatttests die Diagnose und Reparatur öffnen, Gruppe wählen und ▶ am Test drücken. Der Katalog folgt dem verbundenen Steuergerät oder der Offline-Vorschau; offline nur Ansicht. Technische Tests enthält weiterhin die ECU-/ROSCO-Bedienelemente. Die Prüfstände MEMS 1.9 und MEMS 2J befinden sich unter Verbindungstests am Ende des Menüs. Auch die automatische Diagnose bietet weiterhin Zugang zu den Tests.</p>
 <p>Jede Gruppe zeigt die Anzahl der Tests. Der Zurück-Pfeil führt zur Gruppenübersicht. Die linke Anzeige ist automatisch: grau nicht geprüft, blau läuft, grün bestanden, orange unvollständig, rot Fehler festgestellt. Anzeige für Details, ? für Hilfe und Werkstatttestbericht für die Sitzungsübersicht anklicken. Physische Beobachtungen oder externe Messungen können erforderlich sein; keine manuelle Ergebniswahl.</p>
+<p>Der Werkstattbericht wird vor und nach jeder Prüfung automatisch als Text im Sitzungsordner gespeichert. Bei Verbindungswechsel oder Abbruch bleibt das Ergebnis nicht schlüssig. Die Berichtsschaltfläche zeigt den Dateipfad oder eine Fehlermeldung.</p>
 <p>Diese Seite bietet die verfügbaren erweiterten Diagnosefunktionen für erfahrene Benutzer. Die ECU-Neucodierung bleibt deaktiviert.</p>
 
 <h2 id="chapter-interactive">Interaktiver Modus — erweiterte Befehle</h2>

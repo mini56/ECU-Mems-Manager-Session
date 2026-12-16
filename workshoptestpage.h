@@ -106,7 +106,7 @@ public:
             (offline==QStringLiteral("1.3")||offline==QStringLiteral("1.6")||offline==QStringLiteral("1.9"))?QStringLiteral("legacy"):
             (offline==QStringLiteral("2J")||offline==QStringLiteral("3"))?offline:QString();
         const QString origin=live.isEmpty()?QString():EcuCommunicationLog::currentPath();
-        if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_details.clear();m_reportPath.clear();m_origin=origin;m_resultGroup=group;}
+        if(!origin.isEmpty()&&(origin!=m_origin||group!=m_resultGroup)){m_states.clear();m_dates.clear();m_details.clear();m_reportPath.clear();m_report->setToolTip(QString());m_origin=origin;m_resultGroup=group;}
         if(group!=m_group||language!=m_language){
             if(group!=m_group)m_selectedCategory=0;
             m_group=group;m_language=language;buildCards();

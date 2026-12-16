@@ -115,6 +115,7 @@ small{color:#aebcc5}
 <h2 id="chapter-9">9. Werkplaatstests — ECU / ROSCO</h2>
 <p>Open Werkplaatstests, vervolgens Diagnose en reparatie, kies een groep en druk op ▶ bij de test. De catalogus volgt de aangesloten ECU of offline-weergave; offline alleen raadplegen. Technische tests behoudt de bestaande ECU-/ROSCO-bediening. De MEMS 1.9- en MEMS 2J-testbanken staan onder Verbindingstests, de laatste menukeuze. Automatische diagnose behoudt eveneens toegang tot de tests.</p>
 <p>Elke groep toont het aantal tests. De terugpijl opent het groepenoverzicht. Automatische indicator links: grijs niet getest, blauw bezig, groen geslaagd, oranje onvolledig, rood afwijking. Klik op de indicator voor details, ? voor hulp en het werkplaatstestrapport voor het sessieoverzicht. Fysieke waarnemingen of externe metingen kunnen nodig zijn; geen handmatige resultaatkeuze.</p>
+<p>Het werkplaatsrapport wordt voor en na elke test automatisch als tekst in de sessiemap opgeslagen. Bij een gewijzigde verbinding of afgebroken test blijft het resultaat onbeslist. De rapportknop toont ook het bestandspad of een melding als opslaan mislukt.</p>
 <p>Deze pagina biedt de beschikbare geavanceerde diagnosefuncties voor ervaren gebruikers. Herprogrammering van de ECU blijft uitgeschakeld.</p>
 <h2 id="chapter-interactive">Interactieve modus — geavanceerde opdrachten</h2>
 <p>Deze pagina is bedoeld voor ervaren gebruikers. Verstuur geen opdrachten waarvan u de gevolgen niet begrijpt. Gebruik voor normale diagnose <b>Verbinden</b> en de meetpagina's.</p>

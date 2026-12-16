@@ -146,6 +146,7 @@ small{color:#aebcc5}
 <h2 id="chapter-9">9. Workshop tests — ECU / ROSCO</h2>
 <p>Open Workshop tests, then Diagnostics and repair, choose a group, then the test's ▶ button. The catalogue follows the connected ECU or offline preview; offline it is reference only. Technical tests retains the existing ECU / ROSCO controls. The MEMS 1.9 and MEMS 2J benches are in Connection tests, the last menu entry. Automatic diagnostics also retains its access to tests.</p>
 <p>Each group shows its test count. Use the back arrow to return to the groups. The left indicator is automatic: grey not tested, blue running, green check passed, orange incomplete or inconclusive, red fault observed. Click the indicator for details, ? for help and Workshop test report for the session summary. Physical observations or external measurements may still be required; there is no manual verdict selection.</p>
+<p>The workshop report is automatically saved as text in the session folder before and after each test. A changed connection or interrupted test remains inconclusive. The report button also shows the file path or a message if saving failed.</p>
 <p>This page provides the available advanced diagnostic functions for experienced users. ECU recoding remains disabled.</p>
 
 <h2 id="chapter-interactive">Interactive mode — advanced commands</h2>

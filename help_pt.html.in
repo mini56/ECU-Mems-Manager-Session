@@ -126,6 +126,7 @@ small{color:#aebcc5}
 <h2 id="chapter-9">9. Testes de oficina — ECU / ROSCO</h2>
 <p>Abrir Testes de oficina, depois Diagnóstico e reparação, escolher um grupo e premir ▶ junto ao teste. O catálogo segue a ECU ligada ou a apresentação offline; offline é só para consulta. Testes técnicos mantém os comandos ECU / ROSCO existentes. Os bancos MEMS 1.9 e MEMS 2J estão em Testes de ligação, última entrada do menu. Diagnóstico automático também mantém o acesso aos testes.</p>
 <p>Cada grupo mostra o número de testes. A seta permite voltar aos grupos. Indicador automático à esquerda: cinzento não testado, azul em curso, verde conforme, laranja incompleto, vermelho anomalia. Premir o indicador para detalhes, ? para ajuda e o relatório para o resumo da sessão. Podem ser necessárias observações físicas ou medições externas; não há seleção manual do veredito.</p>
+<p>O relatório de oficina é guardado automaticamente como texto na pasta da sessão antes e depois de cada teste. Se a ligação mudar ou o teste for interrompido, o resultado fica inconclusivo. O botão do relatório mostra também o caminho do ficheiro ou uma mensagem de falha de gravação.</p>
 <p>Esta página apresenta as funções de diagnóstico avançadas disponíveis para utilizadores experientes. A recodificação ECU permanece desativada.</p>
 
 <h2 id="chapter-interactive">Modo interativo — comandos avançados</h2>
