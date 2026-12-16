@@ -1170,6 +1170,11 @@ bool verifyUi(MainWindow &window)
         bool valid=catalogue.size()==expected;
         for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
         ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;
+        if(auto *panel=window.findChild<DiagnosticPanel*>()){
+            const auto outcome=panel->runWorkshopTest(group,0);
+            ok=check(outcome.state==DiagnosticPanel::WorkshopState::Incomplete,
+                     "Offline direct dispatch cannot produce a passed workshop verdict")&&ok;
+        }
     }
     auto *workshopScroll=repair?repair->findChild<QScrollArea*>(QStringLiteral("workshopCardsScroll")):nullptr;
     auto *workshopReport=repair?repair->findChild<QPushButton*>(QStringLiteral("workshopReport")):nullptr;

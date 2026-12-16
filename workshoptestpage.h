@@ -183,7 +183,7 @@ private:
         arrangeCards();updateEnabled();
     }
     void updateEnabled(){
-        const bool ready=!m_busy&&m_panel&&m_panel->workshopReady(m_group);
+        const bool ready=!m_busy&&m_panel&&m_panel->workshopReady(m_group)&&sameOrigin(m_group,EcuCommunicationLog::currentPath());
         for(const auto &row:m_rows){
             const int state=stateFor(row.index);
             row.run->setEnabled(ready);

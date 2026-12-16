@@ -1438,6 +1438,15 @@ static QMessageBox::StandardButton workshopInformation(QWidget *parent,const QSt
         workshopCapture->result.details.append(title+QStringLiteral("\n")+message);
     return QMessageBox::information(parent,title,message,buttons,defaultButton);
 }
+static QMessageBox::StandardButton workshopWarning(QWidget *parent,const QString &title,const QString &message,
+        QMessageBox::StandardButtons buttons=QMessageBox::Ok,QMessageBox::StandardButton defaultButton=QMessageBox::NoButton){
+    if(workshopCapture){
+        if(workshopCapture->result.details.size()<100&&!message.isEmpty())
+            workshopCapture->result.details.append(title+QStringLiteral("\n")+message);
+        if(workshopCapture->result.state==WorkshopState::Conform)workshopCapture->result.state=WorkshopState::Incomplete;
+    }
+    return QMessageBox::warning(parent,title,message,buttons,defaultButton);
+}
 }
 template<typename Fresh>
 static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
@@ -1481,7 +1490,7 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         "Retorno de posição ou libertação não confirmados: não arrancar. Desligar a ignição e verificar a posição antes de retomar.",
         "Positieterugkeer of vrijgave niet bevestigd: niet starten. Contact uit en positie controleren voor hervatten.",
         "位置復帰または解除未確認：始動しない。イグニッションOFF、再開前に位置を確認。");
-    if(!received||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
+    if(!received||origin!=EcuCommunicationLog::currentPath()){workshopWarning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
     QString result=tbIncomplete();
     if(report.value(QStringLiteral("complete")).toBool())result=tb("Déplacement aller-retour du compteur et libération acquittée. La variation du signal reçue ne certifie pas à elle seule le mouvement mécanique.",
         "Counter travel and return received, release acknowledged. Received signal variation alone does not certify mechanical movement.",
@@ -1540,7 +1549,7 @@ static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,cons
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(45000);pending.exec();deadline.stop();
     if(!received)worker->cancelLegacySignalRead(token);
-    if(!received||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
+    if(!received||origin!=EcuCommunicationLog::currentPath()){workshopWarning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
     const bool complete=report.value(QStringLiteral("complete")).toBool();
     const auto state=complete?tb("Observation après effacement terminée. Les bits réapparus sont des observations, pas une preuve de l'origine électrique du défaut.",
         "Post-clear observation complete. Recurring bits are observations, not proof of the electrical cause.",
@@ -2533,7 +2542,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     if(!received)worker->cancelLegacySignalRead(token);
     const auto safe=tb("Vérifier physiquement la sortie et la sécuriser avant de reprendre.","Physically verify and secure output before resuming.","Ausgang vor Wiederaufnahme physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida antes de continuar.","Verificar fisicamente e proteger a saída antes de retomar.","Uitgang fysiek controleren en beveiligen voor hervatten.","再開前に出力を実際に確認し安全を確保。");
     if(!received||!report.value("received").toBool()||!report.value("response_accepted").toBool()||!report.value("off_received").toBool()||!report.value("released").toBool()||report.value("interrupted").toBool()||!sameSession()){
-        QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n")+safe);return;
+        workshopWarning(parent,title,tbIncomplete()+QStringLiteral("\n")+safe);return;
     }
     const auto reply=tb("Réponse brute ECU","Raw ECU reply","ECU-Rohantwort","Risposta grezza ECU","Respuesta bruta ECU","Resposta bruta ECU","Ruw ECU-antwoord","ECU生応答")+QStringLiteral(": %1").arg(report.value("reply").toInt());
     if(QMessageBox::question(parent,title,safe+QStringLiteral("\n")+tb("Retour physique confirmé ?","Physical return confirmed?","Physische Rückkehr bestätigt?","Ritorno fisico confermato?","¿Retorno físico confirmado?","Retorno físico confirmado?","Fysieke terugkeer bevestigd?","実際の復帰を確認？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!sameSession())return;
@@ -4595,7 +4604,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
             deadline.start(20000);pending.exec();deadline.stop();
             if(!received){
                 worker->cancel2JDiscreteTest(token);
-                QMessageBox::warning(this,title,tb("Retour normal non confirmé : vérifier et sécuriser la sortie.","Normal return unconfirmed: verify and secure output.","Normalbetrieb unbestätigt: Ausgang prüfen und sichern.","Ritorno normale non confermato: verificare e mettere in sicurezza l’uscita.","Retorno normal no confirmado: comprobar y asegurar salida.","Retorno normal não confirmado: verificar e proteger saída.","Normale regeling onbevestigd: uitgang controleren en beveiligen.","通常復帰未確認：出力を点検し安全を確保してください。"));
+                workshopWarning(this,title,tb("Retour normal non confirmé : vérifier et sécuriser la sortie.","Normal return unconfirmed: verify and secure output.","Normalbetrieb unbestätigt: Ausgang prüfen und sichern.","Ritorno normale non confermato: verificare e mettere in sicurezza l’uscita.","Retorno normal no confirmado: comprobar y asegurar salida.","Retorno normal não confirmado: verificar e proteger saída.","Normale regeling onbevestigd: uitgang controleren en beveiligen.","通常復帰未確認：出力を点検し安全を確保してください。"));
                 return;
             }
             if(EcuCommunicationLog::currentPath()!=origin){workshopInformation(this,title,tbIncomplete());return;}
@@ -4604,7 +4613,7 @@ void DiagnosticPanel::runTestBookValveClicks(const QString &title,bool purge,boo
                 QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
             if(cancelRequested||report.value("interrupted").toBool()||report.value("recovery_required").toBool()||
                !report.value("start").toMap().value("acknowledged").toBool()||!report.value("release_accepted").toBool()){
-                QMessageBox::warning(this,title,tbIncomplete());return;
+                workshopWarning(this,title,tbIncomplete());return;
             }
             const auto release=report.value("release").toMap();
             if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)){
@@ -4885,7 +4894,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     const bool acknowledged=received&&!cancelRequested&&report.value("start").toMap().value("acknowledged").toBool()&&!report.value("interrupted").toBool();
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(source+QStringLiteral("DDBR6901 output=%1 ").arg(int(id))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
     if(!released||!acknowledged||!ready()){
-        QMessageBox::warning(this,title,tbIncomplete()+QStringLiteral("\n")+tb("Vérifier et sécuriser physiquement la sortie.","Physically verify and secure output.","Ausgang physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida.","Verificar fisicamente e proteger a saída.","Controleer en beveilig de uitgang fysiek.","出力を実際に確認し安全を確保。"));return;
+        workshopWarning(this,title,tbIncomplete()+QStringLiteral("\n")+tb("Vérifier et sécuriser physiquement la sortie.","Physically verify and secure output.","Ausgang physisch prüfen und sichern.","Verificare fisicamente e mettere in sicurezza l'uscita.","Verificar físicamente y asegurar la salida.","Verificar fisicamente e proteger a saída.","Controleer en beveilig de uitgang fysiek.","出力を実際に確認し安全を確保。"));return;
     }
     const auto release=report.value("release").toMap();
     if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)&&
