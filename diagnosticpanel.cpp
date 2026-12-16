@@ -1841,6 +1841,99 @@ static void runLegacyCrank(QWidget *parent,MEMSInterface *worker,const QString &
     EcuCommunicationLog::note(QStringLiteral("LEGACY CRANK 80 observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details());
     if(outcome==QDialog::Accepted||observation.interrupted)QMessageBox::information(parent,title,verdict+QStringLiteral("\n\n")+details());
 }
+// DDBC2906 ENGINESTART, LINKFAIL and TEMPGAUGE: independent passive host observations.
+template<typename Fresh>
+static void runLegacyWorkshopObservation(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,int kind)
+{
+    using namespace Mems222;
+    if(!worker||!worker->isConnected()||!fresh()||kind<0||kind>2)return;
+    const auto family=worker->ecuFamily();
+    if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
+    const auto origin=EcuCommunicationLog::currentPath();
+    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&fresh();};
+    if(!ready())return;
+    const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P, ventilation suffisante. Ne pas modifier le contact ni accélérer pendant la mesure. Pour le contrôle moteur tournant, démarrer normalement avant de continuer. Pour la jauge, observer le tableau de bord sans provoquer de surchauffe.",
+        "Secure vehicle, parking brake, neutral or P, adequate ventilation. Do not change ignition or accelerate during measurement. For running-engine check, start normally before continuing. For the gauge, observe the dashboard without causing overheating.",
+        "Fahrzeug sichern, Feststellbremse, N oder P, ausreichende Belüftung. Während der Messung weder Zündung ändern noch beschleunigen. Für Motorlaufprüfung vorher normal starten. Anzeige beobachten, keine Überhitzung verursachen.",
+        "Veicolo fermo, freno inserito, folle o P, ventilazione adeguata. Non cambiare il quadro né accelerare durante la misura. Per il controllo motore in moto avviare normalmente prima. Osservare l'indicatore senza provocare surriscaldamento.",
+        "Vehículo inmovilizado, freno aplicado, punto muerto o P, ventilación suficiente. No cambiar el contacto ni acelerar durante la medición. Para comprobar el motor en marcha, arrancar normalmente antes. Observar el indicador sin provocar sobrecalentamiento.",
+        "Veículo imobilizado, travão acionado, ponto morto ou P, ventilação adequada. Não mudar a ignição nem acelerar durante a medição. Para verificar motor em funcionamento, arrancar normalmente antes. Observar o indicador sem provocar sobreaquecimento.",
+        "Voertuig stil, handrem, neutraal of P, voldoende ventilatie. Contact niet wijzigen of accelereren tijdens de meting. Voor motorloopcontrole eerst normaal starten. Bekijk de meter zonder oververhitting te veroorzaken.",
+        "車両固定、駐車ブレーキ、NまたはP、十分な換気。測定中に点火状態を変更せず加速しない。運転確認では事前に通常始動。過熱させず計器を観察。");
+    if(QMessageBox::question(parent,title,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+    QDialog dialog(parent);dialog.setWindowTitle(title);
+    QVBoxLayout layout(&dialog);
+    QLabel guidance(instruction,&dialog);guidance.setWordWrap(true);layout.addWidget(&guidance);
+    QLabel live(QStringLiteral("--"),&dialog);live.setWordWrap(true);layout.addWidget(&live);
+    QDialogButtonBox buttons(QDialogButtonBox::Cancel,&dialog);layout.addWidget(&buttons);
+    QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    const auto started=QDateTime::currentMSecsSinceEpoch();
+    QElapsedTimer elapsed;elapsed.start();
+    qint64 lastReceipt=0,firstQualified=0,lastQualified=0;
+    unsigned completeCount=0,partialCount=0,qualified=0;
+    Range rpm,temperature;
+    bool interrupted=false,active=true;
+    const auto abort=[&](){interrupted=true;dialog.reject();};
+    const auto receive=[&](const OrdinaryDiagnosticReceipt &r,bool complete){
+        if(!active||r.family!=family||r.receivedAt<=started||r.receivedAt<=lastReceipt)return;
+        if(!ready()||r.modeAtReceipt!=MemsDiagnosticMode::Normal){abort();return;}
+        const auto now=QDateTime::currentMSecsSinceEpoch();
+        if(r.receivedAt>now||now-r.receivedAt>3000)return;
+        lastReceipt=r.receivedAt;
+        if(complete)++completeCount;else ++partialCount;
+        const auto data=complete?&r.data:nullptr;
+        bool valid=false;
+        if(kind==0){
+            const auto v=crankReading(r.evidence,data);
+            if(v.rpmKnown){rpm.add(int(v.rpm),false);valid=v.rpm>0;}
+        }else if(kind==1){
+            valid=complete;
+        }else{
+            const auto v=temperatureReading(r.evidence,data,true);
+            if(v.received&&v.plausible&&v.faultKnown&&!v.storedFault){temperature.add(v.celsius,false);valid=true;}
+        }
+        if(!valid){qualified=0;firstQualified=lastQualified=0;return;}
+        if(!qualified||r.receivedAt-lastQualified>3000){qualified=0;firstQualified=r.receivedAt;}
+        lastQualified=r.receivedAt;++qualified;
+        if(qualified>=3&&lastQualified-firstQualified>=500){active=false;dialog.accept();}
+    };
+    QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::readError,&dialog,abort,Qt::QueuedConnection);
+    QObject::connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
+    const auto details=[&](){
+        return QStringLiteral("RX: %1 | Partial RX: %2 | n=%3\nRPM: %4 | ECT: %5 °C")
+            .arg(completeCount).arg(partialCount).arg(qualified)
+            .arg(rpm.count?QString::number(rpm.last):QStringLiteral("--"))
+            .arg(temperature.count?QString::number(temperature.last):QStringLiteral("--"));
+    };
+    QTimer timer;timer.setInterval(100);
+    QObject::connect(&timer,&QTimer::timeout,&dialog,[&](){
+        if(!ready()||elapsed.elapsed()>15000||(lastReceipt&&QDateTime::currentMSecsSinceEpoch()-lastReceipt>3000)){abort();return;}
+        live.setText(details());
+    });
+    timer.start();const int outcome=dialog.exec();active=false;timer.stop();
+    const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&qualified>=3&&lastQualified>0&&QDateTime::currentMSecsSinceEpoch()-lastQualified<=3000;
+    const auto observed=tb("Observation qualifiée sur trois réceptions consécutives au minimum. Ce résultat ne certifie pas la procédure TestBook complète.",
+        "Observation qualified on at least three consecutive receipts. This does not certify the complete TestBook procedure.",
+        "Beobachtung durch mindestens drei aufeinanderfolgende Empfänge qualifiziert. Kein Nachweis der vollständigen TestBook-Prozedur.",
+        "Osservazione qualificata su almeno tre ricezioni consecutive. Non certifica la procedura TestBook completa.",
+        "Observación cualificada en al menos tres recepciones consecutivas. No certifica el procedimiento TestBook completo.",
+        "Observação qualificada em pelo menos três receções consecutivas. Não certifica o procedimento TestBook completo.",
+        "Waarneming gekwalificeerd met minstens drie opeenvolgende ontvangsten. Geen bewijs van de volledige TestBook-procedure.",
+        "3回以上連続受信で観察確認。完全なTestBook手順の合格ではない。");
+    const auto gaugeNote=tb("Comparer la température ECU affichée à l'indication de la jauge. Aucun pilotage de la jauge ni seuil de concordance constructeur établi.",
+        "Compare displayed ECU temperature with the gauge indication. No gauge actuation or established OEM agreement threshold.",
+        "Angezeigte ECU-Temperatur mit Anzeige vergleichen. Keine Ansteuerung oder bestätigte Herstellertoleranz.",
+        "Confrontare la temperatura ECU con l'indicatore. Nessun comando indicatore o soglia costruttore stabilita.",
+        "Comparar temperatura ECU con el indicador. Sin accionamiento ni umbral de concordancia del fabricante establecido.",
+        "Comparar temperatura ECU com o indicador. Sem acionamento nem limite de concordância do fabricante estabelecido.",
+        "Vergelijk ECU-temperatuur met de meter. Geen aansturing of vastgestelde fabriekstolerantie.",
+        "ECU表示温度と計器を比較。計器駆動・メーカー一致基準は未確定。");
+    if(EcuCommunicationLog::currentPath()==origin)
+        EcuCommunicationLog::note(QStringLiteral("Legacy workshop observation kind=%1 accepted=%2 ").arg(kind).arg(accepted?1:0)+details());
+    if(outcome==QDialog::Accepted||interrupted)QMessageBox::information(parent,title,(accepted?observed:tbIncomplete())+QStringLiteral("\n\n")+details()+(kind==2?QStringLiteral("\n\n")+gaugeNote:QString()));
+}
 template<typename Fresh>
 static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,bool regulation=false)
 {
@@ -3139,13 +3232,16 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Mise en température moteur","Engine warm-up","Motorwarmlauf","Riscaldamento motore","Calentamiento del motor","Aquecimento do motor","Motor opwarmen","エンジン暖機")+QStringLiteral(" — DDBC4301"),
                 tb("Test actif des actionneurs","Active actuator test","Aktiver Stellgliedtest","Test attivo attuatori","Prueba activa de actuadores","Teste ativo de atuadores","Actieve actuatortest","アクチュエータ能動テスト")+QStringLiteral(" — DDBC4601"),
                 tb("Diagnostic guidé : sélection manuelle","Guided diagnostics: manual selection","Geführte Diagnose: manuelle Auswahl","Diagnosi guidata: selezione manuale","Diagnóstico guiado: selección manual","Diagnóstico guiado: seleção manual","Begeleide diagnose: handmatige selectie","ガイド診断：手動選択")+QStringLiteral(" — DDBC2906"),
-                tb("Références constructeur par motorisation","Manufacturer references by engine","Herstellerreferenzen nach Motor","Riferimenti costruttore per motore","Referencias del fabricante por motor","Referências do fabricante por motor","Fabrieksreferenties per motor","エンジン別メーカー基準")+QStringLiteral(" — DDBC/F/G/W/K3902")};
+                tb("Références constructeur par motorisation","Manufacturer references by engine","Herstellerreferenzen nach Motor","Riferimenti costruttore per motore","Referencias del fabricante por motor","Referências do fabricante por motor","Fabrieksreferenties per motor","エンジン別メーカー基準")+QStringLiteral(" — DDBC/F/G/W/K3902"),
+                tb("Observation moteur tournant","Running engine observation","Motorlaufbeobachtung","Osservazione motore in moto","Observación motor en marcha","Observação motor em funcionamento","Motorloopwaarneming","エンジン運転観察")+QStringLiteral(" — DDBC3906"),
+                tb("Contrôle des réceptions de communication","Communication receipt check","Kommunikationsempfang prüfen","Controllo ricezioni comunicazione","Comprobación de recepciones de comunicación","Verificação de receções de comunicação","Communicatieontvangst controleren","通信受信点検")+QStringLiteral(" — DDBC3904"),
+                tb("Observation de la jauge de température","Temperature gauge observation","Temperaturanzeige beobachten","Osservazione indicatore temperatura","Observación indicador temperatura","Observação indicador temperatura","Temperatuurmeter observeren","温度計観察")+QStringLiteral(" — DDBC5901")};
             bool chosen=false;
             auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen&&choices.indexOf(choice)==20){
                 // Directly identified DDBC2906 card calls; no automatic sequence.
                 const auto session=EcuCommunicationLog::currentPath();
-                const int mapped[]={11,19,14,3,18,4,10,12,21};
+                const int mapped[]={11,19,14,3,18,4,10,12,21,22,23,24};
                 QStringList available;for(int index:mapped)available.append(choices.at(index));
                 choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
                 if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
@@ -3170,6 +3266,7 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==19)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,false,true);
                 else if(choices.indexOf(choice)==21)runLegacyReferences(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)>=22&&choices.indexOf(choice)<=24)runLegacyWorkshopObservation(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)-22);
             }
             return;
         }
@@ -3210,7 +3307,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Contrôle moteur tournant et synchronisation","Running engine and synchronization check","Motorlauf und Synchronisation prüfen","Controllo motore in moto e sincronizzazione","Control de motor en marcha y sincronización","Controlo motor em funcionamento e sincronização","Motorloop en synchronisatie controleren","エンジン運転・同期点検")+QStringLiteral(" — DDBR3906"),
         tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907"),
         tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301"),
-        tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905")};
+        tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905"),
+        tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3275,6 +3373,35 @@ void DiagnosticPanel::runTestBookSensor()
         return complete&&ready();
     };
     if(kind==33){stoppedCheck(choice);return;}
+    if(kind==34){
+        const auto origin=EcuCommunicationLog::currentPath();
+        auto *const worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto receipt=Mems2JProtocol::faultReportReceipt(m_mems2jValues,QDateTime::currentMSecsSinceEpoch());
+        const auto status=QStringLiteral("DTC RX: %1 | complete: %2 | interpreted: %3").arg(receipt.current?1:0).arg(receipt.complete?1:0).arg(receipt.interpreted()?1:0);
+        const auto caution=tb("Synthèse des défauts disponibles dans la lecture normale. Aucun effacement ni verdict d'absence de panne. Les groupes et branches originaux du CD ne sont pas intégralement reproduits.",
+            "Summary of faults available in normal acquisition. No clearing or no-fault verdict. Original CD groups and branches are not fully reproduced.",
+            "Übersicht der Fehler aus normaler Abfrage. Keine Löschung oder Fehlerfreiheitsbewertung. Originalgruppen und Zweige der CD nicht vollständig nachgebildet.",
+            "Riepilogo guasti disponibili nella lettura normale. Nessuna cancellazione né verdetto di assenza guasti. Gruppi e rami CD non riprodotti integralmente.",
+            "Resumen de fallos disponibles en lectura normal. Sin borrado ni veredicto de ausencia de avería. Grupos y ramas originales del CD no reproducidos íntegramente.",
+            "Resumo de falhas disponíveis na leitura normal. Sem apagar nem declarar ausência de avaria. Grupos e ramos originais do CD não reproduzidos integralmente.",
+            "Overzicht storingen uit normale uitlezing. Geen wissen of oordeel storingsvrij. Oorspronkelijke cd-groepen en vertakkingen niet volledig nagebootst.",
+            "通常読取りの故障一覧。消去・故障なし判定は行わない。CDの元のグループと分岐は未完全再現。");
+        if(!receipt.current||!receipt.complete){
+            EcuCommunicationLog::note(QStringLiteral("DDBR3900 incomplete | ")+status);
+            QMessageBox::information(this,choice,tbIncomplete()+QStringLiteral("\n")+status);
+            return;
+        }
+        QStringList faults;
+        for(const auto &fault:receipt.faults)faults.append(fault);
+        const auto detail=status+QStringLiteral("\n")+faults.join(QStringLiteral("\n"));
+        EcuCommunicationLog::note(QStringLiteral("DDBR3900 host fault summary | ")+detail);
+        if(QMessageBox::question(this,choice,detail+QStringLiteral("\n\n")+caution+QStringLiteral("\n\n")+
+            tb("Ouvrir l'orientation des défauts de capteurs DDBR3600 ?","Open DDBR3600 sensor fault guidance?","DDBR3600 Sensorfehler-Hilfe öffnen?","Aprire guida guasti sensori DDBR3600?","¿Abrir orientación de fallos de sensores DDBR3600?","Abrir orientação de falhas de sensores DDBR3600?","DDBR3600 sensorstoringsadvies openen?","DDBR3600センサー故障案内を開きますか？"),
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+        kind=27;choice=choices.at(kind);
+    }
     if(kind==29){
         // Reference view of the existing DDBR3902 parameters; no programming.
         const auto origin=EcuCommunicationLog::currentPath();
