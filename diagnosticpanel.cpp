@@ -3630,6 +3630,12 @@ void DiagnosticPanel::runTestBookSensor()
             worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
             m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
+        const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3 / R3R8"),QStringLiteral("R17 KV6"),
+            tb("Autre / inconnu","Other / unknown","Andere / unbekannt","Altro / sconosciuto","Otro / desconocido","Outro / desconhecido","Anders / onbekend","その他 / 不明")};
+        bool confirmed=false;
+        const auto profile=QInputDialog::getItem(this,choice,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&confirmed);
+        const int profileIndex=profiles.indexOf(profile);
+        if(!confirmed||profileIndex<0||!ready())return;
         const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Moteur chaud au ralenti, pédale relâchée, consommateurs et climatisation coupés. Lecture seule ; aucun forçage du pas à pas.","Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, loads and A/C off. Read only; no stepper override.","Fahrzeug steht, Feststellbremse, N oder P, gut belüftet. Warmer Motor im Leerlauf, Pedal frei, Verbraucher und Klimaanlage aus. Nur Lesen; keine Schrittmotoransteuerung.","Veicolo fermo, freno inserito, N o P, area ventilata. Motore caldo al minimo, pedale rilasciato, utenze e clima spenti. Sola lettura; nessuna forzatura del motorino.","Vehículo inmóvil, freno aplicado, N o P, zona ventilada. Motor caliente al ralentí, pedal suelto, consumidores y climatización apagados. Solo lectura; sin forzado del motor paso a paso.","Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Só leitura; sem forçamento do motor passo a passo.","Voertuig stil, handrem, N of P, ventilatie. Warme motor stationair, pedaal los, verbruikers en airco uit. Alleen uitlezen; geen stappenmotorsturing.","車両固定、駐車ブレーキ、NまたはP、換気。暖機後アイドル、ペダル解放、負荷・エアコン停止。読取りのみ、ステッパー強制なし。");
         if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
         QDialog pending(this);pending.setWindowTitle(choice);
@@ -3652,14 +3658,27 @@ void DiagnosticPanel::runTestBookSensor()
             EcuCommunicationLog::note(QStringLiteral("DDBR5201 passive observation incomplete/cancelled"));
             QMessageBox::information(this,choice,tbIncomplete());return;
         }
-        const auto verdict=idleErrorObservation(report);
+        const auto verdict=warmIdleErrorObservation(report,profileIndex);
+        int coolantTarget=0,oilTarget=0;
+        const bool knownTargets=warmupTargets(profileIndex,coolantTarget,oilTarget);
+        const auto temp=[&](const QString &key){
+            bool ok=false;const double value=report.value(key).toDouble(&ok);
+            return ok&&std::isfinite(value)?QString::number(value,'f',1):QStringLiteral("--");
+        };
+        const QString thermal=QStringLiteral("\n%1 | ECT: %2 / %3 °C | OIL: %4 / %5 °C").arg(profile,temp("coolant_c"),
+            knownTargets?QString::number(coolantTarget):QStringLiteral("--"),temp("oil_c"),
+            knownTargets?QString::number(oilTarget):QStringLiteral("--"));
         QString state=tbIncomplete();
         if(verdict==IdleErrorObservation::Within)state=tb("Écart de ralenti dans la plage ±50 tr/min.","Idle error within ±50 rpm.","Leerlaufabweichung innerhalb ±50 U/min.","Errore minimo entro ±50 giri/min.","Desviación del ralentí dentro de ±50 rpm.","Desvio do ralenti dentro de ±50 rpm.","Stationairafwijking binnen ±50 t/min.","アイドル偏差±50rpm以内。");
         else if(verdict==IdleErrorObservation::Below||verdict==IdleErrorObservation::Above)state=tb("Écart de ralenti hors plage ±50 tr/min.","Idle error outside ±50 rpm.","Leerlaufabweichung außerhalb ±50 U/min.","Errore minimo fuori ±50 giri/min.","Desviación del ralentí fuera de ±50 rpm.","Desvio do ralenti fora de ±50 rpm.","Stationairafwijking buiten ±50 t/min.","アイドル偏差±50rpm範囲外。");
         const auto note=tb("Observation seule : le test actif du moteur pas à pas reste distinct.","Observation only: the active stepper test remains separate.","Nur Beobachtung: aktiver Schrittmotortest bleibt getrennt.","Solo osservazione: il test attivo del motorino resta separato.","Solo observación: la prueba activa del motor paso a paso es independiente.","Só observação: o teste ativo do motor passo a passo permanece separado.","Alleen observatie: actieve stappenmotortest blijft afzonderlijk.","観測のみ。ステッパー能動試験は別。");
         const auto detail=verdict==IdleErrorObservation::Incomplete?QString():QStringLiteral("\nRPM: %1 | ΔRPM: %2 | IAC: %3").arg(report.value("rpm").toDouble()).arg(report.value("rpm_error").toDouble()).arg(report.value("idle_steps").toDouble());
+        report.insert(QStringLiteral("thermal_profile"),profile);
+        report.insert(QStringLiteral("thermal_targets_known"),knownTargets);
+        report.insert(QStringLiteral("thermal_qualified"),passiveIdleTemperatureQualified(report,profileIndex));
+        if(knownTargets){report.insert(QStringLiteral("coolant_target_c"),coolantTarget);report.insert(QStringLiteral("oil_target_c"),oilTarget);}
         EcuCommunicationLog::note(QStringLiteral("DDBR5201 passive idle observation verdict=%1 | ").arg(int(verdict))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
-        QMessageBox::information(this,choice,state+detail+QStringLiteral("\n\n")+note);
+        QMessageBox::information(this,choice,state+detail+thermal+QStringLiteral("\n\n")+note);
         return;
     }
     if(kind==36){

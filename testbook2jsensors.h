@@ -463,6 +463,23 @@ inline IdleErrorObservation idleErrorObservation(const QVariantMap &report){
        report.value("output_request_engine_bay_fan").toBool())return IdleErrorObservation::Incomplete;
     return error < -50 ? IdleErrorObservation::Below : error > 50 ? IdleErrorObservation::Above : IdleErrorObservation::Within;
 }
+// DDBR4301 vehicle targets already established for the DDBR5201
+// warm-engine prerequisite. A one-shot passive check does not reproduce
+// the original 240-second oil waiting procedure.
+inline bool passiveIdleTemperatureQualified(const QVariantMap &report,int profile){
+    int coolantTarget=0,oilTarget=0;
+    if(!warmupTargets(profile,coolantTarget,oilTarget)||
+       !report.value("complete").toBool()||report.value("interrupted").toBool()||
+       report.value("recovery_required").toBool())return false;
+    bool coolantOk=false,oilOk=false;
+    const double coolant=report.value("coolant_c").toDouble(&coolantOk);
+    const double oil=report.value("oil_c").toDouble(&oilOk);
+    return coolantOk&&oilOk&&std::isfinite(coolant)&&std::isfinite(oil)&&
+        coolant+0.00001>=coolantTarget&&oil+0.00001>=oilTarget;
+}
+inline IdleErrorObservation warmIdleErrorObservation(const QVariantMap &report,int profile){
+    return passiveIdleTemperatureQualified(report,profile)?idleErrorObservation(report):IdleErrorObservation::Incomplete;
+}
 enum class StopPosition { Unknown, Low, InRange, High };
 inline StopPosition throttleStopPosition(const QVariantMap &sample,int nominal){
     bool ok=false;

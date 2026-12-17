@@ -6659,6 +6659,28 @@ int main(int argc, char **argv)
             ok&=require(idleErrorObservation(stopped)==IdleErrorObservation::Incomplete,"DDBR5201 stopped idle rejected");
             auto offset=passive;offset.insert("idle_target_correction_rpm",50);
             ok&=require(idleErrorObservation(offset)==IdleErrorObservation::Incomplete,"DDBR5201 nonzero correction rejected");
+            passive.insert("rpm_error",0);
+            for(int profile=0;profile<3;++profile){
+                int coolant=0,oil=0;
+                ok&=require(warmupTargets(profile,coolant,oil),"DDBR5201 thermal profile available");
+                auto warm=passive;warm.insert("coolant_c",coolant);warm.insert("oil_c",oil);
+                ok&=require(warmIdleErrorObservation(warm,profile)==IdleErrorObservation::Within,"DDBR5201 both exact temperature targets qualify");
+                auto cold=warm;cold.insert("coolant_c",coolant-0.1);
+                ok&=require(warmIdleErrorObservation(cold,profile)==IdleErrorObservation::Incomplete,"DDBR5201 coolant below target");
+                cold=warm;cold.insert("oil_c",oil-0.1);
+                ok&=require(warmIdleErrorObservation(cold,profile)==IdleErrorObservation::Incomplete,"DDBR5201 oil below target");
+                auto missing=warm;missing.remove("oil_c");
+                ok&=require(warmIdleErrorObservation(missing,profile)==IdleErrorObservation::Incomplete,"DDBR5201 missing oil rejected");
+                missing=warm;missing.remove("coolant_c");
+                ok&=require(warmIdleErrorObservation(missing,profile)==IdleErrorObservation::Incomplete,"DDBR5201 missing coolant rejected");
+                auto invalid=warm;invalid.insert("oil_c",std::nan(""));
+                ok&=require(warmIdleErrorObservation(invalid,profile)==IdleErrorObservation::Incomplete,"DDBR5201 invalid oil rejected");
+                auto interrupted=warm;interrupted.insert("interrupted",true);
+                ok&=require(warmIdleErrorObservation(interrupted,profile)==IdleErrorObservation::Incomplete,"DDBR5201 thermal interruption rejected");
+                ok&=require(warmIdleErrorObservation(warm,3)==IdleErrorObservation::Incomplete,"DDBR5201 unknown profile no invented target");
+                warm.insert("rpm_error",51);
+                ok&=require(warmIdleErrorObservation(warm,profile)==IdleErrorObservation::Above,"DDBR5201 warm out-of-range error remains observable");
+            }
         }
         QVariantMap sample{{"idle_steps",25.0},{"complete",true},{"b5_override_confirmed",true}};
         ok&=require(throttleStopPosition(sample,30)==StopPosition::InRange,"TestBook 5203 lower bound inclusive");

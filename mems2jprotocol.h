@@ -4123,7 +4123,7 @@ public:
 
     // DDBR5201/5203: read actual 61 replies on the exclusive serial owner.
     // These are current observations, not the result of the automatic B2 test.
-    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection,bool positionFirst=false)
+    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection,bool positionFirst=false,bool includeTemperature=false)
     {
         QVariantMap out;
         const auto read=[&](quint8 id,const QStringList &keys,int minimum){
@@ -4153,6 +4153,10 @@ public:
             (positionFirst||position());
         if(complete&&includeCorrection)complete=read(0x14,{QStringLiteral("idle_control_closed_loop")},3)&&
             read(0x21,{QStringLiteral("rpm_error")},4)&&read(0x3a,{QStringLiteral("idle_target_correction_rpm")},8);
+        // Only the passive diagnostic needs additional temperature reads.
+        // Leave the active B2/B5 sequence and its timing unchanged.
+        if(complete&&includeTemperature)complete=read(0x01,{QStringLiteral("coolant_c")},4)&&
+            read(0x02,{QStringLiteral("oil_c")},4);
         out.insert(QStringLiteral("complete"),complete&&!stop());
         return out;
     }
@@ -4162,7 +4166,7 @@ public:
         QVariantMap report;
         if(!prepareExplicitMutation(cancelled,true))return report;
         const auto stop=[&](){return cancelled()||!transportUsable();};
-        report=readIdleWorkshopSnapshot(stop,true);
+        report=readIdleWorkshopSnapshot(stop,true,false,true);
         report.insert(QStringLiteral("interrupted"),stop());
         // DDBR5201 distinguishes an error >50 rpm from the 200 rpm active test.
         if(report.value(QStringLiteral("complete")).toBool()&&report.value(QStringLiteral("rpm")).toInt()>0)
