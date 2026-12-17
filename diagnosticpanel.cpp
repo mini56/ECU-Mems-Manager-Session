@@ -3430,19 +3430,20 @@ void DiagnosticPanel::runTestBookSensor()
         return;
     }
     if(kind==33){stoppedCheck(choice);return;}
-    if(kind==34){
+    // DDBR3900 and DDBR3600 share one fresh DDBR3601-style acquisition.
+    const auto freshWorkshopFaults=[&](const QString &title,QVariantMap &captured)->bool{
         const auto origin=EcuCommunicationLog::currentPath();
         auto *const worker=m_testBookWorker;
         const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
-        if(!ready())return;
+        if(!ready())return false;
         // DDBR3900 calls DDBR3601. Use the existing serial worker to
         // schedule a fresh 21/19 receipt, independent of the current page.
         const int scope=Mems2JAcquisition::WorkshopFaultRead,prior=worker->acquisitionNeeds2J();
         const auto sameScope=[&](){return worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
         const auto baseline=worker->mems2jValues().value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
         const auto started=QDateTime::currentMSecsSinceEpoch();
-        QVariantMap captured;
-        QDialog pending(this);pending.setWindowTitle(choice);
+        captured.clear();
+        QDialog pending(this);pending.setWindowTitle(title);
         QVBoxLayout layout(&pending);
         QLabel waiting(tb("Attente d'une nouvelle lecture complète des défauts ECU.","Waiting for a new complete ECU fault read.","Warte auf neue vollständige ECU-Fehlerlesung.","Attesa nuova lettura completa guasti ECU.","Esperando nueva lectura completa de fallos ECU.","A aguardar nova leitura completa de falhas ECU.","Wacht op nieuwe volledige ECU-storingslezing.","新しい完全なECU故障読取りを待機。"),&pending);waiting.setWordWrap(true);layout.addWidget(&waiting);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
@@ -3466,6 +3467,21 @@ void DiagnosticPanel::runTestBookSensor()
         if(stillOwned)worker->set2JAcquisitionScope(prior,false);
         if(outcome!=QDialog::Accepted||!stillOwned||!ready()){
             if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3601 host fresh fault read incomplete/cancelled"));
+            return false;
+        }
+        if(!Mems2JProtocol::workshopFreshFaultRead(captured,QDateTime::currentMSecsSinceEpoch(),baseline,started)){
+            if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3601 host fresh fault read expired"));
+            return false;
+        }
+        return true;
+    };
+    if(kind==34){
+        const auto origin=EcuCommunicationLog::currentPath();
+        auto *const worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        QVariantMap captured;
+        if(!freshWorkshopFaults(choice,captured)){
+            if(ready())QMessageBox::information(this,choice,tbIncomplete());
             return;
         }
         const auto receipt=Mems2JProtocol::faultReportReceipt(captured,QDateTime::currentMSecsSinceEpoch());
@@ -3608,8 +3624,9 @@ void DiagnosticPanel::runTestBookSensor()
         // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established
         // 61/19 bit roles; the original TestBook branch predicates are not decoded.
         const QString origin=EcuCommunicationLog::currentPath();
-        const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&
-            m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&m_showing2J&&
+        auto *const worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&
             EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
@@ -3630,7 +3647,13 @@ void DiagnosticPanel::runTestBookSensor()
             tb("Choisir le circuit du défaut","Select fault circuit","Fehlerstromkreis wählen","Selezionare circuito guasto","Elegir circuito del fallo","Selecionar circuito da falha","Kies storingscircuit","故障回路を選択"),names,0,false,&confirmed);
         const int i=names.indexOf(selected);
         if(!confirmed||i<0||!ready())return;
-        const auto values=m_mems2jValues;
+        // Request a new complete DTC block after the circuit selection rather
+        // than classifying an old page cache (also when entered from DDBR3900).
+        QVariantMap values;
+        if(!freshWorkshopFaults(choice,values)||!ready()){
+            if(ready())QMessageBox::information(this,choice,tbIncomplete());
+            return;
+        }
         const auto now=QDateTime::currentMSecsSinceEpoch();
         const auto receipt=Mems2JProtocol::faultReportReceipt(values,now);
         const auto packet=MemsStructuredSample::diagnosticPayload(values.value(QStringLiteral("faults_raw")));
