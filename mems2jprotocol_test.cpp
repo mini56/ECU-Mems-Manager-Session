@@ -6318,6 +6318,19 @@ int main(int argc, char **argv)
         Series resumed;
         ok&=require(switchRestartSeries(restarted,resumed)&&switchVerdict(resumed,true,2)==Verdict::Within,
             "DDBR4702 restarted link and qualified second phase");
+        const QVariantMap linkOnly{{"link_recovery_only",true},{"link_closed",true},
+            {"link_reinitialized",true},{"link_recovery_complete",true},{"interrupted",false}};
+        ok&=require(linkRestartConfirmed(linkOnly),"DDBR3904 complete link-only restart accepted");
+        ok&=require(!linkRestartConfirmed(restarted),"DDBR3904 ignition-switch report is not link-only evidence");
+        for(const auto &key:{QStringLiteral("link_recovery_only"),QStringLiteral("link_closed"),
+                              QStringLiteral("link_reinitialized"),QStringLiteral("link_recovery_complete")}){
+            auto missing=linkOnly;missing.remove(key);
+            ok&=require(!linkRestartConfirmed(missing),"DDBR3904 missing required evidence rejected");
+        }
+        auto interruptedLink=linkOnly;interruptedLink.insert("interrupted",true);
+        ok&=require(!linkRestartConfirmed(interruptedLink),"DDBR3904 interruption rejected");
+        auto unsafeLink=linkOnly;unsafeLink.insert("recovery_required",true);
+        ok&=require(!linkRestartConfirmed(unsafeLink),"DDBR3904 unconfirmed recovery rejected");
         ok&=require(!ignitionCycleDelayComplete(-1)&&!ignitionCycleDelayComplete(9999)&&ignitionCycleDelayComplete(10000)&&ignitionCycleDelayComplete(10001),
             "DDBR3908 monotonic ten-second threshold");
         ok&=require(!switchRestartSeries(restarted,resumed,true),"DDBR3908 missing closed-link delay rejected");
