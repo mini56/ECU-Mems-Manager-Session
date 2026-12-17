@@ -5358,10 +5358,28 @@ void DiagnosticPanel::runTestBookSwitch(bool ignition,const QString &title,bool 
     const QString origin=EcuCommunicationLog::currentPath();
     bool interrupted=false;
     QObject receiptGuard;
-    const auto ready=[&](){return !interrupted&&worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+    const auto ready=[&](){return !interrupted&&worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
         m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin;};
     if(!ready()||!diagnosticFresh())return;
+    if(!ignition){
+        // DDBR5702 applies only to vehicles actually fitted with A/C.
+        const QStringList equipment{
+            tb("Climatisation présente","A/C fitted","Klimaanlage vorhanden","Climatizzatore presente","Aire acondicionado instalado","Ar condicionado instalado","Airco aanwezig","エアコン装備"),
+            tb("Climatisation absente","A/C not fitted","Keine Klimaanlage","Climatizzatore assente","Sin aire acondicionado","Sem ar condicionado","Geen airco","エアコン非装備"),
+            tb("Inconnu","Unknown","Unbekannt","Sconosciuto","Desconocido","Desconhecido","Onbekend","不明")};
+        bool confirmed=false;
+        const auto fitted=WorkshopInputDialog::getItem(this,title,
+            tb("Équipement réel du véhicule","Actual vehicle equipment","Tatsächliche Fahrzeugausstattung","Equipaggiamento effettivo","Equipamiento real del vehículo","Equipamento real do veículo","Werkelijke voertuiguitrusting","実車の装備"),
+            equipment,2,false,&confirmed);
+        if(!confirmed||!ready()||!diagnosticFresh())return;
+        if(fitted!=equipment.at(0)){
+            const auto note=tb("Climatisation absente ou équipement inconnu : contrôle non applicable ou non concluant.","A/C not fitted or equipment unknown: test not applicable or inconclusive.","Keine Klimaanlage oder Ausstattung unbekannt: Prüfung nicht anwendbar oder nicht schlüssig.","Climatizzatore assente o equipaggiamento ignoto: prova non applicabile o inconcludente.","Sin aire acondicionado o equipamiento desconocido: prueba no aplicable o no concluyente.","Sem ar condicionado ou equipamento desconhecido: teste não aplicável ou inconclusivo.","Geen airco of uitrusting onbekend: test niet van toepassing of onbeslist.","エアコン非装備または不明：対象外または判定不能。");
+            workshopVerdict(QStringLiteral("2J"),13,WorkshopState::Incomplete,note);
+            workshopInformation(this,title,note);
+            return;
+        }
+    }
     if(ignition){Reading speed;if(!reading(worker->mems2jValues(),QStringLiteral("rpm"),QDateTime::currentMSecsSinceEpoch(),speed)||speed.value!=0){workshopInformation(this,title,tbIncomplete());return;}}
     const auto interrupt=[&](){interrupted=true;};
     connect(worker,&MEMSInterface::readError,&receiptGuard,interrupt,Qt::QueuedConnection);
