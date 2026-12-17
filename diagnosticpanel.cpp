@@ -1433,11 +1433,12 @@ struct GuidedWorkshopCapture {
     WorkshopCapture child{QStringLiteral("2J"),-1};
     bool qualified=false;
     bool warmPath=false;
+    bool directPath=false;
     QString title;
-    void start(int index,const QString &name,bool prerequisitesQualified,bool warm=false){
+    void start(int index,const QString &name,bool prerequisitesQualified,bool warm=false,bool direct=false){
         if(parent||!workshopCapture||workshopCapture->group!=QStringLiteral("2J")||
            (workshopCapture->index!=28&&workshopCapture->index!=31&&workshopCapture->index!=32))return;
-        parent=workshopCapture;child.index=index;title=name;qualified=prerequisitesQualified;warmPath=warm;
+        parent=workshopCapture;child.index=index;title=name;qualified=prerequisitesQualified;warmPath=warm;directPath=direct;
         workshopCapture=&child;
     }
     ~GuidedWorkshopCapture(){
@@ -1454,6 +1455,15 @@ struct GuidedWorkshopCapture {
                "Motor em funcionamento e aquecimento confirmados; conclusão limitada ao subteste escolhido.",
                "Draaiende motor en opwarming bevestigd; conclusie beperkt tot gekozen deeltest.",
                "エンジン運転と暖機を確認済み。選択した部分試験のみ判定。"):
+            qualified&&directPath?
+            tb("Appel direct DDBR2907 ; conclusion limitée au sous-test exécuté.",
+               "Direct DDBR2907 call; conclusion limited to the executed subtest.",
+               "Direktaufruf DDBR2907; Ergebnis nur für ausgeführte Teilprüfung.",
+               "Chiamata diretta DDBR2907; conclusione limitata alla sottoprova eseguita.",
+               "Llamada directa DDBR2907; conclusión limitada a la subprueba ejecutada.",
+               "Chamada direta DDBR2907; conclusão limitada ao subteste executado.",
+               "Directe DDBR2907-aanroep; conclusie beperkt tot uitgevoerde deeltest.",
+               "DDBR2907直接呼出。実施した部分試験のみ判定。"):
             qualified?
             tb("Prérequis K confirmés ; conclusion limitée au sous-test sélectionné.",
                "K prerequisites confirmed; conclusion limited to the selected subtest.",
@@ -3872,7 +3882,13 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(!ready())return;
         // Warm paths must keep prerequisite evidence on the parent and only
         // open the child capture once both warm-engine checks have succeeded.
-        if(!subsystemWarmTarget)guidedCapture.start(kind,choice,prerequisitesQualified);
+        // DDBR2907 CRANKTEST, CAMTEST and ECUCHECK call their cards
+        // directly (lot 130), without the DDBR8002 dependency scheduler.
+        // Preserve the verdict produced by each existing handler, including
+        // incomplete stored ECM self-test results. O2STEST is conditional
+        // and its original predicate is not yet established.
+        const bool directTarget=subsystem&&(kind==2||kind==23||kind==3);
+        if(!subsystemWarmTarget)guidedCapture.start(kind,choice,prerequisitesQualified||directTarget,false,directTarget);
     }
     if(kind==27){
         // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established
