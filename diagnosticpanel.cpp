@@ -3605,13 +3605,21 @@ void DiagnosticPanel::runTestBookSensor()
         // Their positions in the DDBR8002 mask all select dependency K.
         int originalId=0;
         switch(kind){case 4:originalId=19;break;case 13:originalId=22;break;case 1:originalId=23;break;case 12:originalId=35;break;case 10:originalId=36;break;default:break;}
-        if(originalId){
-            // Single-test scheduler path: DDBR3907 then ENGOFF. Do not treat
-            // these internal IDs or the mask as ECU commands.
-            QString order(originalId,QLatin1Char('0'));order[originalId-1]=QLatin1Char('A');
-            const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
-            if(mask.at(originalId-1)!=QLatin1Char('K'))return;
-            EcuCommunicationLog::note(QStringLiteral("DDBR8002 single order=%1 id=%2 dependency=K").arg(order).arg(originalId));
+        // FPUMPTEST (NTB 83) calls DDBR5401, but has no incoming BRN
+        // in this CD's 88-node scheduler. Keep the existing manual entry
+        // as a host extension, without inventing an MDOTEST ID or mask.
+        const bool hostPump=!subsystem&&kind==17;
+        if(originalId||hostPump){
+            if(originalId){
+                // Single-test scheduler path: DDBR3907 then ENGOFF.
+                // Internal IDs and the mask are not ECU commands.
+                QString order(originalId,QLatin1Char('0'));order[originalId-1]=QLatin1Char('A');
+                const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
+                if(mask.at(originalId-1)!=QLatin1Char('K'))return;
+                EcuCommunicationLog::note(QStringLiteral("DDBR8002 single order=%1 id=%2 dependency=K").arg(order).arg(originalId));
+            }else{
+                EcuCommunicationLog::note(QStringLiteral("DDBR8002 host extension FPUMPTEST/DDBR5401; no original dispatch ID established"));
+            }
             bool batteryPassed=false;
             runTestBookElectrical(5,choices.at(5),&batteryPassed);
             if(!batteryPassed||!ready()){
@@ -3620,7 +3628,8 @@ void DiagnosticPanel::runTestBookSensor()
             if(!ready()||!stoppedCheck(choices.at(33))||!ready()){
                 if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3905 not met"));return;
             }
-            EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
+            EcuCommunicationLog::note(hostPump?QStringLiteral("DDBR8002 host pump prerequisites observed; DDBR5401 clamp assistant offered"):
+                QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
         }
         if(schedulerWarmTarget){
             // The J mask position is known; use an explicit host path through
@@ -4893,7 +4902,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     using namespace TestBook2JSensors;
     auto *worker=m_testBookWorker;
     const QString origin=EcuCommunicationLog::currentPath();
-    const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+    const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&
         EcuCommunicationLog::currentPath()==origin;};
     if(!ready()||!diagnosticFresh())return;
