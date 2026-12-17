@@ -324,6 +324,8 @@ small{color:#aebcc5}
 <p>Vehicle stationary, parking brake applied, neutral or P, engine stopped, ignition on. Do not start. Check instrument compatibility and prepare safe power isolation. Observe the needle during the cycle and its normal return. One F0/FF alternation with normal return is programmed; the first command follows one interval. Manual stop available. Logical ECU result does not prove needle movement.</p>
 <h4 id="workshop-extra-2j-37">Long temperature gauge test — DDBR3901 / 45 s</h4>
 <p>Vehicle stationary, parking brake applied, neutral or P, engine stopped, ignition on. Do not start. Check instrument compatibility and prepare safe power isolation. Observe the needle during the cycle and its normal return. One F0/FF alternation with normal return is programmed; the first command follows one interval. Manual stop available. Logical ECU result does not prove needle movement.</p>
+<h4 id="workshop-extra-2j-38">DDBR3913 — Guided current consumption checks</h4>
+<p>Check battery voltage (minimum 11 V), confirm a suitable zeroed external 500 A DC clamp, then confirm zero RPM. Select one actually fitted output. Follow individual test instructions. No automatic clamp detection or overall verdict.</p>
 <h2 id="chapter-11">11. Log analysis</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>

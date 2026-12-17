@@ -3495,7 +3495,8 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900"),
         tb("Test cyclique du compte-tours","Tachometer cycle test","Drehzahlmesser-Zyklustest","Test ciclico contagiri","Prueba cíclica del cuentarrevoluciones","Teste cíclico do conta-rotações","Toerenteller-cyclustest","タコメーター周期テスト")+QStringLiteral(" — B7 / 2 s"),
         tb("Test cyclique de la jauge de température","Temperature gauge cycle test","Temperaturanzeige-Zyklustest","Test ciclico indicatore temperatura","Prueba cíclica del indicador de temperatura","Teste cíclico do indicador de temperatura","Temperatuurmeter-cyclustest","水温計周期テスト")+QStringLiteral(" — DDBR3915 / 2 s"),
-        tb("Test long de la jauge de température","Long temperature gauge test","Langer Temperaturanzeigetest","Test lungo indicatore temperatura","Prueba larga del indicador de temperatura","Teste longo do indicador de temperatura","Lange temperatuurmetertest","水温計長時間テスト")+QStringLiteral(" — DDBR3901 / 45 s")};
+        tb("Test long de la jauge de température","Long temperature gauge test","Langer Temperaturanzeigetest","Test lungo indicatore temperatura","Prueba larga del indicador de temperatura","Teste longo do indicador de temperatura","Lange temperatuurmetertest","水温計長時間テスト")+QStringLiteral(" — DDBR3901 / 45 s"),
+        tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3503,15 +3504,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==38,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==39,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<38)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<39)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3750,6 +3751,46 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         workshopInformation(this,title,complete?tb("Moteur arrêté confirmé par les réceptions ECU (régime zéro).","Engine stopped confirmed by ECU receipts (zero RPM).","Motorstillstand durch ECU-Empfänge bestätigt (Drehzahl null).","Motore fermo confermato dalle ricezioni ECU (giri zero).","Motor parado confirmado por recepciones ECU (cero rpm).","Motor parado confirmado por receções ECU (zero rpm).","Motorstilstand bevestigd door ECU-ontvangsten (nul rpm).","ECU受信でエンジン停止確認（回転数ゼロ）。"):tbIncomplete());
         return complete&&ready();
     };
+    if(kind==38){
+        // DDBR3913: battery, external clamp, stopped engine, fitted output.
+        // Host adaptation: reuse existing current tests; no TestBook clamp cable
+        // detection is claimed and no output is activated by selecting the menu.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        bool batteryPassed=false;
+        runTestBookElectrical(5,choices.at(5),&batteryPassed);
+        if(!batteryPassed||!ready())return;
+        const auto clamp=tb("Confirmer une pince CC externe 500 A adaptée, orientée et mise à zéro. Pour une mesure différentielle sur la batterie : conducteur négatif seul, près de la borne, flèche vers la borne, consommateurs coupés sauf contact II et éclairage intérieur. Le logiciel ne contrôle pas automatiquement la pince.",
+            "Confirm a suitable external 500 A DC clamp, oriented and zeroed. For battery differential measurement: negative cable alone, near the terminal, arrow towards terminal, consumers off except ignition II and interior lights. Clamp detection is not automatic.",
+            "Geeignete externe 500-A-DC-Zange ausgerichtet und genullt bestätigen. Für Batteriedifferenzmessung: nur Minuskabel, nahe Pol, Pfeil zum Pol, Verbraucher aus außer Zündung II und Innenlicht. Keine automatische Zangenerkennung.",
+            "Confermare pinza CC esterna 500 A adatta, orientata e azzerata. Per misura differenziale batteria: solo cavo negativo vicino al polo, freccia verso il polo, utenze spente salvo quadro II e luci interne. Pinza non rilevata automaticamente.",
+            "Confirmar pinza CC externa 500 A adecuada, orientada y puesta a cero. Para medida diferencial de batería: solo cable negativo cerca del borne, flecha hacia el borne, consumidores apagados salvo contacto II y luces interiores. Sin detección automática de pinza.",
+            "Confirmar pinça CC externa 500 A adequada, orientada e a zero. Para medição diferencial da bateria: só cabo negativo junto ao borne, seta para o borne, consumidores desligados salvo ignição II e luzes interiores. Sem deteção automática da pinça.",
+            "Bevestig geschikte externe 500 A DC-tang, gericht en genuld. Voor differentiële accumeting: alleen minkabel bij pool, pijl naar pool, verbruikers uit behalve contact II en binnenlicht. Geen automatische tangdetectie.",
+            "適切な外部500A DCクランプの方向とゼロ調整を確認。バッテリー差分測定は負極ケーブルのみ、端子近くで矢印を端子へ、イグニッションIIと室内灯以外の負荷を切る。クランプ自動検出なし。");
+        if(QMessageBox::question(this,choice,clamp,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        if(!stoppedCheck(choices.at(33))||!ready())return;
+        const QStringList available{choices.at(17),choices.at(21),choices.at(19),choices.at(20),choices.at(18),
+            tb("Ventilateur compartiment moteur : courant","Engine bay fan: current","Motorraumlüfter: Strom","Ventilatore vano motore: corrente","Ventilador vano motor: corriente","Ventoinha compartimento motor: corrente","Motorruimteventilator: stroom","エンジン室ファン：電流"),choices.at(22)};
+        bool selected=false;
+        const auto output=WorkshopInputDialog::getItem(this,choice,tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力"),available,0,false,&selected);
+        if(!selected||!ready())return;
+        const int index=available.indexOf(output);
+        if(index<0||index>=available.size())return;
+        EcuCommunicationLog::note(QStringLiteral("DDBR3913 host current menu; battery and stopped prechecks passed; external clamp confirmed; output=%1").arg(index));
+        // Use the full existing standalone procedures, including A/C cleanup
+        // and the isolated-bench option for the cruise relay.
+        if(index==5){runTestBookCurrent(output,5);return;}
+        const int mapped[]={17,21,19,20,18,-1,22};
+        kind=mapped[index];
+        choice=choices.at(kind);
+        // Keep the guided overall result inconclusive; the selected test
+        // records its own evidence but is not a global current-drain verdict.
+    }
     if(kind==33){
         const bool complete=stoppedCheck(choice);
         workshopVerdict(QStringLiteral("2J"),33,complete?WorkshopState::Conform:WorkshopState::Incomplete,QString());

@@ -303,6 +303,8 @@ small{color:#aebcc5}
 <p>Fahrzeug steht, Feststellbremse, N oder P, Motor aus, Zündung an. Nicht starten. Instrumentenverträglichkeit prüfen und sichere Stromabschaltung vorbereiten. Zeiger während des Zyklus und bei der Rückkehr beobachten. Ein F0/FF-Wechsel mit Normalrückkehr ist programmiert; erster Befehl nach einem Intervall. Manueller Stopp möglich. Logisches ECU-Ergebnis beweist keine Zeigerbewegung.</p>
 <h4 id="workshop-extra-2j-37">Langer Temperaturanzeigetest — DDBR3901 / 45 s</h4>
 <p>Fahrzeug steht, Feststellbremse, N oder P, Motor aus, Zündung an. Nicht starten. Instrumentenverträglichkeit prüfen und sichere Stromabschaltung vorbereiten. Zeiger während des Zyklus und bei der Rückkehr beobachten. Ein F0/FF-Wechsel mit Normalrückkehr ist programmiert; erster Befehl nach einem Intervall. Manueller Stopp möglich. Logisches ECU-Ergebnis beweist keine Zeigerbewegung.</p>
+<h4 id="workshop-extra-2j-38">DDBR3913 — Geführte Stromaufnahmeprüfung</h4>
+<p>Batteriespannung prüfen (mindestens 11 V), geeignete genullte externe 500-A-DC-Zange bestätigen, dann Drehzahl null bestätigen. Einen tatsächlich vorhandenen Ausgang wählen. Einzelprüfanweisungen beachten. Keine automatische Zangenerkennung oder Gesamtbewertung.</p>
 <h2 id="chapter-11">11. Protokollanalyse</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
 <p>Öffnet unterstützte CSV/TXT-Messprotokolle, zeigt gewählte Kanäle und überlagert Kurven zum zeitlichen Vergleich.</p>
