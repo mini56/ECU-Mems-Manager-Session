@@ -3349,7 +3349,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
         tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)"),
         tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201"),
-        tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913")};
+        tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913"),
+        tb("Bilan initial du véhicule","Initial vehicle health check","Erste Fahrzeugzustandsprüfung","Controllo iniziale del veicolo","Comprobación inicial del vehículo","Verificação inicial do veículo","Initiële voertuigcontrole","車両初期点検")+QStringLiteral(" — DDBR3901")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3528,6 +3529,50 @@ void DiagnosticPanel::runTestBookSensor()
         }
         return true;
     };
+    if(kind==39){
+        // DDBR3901 initial sequence: DDBR3907 -> DDBR4406 -> DDBR3900.
+        // Confirm stopped state before the existing ROM test; host adaptation.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto explanation=tb("Bilan initial uniquement : batterie, moteur arrêté, résultat ROM/ADC mémorisé, nouvelle lecture des défauts. Les autres étapes TestBook ne sont pas exécutées ; aucun verdict global.",
+            "Initial check only: battery, stopped engine, stored ROM/ADC result, fresh fault read. Other TestBook steps are not run; no overall verdict.",
+            "Nur Erstprüfung: Batterie, Motorstillstand, gespeichertes ROM/ADC-Ergebnis, neue Fehlerlesung. Weitere TestBook-Schritte fehlen; kein Gesamturteil.",
+            "Solo controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato, nuova lettura guasti. Altre fasi TestBook non eseguite; nessun esito globale.",
+            "Solo comprobación inicial: batería, motor parado, resultado ROM/ADC memorizado, nueva lectura de fallos. Otras etapas TestBook no ejecutadas; sin veredicto global.",
+            "Apenas verificação inicial: bateria, motor parado, resultado ROM/ADC memorizado, nova leitura de falhas. Restantes etapas TestBook não executadas; sem resultado global.",
+            "Alleen initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat, nieuwe foutlezing. Andere TestBook-stappen niet uitgevoerd; geen totaaloordeel.",
+            "初期点検のみ：バッテリー、エンジン停止、記録ROM/ADC結果、新規故障読取り。残りのTestBook手順は未実施。総合判定なし。");
+        if(QMessageBox::question(this,choice,explanation,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const auto incomplete=[&](const QString &stage){
+            if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3901 initial check incomplete at ")+stage);
+            if(ready())QMessageBox::information(this,choice,tbIncomplete()+QStringLiteral(" — ")+stage);
+        };
+        bool batteryPassed=false;
+        runTestBookElectrical(5,choices.at(5),&batteryPassed);
+        if(!batteryPassed||!ready()){incomplete(QStringLiteral("DDBR3907"));return;}
+        if(!stoppedCheck(choices.at(33))||!ready()){incomplete(QStringLiteral("DDBR3905"));return;}
+        QString selfTestCode;
+        runTestBookActive(3,choices.at(3),&selfTestCode);
+        if(!ready()||selfTestCode.isEmpty()){incomplete(QStringLiteral("DDBR4406"));return;}
+        QVariantMap captured;
+        if(!freshWorkshopFaults(choices.at(34),captured)||!ready()){incomplete(QStringLiteral("DDBR3900"));return;}
+        const auto receipt=Mems2JProtocol::faultReportReceipt(captured,QDateTime::currentMSecsSinceEpoch());
+        if(!receipt.current||!receipt.complete){incomplete(QStringLiteral("DDBR3900"));return;}
+        QStringList faults;
+        for(const auto &fault:receipt.faults)faults.append(fault);
+        const auto detail=choices.at(5)+QStringLiteral(": ")+
+            tb("dans la plage","within range","im Bereich","nell’intervallo","dentro del intervalo","dentro do intervalo","binnen bereik","範囲内")+
+            QStringLiteral("\nDDBR3905: 0 RPM\nDDBR4406 (stored): ")+selfTestCode+
+            QStringLiteral("\nDDBR3900: ")+tb("lecture reçue","read received","Lesung empfangen","lettura ricevuta","lectura recibida","leitura recebida","lezing ontvangen","読取り受信")+
+            QStringLiteral("\n")+faults.join(QStringLiteral("\n"));
+        EcuCommunicationLog::note(QStringLiteral("DDBR3901 initial sequence only | ")+detail);
+        QMessageBox::information(this,choice,detail+QStringLiteral("\n\n")+explanation);
+        return;
+    }
     if(kind==34){
         const auto origin=EcuCommunicationLog::currentPath();
         auto *const worker=m_testBookWorker;
@@ -4434,8 +4479,9 @@ void DiagnosticPanel::runTestBookSensor()
     }
 }
 
-void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
+void DiagnosticPanel::runTestBookActive(int kind,const QString &title,QString *selfTestCode)
 {
+    if(selfTestCode)selfTestCode->clear();
     auto *worker=m_testBookWorker;
     const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
@@ -4574,6 +4620,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
                 if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
             }else QMessageBox::information(this,title,details);
+            if(selfTestCode&&sameSession()&&(code==QStringLiteral("TESTPASSED")||code==QStringLiteral("ROMFAULT")||code==QStringLiteral("ADCFAULT")||code==QStringLiteral("BOTHFAULTS")))*selfTestCode=code;
             return;
         }
         if(!result.value("start").toMap().value("acknowledged").toBool()){
