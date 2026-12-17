@@ -1716,7 +1716,7 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     const auto family=worker->ecuFamily();
     if(family!=MemsEcuFamily::Rosco13_16&&family!=MemsEcuFamily::Mems19)return;
     const auto origin=EcuCommunicationLog::currentPath();
-    const auto ready=[&](){return worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
+    const auto ready=[&](){return worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==family&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
     if(!ready())return;
     const auto instruction=tb("Contact mis, moteur arrêté. Laisser le véhicule immobilisé. Mesure automatique de la tension reçue par le calculateur ; comparaison à la plage de référence 11–16 V.",
         "Ignition on, engine stopped. Keep the vehicle stationary. Automatic measurement of ECU-reported voltage; comparison with the 11–16 V reference range.",
@@ -1761,6 +1761,7 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     const auto result=outcome==QDialog::Accepted&&ready()?observation.result(now()):BatteryResult::Incomplete;
     const auto details=observation.range.count?QStringLiteral("n=%1 | avg=%2 V | min=%3 V | max=%4 V").arg(observation.range.count)
         .arg(observation.meanV(),0,'f',2).arg(observation.range.low/10.0,0,'f',1).arg(observation.range.high/10.0,0,'f',1):QStringLiteral("n=0");
+    if(worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin)
     EcuCommunicationLog::note(QStringLiteral("DDBC3907 reference observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details);
     if(outcome!=QDialog::Accepted&&!observation.interrupted)return;
     QString verdict=tbIncomplete();
@@ -3229,6 +3230,12 @@ void DiagnosticPanel::runTestBookSensor()
             return;
         }
         if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
+            auto *const selectedWorker=m_testBookWorker;
+            const auto selectedSession=EcuCommunicationLog::currentPath();
+            const auto selectionCurrent=[&](){return selectedWorker&&m_testBookWorker==selectedWorker&&
+                selectedWorker->isConnected()&&selectedWorker->ecuFamily()==family&&
+                selectedWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+                EcuCommunicationLog::currentPath()==selectedSession&&diagnosticFresh();};
             const QStringList choices={
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
                 tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907"),
@@ -3259,35 +3266,36 @@ void DiagnosticPanel::runTestBookSensor()
                 tb("Observation des conditions de ralenti","Idle condition observation","Leerlaufbedingungen beobachten","Osservazione condizioni minimo","Observación condiciones de ralentí","Observação condições de ralenti","Stationaire omstandigheden observeren","アイドル条件観察")+QStringLiteral(" — DDBC4701")};
             bool chosen=false;
             auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
-            if(chosen&&choices.indexOf(choice)==20){
+            if(!chosen||!selectionCurrent())return;
+            if(choices.indexOf(choice)==20){
                 // Directly identified DDBC2906 card calls; no automatic sequence.
                 const auto session=EcuCommunicationLog::currentPath();
                 const int mapped[]={11,19,14,3,18,4,10,12,21,22,23,24,25,26};
                 QStringList available;for(int index:mapped)available.append(choices.at(index));
                 choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
-                if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
+                if(!chosen||!available.contains(choice)||!selectionCurrent()||EcuCommunicationLog::currentPath()!=session)return;
                 EcuCommunicationLog::note(QStringLiteral("DDBC2906 manual dispatch selected=")+choice);
             }
-            if(chosen){
+            if(chosen&&selectionCurrent()){
                 if(choices.indexOf(choice)==0)runTestBookThrottleSweep();
                 else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
-                else if(choices.indexOf(choice)==2)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,m_testBookWorker,choice,choices.indexOf(choice)==4,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==2)runLegacyPn(this,selectedWorker,choice,selectionCurrent);
+                else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,selectedWorker,choice,choices.indexOf(choice)==4,selectionCurrent);
                 else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==7)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==8)runLegacyCrank(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==9)runLegacyPn(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
-                else if(choices.indexOf(choice)==10)runLegacyLambda(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},true);
-                else if(choices.indexOf(choice)==11)runLegacyIdle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==7)runLegacyLambda(this,selectedWorker,choice,selectionCurrent);
+                else if(choices.indexOf(choice)==8)runLegacyCrank(this,selectedWorker,choice,selectionCurrent);
+                else if(choices.indexOf(choice)==9)runLegacyPn(this,selectedWorker,choice,selectionCurrent,true);
+                else if(choices.indexOf(choice)==10)runLegacyLambda(this,selectedWorker,choice,selectionCurrent,true);
+                else if(choices.indexOf(choice)==11)runLegacyIdle(this,selectedWorker,choice,selectionCurrent);
                 else if(choices.indexOf(choice)==12||choices.indexOf(choice)==13)runLegacyContact(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==13);
                 else if(choices.indexOf(choice)==14||choices.indexOf(choice)==15)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)==15);
                 else if(choices.indexOf(choice)==16)runLegacyHotAdjustment(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
                 else if(choices.indexOf(choice)==17)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,true);
-                else if(choices.indexOf(choice)==18)runLegacyWarmup(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==18)runLegacyWarmup(this,selectedWorker,choice,selectionCurrent);
                 else if(choices.indexOf(choice)==19)runLegacyOutput(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},false,false,true);
-                else if(choices.indexOf(choice)==21)runLegacyReferences(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)>=22&&choices.indexOf(choice)<=26)runLegacyWorkshopObservation(this,m_testBookWorker,choice,[this](){return diagnosticFresh();},choices.indexOf(choice)-22);
+                else if(choices.indexOf(choice)==21)runLegacyReferences(this,selectedWorker,choice,selectionCurrent);
+                else if(choices.indexOf(choice)>=22&&choices.indexOf(choice)<=26)runLegacyWorkshopObservation(this,selectedWorker,choice,selectionCurrent,choices.indexOf(choice)-22);
             }
             return;
         }
