@@ -469,6 +469,38 @@ inline TemperatureReading temperatureReading(const Mems16Na::SessionEvidence &s,
     if(out.faultKnown)out.storedFault=((Mems217::present(a,13)?a.bytes[13]:complete->dtc0)&mask)!=0;
     return out;
 }
+// DDBC4301: indicative thermal target only, not a thermostat/circuit test.
+// Count distinct consecutive ECU receipts, not queued UI timer callbacks.
+struct LegacyWarmupTarget {
+    unsigned consecutive=0;
+    std::int64_t first=0,last=0;
+    bool interrupted=false;
+    void add(const CrankReading &engine,const TemperatureReading &temp,
+             bool referenceKnown,std::int64_t at){
+        if(interrupted||at<=0||(last&&at<=last))return;
+        if(last&&at-last>3000){interrupted=true;return;}
+        last=at;
+        // A stored fault is not evidence of a current failed sensor.
+        // 110 C is a host observation stop condition, not an OEM limit.
+        if((engine.rpmKnown&&engine.rpm==0)||temp.storedFault||
+           (temp.received&&temp.plausible&&temp.celsius>110)){
+            interrupted=true;return;
+        }
+        if(!referenceKnown||!engine.rpmKnown||!temp.received||
+           !temp.plausible||!temp.faultKnown||temp.celsius<88){
+            consecutive=0;first=0;return;
+        }
+        if(!consecutive)first=at;
+        ++consecutive;
+    }
+    bool reached(std::int64_t now)const{
+        return !interrupted&&consecutive>=3&&last-first>=500&&
+            now>=last&&now-last<=3000;
+    }
+    bool qualified(bool accepted,bool sameSession,bool referenceKnown,std::int64_t now)const{
+        return accepted&&sameSession&&referenceKnown&&reached(now);
+    }
+};
 // Optional sensors are real 80/04 and 80/06 bytes. Preserve even
 // placeholders and unknown equipment without reporting a fictional temperature.
 // The fuel-temperature DTC assignment is only interpreted where proven;

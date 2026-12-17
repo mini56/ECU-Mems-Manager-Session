@@ -1268,6 +1268,18 @@ bool verifyUi(MainWindow &window)
                  legacyIdleVerdict(idle,true,true,6000,true,temperature,0,1,gap)==IV::Incomplete,
                  "DDBC5201 requires qualified warm-idle reception without an OEM mechanical verdict")&&ok;
     }
+    {
+        using namespace Mems222;
+        CrankReading engine;engine.rpmKnown=true;engine.rpm=875;
+        TemperatureReading temp;temp.received=temp.plausible=temp.faultKnown=true;temp.celsius=88;
+        LegacyWarmupTarget target;
+        target.add(engine,temp,true,1000);target.add(engine,temp,true,1250);target.add(engine,temp,true,1500);
+        ok=check(target.qualified(true,true,true,1500)&&!target.qualified(false,true,true,1500)&&
+            !target.qualified(true,false,true,1500)&&!target.qualified(true,true,false,1500)&&
+            !target.reached(4501),"Legacy warmup requires fresh consecutive qualified receipts")&&ok;
+        temp.celsius=111;target.add(engine,temp,true,1750);
+        ok=check(target.interrupted&&!target.reached(1750),"Warmup observation stops above host thermal bound")&&ok;
+    }
     using WorkshopState=DiagnosticPanel::WorkshopState;
     for(const auto state:{WorkshopState::NotTested,WorkshopState::Running,WorkshopState::Conform,WorkshopState::Incomplete,WorkshopState::Fault}){
         ok=check(DiagnosticPanel::finalizeWorkshopState(state,false,false)==WorkshopState::Incomplete&&

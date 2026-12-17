@@ -2142,10 +2142,11 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
     finish->setEnabled(false);
     QElapsedTimer elapsed;elapsed.start();
     const auto started=QDateTime::currentMSecsSinceEpoch();
-    qint64 lastReceipt=0,lastValidMs=-1,streakStartMs=-1;
+    qint64 lastReceipt=0,lastValidMs=-1;
     Range coolant,rpm;
-    unsigned consecutive=0,invalid=0;
-    bool interrupted=false,targetReached=false,active=true;
+    LegacyWarmupTarget target;
+    unsigned invalid=0;
+    bool interrupted=false,active=true;
     const auto abort=[&](){interrupted=true;dialog.reject();};
     QObject::connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     QObject::connect(finish,&QPushButton::clicked,&dialog,[&](){
@@ -2161,17 +2162,14 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
         const auto data=complete?&r.data:nullptr;
         const auto engine=crankReading(r.evidence,data);
         const auto temp=temperatureReading(r.evidence,data,true);
-        if((engine.rpmKnown&&engine.rpm==0)||temp.storedFault){abort();return;}
+        target.add(engine,temp,referenceKnown,r.receivedAt);
+        if(target.interrupted){abort();return;}
         if(!engine.rpmKnown||!temp.received||!temp.plausible||!temp.faultKnown){
-            ++invalid;consecutive=0;streakStartMs=-1;finish->setEnabled(false);return;
+            ++invalid;finish->setEnabled(false);return;
         }
         lastValidMs=ms;coolant.add(temp.celsius,false);rpm.add(int(engine.rpm),false);
         finish->setEnabled(true);
-        if(referenceKnown&&temp.celsius>=88){
-            if(!consecutive)streakStartMs=ms;
-            ++consecutive;
-            if(consecutive>=3&&ms-streakStartMs>=500){targetReached=true;active=false;dialog.accept();}
-        }else{consecutive=0;streakStartMs=-1;}
+        if(target.reached(QDateTime::currentMSecsSinceEpoch())){active=false;dialog.accept();}
     };
     QObject::connect(worker,&MEMSInterface::ordinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,true);},Qt::QueuedConnection);
     QObject::connect(worker,&MEMSInterface::partialOrdinaryDiagnosticReceipt,&dialog,[&](const OrdinaryDiagnosticReceipt &r){receive(r,false);},Qt::QueuedConnection);
@@ -2185,9 +2183,11 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
     });
     timer.start();const int outcome=dialog.exec();active=false;timer.stop();
     const bool accepted=outcome==QDialog::Accepted&&!interrupted&&ready()&&lastValidMs>=0&&elapsed.elapsed()-lastValidMs<=3000;
-    const auto reached=accepted&&targetReached;
+    const bool reached=target.qualified(accepted,ready(),referenceKnown,QDateTime::currentMSecsSinceEpoch());
     const auto verdict=reached?tb("Cible thermique indicative observée sur trois réceptions consécutives au minimum.","Indicative thermal target observed on at least three consecutive receipts.","Orientierender Temperaturwert bei mindestens drei aufeinanderfolgenden Empfängen beobachtet.","Obiettivo termico indicativo osservato in almeno tre ricezioni consecutive.","Objetivo térmico orientativo observado en al menos tres recepciones consecutivas.","Alvo térmico indicativo observado em pelo menos três receções consecutivas.","Indicatief temperatuurdoel bij minstens drie opeenvolgende ontvangsten waargenomen.","参考温度目標を3回以上連続受信。"):accepted?tb("Observation terminée sans confirmation de la cible thermique.","Observation ended without thermal target confirmation.","Beobachtung ohne Bestätigung des Temperaturziels beendet.","Osservazione conclusa senza conferma del valore termico.","Observación finalizada sin confirmar el objetivo térmico.","Observação concluída sem confirmar o alvo térmico.","Waarneming beëindigd zonder bevestiging van temperatuurdoel.","温度目標未確認で観察終了。"):tbIncomplete();
     const auto detail=profile+QStringLiteral("\nECT min/max: %1 / %2 °C | n=%3 | t=%4 s").arg(coolant.count?QString::number(coolant.low):QStringLiteral("--"),coolant.count?QString::number(coolant.high):QStringLiteral("--")).arg(coolant.count).arg(elapsed.elapsed()/1000);
+    workshopVerdict(QStringLiteral("legacy"),18,reached?WorkshopState::Conform:WorkshopState::Incomplete,
+        verdict+QStringLiteral("\n")+detail+QStringLiteral("\n")+targetText);
     if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("Legacy4301 warmup accepted=%1 reached=%2 invalid=%3 ").arg(accepted?1:0).arg(reached?1:0).arg(invalid)+detail);
     if(accepted||interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+detail+QStringLiteral("\n")+targetText);
 }

@@ -229,6 +229,31 @@ int main(){
     assert(ta.received&&ta.plausible&&ta.celsius==30&&ta.faultKnown&&!ta.storedFault);
     tf[5]=255;te.setExtended80(tf);auto badAir=temperatureReading(te,nullptr,false);assert(badAir.received&&!badAir.plausible);
     te.discardPair();auto missingTemp=temperatureReading(te,nullptr,true);assert(!missingTemp.received&&!missingTemp.faultKnown);
+    {
+        CrankReading running;running.rpmKnown=true;running.rpm=875;
+        TemperatureReading warm;warm.received=warm.plausible=warm.faultKnown=true;warm.celsius=88;
+        LegacyWarmupTarget target;
+        target.add(running,warm,true,1000);target.add(running,warm,true,1000);
+        target.add(running,warm,true,1200);assert(!target.reached(1200));
+        target.add(running,warm,true,1500);assert(target.qualified(true,true,true,1500));
+        assert(!target.qualified(false,true,true,1500)&&!target.qualified(true,false,true,1500)&&
+               !target.qualified(true,true,false,1500)&&!target.reached(4501));
+        LegacyWarmupTarget reset;
+        reset.add(running,warm,true,1000);reset.add(running,warm,true,1250);
+        auto missing=warm;missing.faultKnown=false;reset.add(running,missing,true,1500);
+        reset.add(running,warm,true,1750);reset.add(running,warm,true,2000);
+        assert(!reset.reached(2000));reset.add(running,warm,true,2250);assert(reset.reached(2250));
+        auto hot=warm;hot.celsius=111;reset.add(running,hot,true,2500);
+        assert(reset.interrupted&&!reset.reached(2500));
+        LegacyWarmupTarget stale;stale.add(running,warm,true,1000);stale.add(running,warm,true,4001);
+        assert(stale.interrupted);
+        LegacyWarmupTarget fault;auto flagged=warm;flagged.storedFault=true;fault.add(running,flagged,true,1000);
+        assert(fault.interrupted);
+        LegacyWarmupTarget stopped;running.rpm=0;stopped.add(running,warm,true,1000);assert(stopped.interrupted);
+        LegacyWarmupTarget unknown;running.rpm=875;
+        unknown.add(running,warm,false,1000);unknown.add(running,warm,false,1250);unknown.add(running,warm,false,1500);
+        assert(!unknown.reached(1500));
+    }
     TemperatureObservation temps;temps.add(tc,ta,1000);temps.add(tc,badAir,1250);temps.add(missingTemp,ta,1600);
     assert(temps.ready(1600)&&temps.coolant.count==2&&temps.coolant.stored&&temps.coolantMissing==1);
     assert(temps.air.count==2&&temps.airInvalid==1&&temps.airDtc==3&&!temps.air.stored);
