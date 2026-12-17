@@ -3540,6 +3540,7 @@ void DiagnosticPanel::runTestBookSensor()
     if(kind==28||kind==31){
         // DDBR8002 scheduler and DDBR2907 direct calls are separate cards.
         const bool subsystem=kind==31;
+        const QString dispatchRoute=subsystem?QStringLiteral("DDBR2907"):QStringLiteral("DDBR8002");
         // Proven direct calls and single-test dependencies; no full scheduler emulation.
         const QString origin=EcuCommunicationLog::currentPath();
         auto *const dispatchWorker=m_testBookWorker;
@@ -3570,14 +3571,14 @@ void DiagnosticPanel::runTestBookSensor()
         subsystemWarmTarget=subsystem&&(kind==0||kind==8||kind==9);
         schedulerWarmTarget=!subsystem&&schedulerWarmTestId(kind)!=0;
         if(!origin.isEmpty())
-            EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907 manual dispatch selected="):QStringLiteral("DDBR8002 manual dispatch selected="))+choice);
+            EcuCommunicationLog::note(dispatchRoute+QStringLiteral(" manual dispatch selected=")+choice);
         // DDBR2907 ACSWTEST -> NOTFITTED before DOTESTS.
         // Operator confirmation is a host adaptation, not the original SML operand.
         if(kind==13){
             const auto response=QMessageBox::question(this,choice,tb("Climatisation réellement équipée ?","A/C actually fitted?","Klimaanlage tatsächlich vorhanden?","Climatizzatore effettivamente presente?","¿Climatización realmente instalada?","Ar condicionado realmente equipado?","Airco daadwerkelijk aanwezig?","エアコン装備あり？"),QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
             if(!ready())return;
             if(response!=QMessageBox::Yes){
-                EcuCommunicationLog::note(response==QMessageBox::No?QStringLiteral("DDBR2907 ACSWTEST host NOTFITTED"):QStringLiteral("DDBR2907 ACSWTEST cancelled"));
+                EcuCommunicationLog::note(dispatchRoute+(response==QMessageBox::No?QStringLiteral(" ACSWTEST host NOTFITTED"):QStringLiteral(" ACSWTEST cancelled")));
                 return;
             }
         }
@@ -3596,7 +3597,7 @@ void DiagnosticPanel::runTestBookSensor()
                    "車両に酸素センサーがあることを確認し、DDBR5405に進みますか？"),
                 QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
             if(!ready())return;
-            EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907"):QStringLiteral("DDBR8002"))+
+            EcuCommunicationLog::note(dispatchRoute+
                 (response==QMessageBox::Yes?QStringLiteral(" O2STEST host confirmation; DDBR5405 offered"):response==QMessageBox::No?QStringLiteral(" O2STEST host not fitted"):QStringLiteral(" O2STEST cancelled")));
             if(response!=QMessageBox::Yes)return;
         }
@@ -3616,20 +3617,23 @@ void DiagnosticPanel::runTestBookSensor()
                 QString order(originalId,QLatin1Char('0'));order[originalId-1]=QLatin1Char('A');
                 const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
                 if(mask.at(originalId-1)!=QLatin1Char('K'))return;
-                EcuCommunicationLog::note(QStringLiteral("DDBR8002 single order=%1 id=%2 dependency=K").arg(order).arg(originalId));
+                EcuCommunicationLog::note(subsystem?dispatchRoute+QStringLiteral(" host prerequisite K (DDBR8002 reference id=%1)").arg(originalId):
+                    dispatchRoute+QStringLiteral(" single order=%1 id=%2 dependency=K").arg(order).arg(originalId));
             }else{
                 EcuCommunicationLog::note(QStringLiteral("DDBR8002 host extension FPUMPTEST/DDBR5401; no original dispatch ID established"));
             }
             bool batteryPassed=false;
             runTestBookElectrical(5,choices.at(5),&batteryPassed);
             if(!batteryPassed||!ready()){
-                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3907 not met"));return;
+                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(dispatchRoute+QStringLiteral(" prerequisite DDBR3907 not met"));
+                return;
             }
             if(!ready()||!stoppedCheck(choices.at(33))||!ready()){
-                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3905 not met"));return;
+                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(dispatchRoute+QStringLiteral(" prerequisite DDBR3905 not met"));
+                return;
             }
             EcuCommunicationLog::note(hostPump?QStringLiteral("DDBR8002 host pump prerequisites observed; DDBR5401 clamp assistant offered"):
-                QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
+                dispatchRoute+QStringLiteral(" prerequisite K observed; selected test offered reference id=%1").arg(originalId));
         }
         if(schedulerWarmTarget){
             // The J mask position is known; use an explicit host path through
@@ -3641,7 +3645,8 @@ void DiagnosticPanel::runTestBookSensor()
             bool batteryPassed=false;
             runTestBookElectrical(5,choices.at(5),&batteryPassed);
             if(!batteryPassed||!ready()){
-                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3907 not met"));return;
+                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(dispatchRoute+QStringLiteral(" prerequisite DDBR3907 not met"));
+                return;
             }
         }
         // Continue through the existing test handler, preserving its individual prerequisites.
