@@ -1292,7 +1292,7 @@ bool verifyUi(MainWindow &window)
              "Only completed workshop verdicts remain final")&&ok;
     for(const auto &group:{QStringLiteral("legacy"),QStringLiteral("2J"),QStringLiteral("3")}){
         const auto catalogue=DiagnosticPanel::workshopCatalog(group);
-        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?42:6;
+        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?43:6;
         bool valid=catalogue.size()==expected;
         for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
         ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;

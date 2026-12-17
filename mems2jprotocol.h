@@ -2393,6 +2393,13 @@ inline FaultReportReceipt faultReportReceipt(const QVariantMap &values,qint64 no
     result.complete=result.current&&values.value(QStringLiteral("_faults_complete")).toBool()&&faultReadComplete(packet);
     return result;
 }
+inline bool workshopFreshFaultRead(const QVariantMap &values,qint64 now,qulonglong baseline,qint64 startedAt){
+    if(values.value(QStringLiteral("_terminal_receipt")).toBool()||
+       values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong()<=baseline||
+       MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<startedAt)return false;
+    const auto receipt=faultReportReceipt(values,now);
+    return receipt.current&&receipt.complete;
+}
 // The nine 21/19 descriptors use 4,4,4,4,4,2,2,1,1 byte blocks.
 // Seven XF3 and the ROM correlation in research report 39 identify the
 // stored low/high analog masks and the final current/logged deduced masks.
@@ -4115,7 +4122,7 @@ public:
 
     // DDBR5201/5203: read actual 61 replies on the exclusive serial owner.
     // These are current observations, not the result of the automatic B2 test.
-    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection,bool positionFirst=false)
+    QVariantMap readIdleWorkshopSnapshot(const std::function<bool()> &stop,bool includeCorrection,bool positionFirst=false,bool includeTemperature=false)
     {
         QVariantMap out;
         const auto read=[&](quint8 id,const QStringList &keys,int minimum){
@@ -4145,6 +4152,10 @@ public:
             (positionFirst||position());
         if(complete&&includeCorrection)complete=read(0x14,{QStringLiteral("idle_control_closed_loop")},3)&&
             read(0x21,{QStringLiteral("rpm_error")},4)&&read(0x3a,{QStringLiteral("idle_target_correction_rpm")},8);
+        // Only the passive diagnostic needs additional temperature reads.
+        // Leave the active B2/B5 sequence and its timing unchanged.
+        if(complete&&includeTemperature)complete=read(0x01,{QStringLiteral("coolant_c")},4)&&
+            read(0x02,{QStringLiteral("oil_c")},4);
         out.insert(QStringLiteral("complete"),complete&&!stop());
         return out;
     }
@@ -4154,7 +4165,27 @@ public:
         QVariantMap report;
         if(!prepareExplicitMutation(cancelled,true))return report;
         const auto stop=[&](){return cancelled()||!transportUsable();};
-        report=readIdleWorkshopSnapshot(stop,true);
+        report=readIdleWorkshopSnapshot(stop,true,false,true);
+        // Qualify the temperature prerequisite against a new fault response,
+        // never the GUI cache. Do not equate historical faults to active ones.
+        if(report.value(QStringLiteral("complete")).toBool()&&!stop()){
+            const QByteArray request=QByteArray::fromHex("2119");
+            QByteArray reply;
+            const auto prior=m_values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
+            const auto startedAt=QDateTime::currentMSecsSinceEpoch();
+            const auto status=exchange(request,payloadPrefix(0x19),400,stop,&reply,nullptr,nullptr,nullptr,true);
+            if((status==Status::Positive||status==Status::StoppedPositive)&&isFaultPayload(reply)){
+                noteFaultReadSuccess(&m_values,reply,faultReadComplete(reply));
+                m_faults=decodeFaults(reply);
+                if(status==Status::Positive&&!stop()&&workshopFreshFaultRead(m_values,QDateTime::currentMSecsSinceEpoch(),prior,startedAt)){
+                    report.insert(QStringLiteral("thermal_faults_current"),true);
+                    report.insert(QStringLiteral("thermal_faults_raw"),QString::fromLatin1(reply.toHex()));
+                }else if(stop()||status==Status::StoppedPositive)noteFaultReadFailure(&m_values);
+            }else{
+                noteFaultReadFailure(&m_values);
+                if(status==Status::Negative||status==Status::StoppedNegative)retainReadRefusal(&m_values,request,reply);
+            }
+        }
         report.insert(QStringLiteral("interrupted"),stop());
         // DDBR5201 distinguishes an error >50 rpm from the 200 rpm active test.
         if(report.value(QStringLiteral("complete")).toBool()&&report.value(QStringLiteral("rpm")).toInt()>0)

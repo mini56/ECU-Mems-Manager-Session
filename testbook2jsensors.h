@@ -431,6 +431,56 @@ inline Verdict initialStepperReferenceVerdict(const QVariantMap &report,const St
        !report.value(QStringLiteral("release_verified")).toBool())return Verdict::Incomplete;
     return position>=ref.low&&position<=ref.high?Verdict::Within:Verdict::Outside;
 }
+// DDBR5201 CHECKSPDERROR: signed limits -50/+50 rpm. This qualifies
+// only the current read-only idle observation, not the active stepper test.
+enum class IdleErrorObservation { Incomplete, Within, Below, Above };
+inline IdleErrorObservation idleErrorObservation(const QVariantMap &report){
+    if(!report.value(QStringLiteral("complete")).toBool()||
+       report.value(QStringLiteral("interrupted")).toBool()||
+       report.value(QStringLiteral("recovery_required")).toBool())return IdleErrorObservation::Incomplete;
+    for(const auto &key:QStringList{"rpm","rpm_error","idle_steps","throttle_closed","idle_control_closed_loop",
+                                    "idle_target_correction_rpm","ac_requested","output_request_ac",
+                                    "output_request_radiator_fan","output_request_auxiliary_fan","output_request_engine_bay_fan"})
+        if(!report.contains(key))return IdleErrorObservation::Incomplete;
+    bool rpmOk=false,errorOk=false,offsetOk=false,stepsOk=false;
+    const double rpm=report.value("rpm").toDouble(&rpmOk);
+    const double error=report.value("rpm_error").toDouble(&errorOk);
+    const double offset=report.value("idle_target_correction_rpm").toDouble(&offsetOk);
+    const double steps=report.value("idle_steps").toDouble(&stepsOk);
+    if(!rpmOk||!errorOk||!offsetOk||!stepsOk||!std::isfinite(rpm)||!std::isfinite(error)||
+       !std::isfinite(offset)||!std::isfinite(steps)||rpm<=0||steps<0||offset!=0||
+       !report.value("throttle_closed").toBool()||!report.value("idle_control_closed_loop").toBool()||
+       report.value("ac_requested").toBool()||report.value("output_request_ac").toBool()||
+       report.value("output_request_radiator_fan").toBool()||report.value("output_request_auxiliary_fan").toBool()||
+       report.value("output_request_engine_bay_fan").toBool())return IdleErrorObservation::Incomplete;
+    return error < -50 ? IdleErrorObservation::Below : error > 50 ? IdleErrorObservation::Above : IdleErrorObservation::Within;
+}
+// DDBR4301 vehicle targets already established for the DDBR5201
+// warm-engine prerequisite. A one-shot passive check does not reproduce
+// the original 240-second oil waiting procedure.
+// Both documented current-temperature fault groups must be clear.
+// This is evidence against reported faults, not proof of sensor health
+// or of the absence of every possible replacement strategy.
+inline bool passiveIdleTemperatureFaultsClear(const QVariantMap &report){
+    if(!report.value("thermal_faults_current").toBool())return false;
+    const auto packet=MemsStructuredSample::diagnosticPayload(report.value("thermal_faults_raw"));
+    return Mems2JProtocol::faultReadComplete(packet)&&
+        !(quint8(packet.at(12))&0x14u)&&!(quint8(packet.at(23))&0x05u);
+}
+inline bool passiveIdleTemperatureQualified(const QVariantMap &report,int profile){
+    int coolantTarget=0,oilTarget=0;
+    if(!warmupTargets(profile,coolantTarget,oilTarget)||
+       !report.value("complete").toBool()||report.value("interrupted").toBool()||
+       report.value("recovery_required").toBool()||!passiveIdleTemperatureFaultsClear(report))return false;
+    bool coolantOk=false,oilOk=false;
+    const double coolant=report.value("coolant_c").toDouble(&coolantOk);
+    const double oil=report.value("oil_c").toDouble(&oilOk);
+    return coolantOk&&oilOk&&std::isfinite(coolant)&&std::isfinite(oil)&&
+        coolant+0.00001>=coolantTarget&&oil+0.00001>=oilTarget;
+}
+inline IdleErrorObservation warmIdleErrorObservation(const QVariantMap &report,int profile){
+    return passiveIdleTemperatureQualified(report,profile)?idleErrorObservation(report):IdleErrorObservation::Incomplete;
+}
 enum class StopPosition { Unknown, Low, InRange, High };
 inline StopPosition throttleStopPosition(const QVariantMap &sample,int nominal){
     bool ok=false;
