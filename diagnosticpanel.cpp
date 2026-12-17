@@ -3330,7 +3330,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301"),
         tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905"),
         tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900"),
-        tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905")};
+        tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
+        tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3547,7 +3548,7 @@ void DiagnosticPanel::runTestBookSensor()
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&
             EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
-        const QList<int> mapped=subsystem?QList<int>{4,13,1,0,8,6,12,10,2,23,3,9}:QList<int>{4,13,17,0,1,8,9,6,12,10};
+        const QList<int> mapped=subsystem?QList<int>{4,13,1,0,8,6,12,10,2,23,3,9,36}:QList<int>{4,13,17,0,1,8,9,6,12,10};
         QStringList available;
         for(int index:mapped)available.append(choices.at(index));
         bool accepted=false;
@@ -3619,6 +3620,54 @@ void DiagnosticPanel::runTestBookSensor()
             EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
         }
         // Continue through the existing test handler, preserving its individual prerequisites.
+    }
+    if(kind==36){
+        // POWERDOWN calls DDBR7910. Until the active tactic is verified,
+        // report only a new request flag; never infer actual relay position.
+        const auto origin=EcuCommunicationLog::currentPath();
+        auto *const worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto scope=Mems2JAcquisition::WorkshopPowerdownRead;
+        const int prior=worker->acquisitionNeeds2J();
+        const auto sameScope=[&](){return worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
+        const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto started=QDateTime::currentMSecsSinceEpoch();
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);
+        QLabel label(tb("Lecture passive de la demande ECU. Ne pas modifier le contact pendant la lecture.","Passive reading of ECU request. Do not change ignition during the read.","Passive Abfrage der ECU-Anforderung. Zündung währenddessen nicht ändern.","Lettura passiva della richiesta ECU. Non cambiare il quadro durante la lettura.","Lectura pasiva de solicitud ECU. No cambiar el contacto durante la lectura.","Leitura passiva do pedido ECU. Não alterar a ignição durante a leitura.","Passieve lezing ECU-aanvraag. Contact tijdens lezing niet wijzigen.","ECU要求の受動読取り。読取り中はイグニッションを変更しない。"),&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        Reading captured;bool received=false,active=true;
+        const auto abort=[&](){active=false;pending.reject();};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,[&](const QVariantMap &values,const QString &family,const QStringList &){
+            if(!active)return;
+            if(!ready()||!sameScope()){abort();return;}
+            if(family!=QStringLiteral("MEMS2J")||!powerdownRequestReading(values,QDateTime::currentMSecsSinceEpoch(),baseline,started,captured))return;
+            received=true;active=false;pending.accept();
+        },Qt::QueuedConnection);
+        QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
+        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||!sameScope()||elapsed.elapsed()>15000)abort();});
+        worker->set2JAcquisitionScope(scope,false);timer.start();
+        const int outcome=pending.exec();active=false;timer.stop();
+        const bool owned=sameScope();if(owned)worker->set2JAcquisitionScope(prior,false);
+        if(!received||outcome!=QDialog::Accepted||!owned||!ready()||
+           !MemsStructuredSample::fresh(captured.at,QDateTime::currentMSecsSinceEpoch())){
+            if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR7910 passive request observation incomplete"));
+            if(ready())QMessageBox::information(this,choice,tbIncomplete());
+            return;
+        }
+        const auto state=captured.value==1?
+            tb("Demande de prolongation de l'alimentation : active","Extended powerdown request: active","Anforderung Nachlauf: aktiv","Richiesta prolungamento alimentazione: attiva","Solicitud prolongación alimentación: activa","Pedido prolongamento alimentação: ativo","Aanvraag verlengde voeding: actief","電源保持要求：有効"):
+            tb("Demande de prolongation de l'alimentation : inactive","Extended powerdown request: inactive","Anforderung Nachlauf: inaktiv","Richiesta prolungamento alimentazione: inattiva","Solicitud prolongación alimentación: inactiva","Pedido prolongamento alimentação: inativo","Aanvraag verlengde voeding: inactief","電源保持要求：無効");
+        const auto caution=tb("Information ECU uniquement. Le bit de demande ne confirme ni la tension réelle ni la coupure du relais. Aucune commande envoyée ; test actif DDBR7910 non reproduit.","ECU information only. Request bit proves neither actual voltage nor relay cutoff. No actuator command sent; active DDBR7910 not reproduced.","Nur ECU-Information. Anforderungsbit bestätigt weder Spannung noch Relaisabschaltung. Kein Stellbefehl; aktiver DDBR7910 nicht nachgebildet.","Solo informazione ECU. Il bit non conferma tensione o disattivazione relè. Nessun comando attuatore; DDBR7910 attivo non riprodotto.","Solo información ECU. El bit no confirma tensión ni corte del relé. Sin orden de actuador; DDBR7910 activo no reproducido.","Apenas informação ECU. O bit não confirma tensão nem corte do relé. Sem comando de atuador; DDBR7910 ativo não reproduzido.","Alleen ECU-informatie. Bit bevestigt geen spanning of relaisuitschakeling. Geen actuatorcommando; actieve DDBR7910 niet nagebootst.","ECU情報のみ。要求ビットは実電圧やリレー遮断を証明しない。作動指令なし。DDBR7910能動試験は未再現。");
+        EcuCommunicationLog::note(QStringLiteral("DDBR7910 passive 21/15 request=%1; relay physical state unknown").arg(captured.value==1?1:0));
+        QMessageBox::information(this,choice,state+QStringLiteral("\n\n")+caution);
+        return;
     }
     if(kind==27){
         // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established

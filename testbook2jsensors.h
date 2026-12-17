@@ -321,6 +321,15 @@ inline bool switchReading(const QVariantMap &v,bool ignition,qint64 now,Reading 
     if(packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x0f||seq!=out.sequence)return false;
     return out.value==((quint8(packet.at(2))&(ignition?2u:8u))?1:0);
 }
+// Passive observation only: the 21/15 request bit is not main-relay feedback.
+inline bool powerdownRequestReading(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,Reading &out){
+    if(!reading(v,QStringLiteral("output_request_extended_powerdown"),now,out)||
+       out.sequence<=baseline||out.at<startedAt||(out.value!=0&&out.value!=1))return false;
+    const auto packet=v.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("15")).toByteArray();
+    const auto seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("15")).toULongLong();
+    return packet.size()>=4&&quint8(packet.at(0))==0x61&&quint8(packet.at(1))==0x15&&
+        seq==out.sequence&&out.value==((quint8(packet.at(3))&1u)?1:0);
+}
 // Count only receipts inside the operator-confirmed acquisition window.
 inline bool switchWindowContains(const Reading &r,qint64 start,int duration){
     return start>0&&duration>0&&r.at>=start&&r.at-start<=duration;

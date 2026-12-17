@@ -6354,6 +6354,21 @@ int main(int argc, char **argv)
         ok&=require(!switchWindowComplete(switchTimed,1000,1000),"TestBook switch interrupted window incomplete");
         QVariantMap restarted{{"link_closed",true},{"link_reinitialized",true},{"engine_stopped",true},
             {"phase2_complete",true},{"count",2},{"minimum",1},{"maximum",1}};
+        {
+            const auto plan=Mems2JProtocol::scopedPollPlan(Mems2JAcquisition::WorkshopPowerdownRead,4,true);
+            ok&=require(plan.ids==QList<quint8>({0x15})&&plan.scheduled==1&&!Mems2JAcquisition::ramRequired(Mems2JAcquisition::WorkshopPowerdownRead),"DDBR7910 passive request read only");
+            QVariantMap sample;
+            Reading req;
+            const auto since=QDateTime::currentMSecsSinceEpoch();
+            Mems2JProtocol::decodeMeasurement(0x15,QByteArray::fromHex("61150001"),&sample);
+            const auto base=sample.value("_receipt_sequence").toULongLong();
+            ok&=require(powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),0,since,req)&&req.value==1,"21/15 powerdown request active");
+            ok&=require(!powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),base,since,req),"21/15 cached request rejected");
+            Mems2JProtocol::decodeMeasurement(0x15,QByteArray::fromHex("61150000"),&sample);
+            ok&=require(powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),base,since,req)&&req.value==0,"21/15 powerdown request inactive");
+            sample.insert("_terminal_receipt",true);
+            ok&=require(!powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),base,since,req),"21/15 terminal request rejected");
+        }
         QVariantMap linkOnly{{"link_recovery_only",true},{"link_closed",true},{"link_reinitialized",true},{"link_recovery_complete",true},{"interrupted",false}};
         ok&=require(linkRestartConfirmed(linkOnly)&&!linkRestartConfirmed(restarted),"DDBR3904/2905 independent link result");
         for(const auto &key:QStringList{"link_recovery_only","link_closed","link_reinitialized","link_recovery_complete"}){
