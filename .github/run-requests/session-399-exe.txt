@@ -1,0 +1,3 @@
+SESSION 399 - 1.3.99 x64
+17/12/2026 : remplace la tentative 398 devenue ambigue suite aux 22 commits jusqu'au lot 208. Validation cumulative EXE seul, sans publication.
+Regle utilisateur : chaque compilation de sources differentes doit porter un numero de build distinct. Ne jamais distribuer deux executables differents avec la meme version.
