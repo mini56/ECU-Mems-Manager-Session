@@ -54,6 +54,7 @@
 #include <QUrl>
 #include <QCoreApplication>
 #include <QEvent>
+#include <QEventLoop>
 #include <QFrame>
 #include <QGroupBox>
 #include <QListWidget>
@@ -4019,6 +4020,14 @@ int runUiShellSmokeTest(QApplication &app)
                         logSmoke(QStringLiteral("SESSION_398_WORKSHOP_CAPTURE requested=1024x768 actual=%1x%2 geometry=%3 folder=%4")
                             .arg(actual.width()).arg(actual.height()).arg(geometry).arg(folder));
                         preview=geometry&&folder&&preview;
+                        // The original defect accumulated at each 500 ms refresh.
+                        // Exercise actual timer callbacks, not just one screenshot.
+                        QEventLoop workshopRefreshLoop;
+                        QTimer::singleShot(1700,&workshopRefreshLoop,&QEventLoop::quit);
+                        workshopRefreshLoop.exec();
+                        const bool stable=window.size()==actual;
+                        logSmoke(QStringLiteral("SESSION_400_WORKSHOP_REFRESH_GEOMETRY_%1").arg(stable?QStringLiteral("PASS"):QStringLiteral("FAIL")));
+                        preview=stable&&preview;
                     }
                     const auto group=structured?id:QStringLiteral("legacy");
                     const auto catalogue=DiagnosticPanel::workshopCatalog(group);
@@ -4064,15 +4073,27 @@ int runUiShellSmokeTest(QApplication &app)
                         QCoreApplication::processEvents();
                         auto *legendGrid=qobject_cast<QGridLayout*>(legend->layout());
                         preview=preview&&legendGrid&&legendGrid->count()==5&&legendGrid->rowCount()==1;
+                        const auto fitsHorizontally=[&window](QWidget *child,QWidget *bounds){
+                            if(!child||!bounds||child->width()<=0)return false;
+                            const int left=child->mapTo(&window,QPoint(0,0)).x();
+                            const int right=left+child->width();
+                            const int boundLeft=bounds->mapTo(&window,QPoint(0,0)).x();
+                            return left>=qMax(0,boundLeft)&&right<=qMin(window.width(),boundLeft+bounds->width());
+                        };
                         QSize groupSize;
                         int selectedCount=0;
                         for(auto *button:groups->findChildren<QPushButton*>()){
                             if(groupSize.isEmpty())groupSize=button->size();
                             preview=preview&&button->size()==groupSize;
+                            if(capture)preview=fitsHorizontally(button,groups)&&preview;
                             if(button->isChecked())++selectedCount;
                         }
                         preview=preview&&selectedCount==1;
                         if(capture){
+                            for(int state=0;state<5;++state)
+                                preview=fitsHorizontally(legend->findChild<QWidget*>(QStringLiteral("workshopLegend_%1").arg(state)),legend)&&preview;
+                            preview=fitsHorizontally(report,workshopView)&&preview;
+                            preview=tests->verticalScrollBarPolicy()==Qt::ScrollBarAsNeeded&&preview;
                             QCoreApplication::processEvents();
                             const bool saved=window.grab().save(QStringLiteral("session398-workshop-visual/2J-groupes-1024x768.png"),"PNG");
                             logSmoke(QStringLiteral("SESSION_398_WORKSHOP_OVERVIEW_CAPTURE %1").arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
@@ -4092,6 +4113,12 @@ int runUiShellSmokeTest(QApplication &app)
                                 preview=preview&&button->isChecked()&&!card->isHidden()&&!groups->isHidden()&&!tests->isHidden();
                                 if(capture){
                                     QCoreApplication::processEvents();
+                                    for(int index=0;index<catalogue.size();++index){
+                                        if(WorkshopTestPage::category(group,index)!=cat)continue;
+                                        auto *run=workshopView->findChild<QPushButton*>(QStringLiteral("workshopRun_%1").arg(index));
+                                        auto *help=workshopView->findChild<QPushButton*>(QStringLiteral("workshopHelp_%1").arg(index));
+                                        preview=fitsHorizontally(run,tests->viewport())&&fitsHorizontally(help,tests->viewport())&&preview;
+                                    }
                                     const bool saved=window.grab().save(QStringLiteral("session398-workshop-visual/2J-groupe-%1-1024x768.png").arg(cat),"PNG");
                                     logSmoke(QStringLiteral("SESSION_398_WORKSHOP_GROUP_%1_CAPTURE %2").arg(cat).arg(saved?QStringLiteral("PASS"):QStringLiteral("FAIL")));
                                     preview=saved&&preview;
@@ -4107,6 +4134,22 @@ int runUiShellSmokeTest(QApplication &app)
                         }
                     }
                     if(capture){
+                        const auto compactSize=window.size();
+                        const auto priorState=window.windowState();
+                        window.showMaximized();QCoreApplication::processEvents();workshopView->refresh();QCoreApplication::processEvents();
+                        const auto maximizedSize=window.size();
+                        QEventLoop workshopMaximizedLoop;
+                        QTimer::singleShot(1700,&workshopMaximizedLoop,&QEventLoop::quit);
+                        workshopMaximizedLoop.exec();
+                        bool maxFits=window.size()==maximizedSize;
+                        if(groups)for(auto *button:groups->findChildren<QPushButton*>()){
+                            const int left=button->mapTo(&window,QPoint(0,0)).x();
+                            maxFits=maxFits&&left>=0&&left+button->width()<=window.width();
+                        }
+                        else maxFits=false;
+                        logSmoke(QStringLiteral("SESSION_400_WORKSHOP_MAXIMIZED_GEOMETRY_%1").arg(maxFits?QStringLiteral("PASS"):QStringLiteral("FAIL")));
+                        preview=maxFits&&preview;
+                        window.setWindowState(priorState);window.resize(compactSize);QCoreApplication::processEvents();
                         captureSections->setCurrentIndex(capturePriorSection);captureTabs->setCurrentIndex(capturePriorTab);
                         window.resize(capturePriorSize);QCoreApplication::processEvents();
                     }

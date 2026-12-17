@@ -116,12 +116,15 @@ public:
         m_status=new QLabel(this);m_status->setWordWrap(true);root->addWidget(m_status);
         // The category grid remains visible; only the selected tests scroll.
         m_home=new QWidget(this);m_home->setObjectName(QStringLiteral("workshopGroups"));
-        m_home->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        // The grid must never feed its previous width back into the parent minimum.
+        m_home->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
         m_grid=new QGridLayout(m_home);
         m_grid->setContentsMargins(0,0,0,0);m_grid->setSpacing(6);m_grid->setAlignment(Qt::AlignTop);
+        m_grid->setSizeConstraint(QLayout::SetNoConstraint);
         root->addWidget(m_home);
         m_scroll=new QScrollArea(this);m_scroll->setObjectName(QStringLiteral("workshopCardsScroll"));
         m_scroll->setWidgetResizable(true);m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_scroll->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         m_scroll->setMinimumSize(0,0);
         m_cards=new QWidget(m_scroll);m_cards->setObjectName(QStringLiteral("workshopSelectedTests"));
         auto *detail=new QVBoxLayout(m_cards);detail->setContentsMargins(0,0,6,0);detail->setSpacing(6);
@@ -255,12 +258,16 @@ private:
         if(columns==m_columns&&width==m_buttonWidth&&height==m_buttonHeight)return;
         m_columns=columns;m_buttonWidth=width;m_buttonHeight=height;
         for(auto *button:m_groupButtons)m_grid->removeWidget(button);
-        for(int i=0;i<4;++i)m_grid->setColumnStretch(i,0);
+        for(int i=0;i<4;++i)m_grid->setColumnStretch(i,i<columns?1:0);
         for(int i=0;i<m_groupButtons.size();++i){
-            auto *button=m_groupButtons.at(i);button->setFixedSize(width,height);
+            auto *button=m_groupButtons.at(i);
+            // Equal maximum widths, but no width minimum: resizing can shrink
+            // the entire grid instead of growing the enclosing window.
+            button->setMinimumWidth(0);button->setMaximumWidth(width);
+            button->setFixedHeight(height);
             m_grid->addWidget(button,i/columns,i%columns);
         }
-        m_grid->setAlignment(Qt::AlignLeft|Qt::AlignTop);
+        m_grid->setAlignment(Qt::AlignTop);
     }
     void showGroup(int category){
         bool exists=false;
@@ -296,7 +303,7 @@ private:
                     selector->setProperty("workshopTestCount",count);
                     selector->setObjectName(QStringLiteral("workshopGroup_%1").arg(cat));
                     selector->setProperty("workshopCategory",cat);
-                    selector->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
+                    selector->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
                     selector->setCheckable(true);
                     selector->setProperty("sessionWorkshopControl",true);selector->setCursor(Qt::PointingHandCursor);
                     selector->setToolTip(QString());
