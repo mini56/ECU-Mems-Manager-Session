@@ -34,3 +34,22 @@ part-0002.bin f574d2f74834526d8fdeda66c43f703ea3c20bb2. DAVP0046 base ISO3239731
 fix/session398-workshop-finish : mems2jprotocol.h blob 5462b0423494eae55a1b2f26e1f3b5c4fae91926 3123–3154 lit le long BE et projette 18 indicateurs d'après les neuf ROMs ; bit16 n'est projeté que si bit18 concorde ; mems_structured_display.h 624090675a8a2ecf55f0e0ee3a9175b8af28f74d 59–77 les catalogue ; mems2jprotocol_test.cpp 0f3c7d7f3e787516e4c54aea4bc7c4a576a05a22 2260–2314 vérifie leur projection, non exécuté dans ce lot. Les tests existants ne prouvent pas l'équivalence des noms TestBook. Ne pas substituer des libellés historiques aux preuves firmware, notamment 2,16,18. Ne pas interpréter les bits 8,15,24–31 non utilisés par cette carte comme inutiles ; ni déduire la présence physique ou bloquer la connexion.
 ## Suite
 Relire la conversion 4 octets de DAVP0046, rapprocher les bits divergents des affectations ROM existantes, puis ajouter les nouvelles données confirmées à la lecture existante et au catalogue sans nouveau trafic ni profil imposé. Pas d'ajout de champ incertain, pas de modification production/DLL/firmware/UI, aucun run ou essai matériel. Honda III écarté.
+
+## Recoupement direct des neuf producteurs ROM — complément du 17/12/2026
+Archive `ef3a6a52844fa535f903e58dc3a177de55db6ac3`, dossier `firmwares-extraits/Firmware Archive/Rover MEMS 2J/`. Les neuf ASM ont été relus du `clr.l d0` jusqu'au `move.l d0,(adresse).w`, avec correspondance kp_features_info dans sept XF3, homologie pour les deux KSJ3. Le masque fixe est le OU des ORI.L inconditionnels ; le masque variable commun est 000D0008 (bit 3, paire 16/18, bit 19). Ce sont des valeurs construites et non des captures véhicule.
+| ROM | Début | Écriture | RAM | Masque fixe |
+|---|---|---|---|---|
+| ADJMP002 | 10D2D4 | 10D35E | 022C | 00822701 |
+| ADJMP003 | 10D3DC | 10D466 | 022C | 00822701 |
+| KMJ7P003 | 10E64C | 10E6D6 | 02AC | 0002A763 |
+| KMJ7V001 | 10DADC | 10DB66 | 02B4 | 0002A763 |
+| KSJ3P008 | 10D856 | 10D8E0 | 024C | 00026F15 |
+| KSJ3P010 | 10D88A | 10D914 | 0244 | 00026F15 |
+| KSJBI009 | 10D48E | 10D518 | 028C | 00022711 |
+| KSJBP005 | 10D468 | 10D4F2 | 0238 | 00022711 |
+| KSJBP007 | 10D48E | 10D518 | 0238 | 00022711 |
+
+- Bit 0 constant à 1 dans les neuf, bit 1 à 1 seulement KMJ, bit 7 toujours 0 et bit 6 à 1 seulement KMJ : compatibles avec les noms SML IOXS1FITTED, IOXS2FITTED et le calcul du nombre de cylindres ; la constante bit 0 ne prouve pas une sonde réellement détectée.
+- Bits 20/21/22 toujours à 0 dans les neuf producteurs : aucune confirmation positive ROM des nouvelles capacités EGR, pression atmosphérique ou IFLUSEDSUPPORT. Ne pas généraliser à d'autres ROM ni confondre avec l'existence des entrées analogiques ou DTC.
+- Bit 2 fixé à 1 seulement dans KSJ3P008/010, en même temps que 11 et 14. Cette corrélation ne tranche pas MIL contre bay_warning. Bits 16 et 18 tous deux activés par le même BTST #0 ; aucune preuve de climatisation indépendante par bit16. Bit 23 fixe à 1 seulement ADJMP. Les noms TestBook restent distincts des noms historiques tant que la conversion du pilote et le sens des drapeaux ne sont pas établis.
+- Priorité suivante : conversion 4121 dans DAVP0046, puis textes NSG/conditions d'utilisation des variables IMILFITTED et IACSUPPORT. Ne pas modifier les 18 projections existantes ou ajouter des champs d'équipement non prouvés. Aucun run, aucune modification DLL/UI/production.
