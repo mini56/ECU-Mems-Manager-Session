@@ -5100,7 +5100,7 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
     auto *worker=m_testBookWorker;
     const auto origin=EcuCommunicationLog::currentPath();
     bool interrupted=false;
-    const auto ready=[&](){return !interrupted&&worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+    const auto ready=[&](){return !interrupted&&worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin&&
         m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh();};
     if(!ready())return;
@@ -5152,6 +5152,9 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
     const int priorScope=worker->acquisitionNeeds2J();
     const int scope=battery?Mems2JAcquisition::WorkshopBattery:Mems2JAcquisition::WorkshopLambda;
     worker->set2JAcquisitionScope(scope,false);
+    const auto ownsAcquisition=[&](){return worker&&worker==m_testBookWorker&&
+        EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
+    bool captureActive=true;
     QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
     const QString inactive=tb("Régulation non confirmée ou conditions non réunies.","Feedback unconfirmed or conditions unmet.","Regelung unbestätigt oder Bedingungen fehlen.","Regolazione non confermata o condizioni mancanti.","Regulación no confirmada o condiciones no cumplidas.","Regulação não confirmada ou condições não cumpridas.","Regeling onbevestigd of voorwaarden niet vervuld.","制御未確認または条件未成立。");
     const auto collect=[&](const QVariantMap &values,int bank,qint64 t){
@@ -5176,7 +5179,7 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
     connect(worker,&MEMSInterface::disconnected,&dialog,abort,Qt::QueuedConnection);
     connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,
         [&](const QVariantMap &values,const QString &family,const QStringList &){
-            if(!ready()||family!=QStringLiteral("MEMS2J"))return;
+            if(!captureActive||!ready()||!ownsAcquisition()||family!=QStringLiteral("MEMS2J"))return;
             const auto t=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
             if(t<startedAt||values.value(QStringLiteral("_terminal_receipt")).toBool())return;
             if(battery){
@@ -5204,7 +5207,7 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
         },Qt::QueuedConnection);
     connect(&timer,&QTimer::timeout,&dialog,[&](){
         const auto t=now();
-        if(!ready()){abort();return;}
+        if(!ready()||!ownsAcquisition()){abort();return;}
         if(!battery){
             const bool valid1=validBanks[0],valid2=!six||validBanks[1];
             live.setText((!valid1||!valid2?inactive+QStringLiteral("\n"):QString())+line(0)+(six?QStringLiteral("\n")+line(1):QString())+
@@ -5218,8 +5221,10 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
         }
         if(elapsed.elapsed()>=30000){abort();}
     });
-    timer.start();const int outcome=dialog.exec();timer.stop();
-    if(worker->acquisitionNeeds2J()==scope)worker->set2JAcquisitionScope(priorScope,false);
+    timer.start();const int outcome=dialog.exec();timer.stop();captureActive=false;
+    const bool sameScope=ownsAcquisition();
+    if(!ready()||!sameScope)interrupted=true;
+    if(sameScope)worker->set2JAcquisitionScope(priorScope,false);
     if(interrupted){QMessageBox::information(this,title,tbIncomplete());return;}
     if(outcome!=QDialog::Accepted)return;
     const auto t=now();
