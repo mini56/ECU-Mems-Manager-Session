@@ -1,0 +1,10 @@
+# DAVP0054 / DAVP0055 — comparaison ciblée (17/12/2026)
+Sources directes ISO0008/part-0006.bin et ISO0023/part-0008.bin ; décodage base64 par fenêtres après suppression des retours de ligne. Offsets DAT zéro-base.
+| Module | MZ DAT CD1 | MZ DAT CD2 | NE relatif |
+|---|---:|---:|---:|
+| DAVP0054 | 70959863 | 107566076 | 1024 |
+| DAVP0055 | 70987738 | 107593951 | 1024 |
+Les chaînes sélectionnées ci-dessous ont mêmes valeurs et mêmes offsets relatifs sur les deux CD ; identité intégrale non vérifiée.
+DAVP0054 : DAXX0009 +1235, ECU_IOCONTROLBYLOCALID +1244, ECU_STOPPING +1267, ECU_STARTPING +1280, Force output and measure drain +1310, Invalid sample period specified +22651, Failed to init timers +22683, Link error on force timer +22779, @iDrainCurrent +22805. DDBR6901 PAR 100 5 %1 5 2000 3 1 %2 %3 déjà consigné lot 35/registre ; attribution détaillée des paramètres non établie ici.
+DAVP0055 : DAXX0009 +1234, ECU_IOCONTROLBYLOCALID +1243, Force and display using meter API +1421. Messages +23646 à +24497 donnent neuf paramètres, dans l'ordre : meter type, scale min, scale max, pass min, pass max, enable rescaling, enable absolute values, enable pass band, enable smoothing. $iMVOLTAGE +25265, @iMMVOLTAGE +25276, FAIL_LOW +25316, FAIL_HIGH +25325, VOM Configuration failed +25395, ForceState/Response +25606. Ne pas assimiler à mesure de tension ECU. Aucun appel exact DAVP0055.EXE dans la fenêtre ISO0008 48500000–48999999 (cartes DDBR), absence globale non démontrée.
+Logiciel session398, diagnosticpanel.cpp 5490–5638 : DDBR6901 utilise pince externe, saisie avant/après, sept sorties raccordées et impulsion ~1 s. La cadence TestBook et l'instrumentation restent différentes. Les comparaisons sont explicitement indicatives ; l'agrégat ventilateurs peut toutefois afficher Conform/Fault et mérite contrôle. Ne pas prolonger les forçages sans vérifier leur temporisation native ; ne pas créer un doublon de DDBR6901. Reprise : résoudre les imports instrumentaux et la carte appelante DAVP0055, puis déterminer quels tests manquent réellement. Aucune modification production/DLL/UI/firmware, aucun run ni essai matériel.
