@@ -3521,6 +3521,24 @@ int runUiShellSmokeTest(QApplication &app)
             const bool dialogThemes=verifyWorkshopDialogThemes(window);
             logSmoke(dialogThemes?QStringLiteral("SESSION_398_WORKSHOP_DIALOG_THEMES_PASS"):QStringLiteral("SESSION_398_WORKSHOP_DIALOG_THEMES_FAIL"));
             ok=dialogThemes&&ok;
+            using GS=DiagnosticPanel::WorkshopState;
+            bool guidedOk=true;
+            const int routes[][2]={{4,19},{13,22},{1,23},{12,35},{10,36}};
+            for(const auto &r:routes){
+                const auto order=DiagnosticPanel::guidedKOrder(r[0]);
+                guidedOk=guidedOk&&DiagnosticPanel::guidedKOrderId(r[0])==r[1]&&
+                    order.size()==r[1]&&order.endsWith(QLatin1Char('A'))&&
+                    order.left(r[1]-1)==QString(r[1]-1,QLatin1Char('0'));
+            }
+            guidedOk=guidedOk&&DiagnosticPanel::guidedKOrder(0).isEmpty()&&
+                DiagnosticPanel::guidedKOrder(-1).isEmpty()&&
+                DiagnosticPanel::guidedWorkshopState(GS::Conform,true)==GS::Conform&&
+                DiagnosticPanel::guidedWorkshopState(GS::Conform,false)==GS::Incomplete&&
+                DiagnosticPanel::guidedWorkshopState(GS::Fault,false)==GS::Fault&&
+                DiagnosticPanel::guidedWorkshopState(GS::Incomplete,true)==GS::Incomplete&&
+                DiagnosticPanel::guidedWorkshopState(GS::Running,true)==GS::Incomplete;
+            logSmoke(guidedOk?QStringLiteral("DDBR8002_GUIDED_RESULT_PASS"):QStringLiteral("DDBR8002_GUIDED_RESULT_FAIL"));
+            ok=guidedOk&&ok;
         }
         // No ECU request: the same track remains visible in all three
         // states. Verify the animation lifecycle and hidden legacy lamps.

@@ -1425,6 +1425,46 @@ struct WorkshopCaptureScope {
     explicit WorkshopCaptureScope(WorkshopCapture *next):previous(workshopCapture){workshopCapture=next;}
     ~WorkshopCaptureScope(){workshopCapture=previous;}
 };
+// A guided route owns a separate capture for its chosen test. This also
+// preserves handlers which inspect the active index (e.g. current tests).
+// Prerequisite results cannot overwrite the chosen child's conclusion.
+struct GuidedWorkshopCapture {
+    WorkshopCapture *parent=nullptr;
+    WorkshopCapture child{QStringLiteral("2J"),-1};
+    bool qualified=false;
+    QString title;
+    void start(int index,const QString &name,bool prerequisitesQualified){
+        if(!workshopCapture||workshopCapture->group!=QStringLiteral("2J")||
+           (workshopCapture->index!=28&&workshopCapture->index!=31))return;
+        parent=workshopCapture;child.index=index;title=name;qualified=prerequisitesQualified;
+        workshopCapture=&child;
+    }
+    ~GuidedWorkshopCapture(){
+        if(!parent)return;
+        workshopCapture=parent;
+        parent->result.state=DiagnosticPanel::guidedWorkshopState(child.result.state,qualified);
+        parent->result.details.append(title);
+        parent->result.details.append(qualified?
+            tb("Prérequis K confirmés ; conclusion limitée au sous-test sélectionné.",
+               "K prerequisites confirmed; conclusion limited to the selected subtest.",
+               "K-Voraussetzungen bestätigt; Ergebnis nur für gewählte Teilprüfung.",
+               "Prerequisiti K confermati; conclusione limitata alla sottoprova scelta.",
+               "Requisitos K confirmados; conclusión limitada a la subprueba elegida.",
+               "Pré-requisitos K confirmados; conclusão limitada ao subteste escolhido.",
+               "K-voorwaarden bevestigd; conclusie beperkt tot gekozen deeltest.",
+               "K前提条件確認済み。選択した部分試験のみ判定。"):
+            tb("Dépendances constructeur non entièrement établies ; parcours global non concluant, défaut observé conservé.",
+               "OEM dependencies not fully established; overall route inconclusive, observed fault retained.",
+               "Herstellerabhängigkeiten nicht vollständig belegt; Gesamtpfad nicht schlüssig, beobachteter Fehler bleibt erhalten.",
+               "Dipendenze costruttore non completamente accertate; percorso globale non conclusivo, guasto osservato conservato.",
+               "Dependencias del fabricante no totalmente establecidas; ruta global no concluyente, fallo observado conservado.",
+               "Dependências do fabricante não totalmente estabelecidas; percurso global inconclusivo, falha observada mantida.",
+               "Fabrieksafhankelijkheden niet volledig bewezen; totaaltraject onbeslist, waargenomen fout behouden.",
+               "メーカー依存条件未確定。全体経路は判定不能、観察故障は保持。"));
+        if(child.result.details.isEmpty())parent->result.details.append(tbIncomplete());
+        else parent->result.details.append(child.result.details);
+    }
+};
 static void workshopVerdict(const QString &group,int index,WorkshopState state,const QString &detail){
     if(!workshopCapture||workshopCapture->group!=group||workshopCapture->index!=index)return;
     workshopCapture->result.state=state;
@@ -3580,6 +3620,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     if(!chosen||!sameSession())return;
     int kind=choices.indexOf(choice);
     if(kind<0)return;
+    GuidedWorkshopCapture guidedCapture;
     // DDBR8002 DEPENDK -> ENGOFF -> DDBR3905. Passive host adaptation:
     // require new, source-qualified receipts for stopped state and zero RPM.
     const auto stoppedCheck=[&](const QString &title)->bool{
@@ -3797,14 +3838,13 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(!ready())return;
         // The five one-letter orders are proven in DDBR2907 (lot 129).
         // Their positions in the DDBR8002 mask all select dependency K.
-        int originalId=0;
-        switch(kind){case 4:originalId=19;break;case 13:originalId=22;break;case 1:originalId=23;break;case 12:originalId=35;break;case 10:originalId=36;break;default:break;}
+        const int originalId=guidedKOrderId(kind);
+        bool prerequisitesQualified=false;
         if(originalId){
             // Single-test scheduler path: DDBR3907 then ENGOFF. Do not treat
             // these internal IDs or the mask as ECU commands.
-            QString order(originalId,QLatin1Char('0'));order[originalId-1]=QLatin1Char('A');
-            const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
-            if(mask.at(originalId-1)!=QLatin1Char('K'))return;
+            const QString order=guidedKOrder(kind);
+            if(order.isEmpty())return;
             EcuCommunicationLog::note(QStringLiteral("DDBR8002 single order=%1 id=%2 dependency=K").arg(order).arg(originalId));
             bool batteryPassed=false;
             runTestBookElectrical(5,choices.at(5),&batteryPassed);
@@ -3815,8 +3855,12 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
                 if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3905 not met"));return;
             }
             EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
+            prerequisitesQualified=true;
         }
-        // Continue through the existing test handler, preserving its individual prerequisites.
+        // Continue through the existing test handler with its own prerequisites.
+        // Transfer only its actual conclusion, not the battery/ENGOFF verdict.
+        if(!ready())return;
+        guidedCapture.start(kind,choice,prerequisitesQualified);
     }
     if(kind==27){
         // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established

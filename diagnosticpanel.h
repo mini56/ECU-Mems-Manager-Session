@@ -34,6 +34,21 @@ public:
         if(!sameSession||interrupted||state==WorkshopState::NotTested||state==WorkshopState::Running)return WorkshopState::Incomplete;
         return state;
     }
+    // DDBR2907 one-letter orders with proven DDBR8002 dependency K.
+    static int guidedKOrderId(int index){
+        switch(index){case 4:return 19;case 13:return 22;case 1:return 23;case 12:return 35;case 10:return 36;default:return 0;}
+    }
+    static QString guidedKOrder(int index){
+        const int id=guidedKOrderId(index);
+        const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
+        if(id<=0||id>mask.size()||mask.at(id-1)!=QLatin1Char('K'))return {};
+        QString order(id,QLatin1Char('0'));order[id-1]=QLatin1Char('A');
+        return order;
+    }
+    static WorkshopState guidedWorkshopState(WorkshopState child,bool prerequisitesQualified){
+        if(child==WorkshopState::Fault)return WorkshopState::Fault;
+        return child==WorkshopState::Conform&&prerequisitesQualified?WorkshopState::Conform:WorkshopState::Incomplete;
+    }
     struct WorkshopResult {
         WorkshopState state=WorkshopState::Incomplete;
         QStringList details;
