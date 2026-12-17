@@ -6634,6 +6634,32 @@ int main(int argc, char **argv)
         ok&=require(checkSteps(Vehicle::R17KV6,MileageBand::Under100,15,45,30)&&
             checkSteps(Vehicle::R17KV6,MileageBand::From100To500,10,40,25)&&checkSteps(Vehicle::R17KV6,MileageBand::Over500,10,40,20),"DDBR3902 KV6 stepper references");
         ok&=require(stepperReference(Vehicle::R3R8,MileageBand::Under100).nominal==-1&&stepperReference(Vehicle::Mini,mileageFromDescendingChoice(3)).nominal==-1,"No invented stepper reference for unknown vehicle or band");
+        {
+            QVariantMap passive{{"complete",true},{"rpm",850},{"rpm_error",0},{"idle_steps",25.0},
+                {"throttle_closed",true},{"idle_control_closed_loop",true},{"idle_target_correction_rpm",0},
+                {"ac_requested",false},{"output_request_ac",false},{"output_request_radiator_fan",false},
+                {"output_request_auxiliary_fan",false},{"output_request_engine_bay_fan",false}};
+            for(int error:{-51,-50,0,50,51}){
+                passive.insert("rpm_error",error);
+                ok&=require(idleErrorObservation(passive)==(error < -50?IdleErrorObservation::Below:
+                    error > 50?IdleErrorObservation::Above:IdleErrorObservation::Within),"DDBR5201 passive signed error boundaries");
+            }
+            for(const auto &key:QStringList{"rpm_error","idle_steps","throttle_closed","idle_control_closed_loop",
+                "idle_target_correction_rpm","ac_requested","output_request_ac","output_request_radiator_fan",
+                "output_request_auxiliary_fan","output_request_engine_bay_fan"}){
+                auto missing=passive;missing.remove(key);
+                ok&=require(idleErrorObservation(missing)==IdleErrorObservation::Incomplete,"DDBR5201 missing passive evidence rejected");
+            }
+            for(const auto &key:QStringList{"interrupted","recovery_required","ac_requested","output_request_ac",
+                "output_request_radiator_fan","output_request_auxiliary_fan","output_request_engine_bay_fan"}){
+                auto changed=passive;changed.insert(key,true);
+                ok&=require(idleErrorObservation(changed)==IdleErrorObservation::Incomplete,"DDBR5201 interrupted or loaded idle rejected");
+            }
+            auto stopped=passive;stopped.insert("rpm",0);
+            ok&=require(idleErrorObservation(stopped)==IdleErrorObservation::Incomplete,"DDBR5201 stopped idle rejected");
+            auto offset=passive;offset.insert("idle_target_correction_rpm",50);
+            ok&=require(idleErrorObservation(offset)==IdleErrorObservation::Incomplete,"DDBR5201 nonzero correction rejected");
+        }
         QVariantMap sample{{"idle_steps",25.0},{"complete",true},{"b5_override_confirmed",true}};
         ok&=require(throttleStopPosition(sample,30)==StopPosition::InRange,"TestBook 5203 lower bound inclusive");
         sample.insert("idle_steps",24.5);ok&=require(throttleStopPosition(sample,30)==StopPosition::Low,"TestBook 5203 half-step low");

@@ -3331,7 +3331,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905"),
         tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900"),
         tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
-        tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)")};
+        tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)"),
+        tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3620,6 +3621,46 @@ void DiagnosticPanel::runTestBookSensor()
             EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
         }
         // Continue through the existing test handler, preserving its individual prerequisites.
+    }
+    if(kind==37){
+        // Expose the existing read-only worker path separately from active B2.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Moteur chaud au ralenti, pédale relâchée, consommateurs et climatisation coupés. Lecture seule ; aucun forçage du pas à pas.","Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, loads and A/C off. Read only; no stepper override.","Fahrzeug steht, Feststellbremse, N oder P, gut belüftet. Warmer Motor im Leerlauf, Pedal frei, Verbraucher und Klimaanlage aus. Nur Lesen; keine Schrittmotoransteuerung.","Veicolo fermo, freno inserito, N o P, area ventilata. Motore caldo al minimo, pedale rilasciato, utenze e clima spenti. Sola lettura; nessuna forzatura del motorino.","Vehículo inmóvil, freno aplicado, N o P, zona ventilada. Motor caliente al ralentí, pedal suelto, consumidores y climatización apagados. Solo lectura; sin forzado del motor paso a paso.","Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Só leitura; sem forçamento do motor passo a passo.","Voertuig stil, handrem, N of P, ventilatie. Warme motor stationair, pedaal los, verbruikers en airco uit. Alleen uitlezen; geen stappenmotorsturing.","車両固定、駐車ブレーキ、NまたはP、換気。暖機後アイドル、ペダル解放、負荷・エアコン停止。読取りのみ、ステッパー強制なし。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        quint64 token=0;bool received=false;QVariantMap report;
+        connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
+            if(t!=token||id!=Mems2JProtocol::idleWorkshopObservationId())return;
+            received=true;report=result;pending.accept();
+        },Qt::QueuedConnection);
+        token=worker->request2JIdleWorkshop(false,true,0);
+        if(!token){QMessageBox::information(this,choice,tbIncomplete());return;}
+        QTimer deadline;deadline.setSingleShot(true);
+        connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+        deadline.start(15000);const int outcome=pending.exec();deadline.stop();
+        if(!received)worker->cancel2JDiscreteTest(token);
+        if(!ready())return;
+        if(!received||outcome!=QDialog::Accepted){
+            EcuCommunicationLog::note(QStringLiteral("DDBR5201 passive observation incomplete/cancelled"));
+            QMessageBox::information(this,choice,tbIncomplete());return;
+        }
+        const auto verdict=idleErrorObservation(report);
+        QString state=tbIncomplete();
+        if(verdict==IdleErrorObservation::Within)state=tb("Écart de ralenti dans la plage ±50 tr/min.","Idle error within ±50 rpm.","Leerlaufabweichung innerhalb ±50 U/min.","Errore minimo entro ±50 giri/min.","Desviación del ralentí dentro de ±50 rpm.","Desvio do ralenti dentro de ±50 rpm.","Stationairafwijking binnen ±50 t/min.","アイドル偏差±50rpm以内。");
+        else if(verdict==IdleErrorObservation::Below||verdict==IdleErrorObservation::Above)state=tb("Écart de ralenti hors plage ±50 tr/min.","Idle error outside ±50 rpm.","Leerlaufabweichung außerhalb ±50 U/min.","Errore minimo fuori ±50 giri/min.","Desviación del ralentí fuera de ±50 rpm.","Desvio do ralenti fora de ±50 rpm.","Stationairafwijking buiten ±50 t/min.","アイドル偏差±50rpm範囲外。");
+        const auto note=tb("Observation seule : le test actif du moteur pas à pas reste distinct.","Observation only: the active stepper test remains separate.","Nur Beobachtung: aktiver Schrittmotortest bleibt getrennt.","Solo osservazione: il test attivo del motorino resta separato.","Solo observación: la prueba activa del motor paso a paso es independiente.","Só observação: o teste ativo do motor passo a passo permanece separado.","Alleen observatie: actieve stappenmotortest blijft afzonderlijk.","観測のみ。ステッパー能動試験は別。");
+        const auto detail=verdict==IdleErrorObservation::Incomplete?QString():QStringLiteral("\nRPM: %1 | ΔRPM: %2 | IAC: %3").arg(report.value("rpm").toDouble()).arg(report.value("rpm_error").toDouble()).arg(report.value("idle_steps").toDouble());
+        EcuCommunicationLog::note(QStringLiteral("DDBR5201 passive idle observation verdict=%1 | ").arg(int(verdict))+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+        QMessageBox::information(this,choice,state+detail+QStringLiteral("\n\n")+note);
+        return;
     }
     if(kind==36){
         // POWERDOWN calls DDBR7910. Until the active tactic is verified,
