@@ -982,6 +982,22 @@ quint64 MEMSInterface::request2JInstrumentExperiment(quint8 id,bool highMode,boo
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JInstrumentCycle(quint8 id,int intervalMs,bool physicalPrecautionsConfirmed)
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(!physicalPrecautionsConfirmed||
+       !((id==0xb7&&intervalMs==2000)||(id==0xba&&(intervalMs==2000||intervalMs==45000)))||
+       ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       m_connectedState.loadAcquire()==0||m_disconnectRequested.loadAcquire()!=0||
+       m_shutdownRequested.loadAcquire()!=0||m_discrete2JToken!=0||
+       m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=id;
+    m_instrument2JCycleInterval=intervalMs;
+    m_discrete2JForcedOn=false;m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
+
 quint64 MEMSInterface::request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1070,7 +1086,7 @@ void MEMSInterface::service2JDiscreteTest()
     quint64 token=0;
     quint8 id=0;
     bool forcedOn=false,timedIgnitionCycle=false;
-    int purgeDuty=0;
+    int purgeDuty=0,instrumentCycleInterval=0;
     int maintenanceChannel=0,maintenanceTopology=0;
     int idleCorrectionTarget=0;
     bool iacRelative=false;
@@ -1083,6 +1099,8 @@ void MEMSInterface::service2JDiscreteTest()
         forcedOn=m_discrete2JForcedOn;
         timedIgnitionCycle=m_workshopSwitch2JTimed;
         purgeDuty=m_purge2JDuty;
+        instrumentCycleInterval=m_instrument2JCycleInterval;
+        m_instrument2JCycleInterval=0;
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
         idleCorrectionTarget=m_idleCorrection2JTarget;
         iacRelative=m_iac2JRelative;iacRequested=m_iac2JRequested;idleWorkshopSteps=m_idleWorkshop2JSteps;
@@ -1354,7 +1372,8 @@ void MEMSInterface::service2JDiscreteTest()
     DiscreteOutputTestResult result;
     if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&
        diagnosticMode()==MemsDiagnosticMode::Normal)
-        result=id==0xb1?m_mems2j->testPurgeOutput(purgeDuty,cancelled):
+        result=instrumentCycleInterval>0?m_mems2j->testInstrumentCycle(id,instrumentCycleInterval,cancelled):
+            id==0xb1?m_mems2j->testPurgeOutput(purgeDuty,cancelled):
             experimentalOutputBit(id)>=0?m_mems2j->testExperimentalOutput(id,forcedOn?DiscreteOutputState::ForcedOn:DiscreteOutputState::ForcedOff,cancelled):
             m_mems2j->testDiscreteOutput(id,forcedOn?DiscreteOutputState::ForcedOn:
                                           DiscreteOutputState::ForcedOff,cancelled);
@@ -1376,6 +1395,16 @@ void MEMSInterface::service2JDiscreteTest()
                        {QStringLiteral("release"),receipt(result.release)},
                        {QStringLiteral("release_accepted"),result.releaseAccepted()},
                        {QStringLiteral("electrical_confirmed"),false}};
+    if(instrumentCycleInterval>0){
+        report.insert(QStringLiteral("cycle_interval_ms"),instrumentCycleInterval);
+        report.insert(QStringLiteral("cycle_second"),receipt(result.cycleSecond));
+        report.insert(QStringLiteral("cycle_completed"),result.cycleCompleted);
+        report.insert(QStringLiteral("cycle_logically_confirmed"),
+            result.cycleCompleted&&!result.interrupted&&!result.recoveryRequired&&
+            result.start.logicallyConfirmed(DiscreteOutputState::ForcedOff)&&
+            result.cycleSecond.logicallyConfirmed(DiscreteOutputState::ForcedOn)&&
+            result.releaseAccepted()&&result.release.observed==DiscreteOutputState::Normal);
+    }
     if(result.hostStartExchangeEndOffsetMs>=0)
         report.insert(QStringLiteral("host_start_exchange_end_offset_ms"),result.hostStartExchangeEndOffsetMs);
     if(result.hostStartReadbackEndOffsetMs>=0)
@@ -1390,7 +1419,10 @@ void MEMSInterface::service2JDiscreteTest()
         report.insert(QStringLiteral("host_readback_end_offset_ms"),result.hostReadbackEndOffsetMs);
     {
         QMutexLocker lock(&m_discrete2JMutex);
-        if(m_discrete2JCancelled)report.insert(QStringLiteral("interrupted"),true);
+        if(m_discrete2JCancelled){
+            report.insert(QStringLiteral("interrupted"),true);
+            if(instrumentCycleInterval>0)report.insert(QStringLiteral("cycle_logically_confirmed"),false);
+        }
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
     }
@@ -2052,6 +2084,7 @@ void MEMSInterface::discardPending2JDiscreteTest()
         m_immobiliser2JLogPath.clear();
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
+        m_instrument2JCycleInterval=0;
         m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;
     }
     // Called only outside the active transaction, after admission is closed.

@@ -113,6 +113,7 @@ public:
     void cancelLegacySignalRead(quint64 token);
     quint64 request2JImmobiliserAssociation(const QString &logPath);
     quint64 request2JInstrumentExperiment(quint8 id,bool highMode,bool physicalPrecautionsConfirmed);
+    quint64 request2JInstrumentCycle(quint8 id,int intervalMs,bool physicalPrecautionsConfirmed);
     void cancel2JDiscreteTest(quint64 token);
     bool instrumentOtherForced() const{return m_instrumentOtherForced.loadAcquire()!=0;}
     // One finite read-only Mode 4 bench probe. A request token prevents stale
@@ -330,6 +331,7 @@ private:
     quint64 m_discrete2JSequence=0,m_discrete2JToken=0;
     quint8 m_discrete2JId=0;
     int m_purge2JDuty=0;
+    int m_instrument2JCycleInterval=0; // protected by m_discrete2JMutex
     int m_maintenance2JChannel=0,m_maintenance2JTopology=0;
     int m_idleCorrection2JTarget=0;
     bool m_iac2JRelative=false;
