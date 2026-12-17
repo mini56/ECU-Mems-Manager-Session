@@ -84,7 +84,7 @@ private:
     void dispatchWorkshopTest(int selected,const QString &expected);
     void runTestBookThrottleSweep();
     void runTestBookLegacyBattery(const QString &title);
-    void runTestBookActive(int kind,const QString &title);
+    void runTestBookActive(int kind,const QString &title,QString *selfTestCode=nullptr);
     void runTestBookValveClicks(const QString &title,bool purge=false,bool acoustic=false);
     void runTestBookSwitch(bool ignition,const QString &title,bool timedIgnitionCycle=false);
     void runTestBookCurrent(const QString &title,int fixedOutput=-1,int inheritedProfile=-1);

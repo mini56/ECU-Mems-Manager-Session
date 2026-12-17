@@ -3496,7 +3496,8 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Test cyclique du compte-tours","Tachometer cycle test","Drehzahlmesser-Zyklustest","Test ciclico contagiri","Prueba cíclica del cuentarrevoluciones","Teste cíclico do conta-rotações","Toerenteller-cyclustest","タコメーター周期テスト")+QStringLiteral(" — B7 / 2 s"),
         tb("Test cyclique de la jauge de température","Temperature gauge cycle test","Temperaturanzeige-Zyklustest","Test ciclico indicatore temperatura","Prueba cíclica del indicador de temperatura","Teste cíclico do indicador de temperatura","Temperatuurmeter-cyclustest","水温計周期テスト")+QStringLiteral(" — DDBR3915 / 2 s"),
         tb("Test long de la jauge de température","Long temperature gauge test","Langer Temperaturanzeigetest","Test lungo indicatore temperatura","Prueba larga del indicador de temperatura","Teste longo do indicador de temperatura","Lange temperatuurmetertest","水温計長時間テスト")+QStringLiteral(" — DDBR3901 / 45 s"),
-        tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913")};
+        tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913"),
+        tb("Bilan initial du véhicule","Initial vehicle health check","Erste Fahrzeugzustandsprüfung","Controllo iniziale del veicolo","Comprobación inicial del vehículo","Verificação inicial do veículo","Initiële voertuigcontrole","車両初期点検")+QStringLiteral(" — DDBR3901")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3504,15 +3505,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==39,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==40,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<39)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<40)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3796,17 +3797,17 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         workshopVerdict(QStringLiteral("2J"),33,complete?WorkshopState::Conform:WorkshopState::Incomplete,QString());
         return;
     }
-    if(kind==34){
+    const auto freshWorkshopFaults=[&](const QString &title,QVariantMap &captured)->bool{
         const auto origin=EcuCommunicationLog::currentPath();
         auto *const worker=m_testBookWorker;
         const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
-        if(!ready())return;
+        if(!ready())return false;
         // DDBR3900 calls DDBR3601. Wait for a new complete DTC receipt
         // from the existing acquisition, not an already displayed snapshot.
         const auto baseline=worker->mems2jValues().value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
         const auto started=QDateTime::currentMSecsSinceEpoch();
-        QVariantMap captured;
-        QDialog pending(this);pending.setWindowTitle(choice);
+        captured.clear();
+        QDialog pending(this);pending.setWindowTitle(title);
         QVBoxLayout layout(&pending);
         QLabel waiting(tb("Attente d'une nouvelle lecture complète des défauts ECU.","Waiting for a new complete ECU fault read.","Warte auf neue vollständige ECU-Fehlerlesung.","Attesa nuova lettura completa guasti ECU.","Esperando nueva lectura completa de fallos ECU.","A aguardar nova leitura completa de falhas ECU.","Wacht op nieuwe volledige ECU-storingslezing.","新しい完全なECU故障読取りを待機。"),&pending);waiting.setWordWrap(true);layout.addWidget(&waiting);
         QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
@@ -3831,8 +3832,84 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         timer.start();const int outcome=pending.exec();active=false;timer.stop();
         if(outcome!=QDialog::Accepted||!ready()){
             if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3601 host fresh fault read incomplete/cancelled"));
-            return;
+            return false;
         }
+        return true;
+    };
+    if(kind==39){
+        // DDBR3901 initial sequence: DDBR3907 -> DDBR4406 -> DDBR3900.
+        // Confirm stopped state before the existing ROM test; host adaptation.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto explanation=tb("Bilan initial : batterie, moteur arrêté, résultat ROM/ADC mémorisé, nouvelle lecture des défauts. Un test complémentaire peut ensuite être choisi. Séquence constructeur partielle ; aucun verdict global.",
+            "Initial check: battery, stopped engine, stored ROM/ADC result, fresh fault read. One follow-up test may then be selected. Partial manufacturer sequence; no overall verdict.",
+            "Erstprüfung: Batterie, Motorstillstand, gespeichertes ROM/ADC-Ergebnis, neue Fehlerlesung. Danach kann ein weiterer Test gewählt werden. Herstellerablauf teilweise; kein Gesamturteil.",
+            "Controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato, nuova lettura guasti. Poi si può scegliere un test aggiuntivo. Sequenza costruttore parziale; nessun esito globale.",
+            "Comprobación inicial: batería, motor parado, resultado ROM/ADC memorizado, nueva lectura de fallos. Después se puede elegir una prueba adicional. Secuencia parcial; sin veredicto global.",
+            "Verificação inicial: bateria, motor parado, resultado ROM/ADC memorizado, nova leitura de falhas. Depois pode escolher um teste adicional. Sequência parcial; sem resultado global.",
+            "Initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat, nieuwe foutlezing. Daarna kan één vervolgtest worden gekozen. Gedeeltelijk fabrikanttraject; geen totaaloordeel.",
+            "初期点検：バッテリー、エンジン停止、記録ROM/ADC結果、新規故障読取り。その後追加試験を一つ選択可能。メーカー手順は部分的、総合判定なし。");
+        if(QMessageBox::question(this,choice,explanation,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const auto incomplete=[&](const QString &stage){
+            if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3901 initial check incomplete at ")+stage);
+            if(ready())workshopInformation(this,choice,tbIncomplete()+QStringLiteral(" — ")+stage);
+        };
+        bool batteryPassed=false;
+        runTestBookElectrical(5,choices.at(5),&batteryPassed);
+        if(!batteryPassed||!ready()){incomplete(QStringLiteral("DDBR3907"));return;}
+        if(!stoppedCheck(choices.at(33))||!ready()){incomplete(QStringLiteral("DDBR3905"));return;}
+        QString selfTestCode;
+        runTestBookActive(3,choices.at(3),&selfTestCode);
+        if(!ready()||selfTestCode.isEmpty()){incomplete(QStringLiteral("DDBR4406"));return;}
+        QVariantMap captured;
+        if(!freshWorkshopFaults(choices.at(34),captured)||!ready()){incomplete(QStringLiteral("DDBR3900"));return;}
+        const auto receipt=Mems2JProtocol::faultReportReceipt(captured,QDateTime::currentMSecsSinceEpoch());
+        if(!receipt.current||!receipt.complete){incomplete(QStringLiteral("DDBR3900"));return;}
+        QStringList faults;
+        for(const auto &fault:receipt.faults)faults.append(fault);
+        const auto detail=choices.at(5)+QStringLiteral(": ")+
+            tb("dans la plage","within range","im Bereich","nell’intervallo","dentro del intervalo","dentro do intervalo","binnen bereik","範囲内")+
+            QStringLiteral("\nDDBR3905: 0 RPM\nDDBR4406 (stored): ")+selfTestCode+
+            QStringLiteral("\nDDBR3900: ")+tb("lecture reçue","read received","Lesung empfangen","lettura ricevuta","lectura recibida","leitura recebida","lezing ontvangen","読取り受信")+
+            QStringLiteral("\n")+faults.join(QStringLiteral("\n"));
+        EcuCommunicationLog::note(QStringLiteral("DDBR3901 initial sequence only | ")+detail);
+        workshopInformation(this,choice,detail+QStringLiteral("\n\n")+explanation);
+        if(!ready())return;
+        // Exact card calls in DDBR3901; this is a manual host continuation,
+        // not an emulation of the original conditional branch predicates.
+        const QList<int> mapped{10,4,18,21,22,17,19,20,2,12,16,1,13,35,37};
+        QStringList available;
+        for(int index:mapped)available.append(choices.at(index));
+        bool selected=false;
+        const auto next=WorkshopInputDialog::getItem(this,choice,tb(
+            "Choisir un test complémentaire réellement applicable ; annuler pour terminer. Chaque test conserve ses propres conditions et précautions.",
+            "Select one actually applicable follow-up test; cancel to finish. Each test retains its own conditions and precautions.",
+            "Einen tatsächlich zutreffenden Folgetest auswählen; Abbrechen beendet. Jeder Test behält seine eigenen Bedingungen und Vorsichtsmaßnahmen.",
+            "Scegliere una prova aggiuntiva effettivamente applicabile; annullare per terminare. Ogni prova conserva condizioni e precauzioni proprie.",
+            "Elegir una prueba adicional realmente aplicable; cancelar para finalizar. Cada prueba conserva sus condiciones y precauciones.",
+            "Escolher um teste adicional realmente aplicável; cancelar para terminar. Cada teste mantém as suas condições e precauções.",
+            "Kies één daadwerkelijk toepasselijke vervolgtest; annuleer om te stoppen. Elke test behoudt eigen voorwaarden en voorzorgsmaatregelen.",
+            "実車に適用可能な追加試験を一つ選択。取消で終了。各試験固有の条件と注意事項は維持。"),available,0,false,&selected);
+        const int index=available.indexOf(next);
+        if(!selected||index<0||!ready())return;
+        const int target=mapped.at(index);
+        // Current and active output paths must re-check the stopped state
+        // after the initial summary and the selection dialog.
+        if(target==10||target==4||target==18||target==21||target==22||
+           target==17||target==19||target==20||target==16||target==1||target==35||target==37){
+            if(!stoppedCheck(choices.at(33))||!ready())return;
+        }
+        EcuCommunicationLog::note(QStringLiteral("DDBR3901 manual follow-up selected | ")+next);
+        dispatchWorkshopTest(target,QStringLiteral("2J"));
+        return;
+    }
+    if(kind==34){
+        QVariantMap captured;
+        if(!freshWorkshopFaults(choice,captured)||!sameSession())return;
         const auto receipt=Mems2JProtocol::faultReportReceipt(captured,QDateTime::currentMSecsSinceEpoch());
         const auto status=QStringLiteral("DTC RX: %1 | complete: %2 | interpreted: %3").arg(receipt.current?1:0).arg(receipt.complete?1:0).arg(receipt.interpreted()?1:0);
         const auto caution=tb("Synthèse des défauts disponibles dans la lecture normale. Aucun effacement ni verdict d'absence de panne. Les groupes et branches originaux du CD ne sont pas intégralement reproduits.",
@@ -3855,7 +3932,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         EcuCommunicationLog::note(QStringLiteral("DDBR3900 host fault summary | ")+detail);
         if(QMessageBox::question(this,choice,detail+QStringLiteral("\n\n")+caution+QStringLiteral("\n\n")+
             tb("Ouvrir l'orientation des défauts de capteurs DDBR3600 ?","Open DDBR3600 sensor fault guidance?","DDBR3600 Sensorfehler-Hilfe öffnen?","Aprire guida guasti sensori DDBR3600?","¿Abrir orientación de fallos de sensores DDBR3600?","Abrir orientação de falhas de sensores DDBR3600?","DDBR3600 sensorstoringsadvies openen?","DDBR3600センサー故障案内を開きますか？"),
-            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!sameSession())return;
         kind=27;choice=choices.at(kind);
     }
     if(kind==29){
@@ -4589,8 +4666,9 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     }
 }
 
-void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
+void DiagnosticPanel::runTestBookActive(int kind,const QString &title,QString *selfTestCode)
 {
+    if(selfTestCode)selfTestCode->clear();
     auto *worker=m_testBookWorker;
     const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
         worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
@@ -4736,6 +4814,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
                 if(QMessageBox::question(this,title,details+QStringLiteral("\n\n")+retryText,
                     QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes)continue;
             }else workshopInformation(this,title,details);
+            if(selfTestCode&&sameSession()&&(code==QStringLiteral("TESTPASSED")||code==QStringLiteral("ROMFAULT")||code==QStringLiteral("ADCFAULT")||code==QStringLiteral("BOTHFAULTS")))*selfTestCode=code;
             return;
         }
         if(!result.value("start").toMap().value("acknowledged").toBool()){

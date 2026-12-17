@@ -326,6 +326,8 @@ small{color:#aebcc5}
 <p>Véhicule immobilisé, frein serré, point mort ou P, moteur arrêté, contact mis. Ne pas démarrer. Vérifier la compatibilité de l’instrument et prévoir une coupure d’alimentation sûre. Observer l’aiguille pendant le cycle et son retour normal. Une seule alternance F0/FF avec retour normal est programmée ; la première commande intervient après un intervalle. Arrêt manuel disponible. Le résultat logique ECU ne prouve pas le déplacement de l’aiguille.</p>
 <h4 id="workshop-extra-2j-38">DDBR3913 — Parcours de contrôle des consommations électriques</h4>
 <p>Contrôler la tension batterie (minimum 11 V), confirmer la pince CC externe 500 A adaptée et mise à zéro, puis confirmer le régime nul. Choisir une seule sortie réellement montée. Respecter les consignes du test individuel. Pas de détection automatique de la pince ni de verdict global.</p>
+<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<p>Bilan initial : batterie, moteur arrêté, résultat ROM/ADC mémorisé et nouvelle lecture des défauts. Choisir ensuite un seul contrôle complémentaire applicable, y compris les cycles instruments. Aucun effacement ni verdict global ; un résultat mémorisé ne prouve pas un autotest récent.</p>
 <h2 id="chapter-11">11. Analyse des journaux</h2>
 <p><a href="#chapter-mems16na">Voir le chapitre MEMS 1.6 atmosphérique pour les mesures, défauts et enregistrements.</a></p>
 <p>L’onglet Analyse peut lire les journaux de diagnostic CSV/TXT pris en charge, afficher les canaux sélectionnés et superposer leurs courbes. Utilisez la liste des canaux pour choisir les mesures à comparer dans le temps.</p>

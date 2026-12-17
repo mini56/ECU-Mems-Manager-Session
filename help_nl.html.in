@@ -289,6 +289,8 @@ small{color:#aebcc5}
 <p>Voertuig stil, handrem, neutraal of P, motor uit, contact aan. Niet starten. Controleer instrumentcompatibiliteit en bereid veilige stroomonderbreking voor. Observeer de wijzer tijdens de cyclus en normale terugkeer. Eén F0/FF-wisseling met normale terugkeer geprogrammeerd; eerste opdracht na één interval. Handmatige stop mogelijk. Logisch ECU-resultaat bewijst geen wijzerbeweging.</p>
 <h4 id="workshop-extra-2j-38">DDBR3913 — Begeleide stroomverbruikscontrole</h4>
 <p>Controleer accuspanning (minimaal 11 V), bevestig geschikte genulde externe 500 A DC-tang, daarna nul toerental. Kies één werkelijk aanwezige uitgang. Volg individuele testinstructies. Geen automatische tangdetectie of totaaloordeel.</p>
+<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<p>Initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat en nieuwe foutlezing. Kies één toepasselijke vervolgtest inclusief instrumentcycli. Geen wissen of totaaloordeel; opgeslagen resultaat bewijst geen nieuwe zelftest.</p>
 <h2 id="chapter-11">11. Logboekanalyse</h2>
 <p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
 <p>Het tabblad Analyse kan ondersteunde CSV-/TXT-diagnoselogboeken lezen, gekozen kanalen tonen en grafieken over elkaar leggen. Gebruik de kanaallijst om de getoonde meetwaarden te kiezen en hun verloop te vergelijken.</p>

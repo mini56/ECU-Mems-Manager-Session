@@ -310,6 +310,8 @@ small{color:#aebcc5}
 <p>Vehículo inmóvil, freno aplicado, punto muerto o P, motor parado, contacto puesto. No arrancar. Comprobar compatibilidad del instrumento y preparar un corte seguro. Observar la aguja durante el ciclo y su retorno normal. Se programa una alternancia F0/FF con retorno normal; el primer comando llega tras un intervalo. Parada manual disponible. El resultado lógico ECU no prueba el movimiento de la aguja.</p>
 <h4 id="workshop-extra-2j-38">DDBR3913 — Comprobación guiada de consumo</h4>
 <p>Comprobar tensión de batería (mínimo 11 V), confirmar pinza CC externa 500 A adecuada y puesta a cero, después régimen cero. Elegir una salida realmente instalada. Seguir instrucciones individuales. Sin detección automática de pinza ni veredicto global.</p>
+<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<p>Comprobación inicial: batería, motor parado, resultado ROM/ADC memorizado y nueva lectura de fallos. Elegir una prueba adicional aplicable, incluidos ciclos de instrumentos. Sin borrado ni veredicto global; resultado memorizado no prueba autoprueba nueva.</p>
 <h2 id="chapter-11">11. Análisis de registros</h2>
 <p><a href="#chapter-mems16na">Consulte el capítulo MEMS 1.6 atmosférico para mediciones, fallos y registros.</a></p>
 <p>Abre registros CSV/TXT compatibles, muestra canales seleccionados y superpone curvas para comparar su evolución temporal.</p>
