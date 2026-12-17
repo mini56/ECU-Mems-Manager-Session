@@ -4135,6 +4135,12 @@ void DiagnosticPanel::runTestBookSensor()
     if(kind==8||kind==9){runTestBookIdleWorkshop(kind==9,choice,chainProfile);return;}
     if(kind>=5){runTestBookElectrical(kind,choice);return;}
     if(kind>=3){runTestBookActive(kind,choice);return;}
+    auto *const initialWorker=m_testBookWorker;
+    const QString initialSession=EcuCommunicationLog::currentPath();
+    const auto initialReady=[&](){return initialWorker&&initialWorker==m_testBookWorker&&initialWorker->isConnected()&&
+        initialWorker->ecuFamily()==MemsEcuFamily::Mems2J&&initialWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+        m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==initialSession;};
+    if(!initialReady())return;
     Vehicle vehicle=Vehicle::Mini;
     MileageBand mapMileage=MileageBand::Under100;
     QString mapProfile;
@@ -4148,7 +4154,7 @@ void DiagnosticPanel::runTestBookSensor()
             QStringLiteral("PR3 / MGF (100–500 mi; 32–42 kPa)"),
             QStringLiteral("PR3 / MGF (>500 mi; 30–40 kPa)")};
         mapProfile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel et le kilométrage applicable","Select actual vehicle and applicable mileage","Tatsächliches Fahrzeug und Laufleistung wählen","Selezionare veicolo effettivo e percorrenza","Seleccionar vehículo real y kilometraje aplicable","Selecionar veículo real e quilometragem aplicável","Kies werkelijk voertuig en kilometerstand","実車と該当走行距離を選択"),profiles,0,false,&chosen);
-        if(!chosen)return;
+        if(!chosen||!initialReady())return;
         const int mapIndex=profiles.indexOf(mapProfile);
         if(chainProfile>=0&&(!(chainProfile==0?(mapIndex==0||mapIndex==1):chainProfile==1?(mapIndex>=4&&mapIndex<=6):mapIndex==3)||EcuCommunicationLog::currentPath()!=chainOrigin)){
             QMessageBox::information(this,choice,tb("Profil ou session différent : parcours interrompu.","Profile or session differs: sequence stopped.","Profil oder Sitzung abweichend: Ablauf beendet.","Profilo o sessione diversi: percorso interrotto.","Perfil o sesión distintos: secuencia interrumpida.","Perfil ou sessão diferentes: sequência interrompida.","Profiel of sessie wijkt af: procedure gestopt.","プロファイルまたはセッション不一致：手順中止。"));return;
@@ -4171,7 +4177,7 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Contact mis, moteur arrêté. Après démarrage du test, enfoncer lentement la pédale à fond puis la relâcher. Terminer après le cycle complet.","Ignition on, engine stopped. After starting test, slowly press pedal fully and release. Finish after complete cycle.","Zündung an, Motor aus. Nach Testbeginn Pedal langsam ganz drücken und loslassen. Nach vollem Zyklus beenden.","Quadro acceso, motore fermo. Dopo avvio test premere lentamente a fondo il pedale e rilasciarlo. Terminare dopo il ciclo completo.","Contacto puesto, motor parado. Tras iniciar, pisar lentamente a fondo y soltar. Terminar tras el ciclo completo.","Ignição ligada, motor parado. Após iniciar, pressionar lentamente o pedal a fundo e soltar. Terminar após o ciclo completo.","Contact aan, motor uit. Na starten test pedaal langzaam volledig indrukken en loslaten. Beëindig na volledige cyclus.","イグニッション ON、エンジン停止。開始後ペダルをゆっくり全開にし、戻す。完了後終了。"):
         tb("Effectuer un démarrage normal. Si le moteur ne part pas, ne pas maintenir le démarreur plus de 3 secondes. Les valeurs constructeur 4051 et 4052 sont lues dans 61/11. Terminer après l'essai.","Perform a normal start. If the engine does not start, do not crank for more than 3 seconds. Manufacturer values 4051 and 4052 are read from 61/11. Finish after the attempt.","Normal starten. Bei Nichtstart höchstens 3 Sekunden anlassen. Herstellerwerte 4051/4052 werden aus 61/11 gelesen. Nach dem Versuch beenden.","Avviare normalmente. Se non parte, non azionare oltre 3 secondi. Valori costruttore 4051/4052 letti da 61/11. Terminare dopo la prova.","Arrancar normalmente. Si no arranca, no accionar más de 3 segundos. Valores del fabricante 4051/4052 leídos de 61/11. Finalizar tras el intento.","Arrancar normalmente. Se não arrancar, não acionar mais de 3 segundos. Valores do fabricante 4051/4052 lidos de 61/11. Terminar após o ensaio.","Normaal starten. Indien motor niet start, maximaal 3 seconden starten. Fabriekswaarden 4051/4052 uit 61/11 gelezen. Na de poging beëindigen.","通常始動。始動しない場合は3秒以内。メーカー値4051/4052を61/11から読取。試験後終了。");
     if(QMessageBox::question(this,choice,safety+QStringLiteral("\n\n")+instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok)return;
-    if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh()||(chainProfile>=0&&EcuCommunicationLog::currentPath()!=chainOrigin))return;
+    if(!initialReady()||(chainProfile>=0&&EcuCommunicationLog::currentPath()!=chainOrigin))return;
     const auto now=[](){return QDateTime::currentMSecsSinceEpoch();};
     const QString key=kind==0?QStringLiteral("map_kpa"):kind==1?QStringLiteral("throttle_deg"):QStringLiteral("rpm");
     const auto mapInhibited=[&](){
@@ -4191,8 +4197,8 @@ void DiagnosticPanel::runTestBookSensor()
     connect(finish,&QPushButton::clicked,&dialog,&QDialog::accept);
     connect(&buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     ThrottleSweep series;Series primary,secondary,loss;
-    auto *crankWorker=kind==2?m_testBookWorker:nullptr;
-    auto *sensorWorker=kind!=2?m_testBookWorker:nullptr;
+    auto *crankWorker=kind==2?initialWorker:nullptr;
+    auto *sensorWorker=kind!=2?initialWorker:nullptr;
     const int sensorScope=kind==0?Mems2JAcquisition::WorkshopMap:Mems2JAcquisition::WorkshopThrottle;
     if(kind!=2&&(!sensorWorker||!sensorWorker->isConnected()||sensorWorker->ecuFamily()!=MemsEcuFamily::Mems2J||
                  sensorWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
@@ -4202,7 +4208,7 @@ void DiagnosticPanel::runTestBookSensor()
                  crankWorker->diagnosticMode()!=MemsDiagnosticMode::Normal)){
         QMessageBox::information(this,choice,tbIncomplete());return;
     }
-    const QString crankOrigin=EcuCommunicationLog::currentPath();
+    const QString crankOrigin=initialSession;
     CrankObservation crankTest;crankTest.begin((crankWorker?crankWorker->mems2jValues():m_mems2jValues).value(QStringLiteral("_receipt_sequence")).toULongLong());
     auto baseline=[&](Series &s,const QString &k){s.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,k));};
     series.begin(MemsStructuredSample::fieldReceiptSequence(m_mems2jValues,key));baseline(primary,QStringLiteral("primary_sync"));baseline(secondary,QStringLiteral("secondary_sync"));baseline(loss,QStringLiteral("sync_loss_logged"));
@@ -4210,7 +4216,7 @@ void DiagnosticPanel::runTestBookSensor()
     const auto sensorBaseline=sensorWorker?sensorWorker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong():0;
     QVariantMap mapLast;
     bool mapRejected=false;
-    const auto sensorReady=[&](){return sensorWorker&&sensorWorker->isConnected()&&
+    const auto sensorReady=[&](){return sensorWorker&&sensorWorker==m_testBookWorker&&sensorWorker->isConnected()&&
         sensorWorker->ecuFamily()==MemsEcuFamily::Mems2J&&sensorWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
         EcuCommunicationLog::currentPath()==crankOrigin;};
     if(sensorWorker)series.begin(sensorBaseline);
@@ -4244,7 +4250,7 @@ void DiagnosticPanel::runTestBookSensor()
                 if(series.interrupted){interrupted=true;dialog.reject();}
             },Qt::QueuedConnection);
     }
-    const auto crankReady=[&](){return crankWorker&&crankWorker->isConnected()&&
+    const auto crankReady=[&](){return crankWorker&&crankWorker==m_testBookWorker&&crankWorker->isConnected()&&
         crankWorker->ecuFamily()==MemsEcuFamily::Mems2J&&crankWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
         EcuCommunicationLog::currentPath()==crankOrigin;};
     if(crankWorker){
@@ -4252,7 +4258,8 @@ void DiagnosticPanel::runTestBookSensor()
         // a short crank can produce several complete cycles between timer ticks.
         connect(crankWorker,&MEMSInterface::structuredDiagnosticReceipt,&dialog,
             [&](const QVariantMap &values,const QString &family,const QStringList &){
-                if(!captureActive||interrupted||family!=QStringLiteral("MEMS2J")||!crankReady())return;
+                if(!captureActive||interrupted||family!=QStringLiteral("MEMS2J")||!crankReady()||
+                   crankWorker->acquisitionNeeds2J()!=Mems2JAcquisition::WorkshopCrank)return;
                 const auto receivedAt=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
                 if(receivedAt<=0||values.value(QStringLiteral("_terminal_receipt")).toBool())return;
                 crankTest.observe(values,receivedAt);
@@ -4275,7 +4282,7 @@ void DiagnosticPanel::runTestBookSensor()
         if(kind==1&&reading(m_mems2jValues,QStringLiteral("rpm"),t,engine)&&engine.value!=0){
             interrupted=true;dialog.reject();return;
         }
-        if(kind==2&&!crankReady()){interrupted=true;dialog.reject();return;}
+        if(kind==2&&(!crankReady()||crankWorker->acquisitionNeeds2J()!=Mems2JAcquisition::WorkshopCrank)){interrupted=true;dialog.reject();return;}
         const QString unit=kind==0?QStringLiteral(" kPa"):kind==1?QStringLiteral(" °"):QStringLiteral(" rpm");
         live.setText(QStringLiteral("%1 ms | n=%2 | min=%3 | max=%4%5").arg(elapsed.elapsed()).arg(series.count)
             .arg(series.count?QString::number(series.minimum,'f',2):QStringLiteral("--"))
@@ -4290,13 +4297,16 @@ void DiagnosticPanel::runTestBookSensor()
     if(sensorWorker)sensorWorker->set2JAcquisitionScope(sensorScope,false);
     timer.start();const int outcome=dialog.exec();timer.stop();captureActive=false;
     if(crankWorker){
-        if(!crankReady())interrupted=true;
-        if(crankWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopCrank)
+        const bool sameScope=crankWorker==m_testBookWorker&&EcuCommunicationLog::currentPath()==crankOrigin&&
+            crankWorker->acquisitionNeeds2J()==Mems2JAcquisition::WorkshopCrank;
+        if(!crankReady()||!sameScope||!diagnosticFresh())interrupted=true;
+        if(sameScope)
             crankWorker->set2JAcquisitionScope(priorScope,false);
     }
     if(sensorWorker){
         // Recheck the acquisition owner and scope at acceptance, not only on timer ticks.
-        const bool sameScope=sensorWorker->acquisitionNeeds2J()==sensorScope;
+        const bool sameScope=sensorWorker==m_testBookWorker&&EcuCommunicationLog::currentPath()==crankOrigin&&
+            sensorWorker->acquisitionNeeds2J()==sensorScope;
         if(!sensorReady()||!sameScope||!diagnosticFresh())interrupted=true;
         if(sameScope)
             sensorWorker->set2JAcquisitionScope(priorScope,false);
@@ -4310,6 +4320,7 @@ void DiagnosticPanel::runTestBookSensor()
         const bool confirmed=QMessageBox::question(this,choice,
             tb("Le moteur a-t-il réellement tourné pendant cet essai ?","Did the engine actually rotate during this attempt?","Hat sich der Motor während des Versuchs tatsächlich gedreht?","Il motore ha realmente girato durante la prova?","¿Giró realmente el motor durante la prueba?","O motor rodou realmente durante o ensaio?","Heeft de motor tijdens deze poging daadwerkelijk gedraaid?","試験中にエンジンは実際に回転しましたか？"),
             QMessageBox::Yes|QMessageBox::No,QMessageBox::No)==QMessageBox::Yes;
+        if(!initialReady()){QMessageBox::information(this,choice,tbIncomplete());return;}
         const bool sameAttempt=confirmed&&!interrupted&&crankReady()&&diagnosticFresh();
         const auto verdict=crankTest.verdict(sameAttempt);
         const auto original=sameAttempt?constructorCrankVerdict(crankTest.engineStartedObserved,
