@@ -244,6 +244,9 @@ struct DiscreteOutputTestResult {
             hostReleaseRequestOffsetMs-hostStartExchangeEndOffsetMs:-1;
     }
     DiscreteCommandReceipt start,release;
+    // Optional bounded instrument cycle; the first receipt remains start.
+    DiscreteCommandReceipt cycleSecond;
+    bool cycleCompleted=false;
     bool releaseAccepted() const {
         return release.acknowledged&&!release.acknowledgementAmbiguous&&
             (release.observed==DiscreteOutputState::Unknown||
@@ -4817,6 +4820,17 @@ public:
         return testOutputRequest(id,experimentalOutputRequest(id,forced),
             experimentalOutputRequest(id,DiscreteOutputState::Normal),forced,cancelled);
     }
+    // TestBook DAVP0057: first F0, then FF. One bounded pair is a host
+    // adaptation, not a TestBook-defined total duration. Keep the existing
+    // explicit individual release and independent logical readback.
+    DiscreteOutputTestResult testInstrumentCycle(quint8 id,int intervalMs,
+                                                 const std::function<bool()> &cancelled)
+    {
+        if(!((id==0xb7&&intervalMs==2000)||(id==0xba&&(intervalMs==2000||intervalMs==45000))))return {};
+        return testOutputRequest(id,experimentalOutputRequest(id,DiscreteOutputState::ForcedOff),
+            experimentalOutputRequest(id,DiscreteOutputState::Normal),DiscreteOutputState::ForcedOff,
+            cancelled,intervalMs);
+    }
     // Same exclusive worker and recovery latch as discrete outputs. A mask
     // readback confirms forcing only; it does not verify the requested duty.
     DiscreteOutputTestResult testPurgeOutput(int hundredthsPercent,
@@ -5286,7 +5300,8 @@ private:
             cancelled()||!transportUsable(),manualReconnectRequiredAfterActuation());
     }
     DiscreteOutputTestResult testOutputRequest(quint8 id,const QByteArray &startRequest,
-        const QByteArray &releaseRequest,DiscreteOutputState forced,const std::function<bool()> &cancelled)
+        const QByteArray &releaseRequest,DiscreteOutputState forced,const std::function<bool()> &cancelled,
+        int cycleIntervalMs=0)
     {
         DiscreteOutputTestResult result;
         result.recoveryRequired=m_discreteRecoveryRequired;
@@ -5320,19 +5335,39 @@ private:
            cancelled()||!transportUsable()||m_serial.bytesAvailable()!=0||
            m_serial.bytesToWrite()!=0)return result;
 
+        // DAVP0057 starts its first force on the first timer event.
+        if(cycleIntervalMs>0){
+            QElapsedTimer initial;initial.start();
+            while(initial.elapsed()<cycleIntervalMs&&!cancelled()&&transportUsable())QThread::msleep(10);
+            if(cancelled()||!transportUsable()){result.interrupted=true;return result;}
+        }
         QElapsedTimer hold;
         hold.start();
         result.start=sendOutputRequest(id,startRequest,cancelled);
         if(result.start.mayHaveSent)result.hostStartExchangeEndOffsetMs=hold.elapsed();
-        const bool uncertainStart=result.start.mayHaveSent&&!result.start.acknowledged&&!result.start.refused;
+        bool uncertainStart=result.start.mayHaveSent&&!result.start.acknowledged&&!result.start.refused;
         if(result.start.acknowledged&&!cancelled()&&transportUsable()){
             result.start.observed=readDiscreteOutputForcing(cancelled).state(id);
             if(result.start.observed!=DiscreteOutputState::Unknown)
                 result.hostStartReadbackEndOffsetMs=hold.elapsed();
             if(result.start.observed==DiscreteOutputState::Unknown||
                result.start.logicallyConfirmed(forced)){
-                while(hold.elapsed()<1000&&!cancelled()&&transportUsable())
+                const int interval=cycleIntervalMs>0?cycleIntervalMs:1000;
+                while(hold.elapsed()<interval&&!cancelled()&&transportUsable())
                     QThread::msleep(10);
+                if(cycleIntervalMs>0&&!cancelled()&&transportUsable()){
+                    QElapsedTimer secondHold;secondHold.start();
+                    result.cycleSecond=sendOutputRequest(id,experimentalOutputRequest(id,DiscreteOutputState::ForcedOn),cancelled);
+                    uncertainStart=uncertainStart||(result.cycleSecond.mayHaveSent&&!result.cycleSecond.acknowledged&&!result.cycleSecond.refused);
+                    if(result.cycleSecond.acknowledged&&!cancelled()&&transportUsable()){
+                        result.cycleSecond.observed=readDiscreteOutputForcing(cancelled).state(id);
+                        if(result.cycleSecond.observed==DiscreteOutputState::Unknown||
+                           result.cycleSecond.logicallyConfirmed(DiscreteOutputState::ForcedOn)){
+                            while(secondHold.elapsed()<cycleIntervalMs&&!cancelled()&&transportUsable())QThread::msleep(10);
+                            result.cycleCompleted=!cancelled()&&transportUsable();
+                        }
+                    }
+                }
             }
         }
         result.interrupted=cancelled()||!transportUsable();
@@ -5352,7 +5387,8 @@ private:
                 if(result.release.observed!=DiscreteOutputState::Unknown)
                     result.hostReadbackEndOffsetMs=hold.elapsed();
             }
-            if(uncertainStart||!result.releaseAccepted())
+            if(uncertainStart||!result.releaseAccepted()||
+               (cycleIntervalMs>0&&result.release.observed!=DiscreteOutputState::Normal))
                 m_discreteRecoveryRequired=true;
             // A release ACK with unavailable RAM readback is accepted by
             // the existing test policy, but it does not prove a normal
