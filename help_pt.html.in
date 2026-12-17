@@ -311,6 +311,8 @@ small{color:#aebcc5}
 <p>Ignição ligada, motor parado. Fechar e reinicializar a ligação sem repetir testes anteriores. Confirmar a retoma após fecho. Resultado apenas da comunicação.</p>
 <h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
 <p>Ler apenas o pedido de prolongação de alimentação no bloco 21/15. Não alterar a ignição durante a leitura. O bit não confirma tensão nem corte do relé. Sem comando; resultado físico inconclusivo.</p>
+<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<p>Motor quente ao ralenti, veículo parado, pedal solto, consumidores e ar condicionado desligados. Selecionar motor real. Verificar temperaturas, falhas de temperatura e desvio ±50 rpm. Sem comando do motor passo a passo; condições insuficientes: inconclusivo. Espera de óleo de 240 s do fabricante não reproduzida.</p>
 <h2 id="chapter-11">11. Análise de registos</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>

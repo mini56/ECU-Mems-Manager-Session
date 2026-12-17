@@ -332,6 +332,8 @@ small{color:#aebcc5}
 <p>Ignition on, engine stopped. Close and reinitialize the existing diagnostic link without restarting previous tests. Confirm recovery after closure. Verdict concerns communication only.</p>
 <h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
 <p>Read only the extended powerdown request in block 21/15. Do not change ignition during the read. The received bit proves neither actual voltage nor relay cutoff. No actuation; physical result inconclusive.</p>
+<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<p>Warm engine idling, vehicle stationary, pedal released, loads and A/C off. Select actual engine. Check temperatures, temperature faults and idle error ±50 rpm. No stepper command; unmet conditions: inconclusive. The OEM 240 s oil waiting period is not reproduced.</p>
 <h2 id="chapter-11">11. Log analysis</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>

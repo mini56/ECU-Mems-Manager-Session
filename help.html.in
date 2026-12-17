@@ -332,6 +332,8 @@ small{color:#aebcc5}
 <p>Contact mis, moteur arrêté. Fermer puis réinitialiser la liaison de diagnostic existante, sans relancer les tests précédents. Confirmer la reprise après fermeture. Le verdict concerne la communication uniquement.</p>
 <h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
 <p>Lire uniquement la demande de prolongation de l'alimentation dans le bloc 21/15. Ne pas modifier le contact pendant la lecture. Le bit reçu ne confirme ni la tension réelle ni la coupure du relais. Aucun actionnement ; résultat physique non concluant.</p>
+<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<p>Moteur chaud au ralenti, véhicule immobilisé, pédale relâchée, consommateurs et climatisation coupés. Sélectionner la motorisation réelle. Vérification des températures, défauts de température et écart de régime ±50 tr/min. Aucune commande du pas-à-pas ; conditions insuffisantes : non concluant. La temporisation constructeur d'huile de 240 s n'est pas reproduite.</p>
 <h2 id="chapter-11">11. Analyse des journaux</h2>
 <p><a href="#chapter-mems16na">Voir le chapitre MEMS 1.6 atmosphérique pour les mesures, défauts et enregistrements.</a></p>
 <p>L’onglet Analyse peut lire les journaux de diagnostic CSV/TXT pris en charge, afficher les canaux sélectionnés et superposer leurs courbes. Utilisez la liste des canaux pour choisir les mesures à comparer dans le temps.</p>
