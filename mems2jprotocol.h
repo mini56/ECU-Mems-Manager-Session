@@ -4354,13 +4354,44 @@ public:
                 QElapsedTimer settle;settle.start();
                 while(!stop()&&settle.elapsed()<2000)QThread::msleep(25);
                 if(!stop()){
-                    const auto final=readIdleWorkshopSnapshot(stop,true);
+                    // DDBR5201 PERFORMTEST: 200 ms / 10 samples / 0..1000 rpm.
+                    // DAVP0058 evaluates a final mean after the 2 s settling period.
+                    // Keep the host safety and return-to-baseline checks separate.
+                    QElapsedTimer finalClock;finalClock.start();
+                    const auto finalStop=[&](){return stop()||finalClock.elapsed()>=8000;};
+                    QVariantMap final;
+                    QVariantList finalSamples;
+                    int finalSum=0;
+                    bool finalValid=true;
+                    for(int i=0;i<10;++i){
+                        if(finalStop()){finalValid=false;break;}
+                        QElapsedTimer sampleClock;sampleClock.start();
+                        final=readIdleWorkshopSnapshot(finalStop,i==9);
+                        if(!safe(final,1000)){finalValid=false;break;}
+                        finalSum+=final.value(QStringLiteral("rpm")).toInt();
+                        finalSamples.append(final);
+                        while(i<9&&!finalStop()&&sampleClock.elapsed()<200)QThread::msleep(10);
+                    }
                     report.insert(QStringLiteral("final"),final);
-                    const bool restored=safe(final,1000)&&final.value(QStringLiteral("idle_control_closed_loop")).toBool()&&
+                    report.insert(QStringLiteral("final_samples"),finalSamples);
+                    report.insert(QStringLiteral("final_sample_count"),finalSamples.size());
+                    finalValid=finalValid&&!finalStop()&&finalSamples.size()==10;
+                    bool finalMeanWithin=false;
+                    bool meanRestored=false;
+                    if(finalValid){
+                        const double finalMean=finalSum/10.0;
+                        finalMeanWithin=finalMean>=0&&finalMean<=1000;
+                        meanRestored=qAbs(finalMean-baseline)<=50;
+                        report.insert(QStringLiteral("final_mean_rpm"),finalMean);
+                        report.insert(QStringLiteral("final_mean_within_constructor_range"),finalMeanWithin);
+                    }
+                    const bool restored=finalValid&&meanRestored&&safe(final,1000)&&
+                        final.value(QStringLiteral("idle_control_closed_loop")).toBool()&&
                         final.value(QStringLiteral("idle_target_correction_rpm")).toInt()==0&&
                         qAbs(final.value(QStringLiteral("rpm")).toDouble()-baseline)<=50;
                     report.insert(QStringLiteral("idle_restored"),restored);
-                    report.insert(QStringLiteral("complete"),restored&&(rise||(limitObserved&&limit==stepLimit)));
+                    report.insert(QStringLiteral("complete"),restored&&finalMeanWithin&&(rise||(limitObserved&&limit==stepLimit)));
+                    if(!finalValid)reason("final_idle_sampling_incomplete");
                 }
             }
         }
