@@ -885,3 +885,6 @@ Branche fix/session380-traductions-integrales. Production et assertions : [ca9d4
 
 ## Comparaison ISO0008 / ISO0023 — 02 DAVP0058 — 17/12/2026
 - [Rapport et preuves](TESTBOOK/COMPARAISON_ISO0008_ISO0023_02_DAVP0058.md), commit cf2b00e9cb72a6ff0cfcb3c3dcc1da92410cc0ee. Deux segments NE et 25622 premiers octets identiques ; catégories de panne initiale, augmentation insuffisante et ralenti final confirmées par messages. DDBR5201 actif existe déjà dans session398 ; ne pas créer un doublon ni transposer les ±50 rpm de l'observation passive au cycle actif. Reprendre références des messages dans le code NE et comparer au cycle runIdleStepperWorkshop, puis DAVP0054/55/50. Aucun changement production/DLL/UI/firmware, aucun run ni essai matériel.
+
+## Comparaison ISO0008 / ISO0023 — 03 DAVP0058 phases — 17/12/2026
+- [Rapport et preuves](TESTBOOK/COMPARAISON_ISO0008_ISO0023_03_DAVP0058_PHASES.md), commit af4b8702883dde24d0eab8407c9f94f7c904aa0d. Huit paramètres de carte et leurs bornes de validation, sept états du dispatcher et références code aux verdicts identifiés. Ne pas confondre bornes de validation et réglages effectifs. Reprise : carte de stratégie appelante et relocations NE, comparaison avec runIdleStepperWorkshop DDBR5201, puis DAVP0054/55/50. Aucun changement production/DLL/UI/firmware, aucun run ni essai matériel.
