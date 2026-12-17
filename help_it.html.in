@@ -299,6 +299,12 @@ small{color:#aebcc5}
 <p>Motore spento, quadro acceso. Nuove risposte ECU devono confermare arresto e zero giri. Non avviare durante acquisizione.</p>
 <h4 id="workshop-extra-2j-34">DDBR3900</h4>
 <p>Attendere nuova lettura completa guasti. Riepilogo senza cancellazione; elenco vuoto non prova assenza di guasti. Guida circuiti facoltativa.</p>
+<h4 id="workshop-extra-2j-35">Test ciclico contagiri — B7 / 2 s</h4>
+<p>Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale. Un ciclo F0/FF con ritorno normale è programmato; primo comando dopo un intervallo. Arresto manuale disponibile. Il risultato logico ECU non prova il movimento della lancetta.</p>
+<h4 id="workshop-extra-2j-36">Test ciclico indicatore temperatura — DDBR3915 / 2 s</h4>
+<p>Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale. Un ciclo F0/FF con ritorno normale è programmato; primo comando dopo un intervallo. Arresto manuale disponibile. Il risultato logico ECU non prova il movimento della lancetta.</p>
+<h4 id="workshop-extra-2j-37">Test lungo indicatore temperatura — DDBR3901 / 45 s</h4>
+<p>Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale. Un ciclo F0/FF con ritorno normale è programmato; primo comando dopo un intervallo. Arresto manuale disponibile. Il risultato logico ECU non prova il movimento della lancetta.</p>
 <h2 id="chapter-11">11. Analisi dei registri</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>

@@ -318,6 +318,12 @@ small{color:#aebcc5}
 <p>Moteur arrêté, contact mis. Les nouvelles réceptions ECU doivent confirmer l'état arrêté et le régime nul. Ne pas démarrer pendant l'acquisition.</p>
 <h4 id="workshop-extra-2j-34">DDBR3900</h4>
 <p>Attendre une nouvelle lecture complète des défauts. La synthèse indique les défauts reçus sans effacement ; une liste vide ne certifie pas l'absence de panne. L'orientation des circuits reste facultative.</p>
+<h4 id="workshop-extra-2j-35">Test cyclique du compte-tours — B7 / 2 s</h4>
+<p>Véhicule immobilisé, frein serré, point mort ou P, moteur arrêté, contact mis. Ne pas démarrer. Vérifier la compatibilité de l’instrument et prévoir une coupure d’alimentation sûre. Observer l’aiguille pendant le cycle et son retour normal. Une seule alternance F0/FF avec retour normal est programmée ; la première commande intervient après un intervalle. Arrêt manuel disponible. Le résultat logique ECU ne prouve pas le déplacement de l’aiguille.</p>
+<h4 id="workshop-extra-2j-36">Test cyclique de la jauge de température — DDBR3915 / 2 s</h4>
+<p>Véhicule immobilisé, frein serré, point mort ou P, moteur arrêté, contact mis. Ne pas démarrer. Vérifier la compatibilité de l’instrument et prévoir une coupure d’alimentation sûre. Observer l’aiguille pendant le cycle et son retour normal. Une seule alternance F0/FF avec retour normal est programmée ; la première commande intervient après un intervalle. Arrêt manuel disponible. Le résultat logique ECU ne prouve pas le déplacement de l’aiguille.</p>
+<h4 id="workshop-extra-2j-37">Test long de la jauge de température — DDBR3901 / 45 s</h4>
+<p>Véhicule immobilisé, frein serré, point mort ou P, moteur arrêté, contact mis. Ne pas démarrer. Vérifier la compatibilité de l’instrument et prévoir une coupure d’alimentation sûre. Observer l’aiguille pendant le cycle et son retour normal. Une seule alternance F0/FF avec retour normal est programmée ; la première commande intervient après un intervalle. Arrêt manuel disponible. Le résultat logique ECU ne prouve pas le déplacement de l’aiguille.</p>
 <h2 id="chapter-11">11. Analyse des journaux</h2>
 <p><a href="#chapter-mems16na">Voir le chapitre MEMS 1.6 atmosphérique pour les mesures, défauts et enregistrements.</a></p>
 <p>L’onglet Analyse peut lire les journaux de diagnostic CSV/TXT pris en charge, afficher les canaux sélectionnés et superposer leurs courbes. Utilisez la liste des canaux pour choisir les mesures à comparer dans le temps.</p>

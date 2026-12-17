@@ -3492,7 +3492,10 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907"),
         tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301"),
         tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905"),
-        tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900")};
+        tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900"),
+        tb("Test cyclique du compte-tours","Tachometer cycle test","Drehzahlmesser-Zyklustest","Test ciclico contagiri","Prueba cíclica del cuentarrevoluciones","Teste cíclico do conta-rotações","Toerenteller-cyclustest","タコメーター周期テスト")+QStringLiteral(" — B7 / 2 s"),
+        tb("Test cyclique de la jauge de température","Temperature gauge cycle test","Temperaturanzeige-Zyklustest","Test ciclico indicatore temperatura","Prueba cíclica del indicador de temperatura","Teste cíclico do indicador de temperatura","Temperatuurmeter-cyclustest","水温計周期テスト")+QStringLiteral(" — DDBR3915 / 2 s"),
+        tb("Test long de la jauge de température","Long temperature gauge test","Langer Temperaturanzeigetest","Test lungo indicatore temperatura","Prueba larga del indicador de temperatura","Teste longo do indicador de temperatura","Lange temperatuurmetertest","水温計長時間テスト")+QStringLiteral(" — DDBR3901 / 45 s")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3500,15 +3503,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==35,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==38,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<35)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<38)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3640,6 +3643,53 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     if(!chosen||!sameSession())return;
     int kind=choices.indexOf(choice);
     if(kind<0)return;
+    if(kind>=35&&kind<=37){
+        auto *worker=m_testBookWorker;
+        const quint8 id=kind==35?0xb7:0xba;
+        const int intervalMs=kind==37?45000:2000;
+        if(QMessageBox::question(this,choice,tb("Véhicule immobilisé, frein serré, point mort ou P, moteur arrêté, contact mis. Ne pas démarrer. Vérifier la compatibilité de l’instrument et prévoir une coupure d’alimentation sûre. Observer l’aiguille pendant le cycle et son retour normal.","Vehicle stationary, parking brake applied, neutral or P, engine stopped, ignition on. Do not start. Check instrument compatibility and prepare safe power isolation. Observe the needle during the cycle and its normal return.","Fahrzeug steht, Feststellbremse, N oder P, Motor aus, Zündung an. Nicht starten. Instrumentenverträglichkeit prüfen und sichere Stromabschaltung vorbereiten. Zeiger während des Zyklus und bei der Rückkehr beobachten.","Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale.","Vehículo inmóvil, freno aplicado, punto muerto o P, motor parado, contacto puesto. No arrancar. Comprobar compatibilidad del instrumento y preparar un corte seguro. Observar la aguja durante el ciclo y su retorno normal.","Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal.","Voertuig stil, handrem, neutraal of P, motor uit, contact aan. Niet starten. Controleer instrumentcompatibiliteit en bereid veilige stroomonderbreking voor. Observeer de wijzer tijdens de cyclus en normale terugkeer.","車両固定、駐車ブレーキ、NまたはP、エンジン停止、イグニッションON。始動禁止。計器の適合性を確認し安全な電源遮断を準備。周期中と通常復帰時の針を観察してください。"),
+            QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!sameSession())return;
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);
+        QLabel message(tb("Cycle en cours — intervalle %1 s. Observer l’aiguille.","Cycle in progress — interval %1 s. Observe the needle.","Zyklus läuft — Intervall %1 s. Zeiger beobachten.","Ciclo in corso — intervallo %1 s. Osservare la lancetta.","Ciclo en curso — intervalo %1 s. Observar la aguja.","Ciclo em curso — intervalo %1 s. Observar o ponteiro.","Cyclus bezig — interval %1 s. Observeer de wijzer.","周期実行中 — 間隔 %1 秒。針を観察してください。").arg(intervalMs/1000),&pending);
+        message.setWordWrap(true);layout.addWidget(&message);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        buttons.button(QDialogButtonBox::Cancel)->setText(tb("Annuler / arrêter le test","Cancel / stop test","Test abbrechen","Annulla / arresta test","Cancelar / detener prueba","Cancelar / parar teste","Test annuleren / stoppen","テスト中止"));
+        quint64 token=0;QVariantMap report;bool received=false,cancelRequested=false;
+        const auto cancel=[&](){
+            cancelRequested=true;
+            if(token)worker->cancel2JDiscreteTest(token);
+            buttons.setEnabled(false);
+        };
+        connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int output,QVariantMap result){
+            if(!token||t!=token||output!=id)return;
+            received=true;report=result;pending.accept();
+        },Qt::QueuedConnection);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,cancel);
+        connect(&pending,&QDialog::rejected,&pending,cancel);
+        token=worker->request2JInstrumentCycle(id,intervalMs,true);
+        if(!token){workshopInformation(this,choice,tbIncomplete());return;}
+        QTimer deadline;deadline.setSingleShot(true);
+        connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+        deadline.start(3*intervalMs+20000);pending.exec();deadline.stop();
+        if(!received)cancel();
+        if(cancelRequested)report.insert(QStringLiteral("interrupted"),true);
+        if(EcuCommunicationLog::currentPath()==origin)
+            EcuCommunicationLog::note(QStringLiteral("TestBook instrument cycle index=%1 id=%2 interval_ms=%3 ").arg(kind).arg(int(id)).arg(intervalMs)+
+                QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+        const bool same=worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==originalFamily&&
+            worker->diagnosticMode()==MemsDiagnosticMode::Normal&&EcuCommunicationLog::currentPath()==origin;
+        const bool released=received&&report.value("release_accepted").toBool()&&!report.value("recovery_required").toBool()&&
+            report.value("release").toMap().value("observed_state",-1).toInt()==int(Mems2JProtocol::DiscreteOutputState::Normal);
+        const bool confirmed=same&&received&&!cancelRequested&&!report.value("interrupted").toBool()&&released&&
+            report.value("cycle_logically_confirmed").toBool();
+        const auto result=confirmed?tb("Cycle et retour normal confirmés logiquement par l’ECU. Déplacement physique de l’aiguille non mesuré : contrôle de l’instrument non concluant.","Cycle and normal return logically confirmed by ECU. Physical needle movement not measured: instrument check inconclusive.","Zyklus und Normalrückkehr logisch durch ECU bestätigt. Zeigerbewegung nicht gemessen: Instrumentenprüfung nicht schlüssig.","Ciclo e ritorno normale confermati logicamente dalla ECU. Movimento fisico non misurato: controllo strumento inconcludente.","Ciclo y retorno normal confirmados lógicamente por ECU. Movimiento físico no medido: prueba del instrumento no concluyente.","Ciclo e retorno normal confirmados logicamente pela ECU. Movimento físico não medido: teste do instrumento inconclusivo.","Cyclus en normale terugkeer logisch bevestigd door ECU. Fysieke wijzerbeweging niet gemeten: instrumenttest onbeslist.","周期と通常復帰をECUの論理状態で確認。針の実際の動作は未測定：計器判定不能。"):tbIncomplete();
+        workshopVerdict(QStringLiteral("2J"),kind,WorkshopState::Incomplete,result);
+        if(!released&&(!received||report.value("start").toMap().value("may_have_sent").toBool()))
+            workshopWarning(this,choice,result+QStringLiteral("\n")+tb("Retour normal non confirmé : vérifier et sécuriser la sortie.","Normal return unconfirmed: verify and secure output.","Normalbetrieb unbestätigt: Ausgang prüfen und sichern.","Ritorno normale non confermato: verificare e mettere in sicurezza l’uscita.","Retorno normal no confirmado: comprobar y asegurar salida.","Retorno normal não confirmado: verificar e proteger saída.","Normale regeling onbevestigd: uitgang controleren en beveiligen.","通常復帰未確認：出力を点検し安全を確保してください。"));
+        else workshopInformation(this,choice,result);
+        return;
+    }
     GuidedWorkshopCapture guidedCapture;
     // DDBR8002 DEPENDK -> ENGOFF -> DDBR3905. Passive host adaptation:
     // require new, source-qualified receipts for stopped state and zero RPM.

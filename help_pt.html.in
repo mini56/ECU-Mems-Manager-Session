@@ -297,6 +297,12 @@ small{color:#aebcc5}
 <p>Motor parado, ignição ligada. Novas respostas ECU devem confirmar paragem e zero rpm. Não arrancar durante aquisição.</p>
 <h4 id="workshop-extra-2j-34">DDBR3900</h4>
 <p>Aguardar nova leitura completa de falhas. Resumo sem apagar; lista vazia não certifica ausência de avarias. Orientação opcional.</p>
+<h4 id="workshop-extra-2j-35">Teste cíclico do conta-rotações — B7 / 2 s</h4>
+<p>Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal. Uma alternância F0/FF com retorno normal está programada; primeiro comando após um intervalo. Paragem manual disponível. O resultado lógico ECU não prova movimento do ponteiro.</p>
+<h4 id="workshop-extra-2j-36">Teste cíclico do indicador de temperatura — DDBR3915 / 2 s</h4>
+<p>Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal. Uma alternância F0/FF com retorno normal está programada; primeiro comando após um intervalo. Paragem manual disponível. O resultado lógico ECU não prova movimento do ponteiro.</p>
+<h4 id="workshop-extra-2j-37">Teste longo do indicador de temperatura — DDBR3901 / 45 s</h4>
+<p>Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal. Uma alternância F0/FF com retorno normal está programada; primeiro comando após um intervalo. Paragem manual disponível. O resultado lógico ECU não prova movimento do ponteiro.</p>
 <h2 id="chapter-11">11. Análise de registos</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>

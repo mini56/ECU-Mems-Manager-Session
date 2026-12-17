@@ -297,6 +297,12 @@ small{color:#aebcc5}
 <p>Motor aus, Zündung ein. Neue ECU-Antworten müssen Stillstand und 0 U/min bestätigen. Nicht starten.</p>
 <h4 id="workshop-extra-2j-34">DDBR3900</h4>
 <p>Neue vollständige Fehlerlesung abwarten. Übersicht ohne Löschen; leere Liste beweist keine Fehlerfreiheit. Schaltkreis-Hilfe optional.</p>
+<h4 id="workshop-extra-2j-35">Drehzahlmesser-Zyklustest — B7 / 2 s</h4>
+<p>Fahrzeug steht, Feststellbremse, N oder P, Motor aus, Zündung an. Nicht starten. Instrumentenverträglichkeit prüfen und sichere Stromabschaltung vorbereiten. Zeiger während des Zyklus und bei der Rückkehr beobachten. Ein F0/FF-Wechsel mit Normalrückkehr ist programmiert; erster Befehl nach einem Intervall. Manueller Stopp möglich. Logisches ECU-Ergebnis beweist keine Zeigerbewegung.</p>
+<h4 id="workshop-extra-2j-36">Temperaturanzeige-Zyklustest — DDBR3915 / 2 s</h4>
+<p>Fahrzeug steht, Feststellbremse, N oder P, Motor aus, Zündung an. Nicht starten. Instrumentenverträglichkeit prüfen und sichere Stromabschaltung vorbereiten. Zeiger während des Zyklus und bei der Rückkehr beobachten. Ein F0/FF-Wechsel mit Normalrückkehr ist programmiert; erster Befehl nach einem Intervall. Manueller Stopp möglich. Logisches ECU-Ergebnis beweist keine Zeigerbewegung.</p>
+<h4 id="workshop-extra-2j-37">Langer Temperaturanzeigetest — DDBR3901 / 45 s</h4>
+<p>Fahrzeug steht, Feststellbremse, N oder P, Motor aus, Zündung an. Nicht starten. Instrumentenverträglichkeit prüfen und sichere Stromabschaltung vorbereiten. Zeiger während des Zyklus und bei der Rückkehr beobachten. Ein F0/FF-Wechsel mit Normalrückkehr ist programmiert; erster Befehl nach einem Intervall. Manueller Stopp möglich. Logisches ECU-Ergebnis beweist keine Zeigerbewegung.</p>
 <h2 id="chapter-11">11. Protokollanalyse</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
 <p>Öffnet unterstützte CSV/TXT-Messprotokolle, zeigt gewählte Kanäle und überlagert Kurven zum zeitlichen Vergleich.</p>
