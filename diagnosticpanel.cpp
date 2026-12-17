@@ -2375,8 +2375,30 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
         }else referenceDetails+=QStringLiteral("\n")+tbIncomplete();
         referenceDetails+=QStringLiteral("\n")+tb("Écart indicatif : aucune tolérance constructeur établie pour ce contrôle.","Indicative deviation: no OEM tolerance established for this check.","Orientierende Abweichung: keine Herstellertoleranz für diese Prüfung belegt.","Scarto indicativo: nessuna tolleranza del costruttore stabilita per questo controllo.","Desviación orientativa: tolerancia del fabricante no establecida para esta prueba.","Desvio indicativo: tolerância do fabricante não estabelecida para este teste.","Indicatieve afwijking: geen fabriekstolerantie vastgesteld voor deze test.","参考偏差：この試験のメーカー許容差は未確定。");
     }
-    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 ").arg(int(family)).arg(accepted?1:0)+details()+referenceDetails);
-    if(accepted||observation.interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details()+referenceDetails);
+    const auto qualified=legacyIdleVerdict(observation,accepted,ready(),now(),
+        selected>=0&&selected<15,idleCoolant,unqualifiedWarm,invalidPosition,pairedHotGap);
+    const bool reception=qualified==LegacyIdleVerdict::ReceptionObserved;
+    const auto conclusion=reception?
+        tb("Réception complète des mesures au ralenti chaud, contact fermé. Conforme à ce contrôle de réception uniquement ; course mécanique et tolérances constructeur non validées.",
+           "Complete measurements received at warm idle, contact closed. Reception check passed only; mechanical travel and OEM tolerances not validated.",
+           "Vollständige Messwerte im warmen Leerlauf, Kontakt geschlossen. Nur Empfangsprüfung bestanden; mechanischer Weg und Herstellertoleranzen nicht bestätigt.",
+           "Misure complete ricevute al minimo caldo, contatto chiuso. Conforme solo alla ricezione; corsa meccanica e tolleranze costruttore non validate.",
+           "Medidas completas recibidas al ralentí caliente, contacto cerrado. Conforme solo a la recepción; recorrido mecánico y tolerancias del fabricante no validados.",
+           "Medições completas recebidas ao ralenti quente, contacto fechado. Conforme apenas à receção; curso mecânico e tolerâncias do fabricante não validados.",
+           "Volledige metingen ontvangen bij warme stationairloop, contact gesloten. Alleen ontvangstcontrole geslaagd; mechanische slag en fabriekstoleranties niet bevestigd.",
+           "暖機アイドル、接点閉で全測定値を受信。受信確認のみ適合。機械的ストロークとメーカー許容差は未検証。"):
+        tb("Contrôle non concluant : référence, température indicative, contact ou position reçue insuffisants, ou acquisition interrompue.",
+           "Inconclusive: insufficient reference, indicative temperature, contact or received position, or acquisition interrupted.",
+           "Nicht schlüssig: Referenz, Richttemperatur, Kontakt oder empfangene Position unzureichend oder Erfassung unterbrochen.",
+           "Non conclusivo: riferimento, temperatura indicativa, contatto o posizione ricevuta insufficienti, oppure acquisizione interrotta.",
+           "No concluyente: referencia, temperatura indicativa, contacto o posición recibida insuficientes, o adquisición interrumpida.",
+           "Não conclusivo: referência, temperatura indicativa, contacto ou posição recebida insuficientes, ou aquisição interrompida.",
+           "Onbeslist: referentie, indicatieve temperatuur, contact of ontvangen positie onvoldoende, of meting onderbroken.",
+           "判定不能：基準、参考温度、接点または受信位置が不足、または取得中断。");
+    workshopVerdict(QStringLiteral("legacy"),11,reception?WorkshopState::Conform:WorkshopState::Incomplete,
+        conclusion+QStringLiteral("\n")+details()+referenceDetails);
+    if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBC5201 idle/stepper observation family=%1 accepted=%2 verdict=%3 ").arg(int(family)).arg(accepted?1:0).arg(int(qualified))+details()+referenceDetails);
+    if(accepted||observation.interrupted)workshopInformation(parent,title,conclusion+QStringLiteral("\n\n")+verdict+QStringLiteral("\n\n")+details()+referenceDetails);
 }
 template<typename Fresh>
 static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)

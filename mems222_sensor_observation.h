@@ -239,6 +239,31 @@ struct LegacyIdleObservation {
         return !interrupted&&receipts>=3&&last-first>=5000&&now>=last&&now-last<=3000;
     }
 };
+// DDBC5201: distinguish a complete warm-idle reception from an OEM
+// mechanical or calibration pass. Raw step counts and nominal rpm are not
+// compared to unverified manufacturer limits.
+enum class LegacyIdleVerdict {Incomplete,ReceptionObserved};
+inline LegacyIdleVerdict legacyIdleVerdict(const LegacyIdleObservation &o,
+    bool accepted,bool sameSession,std::int64_t now,bool referenceKnown,
+    const Range &coolant,unsigned unqualifiedWarm,unsigned invalidPosition,
+    const Range &pairedHotGap){
+    if(!accepted||!sameSession||!referenceKnown||!o.ready(now)||
+       unqualifiedWarm||invalidPosition||o.contactMissing||
+       o.positionMissing||o.hotMissing||o.baseMissing||
+       o.rpm.count!=o.receipts||o.position.count!=o.receipts||
+       o.hot.count!=o.receipts||o.base.count!=o.receipts||
+       coolant.count!=o.receipts||pairedHotGap.count!=o.receipts)
+        return LegacyIdleVerdict::Incomplete;
+    // 88 is the existing indicative warm condition; 110 is a conservative
+    // host qualification bound already used by the legacy hot-idle check.
+    // Neither is a DDBC5201 OEM fault threshold.
+    if(coolant.low<88||coolant.high>110||
+       o.position.low<0||o.position.high>254||
+       o.hot.low<0||o.hot.high>254||
+       o.base.low<0||o.base.high>254)
+        return LegacyIdleVerdict::Incomplete;
+    return LegacyIdleVerdict::ReceptionObserved;
+}
 // ROSCO historical outputs plus TestBook DDBC4101 (DAVP0003) and DDBC5922.
 // Group labels describe the documented GMPI layout, not a firmware whitelist.
 struct LegacyOutputCommands {unsigned on,off;};

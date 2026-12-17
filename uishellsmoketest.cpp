@@ -1254,6 +1254,20 @@ bool verifyUi(MainWindow &window)
         ok=check(legacyLambdaVerdict(fault,true,true,6000,false)==LV::ReportedFault,
             "Repeated ECU lambda fault is reported without a component diagnosis")&&ok;
     }
+    {
+        using namespace Mems222;
+        LegacyIdleReading reading;
+        reading.rpmKnown=reading.contactKnown=reading.closed=reading.positionKnown=reading.hotKnown=reading.baseKnown=true;
+        reading.rpm=875;reading.position=0;reading.hot=35;reading.base=45;
+        LegacyIdleObservation idle;Range temperature,gap;
+        for(int i=0;i<3;++i){idle.add(reading,1000+i*2500);temperature.add(90,false);gap.add(35,false);}
+        using IV=LegacyIdleVerdict;
+        ok=check(legacyIdleVerdict(idle,true,true,6000,true,temperature,0,0,gap)==IV::ReceptionObserved&&
+                 legacyIdleVerdict(idle,true,true,6000,false,temperature,0,0,gap)==IV::Incomplete&&
+                 legacyIdleVerdict(idle,true,true,9001,true,temperature,0,0,gap)==IV::Incomplete&&
+                 legacyIdleVerdict(idle,true,true,6000,true,temperature,0,1,gap)==IV::Incomplete,
+                 "DDBC5201 requires qualified warm-idle reception without an OEM mechanical verdict")&&ok;
+    }
     using WorkshopState=DiagnosticPanel::WorkshopState;
     for(const auto state:{WorkshopState::NotTested,WorkshopState::Running,WorkshopState::Conform,WorkshopState::Incomplete,WorkshopState::Fault}){
         ok=check(DiagnosticPanel::finalizeWorkshopState(state,false,false)==WorkshopState::Incomplete&&
