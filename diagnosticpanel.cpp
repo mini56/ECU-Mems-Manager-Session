@@ -3513,7 +3513,8 @@ void DiagnosticPanel::runTestBookSensor()
     if(kind==29){
         // Reference view of the existing DDBR3902 parameters; no programming.
         const auto origin=EcuCommunicationLog::currentPath();
-        const auto ready=[&](){return m_testBookWorker&&m_testBookWorker->isConnected()&&m_testBookWorker->ecuFamily()==MemsEcuFamily::Mems2J&&m_testBookWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        auto *const worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
         const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
         bool confirmed=false;
@@ -3841,7 +3842,7 @@ void DiagnosticPanel::runTestBookSensor()
     const auto warmup=[&](const QString &choice,int profileIndex)->bool{
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();
-        const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
             worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
         if(!ready())return false;
@@ -3913,7 +3914,7 @@ void DiagnosticPanel::runTestBookSensor()
         });
         worker->set2JAcquisitionScope(scope,false);
         timer.start();const int outcome=pending.exec();timer.stop();active=false;
-        const bool sameScope=worker->acquisitionNeeds2J()==scope;
+        const bool sameScope=worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;
         const bool complete=outcome==QDialog::Accepted&&reached&&ready()&&sameScope&&
             MemsStructuredSample::fresh(sample.rpm.at,QDateTime::currentMSecsSinceEpoch())&&
             MemsStructuredSample::fresh(sample.coolant.at,QDateTime::currentMSecsSinceEpoch())&&
@@ -3928,7 +3929,7 @@ void DiagnosticPanel::runTestBookSensor()
         if(haveCycle)report.insert("rpm",sample.rpm.value);
         if(sample.coolantReceived)report.insert("coolant_c",sample.coolant.value);
         if(sample.oilReceived)report.insert("oil_c",sample.oil.value);
-        if(!origin.isEmpty()&&EcuCommunicationLog::currentPath()==origin)
+        if(!origin.isEmpty()&&worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin)
             EcuCommunicationLog::note(QStringLiteral("DDBR4301 warmup ")+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
         const auto result=complete?tb("Cibles ECU atteintes. Observation uniquement, pas de diagnostic des sondes.","ECU targets reached. Observation only, not a sensor diagnosis.","ECU-Zielwerte erreicht. Nur Beobachtung, keine Sensordiagnose.","Obiettivi ECU raggiunti. Solo osservazione, non diagnosi sensori.","Objetivos ECU alcanzados. Solo observación, sin diagnóstico de sensores.","Alvos ECU atingidos. Só observação, sem diagnóstico de sensores.","ECU-doelen bereikt. Alleen observatie, geen sensordiagnose.","ECU目標温度に到達。観察のみ、センサー診断ではありません。"):tbIncomplete();
         QMessageBox::information(this,choice,result+QStringLiteral("\n")+details());
@@ -3938,7 +3939,7 @@ void DiagnosticPanel::runTestBookSensor()
         // DDBR3906 checks running engine and 4050 synchronization.
         auto *worker=m_testBookWorker;
         const QString origin=EcuCommunicationLog::currentPath();
-        const auto ready=[&](){return worker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&
             worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&
             m_structuredEcuName==QStringLiteral("MEMS 2J")&&EcuCommunicationLog::currentPath()==origin&&diagnosticFresh();};
         if(!ready())return false;
@@ -3981,7 +3982,7 @@ void DiagnosticPanel::runTestBookSensor()
         });
         worker->set2JAcquisitionScope(scope,false);
         timer.start();const int outcome=pending.exec();timer.stop();captureActive=false;
-        const bool sameScope=worker->acquisitionNeeds2J()==scope;
+        const bool sameScope=worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;
         const bool complete=outcome==QDialog::Accepted&&value>=0&&ready()&&sameScope;
         if(sameScope)worker->set2JAcquisitionScope(prior,false);
         if(!complete){QMessageBox::information(this,choice,tbIncomplete());return false;}
