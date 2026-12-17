@@ -3399,8 +3399,10 @@ void DiagnosticPanel::runTestBookSensor()
         auto *const worker=m_testBookWorker;
         const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
-        // DDBR3900 calls DDBR3601. Wait for a new complete DTC receipt
-        // from the existing acquisition, not an already displayed snapshot.
+        // DDBR3900 calls DDBR3601. Use the existing serial worker to
+        // schedule a fresh 21/19 receipt, independent of the current page.
+        const int scope=Mems2JAcquisition::WorkshopFaultRead,prior=worker->acquisitionNeeds2J();
+        const auto sameScope=[&](){return worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
         const auto baseline=worker->mems2jValues().value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
         const auto started=QDateTime::currentMSecsSinceEpoch();
         QVariantMap captured;
@@ -3415,18 +3417,18 @@ void DiagnosticPanel::runTestBookSensor()
         connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
         connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,[&](const QVariantMap &values,const QString &family,const QStringList &){
             if(!active)return;
-            if(!ready()){abort();return;}
-            if(family!=QStringLiteral("MEMS2J")||values.value(QStringLiteral("_terminal_receipt")).toBool()||
-               values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong()<=baseline||
-               MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<started)return;
-            const auto current=Mems2JProtocol::faultReportReceipt(values,QDateTime::currentMSecsSinceEpoch());
-            if(!current.current||!current.complete)return;
+            if(!ready()||!sameScope()){abort();return;}
+            if(family!=QStringLiteral("MEMS2J")||
+               !Mems2JProtocol::workshopFreshFaultRead(values,QDateTime::currentMSecsSinceEpoch(),baseline,started))return;
             captured=values;active=false;pending.accept();
         },Qt::QueuedConnection);
         QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
-        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||elapsed.elapsed()>15000)abort();});
+        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||!sameScope()||elapsed.elapsed()>15000)abort();});
+        worker->set2JAcquisitionScope(scope,false);
         timer.start();const int outcome=pending.exec();active=false;timer.stop();
-        if(outcome!=QDialog::Accepted||!ready()){
+        const bool stillOwned=sameScope();
+        if(stillOwned)worker->set2JAcquisitionScope(prior,false);
+        if(outcome!=QDialog::Accepted||!stillOwned||!ready()){
             if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3601 host fresh fault read incomplete/cancelled"));
             return;
         }

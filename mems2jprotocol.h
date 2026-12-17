@@ -2185,6 +2185,8 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     switch(scope){
     case Overview:p.ids={0x06,0x0C,0x0A,0x0B};slow={0x00,0x10,0x12,0x0F,0x13,0x19};break;
     case Injection:p.ids={0x0C};break;
+    case WorkshopFaultRead:
+        p.ids.append(0x19);break;
     case WorkshopSwitch:
         p.ids.append(0x0F);if(cycle%8==0)p.ids.append(0x19);break;
     case WorkshopBattery:
@@ -2234,7 +2236,7 @@ inline ScopedPollPlan scopedPollPlan(int scope,unsigned cycle,bool needIdentity,
     // Preserve global new-fault notifications on Injection at reduced
     // frequency; identification is requested only while evidence is missing.
     if(scope==Injection&&cycle%4==0)p.ids.append(0x19);
-    if(scope!=Workshop&&scope!=WorkshopCrank&&scope!=WorkshopSwitch&&scope!=WorkshopBattery&&scope!=WorkshopLambda&&scope!=WorkshopMap&&scope!=WorkshopThrottle&&scope!=WorkshopWarmup&&needIdentity&&cycle%4==0){
+    if(scope!=Workshop&&scope!=WorkshopCrank&&scope!=WorkshopSwitch&&scope!=WorkshopBattery&&scope!=WorkshopLambda&&scope!=WorkshopMap&&scope!=WorkshopThrottle&&scope!=WorkshopWarmup&&scope!=WorkshopFaultRead&&needIdentity&&cycle%4==0){
         static const quint8 identities[]={0x0e,0x32,0x33};
         p.ids.append(identities[(cycle/4)%3]);
     }
@@ -2387,6 +2389,15 @@ inline FaultReportReceipt faultReportReceipt(const QVariantMap &values,qint64 no
     result.current=MemsStructuredSample::currentFaultRead(values,now);
     result.complete=result.current&&values.value(QStringLiteral("_faults_complete")).toBool()&&faultReadComplete(packet);
     return result;
+}
+// DDBR3900 -> DDBR3601: only a complete post-start read can qualify.
+// A new RPM/other packet must not renew old DTC evidence.
+inline bool workshopFreshFaultRead(const QVariantMap &values,qint64 now,qulonglong baseline,qint64 startedAt){
+    if(values.value(QStringLiteral("_terminal_receipt")).toBool()||
+       values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong()<=baseline||
+       MemsStructuredSample::receivedAt(values,QStringLiteral("faults_raw"))<startedAt)return false;
+    const auto receipt=faultReportReceipt(values,now);
+    return receipt.current&&receipt.complete;
 }
 // The nine 21/19 descriptors use 4,4,4,4,4,2,2,1,1 byte blocks.
 // Seven XF3 and the ROM correlation in research report 39 identify the

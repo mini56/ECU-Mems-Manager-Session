@@ -489,6 +489,34 @@ int main(int argc, char **argv)
         ok&=require(report.current&&report.complete&&!report.faults.isEmpty(),
             "236 a real DTC response restores current evidence");
     }
+    // TestBook DDBR3601: an on-demand read, not a cached report.
+    {
+        using namespace Mems2JAcquisition;
+        for(unsigned cycle=0;cycle<12;++cycle){
+            const auto plan=scopedPollPlan(WorkshopFaultRead,cycle,true);
+            ok&=require(plan.ids==QList<quint8>({0x19})&&plan.scheduled==1&&!ramRequired(WorkshopFaultRead),
+                "DDBR3601 schedules only DTC even with unknown identity");
+        }
+        QVariantMap v;
+        QByteArray fault(28,char(0));fault[0]=char(0x61);fault[1]=char(0x19);
+        noteFaultReadSuccess(&v,fault,true);
+        const auto base=v.value("_faults_receipt_sequence").toULongLong();
+        const auto start=QDateTime::currentMSecsSinceEpoch();
+        const auto accepts=[&](const QVariantMap &sample){return workshopFreshFaultRead(sample,QDateTime::currentMSecsSinceEpoch(),base,start);};
+        ok&=require(!accepts(v),"DDBR3601 cached read rejected");
+        decodeMeasurement(0x09,QByteArray::fromHex("61090384"),&v);
+        ok&=require(!accepts(v),"DDBR3601 unrelated receipt rejected");
+        noteFaultReadSuccess(&v,fault.left(12),false);
+        ok&=require(!accepts(v),"DDBR3601 partial reply rejected");
+        noteFaultReadSuccess(&v,fault,true);
+        ok&=require(accepts(v),"DDBR3601 new complete reply accepted");
+        auto old=v;auto times=old.value("_received_at").toMap();times.insert("faults_raw",start-1);old.insert("_received_at",times);
+        ok&=require(!accepts(old),"DDBR3601 pre-start timestamp rejected");
+        auto terminal=v;terminal.insert("_terminal_receipt",true);
+        ok&=require(!accepts(terminal),"DDBR3601 terminal receipt rejected");
+        noteFaultReadFailure(&v);
+        ok&=require(!accepts(v),"DDBR3601 failed read rejected");
+    }
     // Lots 132/141 and ISO0008 DDBR5604: discrete outputs, three distinct states.
     {
         using S=DiscreteOutputState;
