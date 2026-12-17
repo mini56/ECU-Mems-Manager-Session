@@ -219,7 +219,7 @@ small{color:#aebcc5}
 <h4>Motor opwarmen — DDBR4301</h4>
 <p>Kies het werkelijke voertuig, motor stationair, voertuig stil en ruimte geventileerd. Doelen koelvloeistof/olie: Mini 85/88 °C; PR3/R3R8 88/70 °C; R17 KV6 85/80 °C. Gerichte ECU-metingen 61/01 en 61/02 met motortoestand en toerental (minstens 600 t/min). Wacht eerst op het koelvloeistofdoel en controleer daarna de olie. Bij te koude olie 240 s wachten voordat een nieuwe meting wordt aanvaard; bewaking blijft actief. Geen algemene tienminutengrens; altijd annuleerbaar. Langdurig ontbreken van een vereiste meting stopt de controle. Bewaking en gelijktijdige eindkwalificatie zijn softwareaanpassingen. Bewaak de werkelijke temperatuur en stop bij afwijkingen. Geen forcering of sensordiagnose; herverbindingspaden en TestBook-meetinterval niet gereproduceerd.</p>
 <h4 id="testbook-ddbr3901">Initiële voertuigcontrole — DDBR3901</h4>
-<p>Accu, motor uit, opgeslagen ROM/ADC-resultaat en nieuwe foutlezing. Latere DDBR3901-stappen worden niet uitgevoerd. Geen totaaloordeel of wissen van storingen.</p>
+<p>Na de eerste controle kan één toepasselijke vervolgtest uit de bestaande tests worden gekozen. Individuele voorwaarden blijven gelden; overige fabrikanttakken zijn onvolledig. Geen totaaloordeel of wissen van storingen.</p>
 <h4 id="testbook-ddbr3913">Begeleide stroomverbruikscontrole — DDBR3913</h4>
 <p>DDBR3913 controleert de accu, vraagt bevestiging van een externe 500 A-stroomtang en bevestigt dat de motor stilstaat voordat aanwezige uitgangen worden aangeboden. De bestaande stroomtests en voorzorgsmaatregelen worden hergebruikt. Geen automatische tangdetectie; handmatige selectie, het openen van het menu activeert geen uitgang.</p>
 <h4 id="testbook-ddbr6901">Stroommeting — DDBR6901</h4>
