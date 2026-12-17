@@ -6366,6 +6366,21 @@ int main(int argc, char **argv)
             ok&=require(!powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),base,since,req),"21/15 cached request rejected");
             Mems2JProtocol::decodeMeasurement(0x15,QByteArray::fromHex("61150000"),&sample);
             ok&=require(powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),base,since,req)&&req.value==0,"21/15 powerdown request inactive");
+            const auto rejectChanged=[&](const QString &meta,const QString &key,const QVariant &value){
+                auto changed=sample;
+                auto fields=changed.value(meta).toMap();
+                fields.insert(key,value);changed.insert(meta,fields);
+                Reading untouched{7,42,99};
+                return !powerdownRequestReading(changed,QDateTime::currentMSecsSinceEpoch(),base,since,untouched)&&
+                    untouched.value==7&&untouched.at==42&&untouched.sequence==99;
+            };
+            ok&=require(rejectChanged("_measurement_sources","output_request_extended_powerdown",0x14),"21/15 wrong source rejected");
+            ok&=require(rejectChanged("_measurement_block_available","15",false),"21/15 invalidated block rejected");
+            ok&=require(rejectChanged("_measurement_packets_at","15",since-1),"21/15 old packet timestamp rejected");
+            ok&=require(rejectChanged("_measurement_packets_at","15",req.at+1),"21/15 packet newer than field rejected");
+            ok&=require(rejectChanged("_measurement_packets_sequence","15",QVariant::fromValue(base)),"21/15 mismatched packet sequence rejected");
+            ok&=require(rejectChanged("_measurement_packets","15",QByteArray::fromHex("611500")),"21/15 partial packet rejected");
+            ok&=require(rejectChanged("_measurement_packets","15",QByteArray::fromHex("61150001")),"21/15 inconsistent bit rejected");
             sample.insert("_terminal_receipt",true);
             ok&=require(!powerdownRequestReading(sample,QDateTime::currentMSecsSinceEpoch(),base,since,req),"21/15 terminal request rejected");
         }
