@@ -48,7 +48,7 @@
 #include <QApplication>
 #include <QAction>
 #include <QDialog>
-#include <QInputDialog>
+#include "workshopinputdialog.h"
 #include <QSlider>
 #include <QUrl>
 #include <QCoreApplication>
@@ -651,16 +651,21 @@ static bool verifyWorkshopDialogThemes(MainWindow &window)
         owner.setProperty("sessionWorkshopDialogOwner",true);
         for(bool dark:{true,false}){
             qApp->setProperty("ecuDarkTheme",dark);
-            QInputDialog selection(&owner);
+            WorkshopInputDialog selection(&owner);
             selection.setWindowTitle(QStringLiteral("Workshop vehicle selection"));
             selection.setLabelText(QStringLiteral("Vehicle"));
             selection.setComboBoxItems(QStringList{QStringLiteral("Mini"),QStringLiteral("Other")});
             selection.show();QCoreApplication::processEvents();
-            ok=check(selection.minimumWidth()>=480&&selection.width()>=480&&
-                     selection.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff"))&&
-                     selection.styleSheet().contains(QStringLiteral("options_combo_chevron.png"))&&
-                     !selection.windowFlags().testFlag(Qt::WindowContextHelpButtonHint),
-                     "Workshop selection dialog follows theme and compact minimum width")&&ok;
+            const bool width=selection.minimumWidth()>=480&&selection.width()>=480;
+            const bool palette=selection.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff"));
+            const bool arrow=selection.styleSheet().contains(QStringLiteral("options_combo_chevron.png"));
+            const bool chrome=!selection.windowFlags().testFlag(Qt::WindowContextHelpButtonHint);
+            logSmoke(QStringLiteral("SESSION_398_DIALOG theme=%1 width=%2 min=%3 palette=%4 arrow=%5 chrome=%6")
+                .arg(dark?QStringLiteral("dark"):QStringLiteral("light")).arg(selection.width()).arg(selection.minimumWidth()).arg(palette).arg(arrow).arg(chrome));
+            ok=check(width,"Workshop input width")&&ok;
+            ok=check(palette,"Workshop input selected palette")&&ok;
+            ok=check(arrow,"Workshop input chevron")&&ok;
+            ok=check(chrome,"Workshop input native chrome")&&ok;
             const bool dialogFolder=QDir().mkpath(QStringLiteral("session398-workshop-visual"));
             const bool captured=dialogFolder&&selection.grab().save(QStringLiteral("session398-workshop-visual/dialog-%1.png").arg(dark?QStringLiteral("sombre"):QStringLiteral("clair")),"PNG");
             ok=check(captured,"Workshop themed dialog screenshot")&&ok;

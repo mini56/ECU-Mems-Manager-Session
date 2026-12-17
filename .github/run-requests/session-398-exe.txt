@@ -7,3 +7,5 @@ Retry 1: execute and verify both themed dialog captures in the instrument-mode s
 Standalone dialog test owns its assertion helper.
 
 Retry 2: user-authorized relaunch after both preceding runs were cancelled. Source 716401ab4dcf5e6431c0ba7dad22ce43db1dc7d4.
+
+Retry 3: explicit production input dialog with post-layout sizing, native title flags, and per-criterion smoke traces.

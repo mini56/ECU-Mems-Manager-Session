@@ -9,7 +9,7 @@
 #include <QTimer>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QInputDialog>
+#include "workshopinputdialog.h"
 #include <QComboBox>
 #include "testbook2jsensors.h"
 #include "mems2jworkshop.h"
@@ -1621,7 +1621,7 @@ void DiagnosticPanel::runTestBookThrottleSweep()
             QStringLiteral("DDBG3902 — R6MPC14_16 / R6MPB14_16 — 100"),
             QStringLiteral("DDBK3902 — SYNCHRO_T2PS — 100")};
         bool chosen=false;
-        const auto reference=QInputDialog::getItem(this,title,
+        const auto reference=WorkshopInputDialog::getItem(this,title,
             tb("Choisir uniquement la référence TestBook confirmée pour le véhicule et la branche de diagnostic. Sinon conserver la référence non établie.",
                "Select only the confirmed TestBook reference for the vehicle and diagnostic branch. Otherwise keep the reference unestablished.",
                "Nur die bestätigte TestBook-Referenz für Fahrzeug und Diagnosezweig wählen. Sonst Referenz unbestätigt lassen.",
@@ -2092,7 +2092,7 @@ static void runLegacyWarmup(QWidget *parent,MEMSInterface *worker,const QString 
     const auto unknown=tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定");
     const QStringList profiles{unknown,QStringLiteral("DDBC4301"),QStringLiteral("DDBF4301"),QStringLiteral("DDBG4301"),QStringLiteral("DDBW4301"),QStringLiteral("DDBK4301")};
     bool chosen=false;
-    const auto profile=QInputDialog::getItem(parent,title,tb("Carte correspondant au véhicule réel","Card matching the actual vehicle","Karte des tatsächlichen Fahrzeugs","Scheda del veicolo reale","Tarjeta del vehículo real","Ficha do veículo real","Kaart van het werkelijke voertuig","実車に対応するカード"),profiles,0,false,&chosen);
+    const auto profile=WorkshopInputDialog::getItem(parent,title,tb("Carte correspondant au véhicule réel","Card matching the actual vehicle","Karte des tatsächlichen Fahrzeugs","Scheda del veicolo reale","Tarjeta del vehículo real","Ficha do veículo real","Kaart van het werkelijke voertuig","実車に対応するカード"),profiles,0,false,&chosen);
     if(!chosen||!ready())return;
     const bool referenceKnown=profiles.indexOf(profile)>0;
     const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P, local ventilé. Moteur déjà démarré, laisser chauffer au ralenti. Surveiller la température réelle et les alertes du véhicule. Arrêter en cas de surchauffe ou d'anomalie. Ne pas accélérer pour atteindre la cible.","Secure vehicle, parking brake, neutral or P, ventilated area. With engine already running, let it warm at idle. Monitor actual temperature and vehicle warnings. Stop for overheating or abnormal behaviour. Do not accelerate to reach the target.","Fahrzeug sichern, Feststellbremse, Leerlauf oder P, belüftet. Bei laufendem Motor im Leerlauf warm werden lassen. Temperatur und Fahrzeugwarnungen überwachen. Bei Überhitzung oder Auffälligkeit abstellen. Nicht zum Erreichen des Ziels beschleunigen.","Veicolo fermo, freno inserito, folle o P, area ventilata. Motore già avviato, scaldare al minimo. Controllare temperatura e avvisi del veicolo. Fermare se surriscaldamento o anomalie. Non accelerare per raggiungere il valore.","Vehículo inmóvil, freno aplicado, punto muerto o P, zona ventilada. Motor ya arrancado, calentar al ralentí. Vigilar temperatura y avisos del vehículo. Parar ante sobrecalentamiento o anomalía. No acelerar para alcanzar el objetivo.","Veículo imobilizado, travão aplicado, ponto morto ou P, zona ventilada. Motor já ligado, aquecer ao ralenti. Vigiar temperatura e avisos do veículo. Parar perante sobreaquecimento ou anomalia. Não acelerar para atingir o alvo.","Voertuig stil, parkeerrem, neutraal of P, ventilatie. Motor draait al; stationair opwarmen. Bewaak temperatuur en voertuigmeldingen. Stop bij oververhitting of afwijkingen. Niet accelereren om het doel te bereiken.","車両固定、駐車ブレーキ、NまたはP、換気。始動済みのエンジンをアイドル暖機。実温度と警告を監視。過熱や異常時は停止。目標到達のために加速しない。");
@@ -2197,7 +2197,7 @@ static void runLegacyReferences(QWidget *parent,MEMSInterface *worker,const QStr
     QStringList profiles{unknown};
     for(const auto &ref:legacyIdleRefs)profiles.append(QString::fromLatin1(ref.profile));
     bool chosen=false;
-    const auto profile=QInputDialog::getItem(parent,title,
+    const auto profile=WorkshopInputDialog::getItem(parent,title,
         tb("Référence exacte du véhicule, si connue","Exact vehicle reference, if known","Exakte Fahrzeugreferenz, falls bekannt","Riferimento esatto del veicolo, se noto","Referencia exacta del vehículo, si se conoce","Referência exata do veículo, se conhecida","Exacte voertuigreferentie, indien bekend","実車の正確な基準（既知の場合）"),profiles,0,false,&chosen);
     if(!chosen||!ready())return;
     const int i=profiles.indexOf(profile)-1;
@@ -2206,7 +2206,7 @@ static void runLegacyReferences(QWidget *parent,MEMSInterface *worker,const QStr
         return;
     }
     const QStringList bands{unknown,QStringLiteral("MILE1 — < 16 km (10 mi)"),QStringLiteral("MILE2 — > 16 km (10 mi), < 850 km (500 mi)"),QStringLiteral("MILE3 — > 850 km (500 mi)")};
-    const auto band=QInputDialog::getItem(parent,title,
+    const auto band=WorkshopInputDialog::getItem(parent,title,
         tb("Tranche du CD ; km et miles non équivalents. En cas de doute ou limite choisir inconnue.","CD band; km and miles not equivalent. At a boundary or if in doubt choose unknown.","CD-Bereich; km und Meilen nicht gleichwertig. Bei Grenze oder Zweifel unbekannt wählen.","Fascia CD; km e miglia non equivalenti. Al limite o in dubbio scegliere sconosciuta.","Tramo CD; km y millas no equivalentes. En límite o duda elegir desconocida.","Faixa CD; km e milhas não equivalentes. No limite ou em dúvida escolher desconhecida.","CD-klasse; km en mijlen niet equivalent. Bij grens of twijfel onbekend kiezen.","CD区分：kmとマイルは非等価。境界または不明なら未確定を選択。"),bands,0,false,&chosen);
     if(!chosen||!ready())return;
     const int b=bands.indexOf(band)-1;
@@ -2241,7 +2241,7 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     QStringList profiles{unknown};
     for(const auto &ref:refs)profiles.append(QString::fromLatin1(ref.profile));
     bool chosen=false;
-    const auto profile=QInputDialog::getItem(parent,title,
+    const auto profile=WorkshopInputDialog::getItem(parent,title,
         tb("Référence IAC exacte du véhicule, si connue","Exact vehicle IAC reference, if known","Exakte IAC-Fahrzeugreferenz, falls bekannt","Riferimento IAC esatto del veicolo, se noto","Referencia IAC exacta del vehículo, si se conoce","Referência IAC exata do veículo, se conhecida","Exacte IAC-voertuigreferentie, indien bekend","車両の正確なIAC基準（既知の場合）"),
         profiles,0,false,&chosen);
     if(!chosen||!ready())return;
@@ -2249,7 +2249,7 @@ static void runLegacyIdle(QWidget *parent,MEMSInterface *worker,const QString &t
     int band=-1;
     if(selected>=0&&selected<15){
         QStringList bandChoices{unknown};bandChoices.append(bands);
-        const auto bandLabel=QInputDialog::getItem(parent,title,
+        const auto bandLabel=WorkshopInputDialog::getItem(parent,title,
             tb("Tranche du CD : km et miles non équivalents ; en cas de doute ou limite choisir inconnue.","CD band: km and miles not equivalent; at a boundary or if in doubt choose unknown.","CD-Bereich: km und Meilen nicht gleichwertig; bei Grenze oder Zweifel unbekannt wählen.","Fascia CD: km e miglia non equivalenti; al limite o in dubbio scegliere sconosciuta.","Tramo CD: km y millas no equivalentes; en límite o duda elegir desconocido.","Faixa CD: km e milhas não equivalentes; no limite ou em dúvida escolher desconhecida.","CD-klasse: km en mijlen niet equivalent; bij grens of twijfel onbekend kiezen.","CD区分：kmとマイルは非等価。境界または不明なら未確定を選択。"),
             bandChoices,0,false,&chosen);
         if(!chosen||!ready())return;
@@ -2363,7 +2363,7 @@ static void runLegacyHotAdjustment(QWidget *parent,MEMSInterface *worker,const Q
     if(QMessageBox::question(parent,title,instruction,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
     const QStringList choices={tb("Lecture et comparaison seules","Read and compare only","Nur lesen und vergleichen","Solo lettura e confronto","Solo lectura y comparación","Apenas leitura e comparação","Alleen lezen en vergelijken","読取・比較のみ"),QStringLiteral("+ (89)"),QStringLiteral("− (8A)"),tb("Réglage automatique HOTDBPOS","Automatic HOTDBPOS adjustment","Automatische HOTDBPOS-Einstellung","Regolazione automatica HOTDBPOS","Ajuste automático HOTDBPOS","Ajuste automático HOTDBPOS","Automatische HOTDBPOS-afstelling","HOTDBPOS自動調整")};
     bool ok=false;
-    const auto choice=QInputDialog::getItem(parent,title,tb("Mode de lecture ou de réglage","Reading or adjustment mode","Lese- oder Einstellmodus","Modalità lettura o regolazione","Modo de lectura o ajuste","Modo de leitura ou ajuste","Lees- of afstelmodus","読取・調整モード"),choices,0,false,&ok);
+    const auto choice=WorkshopInputDialog::getItem(parent,title,tb("Mode de lecture ou de réglage","Reading or adjustment mode","Lese- oder Einstellmodus","Modalità lettura o regolazione","Modo de lectura o ajuste","Modo de leitura ou ajuste","Lees- of afstelmodus","読取・調整モード"),choices,0,false,&ok);
     const int index=choices.indexOf(choice);
     if(!ok||index<0||!ready())return;
     const bool readOnly=index==0;
@@ -2457,13 +2457,13 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     bool standardBatteryReference=false,seriesFans=false,parallelFans=false,xdevReference=false;
     QString name=tb("Injecteurs — commande collective F7","Injectors — collective F7 command","Injektoren — Sammelbefehl F7","Iniettori — comando collettivo F7","Inyectores — orden colectiva F7","Injetores — comando coletivo F7","Injectoren — gezamenlijk commando F7","インジェクター一括指令F7");
     if(currentTest){
-        name=QInputDialog::getItem(parent,title,tb("Sortie réellement présente","Output actually fitted","Vorhandener Ausgang","Uscita presente","Salida presente","Saída presente","Aanwezige uitgang","実装出力"),labels,0,false,&ok);
+        name=WorkshopInputDialog::getItem(parent,title,tb("Sortie réellement présente","Output actually fitted","Vorhandener Ausgang","Uscita presente","Salida presente","Saída presente","Aanwezige uitgang","実装出力"),labels,0,false,&ok);
         if(!ok||labels.indexOf(name)<0||!ready())return;
         if(labels.indexOf(name)==8){
             if(QMessageBox::question(parent,title,tb("Montage parallèle et référence CHECKENGINETYPE standard (hors XDEV) confirmés. Utiliser uniquement des mesures déjà relevées selon la procédure adaptée au véhicule : pince CC mise à zéro sur le câble négatif batterie, flèche vers la borne, autres consommateurs coupés, courant stabilisé avant et pendant le fonctionnement confirmé des deux ventilateurs. Retour physique à l'arrêt vérifié. Aucune commande ECU n'est envoyée par cet assistant. Confirmer les conditions ?","Parallel circuit and standard CHECKENGINETYPE reference (not XDEV) confirmed. Use only readings already recorded using the vehicle-specific procedure: zeroed DC clamp on the negative battery lead, arrow toward terminal, other loads off, stable current before and during confirmed operation of both fans. Physical stop verified. This assistant sends no ECU command. Confirm conditions?","Parallelschaltung und Standardreferenz CHECKENGINETYPE (nicht XDEV) bestätigt. Nur bereits nach fahrzeugspezifischem Verfahren erfasste Messwerte verwenden: genullte DC-Zange am Batterie-Minusleiter, Pfeil zur Klemme, andere Verbraucher aus, stabiler Strom vor und bei bestätigtem Betrieb beider Lüfter. Physischer Stillstand geprüft. Dieser Assistent sendet keinen ECU-Befehl. Bedingungen bestätigen?","Montaggio parallelo e riferimento CHECKENGINETYPE standard (non XDEV) confermati. Usare solo misure già registrate secondo la procedura del veicolo: pinza CC azzerata sul cavo negativo batteria, freccia verso morsetto, altre utenze spente, corrente stabile prima e durante il funzionamento confermato di entrambe le ventole. Arresto fisico verificato. Nessun comando ECU inviato. Confermare le condizioni?","Montaje paralelo y referencia CHECKENGINETYPE estándar (no XDEV) confirmados. Usar solo mediciones ya registradas según el procedimiento del vehículo: pinza CC a cero en el cable negativo de batería, flecha hacia borne, otras cargas apagadas, corriente estable antes y durante el funcionamiento confirmado de ambos ventiladores. Parada física verificada. Este asistente no envía órdenes ECU. ¿Confirmar condiciones?","Montagem paralela e referência CHECKENGINETYPE padrão (não XDEV) confirmadas. Usar apenas medições já registadas segundo o procedimento do veículo: pinça CC a zero no cabo negativo da bateria, seta para o borne, restantes consumidores desligados, corrente estável antes e durante funcionamento confirmado das duas ventoinhas. Paragem física verificada. Este assistente não envia comandos ECU. Confirmar condições?","Parallelle schakeling en standaardreferentie CHECKENGINETYPE (niet XDEV) bevestigd. Gebruik alleen eerder volgens de voertuigprocedure geregistreerde waarden: genulde DC-tang om de negatieve accukabel, pijl naar de pool, overige verbruikers uit, stabiele stroom vóór en tijdens bevestigde werking van beide ventilatoren. Fysieke stilstand gecontroleerd. Deze assistent stuurt geen ECU-opdracht. Voorwaarden bevestigen?","並列構成と標準CHECKENGINETYPE基準（XDEV以外）を確認。車両別手順で既に記録した測定値のみ使用：ゼロ調整済みDCクランプを負極ケーブルに装着、矢印は端子向き、他の負荷OFF、両ファンの作動確認前と作動中の安定電流。停止を実際に確認。この機能はECU指令を送信しない。条件を確認しますか？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
-            const double before=QInputDialog::getDouble(parent,title,tb("Courant stabilisé relevé avant (A)","Recorded stable current before (A)","Erfasster stabiler Strom vorher (A)","Corrente stabile registrata prima (A)","Corriente estable registrada antes (A)","Corrente estável registada antes (A)","Geregistreerde stabiele stroom vooraf (A)","作動前の記録済み安定電流 (A)"),0,-500,500,3,&ok);
+            const double before=WorkshopInputDialog::getDouble(parent,title,tb("Courant stabilisé relevé avant (A)","Recorded stable current before (A)","Erfasster stabiler Strom vorher (A)","Corrente stabile registrata prima (A)","Corriente estable registrada antes (A)","Corrente estável registada antes (A)","Geregistreerde stabiele stroom vooraf (A)","作動前の記録済み安定電流 (A)"),0,-500,500,3,&ok);
             if(!ok||!ready())return;
-            const double active=QInputDialog::getDouble(parent,title,tb("Courant stabilisé relevé pendant le fonctionnement des deux ventilateurs (A)","Recorded stable current with both fans operating (A)","Erfasster stabiler Strom bei Betrieb beider Lüfter (A)","Corrente stabile registrata con entrambe le ventole in funzione (A)","Corriente estable registrada con ambos ventiladores en marcha (A)","Corrente estável registada com ambas as ventoinhas em funcionamento (A)","Geregistreerde stabiele stroom met beide ventilatoren in werking (A)","両ファン作動中の記録済み安定電流 (A)"),before,-500,500,3,&ok);
+            const double active=WorkshopInputDialog::getDouble(parent,title,tb("Courant stabilisé relevé pendant le fonctionnement des deux ventilateurs (A)","Recorded stable current with both fans operating (A)","Erfasster stabiler Strom bei Betrieb beider Lüfter (A)","Corrente stabile registrata con entrambe le ventole in funzione (A)","Corriente estable registrada con ambos ventiladores en marcha (A)","Corrente estável registada com ambas as ventoinhas em funcionamento (A)","Geregistreerde stabiele stroom met beide ventilatoren in werking (A)","両ファン作動中の記録済み安定電流 (A)"),before,-500,500,3,&ok);
             if(!ok||!ready())return;
             const auto range=Mems222::legacyParallelFanCurrentRange(true);
             const auto comparison=Mems222::legacyCurrentComparisonForRange(range,int(qRound64(before*1000.0)),int(qRound64(active*1000.0)));
@@ -2491,7 +2491,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         if(output==3)modes.append(parallelLabel);
         const auto xdevLabel=tb("Référence XDEV — sortie indépendante équipée","XDEV reference — fitted independent output","XDEV-Referenz — vorhandener Einzelkreis","Riferimento XDEV — uscita indipendente presente","Referencia XDEV — salida independiente instalada","Referência XDEV — saída independente presente","XDEV-referentie — aanwezige onafhankelijke uitgang","XDEV基準 — 実装済み独立出力");
         modes.append(xdevLabel);
-        const auto mode=QInputDialog::getItem(parent,title,tb("Confirmer la référence réellement applicable et le montage exact : standard CHECKENGINETYPE ou table XDEV. Série uniquement pour la référence standard documentée.","Confirm the applicable reference and exact installation: standard CHECKENGINETYPE or XDEV table. Series only for the documented standard reference.","Anwendbare Referenz und exakten Aufbau bestätigen: Standard CHECKENGINETYPE oder XDEV-Tabelle. Reihe nur für dokumentierte Standardreferenz.","Confermare riferimento applicabile e impianto esatto: standard CHECKENGINETYPE o tabella XDEV. Serie solo per il riferimento standard documentato.","Confirmar referencia aplicable y montaje exacto: estándar CHECKENGINETYPE o tabla XDEV. Serie solo para referencia estándar documentada.","Confirmar referência aplicável e montagem exata: padrão CHECKENGINETYPE ou tabela XDEV. Série apenas para referência padrão documentada.","Bevestig toepasselijke referentie en exacte montage: standaard CHECKENGINETYPE of XDEV-tabel. Serie alleen voor gedocumenteerde standaardreferentie.","適用基準と正確な構成を確認：標準CHECKENGINETYPEまたはXDEV表。直列は文書化済み標準基準のみ。"),modes,0,false,&ok);
+        const auto mode=WorkshopInputDialog::getItem(parent,title,tb("Confirmer la référence réellement applicable et le montage exact : standard CHECKENGINETYPE ou table XDEV. Série uniquement pour la référence standard documentée.","Confirm the applicable reference and exact installation: standard CHECKENGINETYPE or XDEV table. Series only for the documented standard reference.","Anwendbare Referenz und exakten Aufbau bestätigen: Standard CHECKENGINETYPE oder XDEV-Tabelle. Reihe nur für dokumentierte Standardreferenz.","Confermare riferimento applicabile e impianto esatto: standard CHECKENGINETYPE o tabella XDEV. Serie solo per il riferimento standard documentato.","Confirmar referencia aplicable y montaje exacto: estándar CHECKENGINETYPE o tabla XDEV. Serie solo para referencia estándar documentada.","Confirmar referência aplicável e montagem exata: padrão CHECKENGINETYPE ou tabela XDEV. Série apenas para referência padrão documentada.","Bevestig toepasselijke referentie en exacte montage: standaard CHECKENGINETYPE of XDEV-tabel. Serie alleen voor gedocumenteerde standaardreferentie.","適用基準と正確な構成を確認：標準CHECKENGINETYPEまたはXDEV表。直列は文書化済み標準基準のみ。"),modes,0,false,&ok);
         if(!ok||!modes.contains(mode)||!ready())return;
         xdevReference=mode==xdevLabel;
         standardBatteryReference=mode!=modes.at(0)&&!xdevReference;
@@ -2501,7 +2501,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         // DDBC4601 is the original actuator-test entry. Reuse qualified
         // legacy commands only; no claim to duplicate the SML branch order.
         QStringList fitted=labels;fitted.removeLast();
-        name=QInputDialog::getItem(parent,title,tb("Actionneur réellement équipé","Actuator actually fitted","Vorhandenes Stellglied","Attuatore presente","Actuador instalado","Atuador equipado","Aanwezige actuator","実装アクチュエータ"),fitted,0,false,&ok);
+        name=WorkshopInputDialog::getItem(parent,title,tb("Actionneur réellement équipé","Actuator actually fitted","Vorhandenes Stellglied","Attuatore presente","Actuador instalado","Atuador equipado","Aanwezige actuator","実装アクチュエータ"),fitted,0,false,&ok);
         const int index=fitted.indexOf(name);
         if(!ok||index<0||index>=8||!ready())return;
         output=currentOutputs[index];
@@ -2509,7 +2509,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         const QStringList lamps={
             tb("Témoin moteur (MIL)","Engine warning lamp (MIL)","Motorkontrollleuchte (MIL)","Spia motore (MIL)","Testigo motor (MIL)","Luz do motor (MIL)","Motorstoringslamp (MIL)","エンジン警告灯（MIL）"),
             tb("Témoin température extérieure","Ambient temperature warning lamp","Außentemperatur-Warnleuchte","Spia temperatura esterna","Testigo temperatura exterior","Luz de temperatura exterior","Buitentemperatuurwaarschuwing","外気温警告灯")};
-        name=QInputDialog::getItem(parent,title,tb("Témoin réellement équipé à observer","Fitted warning lamp to observe","Vorhandene Warnleuchte beobachten","Spia presente da osservare","Testigo instalado a observar","Luz instalada a observar","Aanwezige lamp observeren","実装警告灯を観察"),lamps,0,false,&ok);
+        name=WorkshopInputDialog::getItem(parent,title,tb("Témoin réellement équipé à observer","Fitted warning lamp to observe","Vorhandene Warnleuchte beobachten","Spia presente da osservare","Testigo instalado a observar","Luz instalada a observar","Aanwezige lamp observeren","実装警告灯を観察"),lamps,0,false,&ok);
         if(!ok||!lamps.contains(name)||!ready())return;
         output=11;
     }else{
@@ -2517,7 +2517,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             tb("MPI — tous les injecteurs (EF)","MPI — all injectors (EF)","MPI — alle Injektoren (EF)","MPI — tutti gli iniettori (EF)","MPI — todos los inyectores (EF)","MPI — todos os injetores (EF)","MPI — alle injectoren (EF)","MPI — 全インジェクター (EF)"),
             tb("GMPI — groupe 1 : cylindres 1 et 4 (DA)","GMPI — bank 1: cylinders 1 and 4 (DA)","GMPI — Gruppe 1: Zylinder 1 und 4 (DA)","GMPI — gruppo 1: cilindri 1 e 4 (DA)","GMPI — grupo 1: cilindros 1 y 4 (DA)","GMPI — grupo 1: cilindros 1 e 4 (DA)","GMPI — groep 1: cilinders 1 en 4 (DA)","GMPI — グループ1：1・4気筒 (DA)"),
             tb("GMPI — groupe 2 : cylindres 2 et 3 (DB)","GMPI — bank 2: cylinders 2 and 3 (DB)","GMPI — Gruppe 2: Zylinder 2 und 3 (DB)","GMPI — gruppo 2: cilindri 2 e 3 (DB)","GMPI — grupo 2: cilindros 2 y 3 (DB)","GMPI — grupo 2: cilindros 2 e 3 (DB)","GMPI — groep 2: cilinders 2 en 3 (DB)","GMPI — グループ2：2・3気筒 (DB)")};
-        name=QInputDialog::getItem(parent,title,tb("Choisir le montage d'injection réellement présent","Select actual injection layout","Tatsächliche Einspritzanordnung wählen","Selezionare impianto iniezione effettivo","Elegir montaje de inyección real","Escolher montagem de injeção real","Werkelijke injectieopstelling kiezen","実際の噴射構成を選択"),injectors,0,false,&ok);
+        name=WorkshopInputDialog::getItem(parent,title,tb("Choisir le montage d'injection réellement présent","Select actual injection layout","Tatsächliche Einspritzanordnung wählen","Selezionare impianto iniezione effettivo","Elegir montaje de inyección real","Escolher montagem de injeção real","Werkelijke injectieopstelling kiezen","実際の噴射構成を選択"),injectors,0,false,&ok);
         const int index=injectors.indexOf(name);
         if(!ok||index<0||!ready())return;
         output=index==0?1:7+index;
@@ -2538,7 +2538,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         if(currentTest&&(standardBatteryReference||xdevReference)&&(
             QMessageBox::question(parent,title,tb("Pince CC mise à zéro sur le câble négatif batterie, flèche vers la borne, consommateurs coupés. Montage sélectionné confirmé, courant stabilisé enregistré pendant l'impulsion. Conditions réunies ?","DC clamp zeroed on negative battery lead, arrow toward terminal, other loads off. Selected installation confirmed, stable current recorded during pulse. Conditions met?","DC-Zange genullt an Batterie-Minusleitung, Pfeil zur Klemme, Verbraucher aus. Gewählter Aufbau bestätigt, stabilen Strom im Impuls aufzeichnen. Bedingungen erfüllt?","Pinza CC azzerata sul cavo negativo batteria, freccia verso morsetto, utenze spente. Impianto selezionato confermato, registrare corrente stabile durante impulso. Condizioni soddisfatte?","Pinza CC a cero en cable negativo de batería, flecha hacia borne, consumidores apagados. Montaje seleccionado confirmado, registrar corriente estable durante impulso. ¿Condiciones cumplidas?","Pinça CC a zero no cabo negativo da bateria, seta para o borne, consumidores desligados. Montagem selecionada confirmada, registar corrente estável durante impulso. Condições cumpridas?","DC-tang genuld om negatieve accukabel, pijl naar pool, verbruikers uit. Gekozen montage bevestigd, stabiele stroom tijdens puls registreren. Voorwaarden vervuld?","DCクランプをゼロ調整して負極ケーブルに装着、矢印は端子向き、他の負荷OFF。選択構成を確認しパルス中の安定電流を記録。条件を満たす？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready()))return;
         if(currentTest){
-        baseline=QInputDialog::getDouble(parent,title,tb("Courant réellement mesuré avant (A)","Measured current before (A)","Gemessener Strom vorher (A)","Corrente misurata prima (A)","Corriente medida antes (A)","Corrente medida antes (A)","Gemeten stroom vooraf (A)","作動前実測電流 (A)"),0,-500,500,3,&ok);
+        baseline=WorkshopInputDialog::getDouble(parent,title,tb("Courant réellement mesuré avant (A)","Measured current before (A)","Gemessener Strom vorher (A)","Corrente misurata prima (A)","Corriente medida antes (A)","Corrente medida antes (A)","Gemeten stroom vooraf (A)","作動前実測電流 (A)"),0,-500,500,3,&ok);
         if(!ok||!ready())return;
         }
     }
@@ -2567,7 +2567,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
     if(QMessageBox::question(parent,title,safe+QStringLiteral("\n")+tb("Retour physique confirmé ?","Physical return confirmed?","Physische Rückkehr bestätigt?","Ritorno fisico confermato?","¿Retorno físico confirmado?","Retorno físico confirmado?","Fysieke terugkeer bevestigd?","実際の復帰を確認？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!sameSession())return;
     QString result;
     if(currentTest){
-        const double active=QInputDialog::getDouble(parent,title,tb("Courant réellement enregistré pendant l'impulsion (A). Annuler si absent.","Recorded current during pulse (A). Cancel if not measured.","Aufgezeichneter Strom während Impuls (A). Abbrechen falls nicht gemessen.","Corrente registrata durante impulso (A). Annullare se non misurata.","Corriente registrada durante impulso (A). Cancelar si no medida.","Corrente registada durante impulso (A). Cancelar se não medida.","Geregistreerde stroom tijdens puls (A). Annuleer indien niet gemeten.","パルス中実測電流 (A)。未測定なら取消。"),baseline,-500,500,3,&ok);
+        const double active=WorkshopInputDialog::getDouble(parent,title,tb("Courant réellement enregistré pendant l'impulsion (A). Annuler si absent.","Recorded current during pulse (A). Cancel if not measured.","Aufgezeichneter Strom während Impuls (A). Abbrechen falls nicht gemessen.","Corrente registrata durante impulso (A). Annullare se non misurata.","Corriente registrada durante impulso (A). Cancelar si no medida.","Corrente registada durante impulso (A). Cancelar se não medida.","Geregistreerde stroom tijdens puls (A). Annuleer indien niet gemeten.","パルス中実測電流 (A)。未測定なら取消。"),baseline,-500,500,3,&ok);
         if(!ok||!sameSession())return;
         result=QStringLiteral("I0=%1 A | I1=%2 A | ΔI=%3 A").arg(baseline,0,'f',3).arg(active,0,'f',3).arg(active-baseline,0,'f',3);
         const auto range=xdevReference?Mems222::legacyXdevCurrentRange(output):parallelFans?Mems222::legacyActiveParallelFanRange(output,standardBatteryReference):Mems222::legacyCurrentRange(output,standardBatteryReference,seriesFans);
@@ -2589,7 +2589,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             tb("Fonctionnement non vérifié","Operation not verified","Funktion nicht geprüft","Funzionamento non verificato","Funcionamiento no verificado","Funcionamento não verificado","Werking niet gecontroleerd","作動未確認"),
             tb("Actionnement observé","Actuation observed","Betätigung beobachtet","Azionamento osservato","Accionamiento observado","Atuação observada","Bediening waargenomen","作動を観察"),
             tb("Actionnement absent ou anormal","Actuation absent or abnormal","Betätigung fehlt oder ist auffällig","Azionamento assente o anomalo","Accionamiento ausente o anormal","Atuação ausente ou anormal","Bediening afwezig of afwijkend","作動なし又は異常")};
-        const auto observed=QInputDialog::getItem(parent,title,name+QStringLiteral("\n")+tb("Observation physique adaptée à la sortie, sans toucher les pièces mobiles","Physical observation appropriate to the output, without touching moving parts","Zum Ausgang passende Beobachtung ohne Berührung beweglicher Teile","Osservazione fisica adatta all'uscita senza toccare parti mobili","Observación física apropiada a la salida sin tocar piezas móviles","Observação física adequada à saída sem tocar peças móveis","Passende fysieke waarneming zonder bewegende delen aan te raken","出力に適した実作動観察、可動部には触れない"),answers,0,false,&ok);
+        const auto observed=WorkshopInputDialog::getItem(parent,title,name+QStringLiteral("\n")+tb("Observation physique adaptée à la sortie, sans toucher les pièces mobiles","Physical observation appropriate to the output, without touching moving parts","Zum Ausgang passende Beobachtung ohne Berührung beweglicher Teile","Osservazione fisica adatta all'uscita senza toccare parti mobili","Observación física apropiada a la salida sin tocar piezas móviles","Observação física adequada à saída sem tocar peças móveis","Passende fysieke waarneming zonder bewegende delen aan te raken","出力に適した実作動観察、可動部には触れない"),answers,0,false,&ok);
         if(!ok||!sameSession())return;
         const int observation=answers.indexOf(observed);
         workshopVerdict(QStringLiteral("legacy"),19,observation==1?WorkshopState::Conform:observation==2?WorkshopState::Fault:WorkshopState::Incomplete,observed);
@@ -2599,7 +2599,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
             tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),
             tb("Allumage et extinction observés","On and off observed","Ein- und Ausschalten beobachtet","Accensione e spegnimento osservati","Encendido y apagado observados","Acender e apagar observados","In- en uitschakelen waargenomen","点灯・消灯を確認"),
             tb("Cycle incomplet ou absent","Incomplete or absent cycle","Zyklus unvollständig oder fehlt","Ciclo incompleto o assente","Ciclo incompleto o ausente","Ciclo incompleto ou ausente","Onvolledige of ontbrekende cyclus","サイクル不完全・なし")};
-        result=QInputDialog::getItem(parent,title,name,answers,0,false,&ok);
+        result=WorkshopInputDialog::getItem(parent,title,name,answers,0,false,&ok);
         if(!ok||!sameSession())return;
         const int observation=answers.indexOf(result);
         workshopVerdict(QStringLiteral("legacy"),17,observation==1?WorkshopState::Conform:observation==2?WorkshopState::Fault:WorkshopState::Incomplete,result);
@@ -2607,7 +2607,7 @@ static void runLegacyOutput(QWidget *parent,MEMSInterface *worker,const QString 
         const QStringList answers={tb("Non observé","Not observed","Nicht beobachtet","Non osservato","No observado","Não observado","Niet waargenomen","未観察"),
             tb("Tous les injecteurs sélectionnés ont cliqué","All selected injectors clicked","Alle gewählten Injektoren klickten","Tutti gli iniettori selezionati hanno scattato","Todos los inyectores seleccionados hicieron clic","Todos os injetores selecionados clicaram","Alle gekozen injectoren klikten","選択した全インジェクターの作動音あり"),
             tb("Un ou plusieurs clics absents","One or more clicks missing","Ein oder mehrere Klicks fehlen","Uno o più scatti mancanti","Falta uno o más clics","Um ou mais cliques ausentes","Een of meer klikken ontbreken","作動音が一つ以上欠落")};
-        result=QInputDialog::getItem(parent,title,tb("Observation auditive de la commande collective","Audible observation of collective command","Hörprüfung des Sammelbefehls","Osservazione acustica del comando collettivo","Observación auditiva de orden colectiva","Observação sonora do comando coletivo","Geluidswaarneming gezamenlijke opdracht","一括指令の作動音確認"),answers,0,false,&ok);
+        result=WorkshopInputDialog::getItem(parent,title,tb("Observation auditive de la commande collective","Audible observation of collective command","Hörprüfung des Sammelbefehls","Osservazione acustica del comando collettivo","Observación auditiva de orden colectiva","Observação sonora do comando coletivo","Geluidswaarneming gezamenlijke opdracht","一括指令の作動音確認"),answers,0,false,&ok);
         if(!ok||!sameSession())return;
         const int observation=answers.indexOf(result);
         workshopVerdict(QStringLiteral("legacy"),14,observation==1?WorkshopState::Conform:observation==2?WorkshopState::Fault:WorkshopState::Incomplete,result);
@@ -2935,7 +2935,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             tb("Référence non établie","Reference not established","Referenz nicht nachgewiesen","Riferimento non stabilito","Referencia no establecida","Referência não estabelecida","Referentie niet vastgesteld","基準未確定"),
             QStringLiteral("DDBC3902 — R17LTI20 / AUTO / T / T200PS"),QStringLiteral("DDBF3902 — R6TBI"),QStringLiteral("DDBG3902 — R6MPC / R6MPB"),QStringLiteral("DDBW3902 — R8GMPI"),QStringLiteral("DDBK3902 — SYNCHRO_T2PS")};
         bool chosen=false;
-        const auto profile=QInputDialog::getItem(parent,title,
+        const auto profile=WorkshopInputDialog::getItem(parent,title,
             tb("Référence de mise en température du véhicule réel, si connue","Actual vehicle warm-up reference, if known","Warmlaufreferenz des tatsächlichen Fahrzeugs, falls bekannt","Riferimento riscaldamento del veicolo, se noto","Referencia de calentamiento del vehículo, si se conoce","Referência de aquecimento do veículo, se conhecida","Opwarmreferentie van het voertuig, indien bekend","実車の暖機基準（既知の場合）"),warmProfiles,0,false,&chosen);
         if(!chosen||!ready())return;
         if(warmProfiles.indexOf(profile)>0)warmReference=profile;
@@ -2970,7 +2970,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
     const auto provisionalMapReference=tb("Comparaison indicative : unité kPa supposée pour cette carte homologue, non confirmée indépendamment. Aucun verdict constructeur.","Indicative comparison: kPa assumed for this related card, not independently confirmed. No OEM verdict.","Orientierender Vergleich: kPa für diese verwandte Karte angenommen, nicht unabhängig bestätigt. Kein Herstellerurteil.","Confronto indicativo: kPa presunti per questa scheda analoga, non confermati indipendentemente. Nessun verdetto del costruttore.","Comparación orientativa: kPa supuestos para esta tarjeta homóloga, sin confirmación independiente. Sin veredicto del fabricante.","Comparação indicativa: kPa presumidos para esta ficha homóloga, sem confirmação independente. Sem veredicto do fabricante.","Indicatieve vergelijking: kPa aangenomen voor deze verwante kaart, niet onafhankelijk bevestigd. Geen fabrieksoordeel.","参考比較：同系統カードの単位をkPaと仮定、独立確認なし。メーカー判定ではない。");
     if(mapTest){
         bool chosen=false;
-        const auto reference=QInputDialog::getItem(parent,title,
+        const auto reference=WorkshopInputDialog::getItem(parent,title,
             tb("Référence TestBook exacte du véhicule, uniquement si confirmée. Tranches recopiées du CD (km et miles non équivalents). En cas de limite ou de doute, choisir la référence non établie.","Exact vehicle TestBook reference, only if confirmed. Bands copied from the CD (km and miles not equivalent). At a boundary or if in doubt, select reference not established.","Exakte TestBook-Fahrzeugreferenz nur bei Bestätigung. Bereiche laut CD (km und Meilen nicht gleichwertig). Bei Grenzwerten oder Zweifel unbestätigte Referenz wählen.","Riferimento TestBook esatto del veicolo solo se confermato. Fasce dal CD (km e miglia non equivalenti). Al limite o in caso di dubbio scegliere riferimento non stabilito.","Referencia TestBook exacta del vehículo solo si está confirmada. Tramos del CD (km y millas no equivalentes). En un límite o en caso de duda, elegir referencia no establecida.","Referência TestBook exata do veículo apenas se confirmada. Faixas do CD (km e milhas não equivalentes). No limite ou em dúvida, escolher referência não estabelecida.","Exacte TestBook-voertuigreferentie alleen indien bevestigd. Klassen van de cd (km en mijlen niet equivalent). Bij grenswaarde of twijfel onbevestigde referentie kiezen.","車両のTestBook基準が確認済みの場合のみ選択。CD記載の区分（kmとマイルは非等価）。境界値や不明の場合は基準未確定を選択。"),
             mapReferences,0,false,&chosen);
         if(!chosen||!ready())return;
@@ -2988,7 +2988,7 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
         QStringLiteral("DDBK5101 — ")+tb("atmosphérique","naturally aspirated","Saugmotor","aspirato","atmosférico","aspirado","atmosferisch","自然吸気"),QStringLiteral("DDBK5101 — Turbo")};
     if(mapTest){
         bool chosen=false;
-        const auto reference=QInputDialog::getItem(parent,title,
+        const auto reference=WorkshopInputDialog::getItem(parent,title,
             tb("Branche TestBook 5101 confirmée pour le véhicule réel","Confirmed TestBook 5101 branch for the actual vehicle","Bestätigter TestBook-Zweig 5101 für das Fahrzeug","Ramo TestBook 5101 confermato per il veicolo","Rama TestBook 5101 confirmada para el vehículo","Ramo TestBook 5101 confirmado para o veículo","Bevestigde TestBook-tak 5101 voor het voertuig","実車で確認済みのTestBook 5101分岐"),
             transientReferences,0,false,&chosen);
         if(!chosen||!ready())return;
@@ -3259,16 +3259,16 @@ static void runTestBookStepperCircuit(QWidget *parent,const QString &choice,cons
     QVariantMap report;
     bool ok=false,cancelled=false;
     const QStringList voltageOptions{tb("Non vérifié","Not checked","Nicht geprüft","Non verificato","No comprobado","Não verificado","Niet gecontroleerd","未確認"),tb("Saisir la tension mesurée (V)","Enter measured voltage (V)","Gemessene Spannung eingeben (V)","Inserire tensione misurata (V)","Introducir tensión medida (V)","Introduzir tensão medida (V)","Gemeten spanning invoeren (V)","実測電圧を入力（V）")};
-    const auto voltageChoice=QInputDialog::getItem(parent,choice,tb("ECU et moteur pas-à-pas débranchés : uniquement si le schéma le permet, rétablir l’alimentation et mesurer au voltmètre la broche d’alimentation identifiée par rapport à la masse. Référence nominale TestBook : 12 V. Aucune tolérance documentée.","ECU and stepper unplugged: only if the diagram permits, restore power and measure the identified supply pin to ground with a voltmeter. TestBook nominal reference: 12 V. No documented tolerance.","ECU und Schrittmotor abgesteckt: nur wenn der Schaltplan es erlaubt, Versorgung wieder einschalten und Versorgungspin gegen Masse messen. TestBook-Nennwert: 12 V. Keine dokumentierte Toleranz.","ECU e motorino scollegati: solo se lo schema lo consente, ripristinare alimentazione e misurare il pin di alimentazione verso massa. Riferimento nominale: 12 V. Tolleranza non documentata.","ECU y motor desconectados: solo si el esquema lo permite, restablecer alimentación y medir el pin de alimentación respecto a masa. Referencia nominal: 12 V. Sin tolerancia documentada.","ECU e motor desligados: só se o esquema permitir, restabelecer alimentação e medir pino de alimentação à massa. Referência nominal: 12 V. Sem tolerância documentada.","ECU en stappenmotor los: herstel voeding alleen indien het schema dit toestaat en meet de voedingspin naar massa. Nominaal: 12 V. Geen gedocumenteerde tolerantie.","ECUとステッパーを外した状態で、配線図が許す場合のみ通電し、電源端子とアース間を電圧測定。公称12 V。許容差の資料なし。"),voltageOptions,0,false,&ok);
+    const auto voltageChoice=WorkshopInputDialog::getItem(parent,choice,tb("ECU et moteur pas-à-pas débranchés : uniquement si le schéma le permet, rétablir l’alimentation et mesurer au voltmètre la broche d’alimentation identifiée par rapport à la masse. Référence nominale TestBook : 12 V. Aucune tolérance documentée.","ECU and stepper unplugged: only if the diagram permits, restore power and measure the identified supply pin to ground with a voltmeter. TestBook nominal reference: 12 V. No documented tolerance.","ECU und Schrittmotor abgesteckt: nur wenn der Schaltplan es erlaubt, Versorgung wieder einschalten und Versorgungspin gegen Masse messen. TestBook-Nennwert: 12 V. Keine dokumentierte Toleranz.","ECU e motorino scollegati: solo se lo schema lo consente, ripristinare alimentazione e misurare il pin di alimentazione verso massa. Riferimento nominale: 12 V. Tolleranza non documentata.","ECU y motor desconectados: solo si el esquema lo permite, restablecer alimentación y medir el pin de alimentación respecto a masa. Referencia nominal: 12 V. Sin tolerancia documentada.","ECU e motor desligados: só se o esquema permitir, restabelecer alimentação e medir pino de alimentação à massa. Referência nominal: 12 V. Sem tolerância documentada.","ECU en stappenmotor los: herstel voeding alleen indien het schema dit toestaat en meet de voedingspin naar massa. Nominaal: 12 V. Geen gedocumenteerde tolerantie.","ECUとステッパーを外した状態で、配線図が許す場合のみ通電し、電源端子とアース間を電圧測定。公称12 V。許容差の資料なし。"),voltageOptions,0,false,&ok);
     if(!ok)cancelled=true;
     else if(voltageChoice==voltageOptions.at(1)){
-        const double voltage=QInputDialog::getDouble(parent,choice,voltageOptions.at(1),0,-100,100,3,&ok);
+        const double voltage=WorkshopInputDialog::getDouble(parent,choice,voltageOptions.at(1),0,-100,100,3,&ok);
         if(ok)report.insert(QStringLiteral("supply_measured_v"),voltage);
         else cancelled=true;
     }
     if(!cancelled){
         const QStringList options{tb("Non vérifié","Not checked","Nicht geprüft","Non verificato","No comprobado","Não verificado","Niet gecontroleerd","未確認"),tb("Tous contrôlés, conformes selon le schéma","All checked, correct according to diagram","Alle geprüft, laut Schaltplan in Ordnung","Tutti verificati, conformi allo schema","Todos comprobados, conformes al esquema","Todos verificados, conformes ao esquema","Alle gecontroleerd, volgens schema in orde","全て確認、配線図に適合"),tb("Anomalie constatée","Fault found","Fehler festgestellt","Anomalia rilevata","Anomalía detectada","Anomalia detetada","Afwijking gevonden","異常あり")};
-        const auto response=QInputDialog::getItem(parent,choice,tb("Couper et isoler de nouveau l’alimentation. Vérifier l’absence de tension avant l’ohmmètre. Contrôler la continuité de tous les autres fils entre le connecteur du moteur pas-à-pas et le connecteur ECU selon le schéma.","Switch off and isolate power again. Verify absence of voltage before using an ohmmeter. Check continuity of all remaining wires between stepper and ECU connectors according to the diagram.","Versorgung erneut abschalten und trennen. Vor Ohmmessung Spannungsfreiheit prüfen. Durchgang aller übrigen Leitungen zwischen Schrittmotor- und ECU-Stecker laut Schaltplan prüfen.","Isolare di nuovo l’alimentazione. Verificare assenza di tensione prima dell’ohmmetro. Controllare continuità degli altri fili tra connettori motorino e ECU secondo schema.","Volver a cortar y aislar alimentación. Verificar ausencia de tensión antes del ohmímetro. Comprobar continuidad de todos los otros cables entre conectores del motor y ECU según esquema.","Isolar novamente alimentação. Verificar ausência de tensão antes do ohmímetro. Verificar continuidade dos restantes fios entre fichas do motor e ECU segundo esquema.","Isoleer voeding opnieuw. Controleer spanningsloosheid vóór ohmmetergebruik. Controleer continuïteit van alle overige draden tussen motor- en ECU-stekker volgens schema.","再度電源を遮断・分離。抵抗測定前に無電圧を確認。配線図に従い残りの全配線の導通をステッパーとECUのコネクター間で確認。"),options,0,false,&ok);
+        const auto response=WorkshopInputDialog::getItem(parent,choice,tb("Couper et isoler de nouveau l’alimentation. Vérifier l’absence de tension avant l’ohmmètre. Contrôler la continuité de tous les autres fils entre le connecteur du moteur pas-à-pas et le connecteur ECU selon le schéma.","Switch off and isolate power again. Verify absence of voltage before using an ohmmeter. Check continuity of all remaining wires between stepper and ECU connectors according to the diagram.","Versorgung erneut abschalten und trennen. Vor Ohmmessung Spannungsfreiheit prüfen. Durchgang aller übrigen Leitungen zwischen Schrittmotor- und ECU-Stecker laut Schaltplan prüfen.","Isolare di nuovo l’alimentazione. Verificare assenza di tensione prima dell’ohmmetro. Controllare continuità degli altri fili tra connettori motorino e ECU secondo schema.","Volver a cortar y aislar alimentación. Verificar ausencia de tensión antes del ohmímetro. Comprobar continuidad de todos los otros cables entre conectores del motor y ECU según esquema.","Isolar novamente alimentação. Verificar ausência de tensão antes do ohmímetro. Verificar continuidade dos restantes fios entre fichas do motor e ECU segundo esquema.","Isoleer voeding opnieuw. Controleer spanningsloosheid vóór ohmmetergebruik. Controleer continuïteit van alle overige draden tussen motor- en ECU-stekker volgens schema.","再度電源を遮断・分離。抵抗測定前に無電圧を確認。配線図に従い残りの全配線の導通をステッパーとECUのコネクター間で確認。"),options,0,false,&ok);
         if(ok&&options.contains(response)){
             const QStringList codes{QStringLiteral("unchecked"),QStringLiteral("pass_external"),QStringLiteral("fault_external")};
             report.insert(QStringLiteral("continuity"),codes.at(options.indexOf(response)));
@@ -3455,7 +3455,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(family==MemsEcuFamily::Mems3){
             const QStringList choices=workshopCatalog(QStringLiteral("3"));
             bool chosen=selected>=0&&selected<choices.size();
-            const auto choice=chosen?choices.at(selected):QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            const auto choice=chosen?choices.at(selected):WorkshopInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen&&sameSession()){
                 const int index=choices.indexOf(choice);
                 if(index==0)runTestBookThrottleSweep();
@@ -3466,14 +3466,14 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
             const QStringList choices=workshopCatalog(QStringLiteral("legacy"));
             bool chosen=selected>=0&&selected<choices.size();
-            auto choice=chosen?choices.at(selected):QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+            auto choice=chosen?choices.at(selected):WorkshopInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
             if(chosen&&!sameSession())return;
             if(chosen&&choices.indexOf(choice)==20){
                 // Directly identified DDBC2906 card calls; no automatic sequence.
                 const auto session=EcuCommunicationLog::currentPath();
                 const int mapped[]={11,19,14,3,18,4,10,12,21,22,23,24,25,26};
                 QStringList available;for(int index:mapped)available.append(choices.at(index));
-                choice=QInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
+                choice=WorkshopInputDialog::getItem(this,tbTitle(),tb("Sélection manuelle des sous-tests identifiés ; ordre constructeur non reproduit.","Manual selection of identified subtests; OEM order not reproduced.","Manuelle Auswahl identifizierter Teilprüfungen; Herstellerreihenfolge nicht reproduziert.","Selezione manuale dei sottotest identificati; ordine costruttore non riprodotto.","Selección manual de subpruebas identificadas; orden del fabricante no reproducido.","Seleção manual dos subtestes identificados; ordem do fabricante não reproduzida.","Handmatige selectie van geïdentificeerde deeltests; fabrieksvolgorde niet gereproduceerd.","確認済みサブテストを手動選択。メーカー順序は未再現。"),available,0,false,&chosen);
                 if(!chosen||!available.contains(choice)||!m_testBookWorker||!m_testBookWorker->isConnected()||m_testBookWorker->ecuFamily()!=family||m_testBookWorker->diagnosticMode()!=MemsDiagnosticMode::Normal||!diagnosticFresh()||EcuCommunicationLog::currentPath()!=session)return;
                 EcuCommunicationLog::note(QStringLiteral("DDBC2906 manual dispatch selected=")+choice);
             }
@@ -3505,7 +3505,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
     if(!m_showing2J||m_structuredEcuName!=QStringLiteral("MEMS 2J")||!diagnosticFresh())return;
     const QStringList choices=workshopCatalog(QStringLiteral("2J"));
     bool chosen=selected>=0&&selected<choices.size();
-    auto choice=chosen?choices.at(selected):QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
+    auto choice=chosen?choices.at(selected):WorkshopInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen||!sameSession())return;
     int kind=choices.indexOf(choice);
     if(kind<0)return;
@@ -3642,11 +3642,11 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         if(!ready())return;
         const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
         bool confirmed=false;
-        const auto profile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel, sans modifier le calculateur","Select actual vehicle without changing the ECM","Tatsächliches Fahrzeug wählen, ohne ECU zu ändern","Selezionare il veicolo reale senza modificare ECM","Seleccionar vehículo real sin modificar ECM","Selecionar veículo real sem alterar ECM","Werkelijk voertuig kiezen zonder ECM te wijzigen","ECMを変更せず実車を選択"),profiles,0,false,&confirmed);
+        const auto profile=WorkshopInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel, sans modifier le calculateur","Select actual vehicle without changing the ECM","Tatsächliches Fahrzeug wählen, ohne ECU zu ändern","Selezionare il veicolo reale senza modificare ECM","Seleccionar vehículo real sin modificar ECM","Selecionar veículo real sem alterar ECM","Werkelijk voertuig kiezen zonder ECM te wijzigen","ECMを変更せず実車を選択"),profiles,0,false,&confirmed);
         const int index=profiles.indexOf(profile);
         if(!confirmed||index<0||!ready())return;
         const QStringList bands{QStringLiteral("MILE3 >500 mi (~850 km)"),QStringLiteral("MILE2 100–500 mi (~160–850 km)"),QStringLiteral("MILE1 <100 mi (~160 km)")};
-        const auto band=QInputDialog::getItem(this,choice,tb("Tranche du CD correspondant au kilométrage réel ; annuler si incertaine.","CD band matching actual mileage; cancel if uncertain.","CD-Bereich der tatsächlichen Laufleistung; bei Zweifel abbrechen.","Fascia CD del chilometraggio reale; annullare se incerta.","Tramo CD del kilometraje real; cancelar si incierto.","Faixa CD da quilometragem real; cancelar se incerta.","CD-klasse bij werkelijke kilometerstand; annuleer bij twijfel.","実走行距離に対応するCD区分。不明なら取消。"),bands,0,false,&confirmed);
+        const auto band=WorkshopInputDialog::getItem(this,choice,tb("Tranche du CD correspondant au kilométrage réel ; annuler si incertaine.","CD band matching actual mileage; cancel if uncertain.","CD-Bereich der tatsächlichen Laufleistung; bei Zweifel abbrechen.","Fascia CD del chilometraggio reale; annullare se incerta.","Tramo CD del kilometraje real; cancelar si incierto.","Faixa CD da quilometragem real; cancelar se incerta.","CD-klasse bij werkelijke kilometerstand; annuleer bij twijfel.","実走行距離に対応するCD区分。不明なら取消。"),bands,0,false,&confirmed);
         const int bandIndex=bands.indexOf(band);
         if(!confirmed||bandIndex<0||!ready())return;
         const auto vehicle=index==0?Vehicle::Mini:index==1?Vehicle::PR3:Vehicle::R17KV6;
@@ -3678,7 +3678,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         QStringList available;
         for(int index:mapped)available.append(choices.at(index));
         bool accepted=false;
-        const QString selected=QInputDialog::getItem(this,choice,
+        const QString selected=WorkshopInputDialog::getItem(this,choice,
             tb("Sélection manuelle. Les prérequis connus sont exécutés avant le test choisi ; chaque étape est annulable. Ordre complet du constructeur non reproduit.",
                "Manual selection. Known prerequisites run before the selected test; each step is cancellable. Full manufacturer order not reproduced.",
                "Manuelle Auswahl. Bekannte Voraussetzungen werden vor dem gewählten Test geprüft; jeder Schritt ist abbrechbar. Vollständige Herstellerreihenfolge nicht nachgebildet.",
@@ -3769,7 +3769,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         const int low[]={5,5,5,4,5,5,4,4,4};
         const unsigned masks[]={1,2,4,4,16,32,8,16,64};
         bool confirmed=false;
-        const QString selected=QInputDialog::getItem(this,choice,
+        const QString selected=WorkshopInputDialog::getItem(this,choice,
             tb("Choisir le circuit du défaut","Select fault circuit","Fehlerstromkreis wählen","Selezionare circuito guasto","Elegir circuito del fallo","Selecionar circuito da falha","Kies storingscircuit","故障回路を選択"),names,0,false,&confirmed);
         const int i=names.indexOf(selected);
         if(!confirmed||i<0||!ready())return;
@@ -3831,7 +3831,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3 / R3R8"),QStringLiteral("R17 KV6")};
         bool confirmed=false;
         if(profileIndex>=profiles.size())return false;
-        const auto vehicle=profileIndex>=0?(confirmed=true,profiles.at(profileIndex)):QInputDialog::getItem(this,choice,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&confirmed);
+        const auto vehicle=profileIndex>=0?(confirmed=true,profiles.at(profileIndex)):WorkshopInputDialog::getItem(this,choice,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&confirmed);
         int coolantTarget=0,oilTarget=0;
         if(!confirmed||!ready()||!warmupTargets(profiles.indexOf(vehicle),coolantTarget,oilTarget))return false;
         const QString instruction=tb(
@@ -3988,7 +3988,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         const QString chainTitle=choice;
         const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
         bool confirmed=false;
-        const auto profile=QInputDialog::getItem(this,chainTitle,tb("Véhicule réel pour les trois étapes","Actual vehicle for all three stages","Tatsächliches Fahrzeug für alle drei Schritte","Veicolo reale per le tre fasi","Vehículo real para las tres etapas","Veículo real para as três etapas","Werkelijk voertuig voor alle drie fasen","3段階共通の実車"),profiles,0,false,&confirmed);
+        const auto profile=WorkshopInputDialog::getItem(this,chainTitle,tb("Véhicule réel pour les trois étapes","Actual vehicle for all three stages","Tatsächliches Fahrzeug für alle drei Schritte","Veicolo reale per le tre fasi","Vehículo real para las tres etapas","Veículo real para as três etapas","Werkelijk voertuig voor alle drie fasen","3段階共通の実車"),profiles,0,false,&confirmed);
         chainProfile=profiles.indexOf(profile);
         if(!confirmed||chainProfile<0||!ready())return;
         QList<int> targets{0,8};if(chainProfile!=2)targets.append(9);
@@ -4002,7 +4002,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             selected=choices.at(target);
         }else{
             QStringList available;for(int id:targets)available.append(choices.at(id));
-            selected=QInputDialog::getItem(this,chainTitle,tb("Test final : contrôle moteur et mise en température exécutés auparavant. Chaque étape reste annulable.","Final test: engine check and warm-up run beforehand. Each stage remains cancellable.","Abschlusstest: Motorprüfung und Warmlauf vorher. Jeder Schritt abbrechbar.","Test finale: controllo motore e riscaldamento prima. Ogni fase annullabile.","Prueba final: control motor y calentamiento previos. Cada etapa cancelable.","Teste final: controlo motor e aquecimento prévios. Cada etapa cancelável.","Eindtest: eerst motorcontrole en opwarming. Elke stap annuleerbaar.","最終試験：先にエンジン確認と暖機。各段階中止可能。"),available,0,false,&confirmed);
+            selected=WorkshopInputDialog::getItem(this,chainTitle,tb("Test final : contrôle moteur et mise en température exécutés auparavant. Chaque étape reste annulable.","Final test: engine check and warm-up run beforehand. Each stage remains cancellable.","Abschlusstest: Motorprüfung und Warmlauf vorher. Jeder Schritt abbrechbar.","Test finale: controllo motore e riscaldamento prima. Ogni fase annullabile.","Prueba final: control motor y calentamiento previos. Cada etapa cancelable.","Teste final: controlo motor e aquecimento prévios. Cada etapa cancelável.","Eindtest: eerst motorcontrole en opwarming. Elke stap annuleerbaar.","最終試験：先にエンジン確認と暖機。各段階中止可能。"),available,0,false,&confirmed);
             const int selectedIndex=available.indexOf(selected);
             if(!confirmed||selectedIndex<0||!ready())return;
             target=targets.at(selectedIndex);
@@ -4056,11 +4056,11 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         const QStringList profiles{QStringLiteral("Mini"),QStringLiteral("PR3"),QStringLiteral("R17KV6"),
             tb("Autre / inconnu","Other / unknown","Andere / unbekannt","Altro / sconosciuto","Otro / desconocido","Outro / desconhecido","Anders / onbekend","その他 / 不明")};
         bool ok=false;
-        const QString profile=QInputDialog::getItem(this,choice,tb("Véhicule réel du relais identifié","Actual vehicle of identified relay","Fahrzeug des identifizierten Relais","Veicolo del relè identificato","Vehículo del relé identificado","Veículo do relé identificado","Voertuig van geïdentificeerd relais","特定したリレーの実車"),profiles,0,false,&ok);
+        const QString profile=WorkshopInputDialog::getItem(this,choice,tb("Véhicule réel du relais identifié","Actual vehicle of identified relay","Fahrzeug des identifizierten Relais","Veicolo del relè identificato","Vehículo del relé identificado","Veículo do relé identificado","Voertuig van geïdentificeerd relais","特定したリレーの実車"),profiles,0,false,&ok);
         if(!ok||!ready())return;
-        const double baseline=QInputDialog::getDouble(this,choice,tb("Courant réellement mesuré avant activation (A)","Actual current before activation (A)","Gemessener Strom vor Aktivierung (A)","Corrente misurata prima dell'attivazione (A)","Corriente medida antes de activación (A)","Corrente medida antes da ativação (A)","Gemeten stroom voor activering (A)","作動前の実測電流 (A)"),0,0,500,3,&ok);
+        const double baseline=WorkshopInputDialog::getDouble(this,choice,tb("Courant réellement mesuré avant activation (A)","Actual current before activation (A)","Gemessener Strom vor Aktivierung (A)","Corrente misurata prima dell'attivazione (A)","Corriente medida antes de activación (A)","Corrente medida antes da ativação (A)","Gemeten stroom voor activering (A)","作動前の実測電流 (A)"),0,0,500,3,&ok);
         if(!ok||!ready())return;
-        const double active=QInputDialog::getDouble(this,choice,tb("Courant stable réellement mesuré pendant activation (A)","Actual stable current during activation (A)","Gemessener stabiler Strom während Aktivierung (A)","Corrente stabile misurata durante l'attivazione (A)","Corriente estable medida durante activación (A)","Corrente estável medida durante ativação (A)","Gemeten stabiele stroom tijdens activering (A)","作動中の安定実測電流 (A)"),0,0,500,3,&ok);
+        const double active=WorkshopInputDialog::getDouble(this,choice,tb("Courant stable réellement mesuré pendant activation (A)","Actual stable current during activation (A)","Gemessener stabiler Strom während Aktivierung (A)","Corrente stabile misurata durante l'attivazione (A)","Corriente estable medida durante activación (A)","Corrente estável medida durante ativação (A)","Gemeten stabiele stroom tijdens activering (A)","作動中の安定実測電流 (A)"),0,0,500,3,&ok);
         if(!ok||!ready())return;
         if(QMessageBox::question(this,choice,tb("Confirmer les deux valeurs réellement mesurées et le retour du montage à son état hors tension.","Confirm both actual measurements and that the setup is de-energized again.","Beide Messwerte und den wieder spannungsfreien Aufbau bestätigen.","Confermare le due misure reali e il ritorno del banco senza tensione.","Confirmar las dos medidas reales y el retorno del montaje sin tensión.","Confirmar ambas as medições reais e a montagem novamente sem tensão.","Bevestig beide werkelijke metingen en de spanningsloze opstelling.","両実測値と試験台の無通電復帰を確認。"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
         double low=0,high=0;
@@ -4124,7 +4124,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
             QStringLiteral("PR3 / MGF (<100 mi; 34–44 kPa)"),
             QStringLiteral("PR3 / MGF (100–500 mi; 32–42 kPa)"),
             QStringLiteral("PR3 / MGF (>500 mi; 30–40 kPa)")};
-        mapProfile=QInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel et le kilométrage applicable","Select actual vehicle and applicable mileage","Tatsächliches Fahrzeug und Laufleistung wählen","Selezionare veicolo effettivo e percorrenza","Seleccionar vehículo real y kilometraje aplicable","Selecionar veículo real e quilometragem aplicável","Kies werkelijk voertuig en kilometerstand","実車と該当走行距離を選択"),profiles,0,false,&chosen);
+        mapProfile=WorkshopInputDialog::getItem(this,choice,tb("Sélectionner le véhicule réel et le kilométrage applicable","Select actual vehicle and applicable mileage","Tatsächliches Fahrzeug und Laufleistung wählen","Selezionare veicolo effettivo e percorrenza","Seleccionar vehículo real y kilometraje aplicable","Selecionar veículo real e quilometragem aplicável","Kies werkelijk voertuig en kilometerstand","実車と該当走行距離を選択"),profiles,0,false,&chosen);
         if(!chosen)return;
         const int mapIndex=profiles.indexOf(mapProfile);
         if(chainProfile>=0&&(!(chainProfile==0?(mapIndex==0||mapIndex==1):chainProfile==1?(mapIndex>=4&&mapIndex<=6):mapIndex==3)||EcuCommunicationLog::currentPath()!=chainOrigin)){
@@ -4371,7 +4371,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
     if(actuator){
         bool ok=false;
         const QStringList choices{QStringLiteral("4"),QStringLiteral("6")};
-        const auto count=QInputDialog::getItem(this,title,
+        const auto count=WorkshopInputDialog::getItem(this,title,
             coil?tb("Topologie vérifiée : 4 ou 6 cylindres (2 ou 3 bobines)","Verified topology: 4 or 6 cylinders (2 or 3 coils)","Geprüfte Topologie: 4 oder 6 Zylinder (2 oder 3 Spulen)","Topologia verificata: 4 o 6 cilindri (2 o 3 bobine)","Topología verificada: 4 o 6 cilindros (2 o 3 bobinas)","Topologia verificada: 4 ou 6 cilindros (2 ou 3 bobinas)","Gecontroleerde topologie: 4 of 6 cilinders (2 of 3 bobines)","確認済み構成：4または6気筒（2または3コイル）"):
             tb("Nombre de voies logiques d'injection vérifié","Verified logical injection channels","Geprüfte logische Einspritzkanäle","Canali logici di iniezione verificati","Canales lógicos de inyección verificados","Canais lógicos de injeção verificados","Gecontroleerde logische injectiekanalen","確認済み論理噴射チャンネル数"),choices,0,false,&ok);
         if(!ok||!sameSession())return;
@@ -4379,7 +4379,7 @@ void DiagnosticPanel::runTestBookActive(int kind,const QString &title)
         channels.clear();
         if(coil)channels=TestBook2JSensors::coilOrder(topology);
         else{
-            channel=QInputDialog::getInt(this,title,
+            channel=WorkshopInputDialog::getInt(this,title,
                 tb("Voie logique vérifiée (0 = toutes, pas numéro de cylindre)","Verified logical channel (0 = all, not cylinder number)","Geprüfter logischer Kanal (0 = alle, keine Zylindernummer)","Canale logico verificato (0 = tutti, non numero cilindro)","Canal lógico verificado (0 = todos, no número de cilindro)","Canal lógico verificado (0 = todos, não número de cilindro)","Gecontroleerd logisch kanaal (0 = alle, geen cilindernummer)","確認済み論理チャンネル（0=全て、気筒番号ではない）"),1,0,topology,1,&ok);
             if(!ok||!sameSession())return;
             if(channel)channels<<channel;
@@ -4598,13 +4598,13 @@ static bool testBookLastPost(QWidget *parent,const QString &title,const QString 
         const bool numeric=i==1||i==3;
         QStringList options=choices;
         if(numeric)options<<tb("Saisir la valeur minimale mesurée (tous les points concernés)","Enter lowest measured value (all applicable points)","Kleinsten Messwert eingeben (alle relevanten Punkte)","Inserire valore minimo misurato (tutti i punti pertinenti)","Introducir valor mínimo medido (todos los puntos pertinentes)","Introduzir valor mínimo medido (todos os pontos aplicáveis)","Laagste meetwaarde invoeren (alle relevante punten)","最小実測値を入力（該当する全測定点）");
-        const QString choice=QInputDialog::getItem(parent,heading,steps.at(i),options,0,false,&ok);
+        const QString choice=WorkshopInputDialog::getItem(parent,heading,steps.at(i),options,0,false,&ok);
         if(!ok){cancelled=true;break;}
         const int index=options.indexOf(choice);
         if(index<0){cancelled=true;break;}
         if(numeric&&index==choices.size()){
             const QString unit=i==1?QStringLiteral("V"):QStringLiteral("kΩ");
-            const double value=QInputDialog::getDouble(parent,heading,options.last()+QStringLiteral(" (%1)").arg(unit),
+            const double value=WorkshopInputDialog::getDouble(parent,heading,options.last()+QStringLiteral(" (%1)").arg(unit),
                 0.0,i==1?-1000.0:0.0,i==1?1000.0:1000000000.0,3,&ok);
             if(!ok){cancelled=true;break;}
             const auto verdict=TestBook2JSensors::lastPostMeasurementVerdict(i==1,value);
@@ -4931,11 +4931,11 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     // The second fan in DDBR5601 belongs to the same vehicle as the first.
     if(inheritedProfile<-1||inheritedProfile>=profiles.size()||(inheritedProfile>=0&&fixedOutput!=3))return;
     bool ok=inheritedProfile>=0;
-    const QString profile=inheritedProfile>=0?profiles.at(inheritedProfile):QInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
+    const QString profile=inheritedProfile>=0?profiles.at(inheritedProfile):WorkshopInputDialog::getItem(this,title,tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&ok);
     if(!ok||!ready())return;
     if(fixedOutput<-1||fixedOutput>=labels.size())return;
     const QString fitted=tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力");
-    const QString output=fixedOutput<0?QInputDialog::getItem(this,title,fitted,labels.mid(0,6),0,false,&ok):labels.at(fixedOutput);
+    const QString output=fixedOutput<0?WorkshopInputDialog::getItem(this,title,fitted,labels.mid(0,6),0,false,&ok):labels.at(fixedOutput);
     const int index=labels.indexOf(output);
     if(!ok||index<0||!ready())return;
     if(fixedOutput>=0&&(QMessageBox::question(this,title,fitted+QStringLiteral(" : ")+output,
@@ -4971,7 +4971,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
         "Lokaliseer het pomprelais zonder bedrading onder spanning aan te raken. Luister tijdens aansturing naar de klik.",
         "通電配線に触れずポンプリレーを確認。作動中のクリック音を聞く。"):QString();
     if(QMessageBox::question(this,title,precaution+relayInstruction,QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes||!ready())return;
-    const double baseline=QInputDialog::getDouble(this,title,tb("Courant avant activation (A)","Current before activation (A)","Strom vor Aktivierung (A)","Corrente prima dell'attivazione (A)","Corriente antes de activación (A)","Corrente antes da ativação (A)","Stroom vóór activering (A)","作動前電流 (A)"),0,0,500,3,&ok);
+    const double baseline=WorkshopInputDialog::getDouble(this,title,tb("Courant avant activation (A)","Current before activation (A)","Strom vor Aktivierung (A)","Corrente prima dell'attivazione (A)","Corriente antes de activación (A)","Corrente antes da ativação (A)","Stroom vóór activering (A)","作動前電流 (A)"),0,0,500,3,&ok);
     if(!ok||!ready()||!diagnosticFresh())return;
     QDialog pending(this);pending.setWindowTitle(title);
     QVBoxLayout layout(&pending);
@@ -5008,7 +5008,7 @@ void DiagnosticPanel::runTestBookCurrent(const QString &title,int fixedOutput,in
     if(release.value("observed_state",-1).toInt()!=int(Mems2JProtocol::DiscreteOutputState::Normal)&&
         QMessageBox::question(this,title,tb("Vérifier physiquement que la sortie est revenue à l'état normal. Retour confirmé ?","Physically verify output returned to normal. Confirmed?","Normale Ausgangsstellung physisch prüfen. Bestätigt?","Verificare fisicamente il ritorno normale. Confermato?","Verificar físicamente el retorno normal. ¿Confirmado?","Verificar fisicamente o retorno normal. Confirmado?","Controleer fysiek normale uitgangstoestand. Bevestigd?","通常状態への復帰を実際に確認しましたか？"),QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
     if(!ready()||!diagnosticFresh()){workshopInformation(this,title,tbIncomplete());return;}
-    const double active=QInputDialog::getDouble(this,title,tb("Courant stable réellement enregistré pendant l’activation (A). Annuler si non mesuré.","Stable current actually recorded during activation (A). Cancel if not measured.","Tatsächlich aufgezeichneter stabiler Strom während Aktivierung (A). Abbrechen, falls nicht gemessen.","Corrente stabile realmente registrata durante l'attivazione (A). Annullare se non misurata.","Corriente estable realmente registrada durante activación (A). Cancelar si no se midió.","Corrente estável realmente registada durante ativação (A). Cancelar se não medida.","Werkelijk geregistreerde stabiele stroom tijdens activering (A). Annuleer indien niet gemeten.","作動中に実測した安定電流 (A)。未測定ならキャンセル。"),baseline,0,500,3,&ok);
+    const double active=WorkshopInputDialog::getDouble(this,title,tb("Courant stable réellement enregistré pendant l’activation (A). Annuler si non mesuré.","Stable current actually recorded during activation (A). Cancel if not measured.","Tatsächlich aufgezeichneter stabiler Strom während Aktivierung (A). Abbrechen, falls nicht gemessen.","Corrente stabile realmente registrata durante l'attivazione (A). Annullare se non misurata.","Corriente estable realmente registrada durante activación (A). Cancelar si no se midió.","Corrente estável realmente registada durante ativação (A). Cancelar se não medida.","Werkelijk geregistreerde stabiele stroom tijdens activering (A). Annuleer indien niet gemeten.","作動中に実測した安定電流 (A)。未測定ならキャンセル。"),baseline,0,500,3,&ok);
     if(!ok)return;
     if(!ready()||!diagnosticFresh()){workshopInformation(this,title,tbIncomplete());return;}
     double low=0,high=0;const bool hasReference=currentReference(profiles.indexOf(profile),id,low,high);
@@ -5118,7 +5118,7 @@ void DiagnosticPanel::runTestBookElectrical(int kind,const QString &title,bool *
     if(!battery){
         bool ok=false;
         const QStringList choices{QStringLiteral("4"),QStringLiteral("6")};
-        const auto count=QInputDialog::getItem(this,title,
+        const auto count=WorkshopInputDialog::getItem(this,title,
             tb("Nombre de cylindres du moteur","Engine cylinder count","Zylinderzahl","Numero cilindri","Número de cilindros","Número de cilindros","Aantal cilinders","エンジン気筒数"),choices,0,false,&ok);
         if(!ok||!ready())return;
         six=count==QStringLiteral("6");
@@ -5312,12 +5312,12 @@ void DiagnosticPanel::runTestBookIdleCorrection(const QString &title)
     const QStringList gearboxes{
         tb("Boîte manuelle","Manual gearbox","Schaltgetriebe","Cambio manuale","Caja manual","Caixa manual","Handbak","手動変速機"),
         tb("Boîte automatique","Automatic gearbox","Automatikgetriebe","Cambio automatico","Caja automática","Caixa automática","Automaat","自動変速機")};
-    const auto gearbox=QInputDialog::getItem(this,title,instruction,gearboxes,0,false,&chosen);
+    const auto gearbox=WorkshopInputDialog::getItem(this,title,instruction,gearboxes,0,false,&chosen);
     if(!chosen||!ready()||!gearboxes.contains(gearbox))return;
     const bool automatic=gearboxes.indexOf(gearbox)==1;
     QStringList choices;
     for(int rpm=0;rpm<=(automatic?50:200);rpm+=25)choices.append(QString::number(rpm)+QStringLiteral(" rpm"));
-    const auto choice=QInputDialog::getItem(this,title,
+    const auto choice=WorkshopInputDialog::getItem(this,title,
         tb("Choisir la correction absolue (0 = remise à zéro)","Select absolute offset (0 = reset)","Absoluten Offset wählen (0 = Rückstellung)","Scegliere offset assoluto (0 = ripristino)","Elegir desfase absoluto (0 = reinicio)","Selecionar offset absoluto (0 = reposição)","Kies absolute offset (0 = reset)","絶対補正値を選択（0＝リセット）"),choices,0,false,&chosen);
     if(!chosen||!ready()||!choices.contains(choice))return;
     const int target=choices.indexOf(choice)*25;
@@ -5383,7 +5383,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
         bool chosen=false;
         const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("Rover 800 KV6"),
             tb("Autre véhicule à butée réglable","Other vehicle with adjustable stop","Anderes Fahrzeug mit verstellbarem Anschlag","Altro veicolo con battuta regolabile","Otro vehículo con tope ajustable","Outro veículo com batente ajustável","Ander voertuig met verstelbare aanslag","その他の調整可能車両")};
-        profileLabel=QInputDialog::getItem(this,title,
+        profileLabel=WorkshopInputDialog::getItem(this,title,
             tb("Véhicule réel","Actual vehicle","Tatsächliches Fahrzeug","Veicolo effettivo","Vehículo real","Veículo real","Werkelijk voertuig","実車"),profiles,0,false,&chosen);
         if(!chosen||!ready())return;
         const int profile=profiles.indexOf(profileLabel);
@@ -5392,7 +5392,7 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
             workshopInformation(this,title,tb("Le Rover 800 KV6 n'a pas de butée réglable. Utiliser le test du pas à pas.","The Rover 800 KV6 has no adjustable stop. Use the stepper test.","Der Rover 800 KV6 hat keinen verstellbaren Anschlag. Schrittmotortest verwenden.","Il Rover 800 KV6 non ha battuta regolabile. Usare il test motorino.","El Rover 800 KV6 no tiene tope ajustable. Usar la prueba del motor paso a paso.","O Rover 800 KV6 não tem batente ajustável. Usar teste do motor passo a passo.","De Rover 800 KV6 heeft geen verstelbare aanslag. Gebruik de stappenmotortest.","Rover 800 KV6には調整式ストップなし。ステッパーテストを使用。"));return;
         }
         if(profile==0||profile==1){
-            mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
+            mileageLabel=WorkshopInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
             if(!chosen||!ready())return;
             nominal=throttleStopNominal(profile,bands.indexOf(mileageLabel));
         }
@@ -5400,14 +5400,14 @@ void DiagnosticPanel::runTestBookIdleWorkshop(bool adjustment,const QString &tit
     if(!adjustment){
         bool chosen=false;
         const QStringList profiles{QStringLiteral("Mini — 50"),QStringLiteral("PR3 — 25"),QStringLiteral("KV6 — 13")};
-        const auto profile=QInputDialog::getItem(this,title,
+        const auto profile=WorkshopInputDialog::getItem(this,title,
             tb("Véhicule réel : limite constructeur en pas","Actual vehicle: manufacturer step limit","Tatsächliches Fahrzeug: Herstellerschrittgrenze","Veicolo reale: limite passi costruttore","Vehículo real: límite de pasos del fabricante","Veículo real: limite de passos do fabricante","Werkelijk voertuig: fabriekslimiet stappen","実車：メーカーのステップ上限"),
             profiles,0,false,&chosen);
         if(!chosen||!ready())return;
         const int index=profiles.indexOf(profile);if(index<0||(chainProfile>=0&&index!=chainProfile)){workshopInformation(this,title,tbIncomplete());return;}
         testSteps=index==0?50:index==1?25:13;
         profileLabel=profile;
-        mileageLabel=QInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
+        mileageLabel=WorkshopInputDialog::getItem(this,title,mileagePrompt,bands,0,false,&chosen);
         if(!chosen||!ready())return;
         idleReference=stepperReference(index==0?Vehicle::Mini:index==1?Vehicle::PR3:Vehicle::R17KV6,
                                       mileageFromDescendingChoice(bands.indexOf(mileageLabel)));

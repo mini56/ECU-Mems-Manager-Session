@@ -98,6 +98,7 @@ QString standardDialogStyle(bool dark)
 }
 bool workshopDialog(const QDialog *dialog)
 {
+    if(dialog->property("sessionWorkshopInput").toBool())return true;
     for(auto *parent=dialog->parentWidget();parent;parent=parent->parentWidget())
         if(parent->property("sessionWorkshopDialogOwner").toBool()||
            parent->objectName()==QStringLiteral("workshop_tests_page"))return true;
@@ -132,10 +133,14 @@ void applyDialogTheme(QDialog *dialog,bool native)
             if(!screen)screen=QGuiApplication::primaryScreen();
             const int width=screen?qMin(520,qMax(160,screen->availableGeometry().width()-48)):520;
             if(auto *input=qobject_cast<QInputDialog*>(dialog)){
+                if(input->property("sessionWorkshopInput").toBool()){
+                    // The explicit input class owns geometry after Qt show.
+                }else{
                 if(input->minimumWidth()<width)input->setMinimumWidth(width);
                 if(input->width()<width)input->resize(width,input->height());
                 for(auto *button:input->findChildren<QPushButton*>())button->setMinimumHeight(qMax(button->minimumHeight(),32));
                 for(auto *combo:input->findChildren<QComboBox*>())combo->setMinimumHeight(qMax(combo->minimumHeight(),32));
+                }
             }
         }
         if(native)applyNativeTitleBar(dialog,dark);
@@ -173,7 +178,7 @@ protected:
         // must also use the same icon manager; never depend on construction order.
         if(event->type()==QEvent::Polish)
             if(auto *dialog=qobject_cast<QDialog*>(watched)){
-                if(workshopDialog(dialog)&&qobject_cast<QInputDialog*>(dialog))
+                if(workshopDialog(dialog)&&qobject_cast<QInputDialog*>(dialog)&&!dialog->property("sessionWorkshopInput").toBool())
                     dialog->setWindowFlag(Qt::WindowContextHelpButtonHint,false);
                 applyDialogTheme(dialog,false);
             }
