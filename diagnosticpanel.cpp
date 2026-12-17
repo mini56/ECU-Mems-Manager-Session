@@ -3536,7 +3536,7 @@ void DiagnosticPanel::runTestBookSensor()
         QMessageBox::information(this,choice,detail+QStringLiteral("\n\n")+note);
         return;
     }
-    bool subsystemWarmTarget=false;
+    bool subsystemWarmTarget=false,schedulerWarmTarget=false;
     if(kind==28||kind==31){
         // DDBR8002 scheduler and DDBR2907 direct calls are separate cards.
         const bool subsystem=kind==31;
@@ -3568,6 +3568,7 @@ void DiagnosticPanel::runTestBookSensor()
         kind=mapped[selectedIndex];
         choice=choices.at(kind);
         subsystemWarmTarget=subsystem&&(kind==0||kind==8||kind==9);
+        schedulerWarmTarget=!subsystem&&schedulerWarmTestId(kind)!=0;
         if(!origin.isEmpty())
             EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907 manual dispatch selected="):QStringLiteral("DDBR8002 manual dispatch selected="))+choice);
         // DDBR2907 ACSWTEST -> NOTFITTED before DOTESTS.
@@ -3583,7 +3584,7 @@ void DiagnosticPanel::runTestBookSensor()
         // DDBR2907 O2STEST only calls O2STESTA for its positive branch.
         // The exact SML predicate is unknown; ask whether the sensor is fitted.
         // The standalone DDBR5405 assistant remains available independently.
-        if(subsystem&&kind==6){
+        if((subsystem||schedulerWarmTarget)&&kind==6){
             const auto response=QMessageBox::question(this,choice,
                 tb("Confirmer que le véhicule possède une sonde lambda et poursuivre vers DDBR5405 ?",
                    "Confirm that the vehicle has an oxygen sensor and continue to DDBR5405?",
@@ -3595,7 +3596,8 @@ void DiagnosticPanel::runTestBookSensor()
                    "車両に酸素センサーがあることを確認し、DDBR5405に進みますか？"),
                 QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,QMessageBox::Cancel);
             if(!ready())return;
-            EcuCommunicationLog::note(response==QMessageBox::Yes?QStringLiteral("DDBR2907 O2STEST host confirmation; DDBR5405 offered"):response==QMessageBox::No?QStringLiteral("DDBR2907 O2STEST host not fitted"):QStringLiteral("DDBR2907 O2STEST cancelled"));
+            EcuCommunicationLog::note((subsystem?QStringLiteral("DDBR2907"):QStringLiteral("DDBR8002"))+
+                (response==QMessageBox::Yes?QStringLiteral(" O2STEST host confirmation; DDBR5405 offered"):response==QMessageBox::No?QStringLiteral(" O2STEST host not fitted"):QStringLiteral(" O2STEST cancelled")));
             if(response!=QMessageBox::Yes)return;
         }
         if(!ready())return;
@@ -3619,6 +3621,19 @@ void DiagnosticPanel::runTestBookSensor()
                 if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3905 not met"));return;
             }
             EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite K observed; selected test offered id=%1").arg(originalId));
+        }
+        if(schedulerWarmTarget){
+            // The J mask position is known; use an explicit host path through
+            // the existing battery/running/warm-up checks, not a fabricated SML return.
+            const int id=schedulerWarmTestId(kind);
+            const QString mask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
+            if(id<=0||id>mask.size()||mask.at(id-1)!=QLatin1Char('J'))return;
+            EcuCommunicationLog::note(QStringLiteral("DDBR8002 host selected id=%1 dependency=J").arg(id));
+            bool batteryPassed=false;
+            runTestBookElectrical(5,choices.at(5),&batteryPassed);
+            if(!batteryPassed||!ready()){
+                if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR8002 prerequisite DDBR3907 not met"));return;
+            }
         }
         // Continue through the existing test handler, preserving its individual prerequisites.
     }
@@ -3967,19 +3982,25 @@ void DiagnosticPanel::runTestBookSensor()
     };
     int chainProfile=-1;
     QString chainOrigin;
-    if(kind==32||subsystemWarmTarget){
+    if(kind==32||subsystemWarmTarget||schedulerWarmTarget){
         chainOrigin=EcuCommunicationLog::currentPath();
         auto *worker=m_testBookWorker;
         const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==chainOrigin;};
         if(!ready())return;
-        const int requestedTarget=subsystemWarmTarget?kind:-1;
+        const int requestedTarget=(subsystemWarmTarget||schedulerWarmTarget)?kind:-1;
+        const QString route=schedulerWarmTarget?QStringLiteral("DDBR8002 J"):QStringLiteral("DDBR2907");
         const QString chainTitle=choice;
         const QStringList profiles{QStringLiteral("Mini MPI"),QStringLiteral("PR3 / MGF"),QStringLiteral("R17KV6 / Rover 800")};
         bool confirmed=false;
         const auto profile=QInputDialog::getItem(this,chainTitle,tb("Véhicule réel pour les trois étapes","Actual vehicle for all three stages","Tatsächliches Fahrzeug für alle drei Schritte","Veicolo reale per le tre fasi","Vehículo real para las tres etapas","Veículo real para as três etapas","Werkelijk voertuig voor alle drie fasen","3段階共通の実車"),profiles,0,false,&confirmed);
         chainProfile=profiles.indexOf(profile);
         if(!confirmed||chainProfile<0||!ready())return;
-        QList<int> targets{0,8};if(chainProfile!=2)targets.append(9);
+        QList<int> targets;
+        if(schedulerWarmTarget){
+            for(int id:{0,8,9,6})if(schedulerWarmProfileAllowed(id,chainProfile))targets.append(id);
+        }else{
+            targets={0,8};if(chainProfile!=2)targets.append(9);
+        }
         int target=requestedTarget;
         QString selected;
         if(requestedTarget>=0){
@@ -3996,16 +4017,16 @@ void DiagnosticPanel::runTestBookSensor()
             target=targets.at(selectedIndex);
         }
         if(!ready())return;
-        EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided start | ")+profile+QStringLiteral(" | ")+selected);
+        EcuCommunicationLog::note(route+QStringLiteral(" guided start | ")+profile+QStringLiteral(" | ")+selected);
         if(!running(choices.at(30),true)||!ready()){
-            if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided stopped at DDBR3906"));
+            if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(route+QStringLiteral(" guided stopped at DDBR3906"));
             return;
         }
         if(!warmup(choices.at(25),chainProfile)||!ready()){
-            if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided stopped at DDBR4301"));
+            if(EcuCommunicationLog::currentPath()==chainOrigin)EcuCommunicationLog::note(route+QStringLiteral(" guided stopped at DDBR4301"));
             return;
         }
-        EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided prerequisites observed; final test offered | ")+selected);
+        EcuCommunicationLog::note(route+QStringLiteral(" guided prerequisites observed; final test offered | ")+selected);
         kind=target;choice=choices.at(kind);
     }
     if(kind==25){warmup(choice,-1);return;}

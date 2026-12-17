@@ -6615,6 +6615,18 @@ int main(int argc, char **argv)
                 "DDBR5604 current reference and inclusive limits");
         ok&=require(!currentReference(3,0xaa,low,high),"DDBR5604 unknown vehicle has no invented reference");
         ok&=require(measuredCurrentVerdict(4,3,1,12)==Verdict::Incomplete&&measuredCurrentVerdict(-1,4,1,12)==Verdict::Incomplete,"TestBook current invalid clamp input");
+        {
+            const QString dependencyMask=QStringLiteral("BKKBBBBBBKBBBBBBKKKKKKKKLLLLLZLJJJKKKKKJJZZZKNZJ");
+            for(int kind:{0,6,8,9}){
+                const int id=schedulerWarmTestId(kind);
+                const int expected=kind==0?32:kind==6?34:kind==8?33:48;
+                ok&=require(id==expected&&dependencyMask.at(id-1)==QLatin1Char('J'),"DDBR8002 J host dispatch matches original MDOTEST ID");
+                for(int profile=0;profile<3;++profile)
+                    ok&=require(schedulerWarmProfileAllowed(kind,profile)==!(kind==9&&profile==2),"DDBR8002 J profile compatibility");
+            }
+            ok&=require(schedulerWarmTestId(17)==0&&!schedulerWarmProfileAllowed(17,0)&&
+                !schedulerWarmProfileAllowed(0,-1)&&!schedulerWarmProfileAllowed(6,3),"DDBR8002 no invented J route or profile");
+        }
         ok&=require(throttleStopNominal(0,0)==20&&throttleStopNominal(0,1)==30&&throttleStopNominal(0,2)==30&&throttleStopNominal(1,0)==20&&throttleStopNominal(1,1)==25&&throttleStopNominal(1,2)==30&&throttleStopNominal(2,0)==-1&&throttleStopNominal(0,-1)==-1,"DDBR5203 nominal vehicle and descending mileage choices");
         const auto checkSteps=[&](Vehicle vehicle,MileageBand band,int low,int high,int nominal){
             const auto ref=stepperReference(vehicle,band);

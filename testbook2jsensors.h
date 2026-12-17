@@ -8,6 +8,14 @@ enum class Vehicle { Mini, R3R8, R17KV6, PR3 };
 enum class MileageBand { Under100=1, From100To500=2, Over500=3 };
 enum class Verdict { Incomplete, Within, Outside, Indeterminate };
 enum class MapFault { Unknown, Clear, Present };
+// DDBR8002 MDOTEST IDs with a J at their documented mask position.
+// Host single-selection dispatch; not an emulation of DAXX0006.
+inline int schedulerWarmTestId(int menuKind){
+    switch(menuKind){case 0:return 32;case 8:return 33;case 6:return 34;case 9:return 48;default:return 0;}
+}
+inline bool schedulerWarmProfileAllowed(int menuKind,int profile){
+    return schedulerWarmTestId(menuKind)!=0&&profile>=0&&profile<=2&&!(menuKind==9&&profile==2);
+}
 // ISO0008 LASTPOST.TSG GENERALCHECKS: externally entered minimum of
 // the applicable supply points (V) or signal-to-ground isolation (kOhm).
 // A negative supply reading is below reference; resistance cannot be negative.
