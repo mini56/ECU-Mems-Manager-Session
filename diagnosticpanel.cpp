@@ -1407,8 +1407,8 @@ static QString tb(const char *fr,const char *en,const char *de,const char *it,co
 }
 static QString tbTitle(){return tb("Tests guidés TestBook","TestBook guided tests","TestBook-geführte Tests","Test guidati TestBook","Pruebas guiadas TestBook","Testes guiados TestBook","TestBook-geleide tests","TestBook ガイドテスト");}
 static QString tbIncomplete(){return tb("Test incomplet : aucune conclusion.","Incomplete test: no conclusion.","Test unvollständig: keine Schlussfolgerung.","Test incompleto: nessuna conclusione.","Prueba incompleta: sin conclusión.","Teste incompleto: sem conclusão.","Test onvolledig: geen conclusie.","テスト未完了：判定なし。");}
-template<typename Fresh>
-static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+template<typename Fresh,typename Owner>
+static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,Owner owner)
 {
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
     const auto origin=EcuCommunicationLog::currentPath();
@@ -1449,9 +1449,13 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
         "Retorno de posição ou libertação não confirmados: não arrancar. Desligar a ignição e verificar a posição antes de retomar.",
         "Positieterugkeer of vrijgave niet bevestigd: niet starten. Contact uit en positie controleren voor hervatten.",
         "位置復帰または解除未確認：始動しない。イグニッションOFF、再開前に位置を確認。");
-    if(!received||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
+    if(!received||!owner()||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
     QString result=tbIncomplete();
-    if(report.value(QStringLiteral("complete")).toBool())result=tb("Déplacement aller-retour du compteur et libération acquittée. La variation du signal reçue ne certifie pas à elle seule le mouvement mécanique.",
+    const bool complete=report.value(QStringLiteral("complete")).toBool()&&
+        report.value(QStringLiteral("attempted")).toBool()&&report.value(QStringLiteral("position_restored")).toBool()&&
+        report.value(QStringLiteral("released")).toBool()&&!report.value(QStringLiteral("interrupted")).toBool()&&
+        !report.value(QStringLiteral("communication_lost")).toBool();
+    if(complete)result=tb("Déplacement aller-retour du compteur et libération acquittée. La variation du signal reçue ne certifie pas à elle seule le mouvement mécanique.",
         "Counter travel and return received, release acknowledged. Received signal variation alone does not certify mechanical movement.",
         "Zähler-Hin- und Rücklauf empfangen, Freigabe bestätigt. Empfangene Signaländerung allein bestätigt nicht die Mechanik.",
         "Andata e ritorno del contatore ricevuti, rilascio confermato. La variazione ricevuta non certifica da sola il movimento meccanico.",
@@ -1473,8 +1477,8 @@ static void runLegacyStepper(QWidget *parent,MEMSInterface *worker,const QString
     }
     QMessageBox::information(parent,title,result+QStringLiteral("\n\n")+details+QStringLiteral("\n")+tpsDetail);
 }
-template<typename Fresh>
-static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh)
+template<typename Fresh,typename Owner>
+static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,const QString &title,Fresh fresh,Owner owner)
 {
     if(!worker||!fresh()||!worker->legacySignalReadAvailable())return;
     const auto origin=EcuCommunicationLog::currentPath();
@@ -1508,8 +1512,11 @@ static void runLegacyTemperatureCycle(QWidget *parent,MEMSInterface *worker,cons
     QObject::connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
     deadline.start(45000);pending.exec();deadline.stop();
     if(!received)worker->cancelLegacySignalRead(token);
-    if(!received||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
-    const bool complete=report.value(QStringLiteral("complete")).toBool();
+    if(!received||!owner()||origin!=EcuCommunicationLog::currentPath()){QMessageBox::warning(parent,title,tbIncomplete()+QStringLiteral("\n\n")+warning);return;}
+    const bool complete=report.value(QStringLiteral("complete")).toBool()&&
+        report.value(QStringLiteral("attempted")).toBool()&&report.value(QStringLiteral("acknowledged")).toBool()&&
+        !report.value(QStringLiteral("interrupted")).toBool()&&!report.value(QStringLiteral("communication_lost")).toBool()&&
+        report.value(QStringLiteral("samples")).toUInt()>=2&&report.value(QStringLiteral("observation_ms")).toLongLong()>=10000;
     const auto state=complete?tb("Observation après effacement terminée. Les bits réapparus sont des observations, pas une preuve de l'origine électrique du défaut.",
         "Post-clear observation complete. Recurring bits are observations, not proof of the electrical cause.",
         "Beobachtung nach Löschen abgeschlossen. Wiederkehrende Bits belegen nicht die elektrische Ursache.",
@@ -1762,7 +1769,7 @@ void DiagnosticPanel::runTestBookLegacyBattery(const QString &title)
     const auto details=observation.range.count?QStringLiteral("n=%1 | avg=%2 V | min=%3 V | max=%4 V").arg(observation.range.count)
         .arg(observation.meanV(),0,'f',2).arg(observation.range.low/10.0,0,'f',1).arg(observation.range.high/10.0,0,'f',1):QStringLiteral("n=0");
     if(worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin)
-    EcuCommunicationLog::note(QStringLiteral("DDBC3907 reference observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details);
+        EcuCommunicationLog::note(QStringLiteral("DDBC3907 reference observation family=%1 result=%2 ").arg(int(family)).arg(int(result))+details);
     if(outcome!=QDialog::Accepted&&!observation.interrupted)return;
     QString verdict=tbIncomplete();
     switch(result){
@@ -3232,10 +3239,11 @@ void DiagnosticPanel::runTestBookSensor()
         if(family==MemsEcuFamily::Rosco13_16||family==MemsEcuFamily::Mems19){
             auto *const selectedWorker=m_testBookWorker;
             const auto selectedSession=EcuCommunicationLog::currentPath();
-            const auto selectionCurrent=[&](){return selectedWorker&&m_testBookWorker==selectedWorker&&
+            const auto selectionOwner=[&](){return selectedWorker&&m_testBookWorker==selectedWorker&&
+                EcuCommunicationLog::currentPath()==selectedSession;};
+            const auto selectionCurrent=[&](){return selectionOwner()&&
                 selectedWorker->isConnected()&&selectedWorker->ecuFamily()==family&&
-                selectedWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&
-                EcuCommunicationLog::currentPath()==selectedSession&&diagnosticFresh();};
+                selectedWorker->diagnosticMode()==MemsDiagnosticMode::Normal&&diagnosticFresh();};
             const QStringList choices={
                 tb("Test potentiomètre papillon","Throttle potentiometer test","Drosselklappenpotentiometer-Test","Test potenziometro farfalla","Prueba potenciómetro mariposa","Teste potenciómetro borboleta","Gaskleppotentiometertest","スロットルポテンショメータテスト"),
                 tb("Test batterie","Battery test","Batterietest","Test batteria","Prueba batería","Teste bateria","Accutest","バッテリーテスト")+QStringLiteral(" — DDBC3907"),
@@ -3281,8 +3289,8 @@ void DiagnosticPanel::runTestBookSensor()
                 else if(choices.indexOf(choice)==1)runTestBookLegacyBattery(choice);
                 else if(choices.indexOf(choice)==2)runLegacyPn(this,selectedWorker,choice,selectionCurrent);
                 else if(choices.indexOf(choice)==3||choices.indexOf(choice)==4)runLegacySensorObservation(this,selectedWorker,choice,choices.indexOf(choice)==4,selectionCurrent);
-                else if(choices.indexOf(choice)==5)runLegacyStepper(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
-                else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,m_testBookWorker,choice,[this](){return diagnosticFresh();});
+                else if(choices.indexOf(choice)==5)runLegacyStepper(this,selectedWorker,choice,selectionCurrent,selectionOwner);
+                else if(choices.indexOf(choice)==6)runLegacyTemperatureCycle(this,selectedWorker,choice,selectionCurrent,selectionOwner);
                 else if(choices.indexOf(choice)==7)runLegacyLambda(this,selectedWorker,choice,selectionCurrent);
                 else if(choices.indexOf(choice)==8)runLegacyCrank(this,selectedWorker,choice,selectionCurrent);
                 else if(choices.indexOf(choice)==9)runLegacyPn(this,selectedWorker,choice,selectionCurrent,true);
