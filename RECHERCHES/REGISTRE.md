@@ -888,3 +888,6 @@ Branche fix/session380-traductions-integrales. Production et assertions : [ca9d4
 
 ## Comparaison ISO0008 / ISO0023 — 03 DAVP0058 phases — 17/12/2026
 - [Rapport et preuves](TESTBOOK/COMPARAISON_ISO0008_ISO0023_03_DAVP0058_PHASES.md), commit af4b8702883dde24d0eab8407c9f94f7c904aa0d. Huit paramètres de carte et leurs bornes de validation, sept états du dispatcher et références code aux verdicts identifiés. Ne pas confondre bornes de validation et réglages effectifs. Reprise : carte de stratégie appelante et relocations NE, comparaison avec runIdleStepperWorkshop DDBR5201, puis DAVP0054/55/50. Aucun changement production/DLL/UI/firmware, aucun run ni essai matériel.
+
+## Comparaison ISO0008 / ISO0023 — 04 DAVP0058 logiciel — 17/12/2026
+- [Rapport](TESTBOOK/COMPARAISON_ISO0008_ISO0023_04_DAVP0058_LOGICIEL.md), commit cb420f1beef3b1fd83272edea07fd7c9d3cfcc34. Cycle existant retrouvé dans mems2jprotocol.h : moyenne initiale, hausse 200 rpm, incréments et libération déjà présents. Écart nouveau : mesure finale unique au lieu de moyenne finale avec limites de carte. Rechercher la provenance des réglages et distinguer garde hôte et verdict OEM. Pas de doublon, aucun changement production/DLL/UI/firmware, aucun run ni essai matériel.
