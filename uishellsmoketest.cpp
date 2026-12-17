@@ -636,6 +636,43 @@ bool verifyApprovedVisualRules(MainWindow &window)
     return ok;
 }
 
+static bool verifyWorkshopDialogThemes(MainWindow &window)
+{
+    bool ok=true;
+    const bool previous=qApp->property("ecuDarkTheme").toBool();
+        QWidget owner(&window);
+        owner.setProperty("sessionWorkshopDialogOwner",true);
+        for(bool dark:{true,false}){
+            qApp->setProperty("ecuDarkTheme",dark);
+            QInputDialog selection(&owner);
+            selection.setWindowTitle(QStringLiteral("Workshop vehicle selection"));
+            selection.setLabelText(QStringLiteral("Vehicle"));
+            selection.setComboBoxItems(QStringList{QStringLiteral("Mini"),QStringLiteral("Other")});
+            selection.show();QCoreApplication::processEvents();
+            ok=check(selection.minimumWidth()>=480&&selection.width()>=480&&
+                     selection.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff"))&&
+                     selection.styleSheet().contains(QStringLiteral("options_combo_chevron.png"))&&
+                     !selection.windowFlags().testFlag(Qt::WindowContextHelpButtonHint),
+                     "Workshop selection dialog follows theme and compact minimum width")&&ok;
+            const bool dialogFolder=QDir().mkpath(QStringLiteral("session398-workshop-visual"));
+            const bool captured=dialogFolder&&selection.grab().save(QStringLiteral("session398-workshop-visual/dialog-%1.png").arg(dark?QStringLiteral("sombre"):QStringLiteral("clair")),"PNG");
+            ok=check(captured,"Workshop themed dialog screenshot")&&ok;
+            selection.hide();
+            QDialog generic(&owner);
+            generic.show();QCoreApplication::processEvents();
+            ok=check(generic.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff")),
+                     "Late generic dialog follows the selected theme")&&ok;
+            generic.hide();
+            QDialog custom(&owner);
+            const QString customStyle=QStringLiteral("QDialog{border:2px solid #ff9828;}");
+            custom.setStyleSheet(customStyle);custom.show();QCoreApplication::processEvents();
+            ok=check(custom.styleSheet()==customStyle,"Existing dedicated dialog styles remain intact")&&ok;
+            custom.hide();
+        }
+        qApp->setProperty("ecuDarkTheme",previous);
+    return ok;
+}
+
 bool verifyUi(MainWindow &window)
 {
     auto check=[](bool ok,const char *description){
@@ -1537,42 +1574,6 @@ bool verifyUi(MainWindow &window)
                  "Language restart and program update dialogs must display a visible orange information letter, button and themed title") && ok;
     }
     qApp->setProperty("ecuDarkTheme",priorInformationDialogTheme);
-
-    // Real Qt dialogs created after startup must follow both chosen themes.
-    // The test uses no ECU connection and sends no diagnostic commands.
-    {
-        const bool previous=qApp->property("ecuDarkTheme").toBool();
-        QWidget owner(&window);
-        owner.setProperty("sessionWorkshopDialogOwner",true);
-        for(bool dark:{true,false}){
-            qApp->setProperty("ecuDarkTheme",dark);
-            QInputDialog selection(&owner);
-            selection.setWindowTitle(QStringLiteral("Workshop vehicle selection"));
-            selection.setLabelText(QStringLiteral("Vehicle"));
-            selection.setComboBoxItems(QStringList{QStringLiteral("Mini"),QStringLiteral("Other")});
-            selection.show();QCoreApplication::processEvents();
-            ok=check(selection.minimumWidth()>=480&&selection.width()>=480&&
-                     selection.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff"))&&
-                     selection.styleSheet().contains(QStringLiteral("options_combo_chevron.png"))&&
-                     !selection.windowFlags().testFlag(Qt::WindowContextHelpButtonHint),
-                     "Workshop selection dialog follows theme and compact minimum width")&&ok;
-            const bool dialogFolder=QDir().mkpath(QStringLiteral("session398-workshop-visual"));
-            const bool captured=dialogFolder&&selection.grab().save(QStringLiteral("session398-workshop-visual/dialog-%1.png").arg(dark?QStringLiteral("sombre"):QStringLiteral("clair")),"PNG");
-            ok=check(captured,"Workshop themed dialog screenshot")&&ok;
-            selection.hide();
-            QDialog generic(&owner);
-            generic.show();QCoreApplication::processEvents();
-            ok=check(generic.styleSheet().contains(dark?QStringLiteral("#090e13"):QStringLiteral("#ffffff")),
-                     "Late generic dialog follows the selected theme")&&ok;
-            generic.hide();
-            QDialog custom(&owner);
-            const QString customStyle=QStringLiteral("QDialog{border:2px solid #ff9828;}");
-            custom.setStyleSheet(customStyle);custom.show();QCoreApplication::processEvents();
-            ok=check(custom.styleSheet()==customStyle,"Existing dedicated dialog styles remain intact")&&ok;
-            custom.hide();
-        }
-        qApp->setProperty("ecuDarkTheme",previous);
-    }
 
     // The actual Help-menu actions must use the native SESSION orange
     // outline icons in both themes, not blue/grey platform QStyle art.
@@ -3437,6 +3438,13 @@ int runUiShellSmokeTest(QApplication &app)
         const bool instrumentsOnly=app.arguments().contains(QStringLiteral("--session224-instruments"));
         const bool layoutOk=(settingsOnly?verifySettingsLayout(window):(instrumentsOnly?verifyInstrumentLayout224(window):verifyUi(window)))&&startupMenu;
         bool ok=layoutOk&&(settingsOnly||!instrumentsOnly||verifyDiagnosticFaultText(window));
+        if(!settingsOnly){
+            // Run independently of the selected layout-test mode, including
+            // the EXE workflow's --session224-instruments route.
+            const bool dialogThemes=verifyWorkshopDialogThemes(window);
+            logSmoke(dialogThemes?QStringLiteral("SESSION_398_WORKSHOP_DIALOG_THEMES_PASS"):QStringLiteral("SESSION_398_WORKSHOP_DIALOG_THEMES_FAIL"));
+            ok=dialogThemes&&ok;
+        }
         // No ECU request: the same track remains visible in all three
         // states. Verify the animation lifecycle and hidden legacy lamps.
         auto *connectionProgress=window.findChild<QWidget*>(QStringLiteral("uiConnectionProgress"));

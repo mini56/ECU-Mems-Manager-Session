@@ -507,6 +507,7 @@ jobs:
             if(-not(Test-Path "$dist/session224-visual/reglages-$w.png")){throw "SETTINGS_CAPTURE_MISSING_$w"}
           }
           if(-not(Test-Path "$dist/session398-workshop-visual/2J-groupes-1024x768.png")){throw 'WORKSHOP_GROUP_OVERVIEW_CAPTURE_MISSING'}
+          if($trace -notmatch 'SESSION_398_WORKSHOP_DIALOG_THEMES_PASS' -or $trace -match 'SESSION_398_WORKSHOP_DIALOG_THEMES_FAIL'){throw 'WORKSHOP_DIALOG_THEMES_FAILED'}
           foreach($theme in 'clair','sombre'){
             if(-not(Test-Path "$dist/session398-workshop-visual/dialog-$theme.png")){throw "WORKSHOP_DIALOG_CAPTURE_MISSING_$theme"}
           }
