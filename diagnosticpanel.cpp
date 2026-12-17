@@ -1432,11 +1432,12 @@ struct GuidedWorkshopCapture {
     WorkshopCapture *parent=nullptr;
     WorkshopCapture child{QStringLiteral("2J"),-1};
     bool qualified=false;
+    bool warmPath=false;
     QString title;
-    void start(int index,const QString &name,bool prerequisitesQualified){
-        if(!workshopCapture||workshopCapture->group!=QStringLiteral("2J")||
-           (workshopCapture->index!=28&&workshopCapture->index!=31))return;
-        parent=workshopCapture;child.index=index;title=name;qualified=prerequisitesQualified;
+    void start(int index,const QString &name,bool prerequisitesQualified,bool warm=false){
+        if(parent||!workshopCapture||workshopCapture->group!=QStringLiteral("2J")||
+           (workshopCapture->index!=28&&workshopCapture->index!=31&&workshopCapture->index!=32))return;
+        parent=workshopCapture;child.index=index;title=name;qualified=prerequisitesQualified;warmPath=warm;
         workshopCapture=&child;
     }
     ~GuidedWorkshopCapture(){
@@ -1444,7 +1445,16 @@ struct GuidedWorkshopCapture {
         workshopCapture=parent;
         parent->result.state=DiagnosticPanel::guidedWorkshopState(child.result.state,qualified);
         parent->result.details.append(title);
-        parent->result.details.append(qualified?
+        parent->result.details.append(qualified&&warmPath?
+            tb("Moteur tournant et mise en température confirmés ; conclusion limitée au sous-test sélectionné.",
+               "Running engine and warm-up confirmed; conclusion limited to the selected subtest.",
+               "Motorlauf und Warmlauf bestätigt; Ergebnis nur für gewählte Teilprüfung.",
+               "Motore in moto e riscaldamento confermati; conclusione limitata alla sottoprova scelta.",
+               "Motor en marcha y calentamiento confirmados; conclusión limitada a la subprueba elegida.",
+               "Motor em funcionamento e aquecimento confirmados; conclusão limitada ao subteste escolhido.",
+               "Draaiende motor en opwarming bevestigd; conclusie beperkt tot gekozen deeltest.",
+               "エンジン運転と暖機を確認済み。選択した部分試験のみ判定。"):
+            qualified?
             tb("Prérequis K confirmés ; conclusion limitée au sous-test sélectionné.",
                "K prerequisites confirmed; conclusion limited to the selected subtest.",
                "K-Voraussetzungen bestätigt; Ergebnis nur für gewählte Teilprüfung.",
@@ -3860,7 +3870,9 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         // Continue through the existing test handler with its own prerequisites.
         // Transfer only its actual conclusion, not the battery/ENGOFF verdict.
         if(!ready())return;
-        guidedCapture.start(kind,choice,prerequisitesQualified);
+        // Warm paths must keep prerequisite evidence on the parent and only
+        // open the child capture once both warm-engine checks have succeeded.
+        if(!subsystemWarmTarget)guidedCapture.start(kind,choice,prerequisitesQualified);
     }
     if(kind==27){
         // DDBR3600 ACTFAULT/INTFAULT/CORRSERV. Use independently established
@@ -4134,6 +4146,7 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         }
         EcuCommunicationLog::note(QStringLiteral("DDBR2907 guided prerequisites observed; final test offered | ")+selected);
         kind=target;choice=choices.at(kind);
+        guidedCapture.start(kind,choice,true,true);
     }
     if(kind==25){const bool reached=warmup(choice,-1);workshopVerdict(QStringLiteral("2J"),25,reached?WorkshopState::Conform:WorkshopState::Incomplete,QString());return;}
     if(kind==23||kind==30){running(choice,kind==30);return;}
