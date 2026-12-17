@@ -245,6 +245,14 @@ inline bool constructorCamCycle(const QVariantMap &v,qint64 now,qulonglong basel
     if(sync.value!=1-raw)return false;
     id4050=raw;rpmValue=rpm.value;return true;
 }
+// DDBR3906 CHECKSPEED1: SML code 3, threshold 600 (lot 131).
+// Interpret code 3 as strictly greater, consistently with the MAP bounds.
+// This qualifies the received cycle, not the original averaging tactic.
+inline bool constructorRunningCycle(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,int &id4050,double &rpmValue){
+    int candidate=-1;double speed=0;
+    if(!constructorCamCycle(v,now,baseline,startedAt,candidate,speed)||speed<=600)return false;
+    id4050=candidate;rpmValue=speed;return true;
+}
 // Independent live-signal observation; never equate it with the original
 // constructor branch names.
 enum class CrankVerdict { Incomplete, NoSpeed, NoPrimarySync, SyncLossObserved, SyncObserved, SpeedOnly };

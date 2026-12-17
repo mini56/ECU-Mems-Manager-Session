@@ -6253,6 +6253,17 @@ int main(int argc, char **argv)
             ok&=require(accepts(valid)&&cam==0&&rpm==600,"DDBR5300: 600 RPM boundary accepted");
             ok&=require(!accepts(low),"DDBR5300: consecutive 599 RPM cycle rejected");
             ok&=require(!accepts(stopped),"DDBR5300: consecutive non-running cycle rejected");
+            // DDBR3906 CHECKSPEED1 is distinct from the standalone cam observation.
+            const auto above=makeCycle("611410","61090259");
+            int runningCam=-1;double runningRpm=0;
+            const auto acceptsRunning=[&](const QVariantMap &s){return constructorRunningCycle(s,QDateTime::currentMSecsSinceEpoch(),0,start,runningCam,runningRpm);};
+            ok&=require(!acceptsRunning(low)&&!acceptsRunning(valid)&&runningCam==-1&&runningRpm==0,
+                "DDBR3906: 599 and 600 RPM do not qualify or latch a result");
+            ok&=require(acceptsRunning(above)&&runningCam==0&&runningRpm==601,
+                "DDBR3906: 601 RPM and fresh synchronization qualify");
+            ok&=require(!acceptsRunning(stopped),"DDBR3906: stopped state still rejected");
+            auto terminalRunning=above;terminalRunning.insert("_terminal_receipt",true);
+            ok&=require(!acceptsRunning(terminalRunning),"DDBR3906: terminal receipt still rejected");
             for(const auto &key:QStringList{"14","09","11"}){
                 auto sample=valid;
                 auto blocks=sample.value("_measurement_block_available").toMap();

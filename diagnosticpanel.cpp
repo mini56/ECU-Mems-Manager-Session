@@ -3771,7 +3771,10 @@ void DiagnosticPanel::runTestBookSensor()
                 if(!captureActive||value>=0||family!=QStringLiteral("MEMS2J")||!ready()||worker->acquisitionNeeds2J()!=scope)return;
                 const auto t=values.value(QStringLiteral("_cycle_received_at")).toLongLong();
                 if(t<startedAt)return;
-                if(constructorCamCycle(values,QDateTime::currentMSecsSinceEpoch(),baseline,startedAt,value,rpm))pending.accept();
+                const auto now=QDateTime::currentMSecsSinceEpoch();
+                const bool received=runningCheck?constructorRunningCycle(values,now,baseline,startedAt,value,rpm):
+                    constructorCamCycle(values,now,baseline,startedAt,value,rpm);
+                if(received)pending.accept();
             },Qt::QueuedConnection);
         QTimer timer;timer.setInterval(100);QElapsedTimer elapsed;elapsed.start();
         connect(&timer,&QTimer::timeout,&pending,[&](){
