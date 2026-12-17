@@ -3501,7 +3501,8 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
         tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)"),
         tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201"),
-        tb("Contacteur de transmission : variation du signal","Transmission switch: signal change","Getriebeschalter: Signalwechsel","Interruttore cambio: variazione segnale","Interruptor de transmisión: cambio de señal","Interruptor da transmissão: mudança de sinal","Transmissieschakelaar: signaalwisseling","トランスミッションスイッチ：信号変化")+QStringLiteral(" — DRIVESW6 (21/0F)")};
+        tb("Contacteur de transmission : variation du signal","Transmission switch: signal change","Getriebeschalter: Signalwechsel","Interruttore cambio: variazione segnale","Interruptor de transmisión: cambio de señal","Interruptor da transmissão: mudança de sinal","Transmissieschakelaar: signaalwisseling","トランスミッションスイッチ：信号変化")+QStringLiteral(" — DRIVESW6 (21/0F)"),
+        tb("Demande de grande vitesse du ventilateur","High-speed fan request","Anforderung hohe Lüfterstufe","Richiesta alta velocità ventola","Solicitud de alta velocidad del ventilador","Pedido de alta velocidade do ventilador","Aanvraag hoge ventilatorsnelheid","ファン高速要求")+QStringLiteral(" — FANSWI6 (21/0F)")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3509,15 +3510,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured,Observation,Measured,Measured};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured,Observation,Measured,Measured,Observation};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==44,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==45,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<44)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<45)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3795,6 +3796,48 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         choice=choices.at(kind);
         // Keep the guided overall result inconclusive; the selected test
         // records its own evidence but is not a global current-drain verdict.
+    }
+    if(kind==44){
+        // FANSWI6: passive high-speed fan request observation, not an output test.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto instruction=tb("Véhicule immobilisé, frein serré, point mort ou P, contact mis. Rester éloigné des ventilateurs. Observer uniquement la demande électrique du pressostat trinaire ; ne pas shunter ni modifier le circuit frigorifique.","Vehicle stationary, parking brake applied, neutral or P, ignition on. Stay clear of fans. Observe only the trinary pressure switch request; do not bridge or modify the refrigerant circuit.","Fahrzeug steht, Feststellbremse, N oder P, Zündung an. Abstand zu Lüftern halten. Nur Anforderung des Trinärdruckschalters beobachten; Kältemittelkreis nicht überbrücken oder verändern.","Veicolo fermo, freno inserito, N o P, quadro acceso. Stare lontani dalle ventole. Osservare solo la richiesta del pressostato trinary; non ponticellare né modificare il circuito frigorifero.","Vehículo inmóvil, freno aplicado, N o P, contacto puesto. Mantenerse lejos de ventiladores. Observar solo la solicitud del presostato trinario; no puentear ni modificar el circuito frigorífico.","Veículo parado, travão acionado, N ou P, ignição ligada. Afastar-se dos ventiladores. Observar apenas o pedido do pressóstato trinário; não ligar em ponte nem alterar o circuito frigorífico.","Voertuig stil, handrem, N of P, contact aan. Blijf uit de buurt van ventilatoren. Observeer alleen de aanvraag van de trinaire drukschakelaar; overbrug of wijzig het koelmiddelcircuit niet.","車両固定、駐車ブレーキ、NまたはP、イグニッションON。ファンから離れる。三段圧力スイッチの要求のみ観測。冷媒回路の短絡や改造は禁止。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const int scope=Mems2JAcquisition::WorkshopSwitch,prior=worker->acquisitionNeeds2J();
+        const auto sameScope=[&](){return worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
+        const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto started=QDateTime::currentMSecsSinceEpoch();
+        Reading sample;bool received=false;
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        bool active=true;
+        const auto abort=[&](){active=false;pending.reject();};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,[&](const QVariantMap &values,const QString &family,const QStringList &){
+            if(!active)return;
+            if(!ready()||!sameScope()){abort();return;}
+            if(family!=QStringLiteral("MEMS2J"))return;
+            if(!fanRequestReading(values,QDateTime::currentMSecsSinceEpoch(),baseline,started,sample))return;
+            received=true;active=false;pending.accept();
+        },Qt::QueuedConnection);
+        QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
+        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||!sameScope()||elapsed.elapsed()>15000)abort();});
+        worker->set2JAcquisitionScope(scope,false);timer.start();
+        const int outcome=pending.exec();active=false;timer.stop();
+        const bool owned=sameScope();if(owned)worker->set2JAcquisitionScope(prior,false);
+        const bool observed=owned&&ready()&&outcome==QDialog::Accepted&&received&&MemsStructuredSample::fresh(sample.at,QDateTime::currentMSecsSinceEpoch());
+        const auto state=observed?tb("État électrique reçu : %1. Ne confirme ni la vitesse réelle ni le fonctionnement du ventilateur ou du pressostat.","Received electrical state: %1. Does not confirm actual fan speed or fan/pressure switch operation.","Elektrischer Zustand empfangen: %1. Keine Bestätigung der tatsächlichen Lüfterdrehzahl oder Funktion von Lüfter/Druckschalter.","Stato elettrico ricevuto: %1. Non conferma velocità reale né funzionamento di ventola/pressostato.","Estado eléctrico recibido: %1. No confirma velocidad real ni funcionamiento del ventilador/presostato.","Estado elétrico recebido: %1. Não confirma velocidade real nem funcionamento do ventilador/pressóstato.","Elektrische toestand ontvangen: %1. Bevestigt geen werkelijke ventilatorsnelheid of werking van ventilator/drukschakelaar.","電気状態を受信：%1。ファン実速度やファン・圧力スイッチの作動は未確認。").arg(sample.value==1?QStringLiteral("1"):QStringLiteral("0")):tbIncomplete();
+        if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("FANSWI6 passive valid=%1 electrical_state=%2; physical operation unverified").arg(observed?1:0).arg(observed?int(sample.value):-1));
+        workshopVerdict(QStringLiteral("2J"),44,WorkshopState::Incomplete,state);
+        if(ready())workshopInformation(this,choice,state);
+        return;
     }
     if(kind==43){
         // DRIVESW6 is a passive signal transition check, not DDBR6001/6002.

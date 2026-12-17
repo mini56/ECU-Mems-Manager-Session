@@ -315,6 +315,8 @@ small{color:#aebcc5}
 <p>Motor quente ao ralenti, veículo parado, pedal solto, consumidores e ar condicionado desligados. Selecionar motor real. Verificar temperaturas, falhas de temperatura e desvio ±50 rpm. Sem comando do motor passo a passo; condições insuficientes: inconclusivo. Espera de óleo de 240 s do fabricante não reproduzida.</p>
 <h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
 <p>Só caixa automática. Piso plano, travão de estacionamento e pedal do travão, motor parado, ignição ligada. Mover seletor só se permitido pelo fabricante com motor parado; não forçar bloqueio. Voltar a P. Só leitura, máx. 15 s. Recebidos ambos os estados elétricos. Confirma só variação do sinal ECU, não a posição mecânica nem todo o circuito. Dois estados elétricos distintos não observados; não condenar o interruptor.</p>
+<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<p>Só leitura do pedido de alta velocidade do ventilador, entrada do pressóstato trinário (61/0F, máscara 04). Afastar-se dos ventiladores; não ligar em ponte nem alterar o circuito frigorífico. Aguarda-se uma nova receção durante até 15 s. O resultado elétrico não confirma a velocidade real nem o funcionamento do ventilador ou pressóstato.</p>
 <h2 id="chapter-11">11. Análise de registos</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>

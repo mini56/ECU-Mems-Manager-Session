@@ -299,6 +299,8 @@ small{color:#aebcc5}
 <p>Warme motor stationair, voertuig stil, pedaal los, verbruikers en airco uit. Kies werkelijke motor. Controleer temperaturen, temperatuurstoringen en afwijking ±50 t/min. Geen stappenmotorcommando; voorwaarden onvoldoende: onbeslist. Fabriekswachttijd olie 240 s niet nagebootst.</p>
 <h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
 <p>Alleen automaat. Vlakke grond, handrem, voetrem, motor uit, contact aan. Keuzehendel alleen volgens fabrikant bij stilstaande motor bewegen; vergrendeling niet forceren. Terug naar P. Alleen uitlezen, max. 15 s. Beide elektrische toestanden ontvangen. Alleen ECU-signaalwisseling bevestigd, niet mechanische stand of de hele kring. Geen twee verschillende elektrische toestanden waargenomen; schakelaar niet afkeuren.</p>
+<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<p>Alleen uitlezen van de aanvraag voor hoge ventilatorsnelheid, ingang van de trinaire drukschakelaar (61/0F, masker 04). Blijf uit de buurt van ventilatoren; overbrug of wijzig het koelmiddelcircuit niet. Maximaal 15 s wachten op een nieuw bericht. Het elektrische resultaat bevestigt geen werkelijke snelheid of werking van ventilator of drukschakelaar.</p>
 <h2 id="chapter-11">11. Logboekanalyse</h2>
 <p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
 <p>Het tabblad Analyse kan ondersteunde CSV-/TXT-diagnoselogboeken lezen, gekozen kanalen tonen en grafieken over elkaar leggen. Gebruik de kanaallijst om de getoonde meetwaarden te kiezen en hun verloop te vergelijken.</p>

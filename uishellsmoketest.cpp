@@ -1303,9 +1303,30 @@ bool verifyUi(MainWindow &window)
         drive.add({0,5000,14});qualified=qualified&&!driveSwitchChanged(drive,5000);
         ok=check(qualified,"DRIVESW6 requires distinct fresh receipt states; duplicate, stale and interrupted series cannot pass")&&ok;
     }
+    {
+        using namespace TestBook2JSensors;
+        const QString key=QStringLiteral("fan_request_input"),block=QStringLiteral("0F");
+        const auto packet=[&](int bits,int value,qulonglong seq,qint64 at){
+            QByteArray raw;raw.append(char(0x61));raw.append(char(0x0f));raw.append(char(bits));
+            return QVariantMap{{key,value},{"_measurement_available",QVariantMap{{key,true}}},
+                {"_received_at",QVariantMap{{key,at}}},{"_measurement_field_sequence",QVariantMap{{key,seq}}},
+                {"_measurement_sources",QVariantMap{{key,15}}},{"_measurement_block_available",QVariantMap{{block,true}}},
+                {"_measurement_packets",QVariantMap{{block,raw}}},{"_measurement_packets_sequence",QVariantMap{{block,seq}}},
+                {"_measurement_packets_at",QVariantMap{{block,at}}}};
+        };
+        Reading sample;
+        bool qualified=fanRequestReading(packet(0x06,1,11,1000),1100,10,900,sample)&&sample.value==1;
+        qualified=qualified&&fanRequestReading(packet(0x12,0,12,1000),1100,10,900,sample)&&sample.value==0;
+        qualified=qualified&&!fanRequestReading(packet(0x02,1,11,1000),1100,10,900,sample);
+        qualified=qualified&&!fanRequestReading(packet(0x04,1,11,1000),1100,10,900,sample);
+        qualified=qualified&&!fanRequestReading(packet(0x06,1,10,1000),1100,10,900,sample);
+        qualified=qualified&&!fanRequestReading(packet(0x06,1,11,800),1100,10,900,sample);
+        qualified=qualified&&!fanRequestReading(packet(0x06,1,11,1000),100000,10,900,sample);
+        ok=check(qualified,"FANSWI6 requires fresh contact-on receipt with matching 0F mask 04")&&ok;
+    }
     for(const auto &group:{QStringLiteral("legacy"),QStringLiteral("2J"),QStringLiteral("3")}){
         const auto catalogue=DiagnosticPanel::workshopCatalog(group);
-        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?44:6;
+        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?45:6;
         bool valid=catalogue.size()==expected;
         for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
         ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;

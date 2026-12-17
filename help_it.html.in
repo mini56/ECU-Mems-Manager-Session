@@ -317,6 +317,8 @@ small{color:#aebcc5}
 <p>Motore caldo al minimo, veicolo fermo, pedale rilasciato, utenze e clima spenti. Selezionare motore reale. Verificare temperature, guasti temperatura e scostamento ±50 giri/min. Nessun comando motorino; condizioni mancanti: inconcludente. Attesa olio costruttore 240 s non riprodotta.</p>
 <h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
 <p>Solo cambio automatico. Piano, freno di stazionamento e pedale freno, motore spento, quadro acceso. Muovere il selettore solo se consentito dal costruttore a motore spento; non forzare il blocco. Tornare in P. Sola lettura, max 15 s. Ricevuti entrambi gli stati elettrici. Conferma solo la variazione del segnale ECU, non la posizione meccanica o l'intero circuito. Due stati elettrici distinti non osservati; non dichiarare guasto l'interruttore.</p>
+<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<p>Sola lettura della richiesta di alta velocità della ventola, ingresso del pressostato trinary (61/0F, maschera 04). Stare lontani dalle ventole; non ponticellare né modificare il circuito frigorifero. Attesa di una nuova ricezione per massimo 15 s. Il risultato elettrico non conferma la velocità reale né il funzionamento di ventola o pressostato.</p>
 <h2 id="chapter-11">11. Analisi dei registri</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>
