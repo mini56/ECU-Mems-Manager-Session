@@ -334,6 +334,8 @@ small{color:#aebcc5}
 <p>Read only the extended powerdown request in block 21/15. Do not change ignition during the read. The received bit proves neither actual voltage nor relay cutoff. No actuation; physical result inconclusive.</p>
 <h4 id="workshop-extra-2j-42">DDBR5201</h4>
 <p>Warm engine idling, vehicle stationary, pedal released, loads and A/C off. Select actual engine. Check temperatures, temperature faults and idle error ±50 rpm. No stepper command; unmet conditions: inconclusive. The OEM 240 s oil waiting period is not reproduced.</p>
+<h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
+<p>Automatic transmission only. Level ground, parking brake applied, foot on brake, engine off, ignition on. Move selector only if permitted by the manufacturer with engine stopped; never force interlock. Return to P. Read only, max 15 s. Both electrical states received. This confirms only ECU signal variation, not mechanical position or the entire circuit. Two distinct electrical states not observed; do not condemn the switch.</p>
 <h2 id="chapter-11">11. Log analysis</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>

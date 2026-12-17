@@ -3500,7 +3500,8 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Bilan initial du véhicule","Initial vehicle health check","Erste Fahrzeugzustandsprüfung","Controllo iniziale del veicolo","Comprobación inicial del vehículo","Verificação inicial do veículo","Initiële voertuigcontrole","車両初期点検")+QStringLiteral(" — DDBR3901"),
         tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
         tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)"),
-        tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201")};
+        tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201"),
+        tb("Contacteur de transmission : variation du signal","Transmission switch: signal change","Getriebeschalter: Signalwechsel","Interruttore cambio: variazione segnale","Interruptor de transmisión: cambio de señal","Interruptor da transmissão: mudança de sinal","Transmissieschakelaar: signaalwisseling","トランスミッションスイッチ：信号変化")+QStringLiteral(" — DRIVESW6 (21/0F)")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3508,15 +3509,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured,Observation,Measured};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured,Observation,Measured,Measured};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==43,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==44,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<43)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<44)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3794,6 +3795,62 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         choice=choices.at(kind);
         // Keep the guided overall result inconclusive; the selected test
         // records its own evidence but is not a global current-drain verdict.
+    }
+    if(kind==43){
+        // DRIVESW6 is a passive signal transition check, not DDBR6001/6002.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const QStringList types{tb("Automatique","Automatic","Automatik","Automatico","Automático","Automática","Automaat","AT"),
+            tb("Manuelle","Manual","Schaltgetriebe","Manuale","Manual","Manual","Handbak","MT"),
+            tb("Inconnu","Unknown","Unbekannt","Sconosciuto","Desconocido","Desconhecido","Onbekend","不明")};
+        bool confirmed=false;
+        const auto type=WorkshopInputDialog::getItem(this,choice,tb("Type de transmission réel","Actual transmission type","Tatsächlicher Getriebetyp","Tipo di cambio effettivo","Tipo real de transmisión","Tipo real de caixa","Werkelijk transmissietype","実車の変速機形式"),types,2,false,&confirmed);
+        if(!confirmed||!ready())return;
+        if(type!=types.at(0)){
+            const auto note=tb("Boîte manuelle ou type inconnu : contrôle non applicable ou non concluant.","Manual transmission or unknown type: not applicable or inconclusive.","Schaltgetriebe oder unbekannter Typ: nicht anwendbar oder nicht schlüssig.","Cambio manuale o tipo sconosciuto: non applicabile o inconcludente.","Cambio manual o tipo desconocido: no aplicable o no concluyente.","Caixa manual ou tipo desconhecido: não aplicável ou inconclusivo.","Handbak of onbekend type: niet van toepassing of onbeslist.","MT車または不明：対象外または判定不能。");
+            workshopVerdict(QStringLiteral("2J"),43,WorkshopState::Incomplete,note);
+            workshopInformation(this,choice,note);return;
+        }
+        const auto instruction=tb("Boîte automatique uniquement. Véhicule immobilisé sur sol plat, frein de stationnement serré, pied sur le frein, moteur arrêté, contact mis. Ne déplacer le sélecteur que si le constructeur l'autorise moteur arrêté, sans forcer le verrouillage. Revenir en P. Lecture seule, 15 s maximum.","Automatic transmission only. Level ground, parking brake applied, foot on brake, engine off, ignition on. Move selector only if permitted by the manufacturer with engine stopped; never force interlock. Return to P. Read only, max 15 s.","Nur Automatik. Ebene Fläche, Feststellbremse, Fußbremse, Motor aus, Zündung an. Wählhebel nur nach Herstellervorgabe bei Motor aus bewegen; Sperre nicht erzwingen. Zurück nach P. Nur Lesen, max. 15 s.","Solo cambio automatico. Piano, freno di stazionamento e pedale freno, motore spento, quadro acceso. Muovere il selettore solo se consentito dal costruttore a motore spento; non forzare il blocco. Tornare in P. Sola lettura, max 15 s.","Solo cambio automático. Suelo plano, freno de estacionamiento y pedal de freno, motor parado, contacto puesto. Mover selector solo si el fabricante lo permite con motor parado; no forzar bloqueo. Volver a P. Solo lectura, máx. 15 s.","Só caixa automática. Piso plano, travão de estacionamento e pedal do travão, motor parado, ignição ligada. Mover seletor só se permitido pelo fabricante com motor parado; não forçar bloqueio. Voltar a P. Só leitura, máx. 15 s.","Alleen automaat. Vlakke grond, handrem, voetrem, motor uit, contact aan. Keuzehendel alleen volgens fabrikant bij stilstaande motor bewegen; vergrendeling niet forceren. Terug naar P. Alleen uitlezen, max. 15 s.","AT車のみ。平坦地、駐車ブレーキ、ブレーキペダル、エンジン停止、イグニッションON。メーカーが停止中の操作を許可する場合のみセレクター操作。ロックを無理に解除しない。Pに戻す。読取りのみ、最大15秒。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        const int scope=Mems2JAcquisition::WorkshopSwitch,prior=worker->acquisitionNeeds2J();
+        const auto sameScope=[&](){return worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
+        const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto started=QDateTime::currentMSecsSinceEpoch();
+        Series series;series.begin(baseline);
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        bool active=true;
+        const auto abort=[&](){active=false;pending.reject();};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,[&](const QVariantMap &values,const QString &family,const QStringList &){
+            if(!active)return;
+            if(!ready()||!sameScope()){abort();return;}
+            if(family!=QStringLiteral("MEMS2J"))return;
+            Reading sample;
+            if(!driveSwitchReading(values,QDateTime::currentMSecsSinceEpoch(),baseline,started,sample))return;
+            series.add(sample);
+            if(series.interrupted){abort();return;}
+            if(driveSwitchChanged(series,QDateTime::currentMSecsSinceEpoch())){active=false;pending.accept();}
+        },Qt::QueuedConnection);
+        QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
+        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||!sameScope()||elapsed.elapsed()>15000)abort();});
+        worker->set2JAcquisitionScope(scope,false);timer.start();
+        const int outcome=pending.exec();active=false;timer.stop();
+        const bool owned=sameScope();if(owned)worker->set2JAcquisitionScope(prior,false);
+        const bool changed=owned&&ready()&&outcome==QDialog::Accepted&&driveSwitchChanged(series,QDateTime::currentMSecsSinceEpoch());
+        const auto state=changed?tb("Les deux états électriques ont été reçus. Cela confirme uniquement la variation du signal ECU, pas la position mécanique ni l'intégralité du circuit.","Both electrical states received. This confirms only ECU signal variation, not mechanical position or the entire circuit.","Beide elektrischen Zustände empfangen. Nur ECU-Signalwechsel bestätigt, nicht mechanische Stellung oder gesamter Stromkreis.","Ricevuti entrambi gli stati elettrici. Conferma solo la variazione del segnale ECU, non la posizione meccanica o l'intero circuito.","Recibidos ambos estados eléctricos. Solo confirma cambio de señal ECU, no posición mecánica ni todo el circuito.","Recebidos ambos os estados elétricos. Confirma só variação do sinal ECU, não a posição mecânica nem todo o circuito.","Beide elektrische toestanden ontvangen. Alleen ECU-signaalwisseling bevestigd, niet mechanische stand of de hele kring.","両方の電気状態を受信。ECU信号変化のみ確認。機械位置や回路全体は未確認。"):tb("Deux états électriques distincts non observés ; ne pas condamner le contacteur.","Two distinct electrical states not observed; do not condemn the switch.","Zwei verschiedene elektrische Zustände nicht beobachtet; Schalter nicht als defekt einstufen.","Due stati elettrici distinti non osservati; non dichiarare guasto l'interruttore.","No se observaron dos estados eléctricos distintos; no declarar averiado el interruptor.","Dois estados elétricos distintos não observados; não condenar o interruptor.","Geen twee verschillende elektrische toestanden waargenomen; schakelaar niet afkeuren.","異なる電気状態を2つ観測できず。スイッチの故障とは断定しない。");
+        if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DRIVESW6 passive count=%1 changed=%2; mechanical polarity unknown").arg(series.count).arg(changed?1:0));
+        workshopVerdict(QStringLiteral("2J"),43,changed?WorkshopState::Conform:WorkshopState::Incomplete,state);
+        if(ready())workshopInformation(this,choice,state);
+        return;
     }
     if(kind==42){
         // Expose the existing read-only worker path separately from active B2.

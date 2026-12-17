@@ -331,6 +331,25 @@ inline bool powerdownRequestReading(const QVariantMap &v,qint64 now,qulonglong b
        candidate.value!=((quint8(packet.at(3))&1u)?1:0))return false;
     out=candidate;return true;
 }
+// DRIVESW6: descriptor 44, local ID 0F, mask 0x10. No P/N/D polarity inferred.
+inline bool driveSwitchReading(const QVariantMap &v,qint64 now,qulonglong baseline,qint64 startedAt,Reading &out){
+    const auto key=QStringLiteral("drive_neutral_input"),block=QStringLiteral("0F");
+    Reading candidate;
+    if(!reading(v,key,now,candidate)||candidate.sequence<=baseline||candidate.at<startedAt||
+       (candidate.value!=0&&candidate.value!=1)||
+       v.value(QStringLiteral("_measurement_sources")).toMap().value(key).toUInt()!=0x0fu||
+       !v.value(QStringLiteral("_measurement_block_available")).toMap().value(block).toBool())return false;
+    const auto packet=v.value(QStringLiteral("_measurement_packets")).toMap().value(block).toByteArray();
+    const auto seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(block).toULongLong();
+    const auto at=v.value(QStringLiteral("_measurement_packets_at")).toMap().value(block).toLongLong();
+    if(packet.size()<3||quint8(packet.at(0))!=0x61||quint8(packet.at(1))!=0x0f||
+       seq!=candidate.sequence||at<startedAt||at>candidate.at||!MemsStructuredSample::fresh(at,now)||
+       !(quint8(packet.at(2))&0x02u)||candidate.value!=((quint8(packet.at(2))&0x10u)?1:0))return false;
+    out=candidate;return true;
+}
+inline bool driveSwitchChanged(const Series &series,qint64 now){
+    return series.current(now)&&series.minimum==0&&series.maximum==1;
+}
 // Count only receipts inside the operator-confirmed acquisition window.
 inline bool switchWindowContains(const Reading &r,qint64 start,int duration){
     return start>0&&duration>0&&r.at>=start&&r.at-start<=duration;

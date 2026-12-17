@@ -27,6 +27,7 @@
 #include "mems16na_presentation.h"
 #include "mems_structured_sample_qt.h"
 #include "mems2jprotocol.h"
+#include "testbook2jsensors.h"
 #include "mems2jfaultpresentation.h"
 #include "mems2jrowhelp.h"
 #include "mems2jerrorhelp.h"
@@ -1290,9 +1291,21 @@ bool verifyUi(MainWindow &window)
              DiagnosticPanel::finalizeWorkshopState(WorkshopState::Conform,true,false)==WorkshopState::Conform&&
              DiagnosticPanel::finalizeWorkshopState(WorkshopState::Fault,true,false)==WorkshopState::Fault,
              "Only completed workshop verdicts remain final")&&ok;
+    {
+        using namespace TestBook2JSensors;
+        Series drive;drive.begin(10);
+        drive.add({0,1000,11});
+        drive.add({1,1100,11}); // duplicate is ignored
+        bool qualified=!driveSwitchChanged(drive,1100);
+        drive.add({0,1200,12});qualified=qualified&&!driveSwitchChanged(drive,1200);
+        drive.add({1,1300,13});qualified=qualified&&driveSwitchChanged(drive,1300);
+        qualified=qualified&&!driveSwitchChanged(drive,100000);
+        drive.add({0,5000,14});qualified=qualified&&!driveSwitchChanged(drive,5000);
+        ok=check(qualified,"DRIVESW6 requires distinct fresh receipt states; duplicate, stale and interrupted series cannot pass")&&ok;
+    }
     for(const auto &group:{QStringLiteral("legacy"),QStringLiteral("2J"),QStringLiteral("3")}){
         const auto catalogue=DiagnosticPanel::workshopCatalog(group);
-        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?43:6;
+        const int expected=group==QStringLiteral("legacy")?27:group==QStringLiteral("2J")?44:6;
         bool valid=catalogue.size()==expected;
         for(int i=0;i<catalogue.size();++i)valid=valid&&!catalogue.at(i).isEmpty()&&WorkshopTestPage::category(group,i)>0;
         ok=check(valid,"Workshop catalogue retains every test and a stable category")&&ok;

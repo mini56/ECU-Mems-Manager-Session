@@ -313,6 +313,8 @@ small{color:#aebcc5}
 <p>Nur die Nachlaufanforderung in Block 21/15 lesen. Zündung währenddessen nicht ändern. Das Bit bestätigt weder Spannung noch Relaisabschaltung. Keine Ansteuerung; physisches Ergebnis nicht schlüssig.</p>
 <h4 id="workshop-extra-2j-42">DDBR5201</h4>
 <p>Warmer Motor im Leerlauf, Fahrzeug steht, Pedal frei, Verbraucher und Klimaanlage aus. Tatsächlichen Motor wählen. Temperaturen, Temperaturfehler und Drehzahlabweichung ±50 U/min prüfen. Kein Schrittmotorbefehl; Bedingungen nicht erfüllt: nicht schlüssig. Hersteller-Ölwartezeit 240 s nicht nachgebildet.</p>
+<h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
+<p>Nur Automatik. Ebene Fläche, Feststellbremse, Fußbremse, Motor aus, Zündung an. Wählhebel nur nach Herstellervorgabe bei Motor aus bewegen; Sperre nicht erzwingen. Zurück nach P. Nur Lesen, max. 15 s. Beide elektrischen Zustände empfangen. Nur ECU-Signalwechsel bestätigt, nicht mechanische Stellung oder gesamter Stromkreis. Zwei verschiedene elektrische Zustände nicht beobachtet; Schalter nicht als defekt einstufen.</p>
 <h2 id="chapter-11">11. Protokollanalyse</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
 <p>Öffnet unterstützte CSV/TXT-Messprotokolle, zeigt gewählte Kanäle und überlagert Kurven zum zeitlichen Vergleich.</p>
