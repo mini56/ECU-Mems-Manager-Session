@@ -3348,7 +3348,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900"),
         tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
         tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)"),
-        tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201")};
+        tb("Contrôle du ralenti sans actionnement","Idle check without actuation","Leerlaufprüfung ohne Ansteuerung","Controllo minimo senza azionamento","Comprobación de ralentí sin actuación","Verificação do ralenti sem atuação","Stationaircontrole zonder aansturing","作動指令なしのアイドル点検")+QStringLiteral(" — DDBR5201"),
+        tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3412,6 +3413,40 @@ void DiagnosticPanel::runTestBookSensor()
         QMessageBox::information(this,title,complete?tb("Moteur arrêté confirmé par les réceptions ECU (régime zéro).","Engine stopped confirmed by ECU receipts (zero RPM).","Motorstillstand durch ECU-Empfänge bestätigt (Drehzahl null).","Motore fermo confermato dalle ricezioni ECU (giri zero).","Motor parado confirmado por recepciones ECU (cero rpm).","Motor parado confirmado por receções ECU (zero rpm).","Motorstilstand bevestigd door ECU-ontvangsten (nul rpm).","ECU受信でエンジン停止確認（回転数ゼロ）。"):tbIncomplete());
         return complete&&ready();
     };
+    if(kind==38){
+        // DDBR3913: battery, external clamp, stopped engine, fitted output.
+        // Host adaptation: reuse existing current tests; no TestBook clamp cable
+        // detection is claimed and no output is activated by selecting the menu.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        bool batteryPassed=false;
+        runTestBookElectrical(5,choices.at(5),&batteryPassed);
+        if(!batteryPassed||!ready())return;
+        const auto clamp=tb("Confirmer une pince CC externe 500 A adaptée, orientée et mise à zéro. Pour une mesure différentielle sur la batterie : conducteur négatif seul, près de la borne, flèche vers la borne, consommateurs coupés sauf contact II et éclairage intérieur. Le logiciel ne contrôle pas automatiquement la pince.",
+            "Confirm a suitable external 500 A DC clamp, oriented and zeroed. For battery differential measurement: negative cable alone, near the terminal, arrow towards terminal, consumers off except ignition II and interior lights. Clamp detection is not automatic.",
+            "Geeignete externe 500-A-DC-Zange ausgerichtet und genullt bestätigen. Für Batteriedifferenzmessung: nur Minuskabel, nahe Pol, Pfeil zum Pol, Verbraucher aus außer Zündung II und Innenlicht. Keine automatische Zangenerkennung.",
+            "Confermare pinza CC esterna 500 A adatta, orientata e azzerata. Per misura differenziale batteria: solo cavo negativo vicino al polo, freccia verso il polo, utenze spente salvo quadro II e luci interne. Pinza non rilevata automaticamente.",
+            "Confirmar pinza CC externa 500 A adecuada, orientada y puesta a cero. Para medida diferencial de batería: solo cable negativo cerca del borne, flecha hacia el borne, consumidores apagados salvo contacto II y luces interiores. Sin detección automática de pinza.",
+            "Confirmar pinça CC externa 500 A adequada, orientada e a zero. Para medição diferencial da bateria: só cabo negativo junto ao borne, seta para o borne, consumidores desligados salvo ignição II e luzes interiores. Sem deteção automática da pinça.",
+            "Bevestig geschikte externe 500 A DC-tang, gericht en genuld. Voor differentiële accumeting: alleen minkabel bij pool, pijl naar pool, verbruikers uit behalve contact II en binnenlicht. Geen automatische tangdetectie.",
+            "適切な外部500A DCクランプの方向とゼロ調整を確認。バッテリー差分測定は負極ケーブルのみ、端子近くで矢印を端子へ、イグニッションIIと室内灯以外の負荷を切る。クランプ自動検出なし。");
+        if(QMessageBox::question(this,choice,clamp,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
+        if(!stoppedCheck(choices.at(33))||!ready())return;
+        const QStringList available{choices.at(17),choices.at(21),choices.at(19),choices.at(20),choices.at(18),
+            tb("Ventilateur compartiment moteur : courant","Engine bay fan: current","Motorraumlüfter: Strom","Ventilatore vano motore: corrente","Ventilador vano motor: corriente","Ventoinha compartimento motor: corrente","Motorruimteventilator: stroom","エンジン室ファン：電流"),choices.at(22)};
+        bool selected=false;
+        const auto output=QInputDialog::getItem(this,choice,tb("Sortie réellement présente","Output actually fitted","Tatsächlich vorhandener Ausgang","Uscita realmente presente","Salida realmente instalada","Saída realmente presente","Werkelijk aanwezige uitgang","実装出力"),available,0,false,&selected);
+        if(!selected||!ready())return;
+        const int index=available.indexOf(output);
+        if(index<0||index>=available.size())return;
+        EcuCommunicationLog::note(QStringLiteral("DDBR3913 host current menu; battery and stopped prechecks passed; external clamp confirmed; output=%1").arg(index));
+        runTestBookCurrent(output,index);
+        return;
+    }
     if(kind==35){
         // Controlled restart using the existing single serial owner. Original
         // DDBR3904 calls shutdown then DDBR2905; no SML return code is fabricated.
