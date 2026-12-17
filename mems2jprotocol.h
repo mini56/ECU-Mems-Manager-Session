@@ -4167,6 +4167,26 @@ public:
         if(!prepareExplicitMutation(cancelled,true))return report;
         const auto stop=[&](){return cancelled()||!transportUsable();};
         report=readIdleWorkshopSnapshot(stop,true,false,true);
+        // Qualify the temperature prerequisite against a new fault response,
+        // never the GUI cache. Do not equate historical faults to active ones.
+        if(report.value(QStringLiteral("complete")).toBool()&&!stop()){
+            const QByteArray request=QByteArray::fromHex("2119");
+            QByteArray reply;
+            const auto prior=m_values.value(QStringLiteral("_faults_receipt_sequence")).toULongLong();
+            const auto startedAt=QDateTime::currentMSecsSinceEpoch();
+            const auto status=exchange(request,payloadPrefix(0x19),400,stop,&reply,nullptr,nullptr,nullptr,true);
+            if((status==Status::Positive||status==Status::StoppedPositive)&&isFaultPayload(reply)){
+                noteFaultReadSuccess(&m_values,reply,faultReadComplete(reply));
+                m_faults=decodeFaults(reply);
+                if(status==Status::Positive&&!stop()&&workshopFreshFaultRead(m_values,QDateTime::currentMSecsSinceEpoch(),prior,startedAt)){
+                    report.insert(QStringLiteral("thermal_faults_current"),true);
+                    report.insert(QStringLiteral("thermal_faults_raw"),QString::fromLatin1(reply.toHex()));
+                }else if(stop()||status==Status::StoppedPositive)noteFaultReadFailure(&m_values);
+            }else{
+                noteFaultReadFailure(&m_values);
+                if(status==Status::Negative||status==Status::StoppedNegative)retainReadRefusal(&m_values,request,reply);
+            }
+        }
         report.insert(QStringLiteral("interrupted"),stop());
         // DDBR5201 distinguishes an error >50 rpm from the 200 rpm active test.
         if(report.value(QStringLiteral("complete")).toBool()&&report.value(QStringLiteral("rpm")).toInt()>0)

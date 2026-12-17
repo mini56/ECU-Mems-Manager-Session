@@ -6664,7 +6664,26 @@ int main(int argc, char **argv)
                 int coolant=0,oil=0;
                 ok&=require(warmupTargets(profile,coolant,oil),"DDBR5201 thermal profile available");
                 auto warm=passive;warm.insert("coolant_c",coolant);warm.insert("oil_c",oil);
+                QByteArray thermalFaults(28,char(0));thermalFaults[0]=char(0x61);thermalFaults[1]=char(0x19);
+                warm.insert("thermal_faults_current",true);
+                warm.insert("thermal_faults_raw",QString::fromLatin1(thermalFaults.toHex()));
                 ok&=require(warmIdleErrorObservation(warm,profile)==IdleErrorObservation::Within,"DDBR5201 both exact temperature targets qualify");
+                for(int bitIndex:{0,1,2,3}){
+                    auto fault=warm;auto raw=thermalFaults;
+                    raw[bitIndex<2?12:23]=char(bitIndex==0?4:bitIndex==1?16:bitIndex==2?1:4);
+                    fault.insert("thermal_faults_raw",QString::fromLatin1(raw.toHex()));
+                    ok&=require(warmIdleErrorObservation(fault,profile)==IdleErrorObservation::Incomplete,"DDBR5201 active thermal fault prevents verdict");
+                }
+                auto historical=warm;auto logged=thermalFaults;
+                logged[4]=char(0x14);logged[8]=char(0x14);logged[25]=char(0x05);
+                historical.insert("thermal_faults_raw",QString::fromLatin1(logged.toHex()));
+                ok&=require(warmIdleErrorObservation(historical,profile)==IdleErrorObservation::Within,"DDBR5201 historical temperature faults not treated as active");
+                auto stale=warm;stale.insert("thermal_faults_current",false);
+                ok&=require(warmIdleErrorObservation(stale,profile)==IdleErrorObservation::Incomplete,"DDBR5201 old fault read rejected");
+                auto missingFault=warm;missingFault.remove("thermal_faults_raw");
+                ok&=require(warmIdleErrorObservation(missingFault,profile)==IdleErrorObservation::Incomplete,"DDBR5201 missing fault packet rejected");
+                auto partialFault=warm;partialFault.insert("thermal_faults_raw",QString::fromLatin1(thermalFaults.left(23).toHex()));
+                ok&=require(warmIdleErrorObservation(partialFault,profile)==IdleErrorObservation::Incomplete,"DDBR5201 partial fault packet rejected");
                 auto cold=warm;cold.insert("coolant_c",coolant-0.1);
                 ok&=require(warmIdleErrorObservation(cold,profile)==IdleErrorObservation::Incomplete,"DDBR5201 coolant below target");
                 cold=warm;cold.insert("oil_c",oil-0.1);

@@ -466,11 +466,20 @@ inline IdleErrorObservation idleErrorObservation(const QVariantMap &report){
 // DDBR4301 vehicle targets already established for the DDBR5201
 // warm-engine prerequisite. A one-shot passive check does not reproduce
 // the original 240-second oil waiting procedure.
+// Both documented current-temperature fault groups must be clear.
+// This is evidence against reported faults, not proof of sensor health
+// or of the absence of every possible replacement strategy.
+inline bool passiveIdleTemperatureFaultsClear(const QVariantMap &report){
+    if(!report.value("thermal_faults_current").toBool())return false;
+    const auto packet=MemsStructuredSample::diagnosticPayload(report.value("thermal_faults_raw"));
+    return Mems2JProtocol::faultReadComplete(packet)&&
+        !(quint8(packet.at(12))&0x14u)&&!(quint8(packet.at(23))&0x05u);
+}
 inline bool passiveIdleTemperatureQualified(const QVariantMap &report,int profile){
     int coolantTarget=0,oilTarget=0;
     if(!warmupTargets(profile,coolantTarget,oilTarget)||
        !report.value("complete").toBool()||report.value("interrupted").toBool()||
-       report.value("recovery_required").toBool())return false;
+       report.value("recovery_required").toBool()||!passiveIdleTemperatureFaultsClear(report))return false;
     bool coolantOk=false,oilOk=false;
     const double coolant=report.value("coolant_c").toDouble(&coolantOk);
     const double oil=report.value("oil_c").toDouble(&oilOk);
