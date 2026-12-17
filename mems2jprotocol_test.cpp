@@ -6354,6 +6354,14 @@ int main(int argc, char **argv)
         ok&=require(!switchWindowComplete(switchTimed,1000,1000),"TestBook switch interrupted window incomplete");
         QVariantMap restarted{{"link_closed",true},{"link_reinitialized",true},{"engine_stopped",true},
             {"phase2_complete",true},{"count",2},{"minimum",1},{"maximum",1}};
+        QVariantMap linkOnly{{"link_recovery_only",true},{"link_closed",true},{"link_reinitialized",true},{"link_recovery_complete",true},{"interrupted",false}};
+        ok&=require(linkRestartConfirmed(linkOnly)&&!linkRestartConfirmed(restarted),"DDBR3904/2905 independent link result");
+        for(const auto &key:QStringList{"link_recovery_only","link_closed","link_reinitialized","link_recovery_complete"}){
+            auto rejected=linkOnly;rejected.insert(key,false);
+            ok&=require(!linkRestartConfirmed(rejected),"DDBR3904/2905 missing stage rejected");
+        }
+        linkOnly.insert("interrupted",true);
+        ok&=require(!linkRestartConfirmed(linkOnly),"DDBR3904/2905 cancelled restart rejected");
         Series resumed;
         ok&=require(switchRestartSeries(restarted,resumed)&&switchVerdict(resumed,true,2)==Verdict::Within,
             "DDBR4702 restarted link and qualified second phase");

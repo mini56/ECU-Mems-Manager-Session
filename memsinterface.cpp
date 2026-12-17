@@ -1041,16 +1041,17 @@ quint64 MEMSInterface::request2JImmobiliserAssociation(const QString &logPath)
     return m_discrete2JToken;
 }
 
-quint64 MEMSInterface::request2JWorkshopSwitchRestart(bool timedIgnitionCycle)
+quint64 MEMSInterface::request2JWorkshopSwitchRestart(bool timedIgnitionCycle,bool linkOnly)
 {
     QMutexLocker lock(&m_discrete2JMutex);
+    if(timedIgnitionCycle&&linkOnly)return 0;
     if(ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
        !isConnected()||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
        m_discrete2JToken||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
     if(++m_discrete2JSequence==0)++m_discrete2JSequence;
     m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=Mems2JProtocol::switchWorkshopRestartId();
     m_discrete2JCancelled=false;m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;
-    m_workshopSwitch2JTimed=timedIgnitionCycle;
+    m_workshopSwitch2JTimed=timedIgnitionCycle;m_workshopSwitch2JLinkOnly=linkOnly;
     return m_discrete2JToken;
 }
 void MEMSInterface::confirm2JWorkshopSwitchRestart(quint64 token)
@@ -1069,7 +1070,7 @@ void MEMSInterface::service2JDiscreteTest()
 {
     quint64 token=0;
     quint8 id=0;
-    bool forcedOn=false,timedIgnitionCycle=false;
+    bool forcedOn=false,timedIgnitionCycle=false,linkOnly=false;
     int purgeDuty=0;
     int maintenanceChannel=0,maintenanceTopology=0;
     int idleCorrectionTarget=0;
@@ -1081,7 +1082,7 @@ void MEMSInterface::service2JDiscreteTest()
         token=m_discrete2JToken;
         id=m_discrete2JId;
         forcedOn=m_discrete2JForcedOn;
-        timedIgnitionCycle=m_workshopSwitch2JTimed;
+        timedIgnitionCycle=m_workshopSwitch2JTimed;linkOnly=m_workshopSwitch2JLinkOnly;
         purgeDuty=m_purge2JDuty;
         maintenanceChannel=m_maintenance2JChannel;maintenanceTopology=m_maintenance2JTopology;
         idleCorrectionTarget=m_idleCorrection2JTarget;
@@ -1147,7 +1148,11 @@ void MEMSInterface::service2JDiscreteTest()
                     after.begin(initial.value(QStringLiteral("_receipt_sequence")).toULongLong());
                     const bool stopped=ramRecoveryEngineStopped(initial,baseline,start);
                     QElapsedTimer capture;capture.start();
-                    if(stopped){
+                    if(linkOnly){
+                        // DDBR3904/2905: the established normal handshake, not
+                        // a switch value, is the outcome of this link-only mode.
+                        complete=transportOk&&!cancelled();
+                    }else if(stopped){
                         while(!cancelled()&&capture.elapsed()<3000){
                             if(!m_mems2j->readCycle(cancelled,false,false,Mems2JAcquisition::WorkshopSwitch,false)){
                                 transportOk=false;break;
@@ -1183,12 +1188,17 @@ void MEMSInterface::service2JDiscreteTest()
             QMutexLocker lock(&m_discrete2JMutex);
             complete=complete&&!stoppedOrCancelled&&!m_discrete2JCancelled;
             m_discrete2JToken=0;m_discrete2JCancelled=false;
-            m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;
+            m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;m_workshopSwitch2JLinkOnly=false;
         }
         if(timedIgnitionCycle)report.insert(QStringLiteral("off_wait_ms"),offWaitMs);
         report.insert(QStringLiteral("link_closed"),closed);
         report.insert(QStringLiteral("link_reinitialized"),reopened);
-        report.insert(QStringLiteral("phase2_complete"),complete);
+        report.insert(QStringLiteral("phase2_complete"),!linkOnly&&complete);
+        if(linkOnly){
+            report.insert(QStringLiteral("link_recovery_only"),true);
+            report.insert(QStringLiteral("link_recovery_complete"),complete&&isConnected());
+            report.insert(QStringLiteral("interrupted"),stoppedOrCancelled);
+        }
         report.insert(QStringLiteral("count"),after.count);
         if(after.count){
             report.insert(QStringLiteral("minimum"),after.minimum);report.insert(QStringLiteral("maximum"),after.maximum);
@@ -2052,7 +2062,7 @@ void MEMSInterface::discardPending2JDiscreteTest()
         m_immobiliser2JLogPath.clear();
         m_discrete2JToken=0;
         m_discrete2JCancelled=false;
-        m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;
+        m_workshopSwitch2JClosed=false;m_workshopSwitch2JConfirmed=false;m_workshopSwitch2JTimed=false;m_workshopSwitch2JLinkOnly=false;
     }
     // Called only outside the active transaction, after admission is closed.
     if(token){

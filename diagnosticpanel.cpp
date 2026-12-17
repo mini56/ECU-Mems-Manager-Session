@@ -3329,7 +3329,8 @@ void DiagnosticPanel::runTestBookSensor()
         tb("Diagnostic des sous-systèmes","Subsystem diagnostics","Teilsystemdiagnose","Diagnostica sottosistemi","Diagnóstico de subsistemas","Diagnóstico de subsistemas","Deelsysteemdiagnose","サブシステム診断")+QStringLiteral(" — DDBR2907"),
         tb("Parcours guidé moteur chaud","Guided warm-engine sequence","Geführter Warmlauf-Prüfablauf","Percorso guidato motore caldo","Secuencia guiada motor caliente","Sequência guiada motor quente","Begeleide warmmotorprocedure","暖機ガイド手順")+QStringLiteral(" — DDBR2907 / 3906 / 4301"),
         tb("Contrôle moteur arrêté","Engine stopped check","Motorstillstand prüfen","Controllo motore fermo","Control de motor parado","Controlo motor parado","Motorstilstand controleren","エンジン停止点検")+QStringLiteral(" — DDBR3905"),
-        tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900")};
+        tb("Synthèse des défauts reçus","Received fault summary","Übersicht empfangener Fehler","Riepilogo guasti ricevuti","Resumen de fallos recibidos","Resumo de falhas recebidas","Overzicht ontvangen storingen","受信故障一覧")+QStringLiteral(" — DDBR3900"),
+        tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905")};
     bool chosen=false;
     auto choice=QInputDialog::getItem(this,tbTitle(),tb("Choisir le test","Select test","Test wählen","Selezionare il test","Elegir prueba","Selecionar teste","Kies test","テストを選択"),choices,0,false,&chosen);
     if(!chosen)return;
@@ -3393,6 +3394,41 @@ void DiagnosticPanel::runTestBookSensor()
         QMessageBox::information(this,title,complete?tb("Moteur arrêté confirmé par les réceptions ECU (régime zéro).","Engine stopped confirmed by ECU receipts (zero RPM).","Motorstillstand durch ECU-Empfänge bestätigt (Drehzahl null).","Motore fermo confermato dalle ricezioni ECU (giri zero).","Motor parado confirmado por recepciones ECU (cero rpm).","Motor parado confirmado por receções ECU (zero rpm).","Motorstilstand bevestigd door ECU-ontvangsten (nul rpm).","ECU受信でエンジン停止確認（回転数ゼロ）。"):tbIncomplete());
         return complete&&ready();
     };
+    if(kind==35){
+        // Controlled restart using the existing single serial owner. Original
+        // DDBR3904 calls shutdown then DDBR2905; no SML return code is fabricated.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto sameSession=[&](){return worker&&worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal;};
+        if(!sameSession()||!worker->isConnected()||!diagnosticFresh()||!stoppedCheck(choices.at(33))||!sameSession()||!worker->isConnected())return;
+        const auto instruction=tb("Contact mis, moteur arrêté. La liaison va être fermée puis réinitialisée. Aucun test précédent ne sera relancé automatiquement.","Ignition on, engine stopped. The link will be closed and reinitialized. No previous test will restart automatically.","Zündung ein, Motor aus. Verbindung wird geschlossen und neu initialisiert. Kein vorheriger Test wird automatisch wiederholt.","Quadro acceso, motore spento. Il collegamento sarà chiuso e reinizializzato. Nessun test precedente sarà ripetuto automaticamente.","Contacto puesto, motor parado. Se cerrará y reinicializará el enlace. No se repetirá automáticamente ninguna prueba anterior.","Ignição ligada, motor parado. A ligação será fechada e reinicializada. Nenhum teste anterior será repetido automaticamente.","Contact aan, motor uit. De verbinding wordt gesloten en opnieuw geïnitialiseerd. Geen eerdere test wordt automatisch herhaald.","イグニッションON、エンジン停止。通信を閉じて再初期化します。以前の試験は自動再開しません。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!sameSession()||!worker->isConnected()||!diagnosticFresh())return;
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        auto *confirm=buttons.button(QDialogButtonBox::Ok);confirm->setEnabled(false);
+        quint64 token=0;bool received=false;QVariantMap report;
+        connect(worker,&MEMSInterface::workshopSwitch2JLinkClosed,&pending,[&](quint64 t){
+            if(t==token&&sameSession())confirm->setEnabled(true);
+        },Qt::QueuedConnection);
+        connect(&buttons,&QDialogButtonBox::accepted,&pending,[&](){
+            if(!sameSession()){pending.reject();return;}confirm->setEnabled(false);worker->confirm2JWorkshopSwitchRestart(token);
+        });
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
+            if(t!=token||id!=Mems2JProtocol::switchWorkshopRestartId())return;
+            received=true;report=result;pending.accept();
+        },Qt::QueuedConnection);
+        token=worker->request2JWorkshopSwitchRestart(false,true);
+        if(!token){QMessageBox::information(this,choice,tbIncomplete());return;}
+        QTimer deadline;deadline.setSingleShot(true);connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+        deadline.start(60000);const int outcome=pending.exec();deadline.stop();
+        if(!received)worker->cancel2JDiscreteTest(token);
+        const bool complete=received&&outcome==QDialog::Accepted&&sameSession()&&worker->isConnected()&&linkRestartConfirmed(report);
+        if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3904/2905 controlled link restart qualified=%1 | ").arg(complete?1:0)+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+        QMessageBox::information(this,choice,complete?tb("Liaison de diagnostic réinitialisée.","Diagnostic link reinitialized.","Diagnoseverbindung neu initialisiert.","Collegamento diagnostico reinizializzato.","Enlace de diagnóstico reinicializado.","Ligação de diagnóstico reinicializada.","Diagnoseverbinding opnieuw geïnitialiseerd.","診断通信再初期化完了。"):tbIncomplete());
+        return;
+    }
     if(kind==33){stoppedCheck(choice);return;}
     if(kind==34){
         const auto origin=EcuCommunicationLog::currentPath();

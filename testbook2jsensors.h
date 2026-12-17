@@ -333,6 +333,14 @@ inline bool switchWindowComplete(const Series &s,qint64 start,int duration){
 // DDBR3908.SS, DAUU0017 PAR 10; elapsed host monotonic time after link close.
 inline bool ignitionCycleDelayComplete(qint64 elapsedMs){return elapsedMs>=10000;}
 // The second ignition phase is accepted only from the same restart token.
+// DDBR3904/2905 link-only result is distinct from ignition-switch tests.
+inline bool linkRestartConfirmed(const QVariantMap &report){
+    return report.value(QStringLiteral("link_recovery_only")).toBool()&&
+        report.value(QStringLiteral("link_closed")).toBool()&&
+        report.value(QStringLiteral("link_reinitialized")).toBool()&&
+        report.value(QStringLiteral("link_recovery_complete")).toBool()&&
+        !report.value(QStringLiteral("interrupted")).toBool();
+}
 inline bool switchRestartSeries(const QVariantMap &report,Series &out,bool timedIgnitionCycle=false){
     if(timedIgnitionCycle){
         bool ok=false;const auto elapsed=report.value(QStringLiteral("off_wait_ms")).toLongLong(&ok);
