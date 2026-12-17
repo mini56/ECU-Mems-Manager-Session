@@ -3498,7 +3498,8 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Test long de la jauge de température","Long temperature gauge test","Langer Temperaturanzeigetest","Test lungo indicatore temperatura","Prueba larga del indicador de temperatura","Teste longo do indicador de temperatura","Lange temperatuurmetertest","水温計長時間テスト")+QStringLiteral(" — DDBR3901 / 45 s"),
         tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913"),
         tb("Bilan initial du véhicule","Initial vehicle health check","Erste Fahrzeugzustandsprüfung","Controllo iniziale del veicolo","Comprobación inicial del vehículo","Verificação inicial do veículo","Initiële voertuigcontrole","車両初期点検")+QStringLiteral(" — DDBR3901"),
-        tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905")};
+        tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905"),
+        tb("Relais principal : observation de la demande ECU","Main relay: ECU request observation","Hauptrelais: ECU-Anforderung beobachten","Relè principale: osservazione richiesta ECU","Relé principal: observación de solicitud ECU","Relé principal: observação do pedido ECU","Hoofdrelais: ECU-aanvraag observeren","メインリレー：ECU要求の観察")+QStringLiteral(" — DDBR7910 (21/15)")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3506,15 +3507,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured,Observation};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==41,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==42,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<41)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<42)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3792,6 +3793,55 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         choice=choices.at(kind);
         // Keep the guided overall result inconclusive; the selected test
         // records its own evidence but is not a global current-drain verdict.
+    }
+    if(kind==41){
+        // POWERDOWN calls DDBR7910. Until the active tactic is verified,
+        // report only a new request flag; never infer actual relay position.
+        const auto origin=EcuCommunicationLog::currentPath();
+        auto *const worker=m_testBookWorker;
+        const auto ready=[&](){return worker&&worker==m_testBookWorker&&worker->isConnected()&&
+            worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
+            m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
+        if(!ready())return;
+        const auto scope=Mems2JAcquisition::WorkshopPowerdownRead;
+        const int prior=worker->acquisitionNeeds2J();
+        const auto sameScope=[&](){return worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->acquisitionNeeds2J()==scope;};
+        const auto baseline=worker->mems2jValues().value(QStringLiteral("_receipt_sequence")).toULongLong();
+        const auto started=QDateTime::currentMSecsSinceEpoch();
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);
+        QLabel label(tb("Lecture passive de la demande ECU. Ne pas modifier le contact pendant la lecture.","Passive reading of ECU request. Do not change ignition during the read.","Passive Abfrage der ECU-Anforderung. Zündung währenddessen nicht ändern.","Lettura passiva della richiesta ECU. Non cambiare il quadro durante la lettura.","Lectura pasiva de solicitud ECU. No cambiar el contacto durante la lectura.","Leitura passiva do pedido ECU. Não alterar a ignição durante a leitura.","Passieve lezing ECU-aanvraag. Contact tijdens lezing niet wijzigen.","ECU要求の受動読取り。読取り中はイグニッションを変更しない。"),&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        Reading captured;bool received=false,active=true;
+        const auto abort=[&](){active=false;pending.reject();};
+        connect(worker,&MEMSInterface::readError,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::disconnected,&pending,abort,Qt::QueuedConnection);
+        connect(worker,&MEMSInterface::structuredDiagnosticReceipt,&pending,[&](const QVariantMap &values,const QString &family,const QStringList &){
+            if(!active)return;
+            if(!ready()||!sameScope()){abort();return;}
+            if(family!=QStringLiteral("MEMS2J")||!powerdownRequestReading(values,QDateTime::currentMSecsSinceEpoch(),baseline,started,captured))return;
+            received=true;active=false;pending.accept();
+        },Qt::QueuedConnection);
+        QElapsedTimer elapsed;elapsed.start();QTimer timer;timer.setInterval(100);
+        connect(&timer,&QTimer::timeout,&pending,[&](){if(!ready()||!sameScope()||elapsed.elapsed()>15000)abort();});
+        worker->set2JAcquisitionScope(scope,false);timer.start();
+        const int outcome=pending.exec();active=false;timer.stop();
+        const bool owned=sameScope();if(owned)worker->set2JAcquisitionScope(prior,false);
+        if(!received||outcome!=QDialog::Accepted||!owned||!ready()||
+           !MemsStructuredSample::fresh(captured.at,QDateTime::currentMSecsSinceEpoch())){
+            if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR7910 passive request observation incomplete"));
+            if(ready())workshopInformation(this,choice,tbIncomplete());
+            return;
+        }
+        const auto state=captured.value==1?
+            tb("Demande de prolongation de l'alimentation : active","Extended powerdown request: active","Anforderung Nachlauf: aktiv","Richiesta prolungamento alimentazione: attiva","Solicitud prolongación alimentación: activa","Pedido prolongamento alimentação: ativo","Aanvraag verlengde voeding: actief","電源保持要求：有効"):
+            tb("Demande de prolongation de l'alimentation : inactive","Extended powerdown request: inactive","Anforderung Nachlauf: inaktiv","Richiesta prolungamento alimentazione: inattiva","Solicitud prolongación alimentación: inactiva","Pedido prolongamento alimentação: inativo","Aanvraag verlengde voeding: inactief","電源保持要求：無効");
+        const auto caution=tb("Information ECU uniquement. Le bit de demande ne confirme ni la tension réelle ni la coupure du relais. Aucune commande d’actionneur envoyée ; test actif DDBR7910 non reproduit.","ECU information only. Request bit proves neither actual voltage nor relay cutoff. No actuator command sent; active DDBR7910 not reproduced.","Nur ECU-Information. Anforderungsbit bestätigt weder Spannung noch Relaisabschaltung. Kein Stellbefehl; aktiver DDBR7910 nicht nachgebildet.","Solo informazione ECU. Il bit non conferma tensione o disattivazione relè. Nessun comando attuatore; DDBR7910 attivo non riprodotto.","Solo información ECU. El bit no confirma tensión ni corte del relé. Sin orden de actuador; DDBR7910 activo no reproducido.","Apenas informação ECU. O bit não confirma tensão nem corte do relé. Sem comando de atuador; DDBR7910 ativo não reproduzido.","Alleen ECU-informatie. Bit bevestigt geen spanning of relaisuitschakeling. Geen actuatorcommando; actieve DDBR7910 niet nagebootst.","ECU情報のみ。要求ビットは実電圧やリレー遮断を証明しない。作動指令なし。DDBR7910能動試験は未再現。");
+        EcuCommunicationLog::note(QStringLiteral("DDBR7910 passive 21/15 request=%1; relay physical state unknown").arg(captured.value==1?1:0));
+        workshopVerdict(QStringLiteral("2J"),41,WorkshopState::Incomplete,state+QStringLiteral("\n\n")+caution);
+        workshopInformation(this,choice,state+QStringLiteral("\n\n")+caution);
+        return;
     }
     if(kind==40){
         // Controlled restart using the existing single serial owner. Original

@@ -66,21 +66,21 @@ public:
     // stable original catalogue index, never a translated label or filtered row.
     static int category(const QString &group,int index){
         static const int legacy[]={3,1,10,4,3,9,12,8,5,11,8,9,1,10,6,10,9,10,4,10,13,13,5,2,4,1,9};
-        static const int twoJ[]={3,3,5,2,6,1,8,9,9,9,7,10,1,11,10,8,8,6,8,11,11,11,10,5,9,4,1,12,13,13,5,13,13,5,12,5,4,4,13,13,2};
+        static const int twoJ[]={3,3,5,2,6,1,8,9,9,9,7,10,1,11,10,8,8,6,8,11,11,11,10,5,9,4,1,12,13,13,5,13,13,5,12,5,4,4,13,13,2,10};
         static const int three[]={3,4,3,8,7,5};
         static_assert(sizeof(legacy)/sizeof(legacy[0])==27,"legacy workshop catalogue");
-        static_assert(sizeof(twoJ)/sizeof(twoJ[0])==41,"2J workshop catalogue");
+        static_assert(sizeof(twoJ)/sizeof(twoJ[0])==42,"2J workshop catalogue");
         static_assert(sizeof(three)/sizeof(three[0])==6,"3 workshop catalogue");
         if(index<0)return 0;
         if(group==QStringLiteral("legacy")&&index<27)return legacy[index];
-        if(group==QStringLiteral("2J")&&index<41)return twoJ[index];
+        if(group==QStringLiteral("2J")&&index<42)return twoJ[index];
         if(group==QStringLiteral("3")&&index<6)return three[index];
         return 0;
     }
     // Stable identifiers, independent of translated headings and catalogue text.
     static QString helpAnchor(const QString &group,int index){
         static const char *legacy[]={"legacy-tps","legacy-battery","legacy-pn","legacy-temperature","legacy-map","legacy-stepper","legacy-recurrence","legacy-lambda","legacy-crank","legacy-ac","legacy-regulation","legacy-idle","legacy-contact","legacy-lamps","legacy-injectors","legacy-current","legacy-hot-adjustment","legacy-lamps","workshop-extra-legacy-18","workshop-extra-legacy-19","workshop-extra-legacy-20","workshop-extra-legacy-21","workshop-extra-legacy-22","workshop-extra-legacy-23","workshop-extra-legacy-24","workshop-extra-legacy-25","workshop-extra-legacy-26"};
-        static const char *twoJ[]={"testbook-ddbr5101","testbook-ddbr5704","testbook-ddbr5305","testbook-ddbr4406","testbook-ddbr4101","testbook-ddbr3907","testbook-ddbr5405","testbook-ddbr5202","testbook-ddbr5201","testbook-ddbr5203","testbook-ddbr5913","testbook-ddbr5904","testbook-ddbr4702","testbook-ddbr5702","testbook-ddbr6901","testbook-ddbr5502","testbook-ddbr5501","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr5604","testbook-ddbr5300","testbook-ddbr9200","testbook-ddbr4301","testbook-ddbr3908","testbook-ddbr3600","testbook-ddbr8002","workshop-extra-2j-29","testbook-ddbr5300","workshop-extra-2j-31","workshop-extra-2j-32","workshop-extra-2j-33","workshop-extra-2j-34","workshop-extra-2j-35","workshop-extra-2j-36","workshop-extra-2j-37","workshop-extra-2j-38","workshop-extra-2j-39","workshop-extra-2j-40"};
+        static const char *twoJ[]={"testbook-ddbr5101","testbook-ddbr5704","testbook-ddbr5305","testbook-ddbr4406","testbook-ddbr4101","testbook-ddbr3907","testbook-ddbr5405","testbook-ddbr5202","testbook-ddbr5201","testbook-ddbr5203","testbook-ddbr5913","testbook-ddbr5904","testbook-ddbr4702","testbook-ddbr5702","testbook-ddbr6901","testbook-ddbr5502","testbook-ddbr5501","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr6901","testbook-ddbr5604","testbook-ddbr5300","testbook-ddbr9200","testbook-ddbr4301","testbook-ddbr3908","testbook-ddbr3600","testbook-ddbr8002","workshop-extra-2j-29","testbook-ddbr5300","workshop-extra-2j-31","workshop-extra-2j-32","workshop-extra-2j-33","workshop-extra-2j-34","workshop-extra-2j-35","workshop-extra-2j-36","workshop-extra-2j-37","workshop-extra-2j-38","workshop-extra-2j-39","workshop-extra-2j-40","workshop-extra-2j-41"};
         static const char *three[]={"workshop-extra-3-0","workshop-extra-3-1","workshop-extra-3-2","workshop-extra-3-3","workshop-extra-3-4","workshop-extra-3-5"};
         if(index<0)return {};
         if(group==QStringLiteral("legacy")&&index<int(sizeof(legacy)/sizeof(legacy[0])))return QString::fromLatin1(legacy[index]);
