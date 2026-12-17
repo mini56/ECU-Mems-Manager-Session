@@ -4021,12 +4021,23 @@ int runUiShellSmokeTest(QApplication &app)
                     }
                     preview=preview&&seen==catalogue.size()&&
                         !workshopView->findChild<QPushButton*>(QStringLiteral("workshopRun_%1").arg(catalogue.size()));
-                    auto *back=workshopView->findChild<QPushButton*>(QStringLiteral("workshopBackToGroups"));
-                    auto *stack=workshopView->findChild<QStackedWidget*>(QStringLiteral("workshopGroupStack"));
-                    preview=preview&&back&&stack;
-                    if(back&&stack){
-                        back->click();
-                        preview=preview&&stack->currentIndex()==0;
+                    auto *groups=workshopView->findChild<QWidget*>(QStringLiteral("workshopGroups"));
+                    auto *tests=workshopView->findChild<QScrollArea*>(QStringLiteral("workshopCardsScroll"));
+                    auto *legend=workshopView->findChild<QWidget*>(QStringLiteral("workshopLegend"));
+                    preview=preview&&groups&&tests&&legend&&!tests->isAncestorOf(groups)&&
+                        !workshopView->findChild<QPushButton*>(QStringLiteral("workshopBackToGroups"));
+                    if(groups&&tests&&legend){
+                        QCoreApplication::processEvents();
+                        auto *legendGrid=qobject_cast<QGridLayout*>(legend->layout());
+                        preview=preview&&legendGrid&&legendGrid->count()==5&&legendGrid->rowCount()==1;
+                        QSize groupSize;
+                        int selectedCount=0;
+                        for(auto *button:groups->findChildren<QPushButton*>()){
+                            if(groupSize.isEmpty())groupSize=button->size();
+                            preview=preview&&button->size()==groupSize;
+                            if(button->isChecked())++selectedCount;
+                        }
+                        preview=preview&&selectedCount==1;
                         if(capture){
                             QCoreApplication::processEvents();
                             const bool saved=window.grab().save(QStringLiteral("session398-workshop-visual/2J-groupes-1024x768.png"),"PNG");
@@ -4044,7 +4055,7 @@ int runUiShellSmokeTest(QApplication &app)
                                 for(int i=0;i<catalogue.size();++i)if(WorkshopTestPage::category(group,i)==cat)++count;
                                 preview=preview&&button->property("workshopTestCount").toInt()==count&&!button->icon().isNull()&&button->toolTip().isEmpty();
                                 button->click();
-                                preview=preview&&stack->currentIndex()==1&&!card->isHidden();
+                                preview=preview&&button->isChecked()&&!card->isHidden()&&!groups->isHidden()&&!tests->isHidden();
                                 if(capture){
                                     QCoreApplication::processEvents();
                                     const bool saved=window.grab().save(QStringLiteral("session398-workshop-visual/2J-groupe-%1-1024x768.png").arg(cat),"PNG");
@@ -4056,7 +4067,8 @@ int runUiShellSmokeTest(QApplication &app)
                                     auto *otherCard=workshopView->findChild<QWidget*>(QStringLiteral("workshopCard_%1").arg(other));
                                     preview=preview&&(!otherCard||otherCard->isHidden());
                                 }
-                                back->click();preview=preview&&stack->currentIndex()==0;
+                                for(auto *otherButton:groups->findChildren<QPushButton*>())
+                                    preview=preview&&(otherButton->isChecked()==(otherButton==button));
                             }
                         }
                     }

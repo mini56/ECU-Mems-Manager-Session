@@ -26,7 +26,6 @@
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QStackedWidget>
 #include <QVector>
 #include <QLabel>
 #include <QPushButton>
@@ -115,21 +114,21 @@ public:
         setObjectName(QStringLiteral("workshop_tests_page"));
         auto *root=new QVBoxLayout(this);root->setContentsMargins(10,8,10,8);root->setSpacing(6);
         m_status=new QLabel(this);m_status->setWordWrap(true);root->addWidget(m_status);
+        // The category grid remains visible; only the selected tests scroll.
+        m_home=new QWidget(this);m_home->setObjectName(QStringLiteral("workshopGroups"));
+        m_home->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        m_grid=new QGridLayout(m_home);
+        m_grid->setContentsMargins(0,0,0,0);m_grid->setSpacing(6);m_grid->setAlignment(Qt::AlignTop);
+        root->addWidget(m_home);
         m_scroll=new QScrollArea(this);m_scroll->setObjectName(QStringLiteral("workshopCardsScroll"));
         m_scroll->setWidgetResizable(true);m_scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_scroll->setMinimumSize(0,0);
-        m_stack=new QStackedWidget(m_scroll);
-        m_stack->setObjectName(QStringLiteral("workshopGroupStack"));
-        m_home=new QWidget(m_stack);m_grid=new QGridLayout(m_home);
-        m_grid->setContentsMargins(0,0,6,0);m_grid->setSpacing(8);m_grid->setAlignment(Qt::AlignTop);
-        m_cards=new QWidget(m_stack);
-        auto *detail=new QVBoxLayout(m_cards);detail->setContentsMargins(0,0,6,0);detail->setSpacing(8);
-        m_back=new QPushButton(m_cards);m_back->setObjectName(QStringLiteral("workshopBackToGroups"));m_back->setProperty("sessionWorkshopControl",true);m_back->setMinimumHeight(34);detail->addWidget(m_back,0,Qt::AlignLeft);
-        m_detailLayout=new QVBoxLayout; m_detailLayout->setSpacing(6);detail->addLayout(m_detailLayout);detail->addStretch();
-        m_stack->addWidget(m_home);m_stack->addWidget(m_cards);
-        connect(m_back,&QPushButton::clicked,this,[this](){if(!m_busy)showGroup(0);});
-        m_scroll->setWidget(m_stack);root->addWidget(m_scroll,1);
-        m_legend=new QWidget(this);m_legendLayout=new QGridLayout(m_legend);m_legendLayout->setContentsMargins(0,0,0,0);m_legendLayout->setHorizontalSpacing(12);m_legendLayout->setVerticalSpacing(2);root->addWidget(m_legend);
+        m_cards=new QWidget(m_scroll);m_cards->setObjectName(QStringLiteral("workshopSelectedTests"));
+        auto *detail=new QVBoxLayout(m_cards);detail->setContentsMargins(0,0,6,0);detail->setSpacing(6);
+        m_detailLayout=new QVBoxLayout;m_detailLayout->setSpacing(6);detail->addLayout(m_detailLayout);detail->addStretch();
+        m_scroll->setWidget(m_cards);root->addWidget(m_scroll,1);
+        m_legend=new QWidget(this);m_legend->setObjectName(QStringLiteral("workshopLegend"));
+        m_legendLayout=new QGridLayout(m_legend);m_legendLayout->setContentsMargins(0,0,0,0);m_legendLayout->setHorizontalSpacing(8);m_legendLayout->setVerticalSpacing(0);root->addWidget(m_legend);
         m_report=new QPushButton(this);m_report->setObjectName(QStringLiteral("workshopReport"));m_report->setProperty("sessionWorkshopControl",true);m_report->setMinimumHeight(34);root->addWidget(m_report);
         connect(m_report,&QPushButton::clicked,this,[this](){showReport();});
         auto *timer=new QTimer(this);timer->setInterval(500);
@@ -155,8 +154,10 @@ public:
                 auto *entry=new QWidget(m_legend);auto *h=new QHBoxLayout(entry);
                 h->setContentsMargins(0,0,0,0);h->setSpacing(5);
                 auto *lamp=makeLamp(entry);setLamp(lamp,state);
-                h->addWidget(lamp);auto *label=new QLabel(stateText(state),entry);label->setWordWrap(true);h->addWidget(label,1);
-                m_legendLayout->addWidget(entry,state/3,state%3);
+                entry->setObjectName(QStringLiteral("workshopLegend_%1").arg(state));
+                h->addWidget(lamp);auto *label=new QLabel(legendText(state),entry);
+                label->setWordWrap(false);label->setToolTip(stateText(state));label->setAccessibleName(stateText(state));h->addWidget(label,1);
+                m_legendLayout->addWidget(entry,0,state);
             }
         }
         const bool ready=m_panel&&m_panel->workshopReady(group);
@@ -181,6 +182,15 @@ private:
         default:return text("Non testé","Not tested","Nicht geprüft","Non testato","Sin probar","Não testado","Niet getest","未実施");
         }
     }
+    static QString legendText(int state){
+        switch(state){
+        case 1:return text("En cours","Running","Läuft","In corso","En curso","Em curso","Bezig","試験中");
+        case 2:return text("Conforme","Passed","Bestanden","Conforme","Conforme","Conforme","Geslaagd","適合");
+        case 3:return text("Non concluant","Inconclusive","Unvollständig","Inconcludente","No concluyente","Inconclusivo","Onbeslist","判定なし");
+        case 4:return text("Anomalie","Fault","Fehler","Anomalia","Anomalía","Anomalia","Afwijking","異常");
+        default:return stateText(0);
+        }
+    }
     static QString stateColor(int state){
         const char *colors[]={"#858b91","#ff8a1c","#36b66d","#e8c12c","#e35b55"};
         return QString::fromLatin1(colors[qBound(0,state,4)]);
@@ -201,8 +211,8 @@ private:
         const bool dark=qApp->property("ecuDarkTheme").toBool();
         const QString normal=sessionWorkshopButtonStyle(dark,false),primary=sessionWorkshopButtonStyle(dark,true);
         const auto apply=[](QWidget *widget,const QString &style){if(widget->styleSheet()!=style)widget->setStyleSheet(style);};
-        apply(m_back,normal);apply(m_report,normal);
-        for(auto *button:m_groupButtons)apply(button,normal);
+        apply(m_report,normal);
+        for(auto *button:m_groupButtons)apply(button,button->isChecked()?primary:normal);
         for(auto *box:m_groups)apply(box,sessionWorkshopGroupStyle(dark));
         for(const auto &row:m_rows){apply(row.run,primary);apply(row.help,normal);apply(row.result,normal);}
     }
@@ -220,7 +230,7 @@ private:
     }
     static QString groupButtonTitle(const QString &label,int count){
         QString title=label;
-        if(title.size()>26){
+        if(title.size()>22){
             const int midpoint=title.size()/2;
             const int before=title.lastIndexOf(QLatin1Char(' '),midpoint);
             const int after=title.indexOf(QLatin1Char(' '),midpoint);
@@ -232,32 +242,41 @@ private:
         return title+QStringLiteral("\n%1 %2").arg(count).arg(noun);
     }
     void arrangeCards(){
-        if(!m_grid||!m_scroll)return;
-        const int width=m_scroll->viewport()->width();
-        const int columns=width>=1100?3:width>=600?2:1;
-        if(columns==m_columns)return;
-        m_columns=columns;
+        if(!m_grid||!m_home||m_groupButtons.isEmpty())return;
+        const int available=qMax(1,m_home->contentsRect().width());
+        const int gap=m_grid->spacing();
+        int required=1,height=56;
+        for(auto *button:m_groupButtons){
+            required=qMax(required,button->sizeHint().width());
+            height=qMax(height,button->sizeHint().height());
+        }
+        const int columns=qBound(1,(available+gap)/(required+gap),qMin(4,int(m_groupButtons.size())));
+        const int width=qMax(1,(available-gap*(columns-1))/columns);
+        if(columns==m_columns&&width==m_buttonWidth&&height==m_buttonHeight)return;
+        m_columns=columns;m_buttonWidth=width;m_buttonHeight=height;
         for(auto *button:m_groupButtons)m_grid->removeWidget(button);
-        for(int i=0;i<m_groupButtons.size();++i)
-            m_grid->addWidget(m_groupButtons.at(i),i/columns,i%columns,Qt::AlignTop|Qt::AlignHCenter);
-        for(int i=0;i<3;++i)m_grid->setColumnStretch(i,i<columns?1:0);
+        for(int i=0;i<4;++i)m_grid->setColumnStretch(i,0);
+        for(int i=0;i<m_groupButtons.size();++i){
+            auto *button=m_groupButtons.at(i);button->setFixedSize(width,height);
+            m_grid->addWidget(button,i/columns,i%columns);
+        }
+        m_grid->setAlignment(Qt::AlignLeft|Qt::AlignTop);
     }
     void showGroup(int category){
         bool exists=false;
-        for(auto *card:m_groups){
-            const bool match=card->property("workshopCategory").toInt()==category;
-            card->setVisible(match);exists=exists||match;
-        }
-        m_selectedCategory=exists?category:0;
-        m_stack->setCurrentIndex(exists?1:0);
+        for(auto *card:m_groups)exists=exists||card->property("workshopCategory").toInt()==category;
+        if(!exists&&!m_groups.isEmpty())category=m_groups.first()->property("workshopCategory").toInt();
+        m_selectedCategory=m_groups.isEmpty()?0:category;
+        for(auto *card:m_groups)card->setVisible(card->property("workshopCategory").toInt()==m_selectedCategory);
+        for(auto *button:m_groupButtons)button->setChecked(button->property("workshopCategory").toInt()==m_selectedCategory);
+        applyTheme();
         m_scroll->verticalScrollBar()->setValue(0);
     }
     void buildCards(){
         m_rows.clear();
         while(auto *item=m_grid->takeAt(0)){delete item->widget();delete item;}
         while(auto *item=m_detailLayout->takeAt(0)){delete item->widget();delete item;}
-        m_groups.clear();m_groupButtons.clear();m_columns=0;
-        m_back->setText(text("← Tous les groupes","← All groups","← Alle Gruppen","← Tutti i gruppi","← Todos los grupos","← Todos os grupos","← Alle groepen","← 全グループ"));
+        m_groups.clear();m_groupButtons.clear();m_columns=0;m_buttonWidth=0;m_buttonHeight=0;
         const auto choices=DiagnosticPanel::workshopCatalog(m_group);
         const auto labels=categoryLabels();
         for(int cat=1;cat<labels.size();++cat){
@@ -277,8 +296,8 @@ private:
                     selector->setProperty("workshopTestCount",count);
                     selector->setObjectName(QStringLiteral("workshopGroup_%1").arg(cat));
                     selector->setProperty("workshopCategory",cat);
-                    selector->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
-                    selector->setMinimumHeight(66);selector->setMaximumWidth(360);selector->setMinimumWidth(210);
+                    selector->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
+                    selector->setCheckable(true);
                     selector->setProperty("sessionWorkshopControl",true);selector->setCursor(Qt::PointingHandCursor);
                     selector->setToolTip(QString());
                     connect(selector,&QPushButton::clicked,this,[this,cat](){if(!m_busy)showGroup(cat);});
@@ -338,7 +357,6 @@ private:
     }
     void updateEnabled(){
         for(auto *selector:m_groupButtons)selector->setEnabled(!m_busy);
-        m_back->setEnabled(!m_busy);
         const bool ready=!m_busy&&m_panel&&m_panel->workshopReady(m_group)&&sameOrigin(m_group,EcuCommunicationLog::currentPath());
         for(const auto &row:m_rows){
             const int state=stateFor(row.index);
@@ -409,10 +427,9 @@ private:
     QGridLayout *m_legendLayout=nullptr;
     QScrollArea *m_scroll=nullptr;
     QWidget *m_cards=nullptr,*m_home=nullptr;
-    QStackedWidget *m_stack=nullptr;
     QGridLayout *m_grid=nullptr;
     QVBoxLayout *m_detailLayout=nullptr;
-    QPushButton *m_report=nullptr,*m_back=nullptr;
+    QPushButton *m_report=nullptr;
     QVector<QGroupBox*> m_groups;
     QVector<QPushButton*> m_groupButtons;
     QVector<Row> m_rows;
@@ -420,6 +437,6 @@ private:
     QHash<int,QString> m_dates;
     QHash<int,QStringList> m_details;
     QString m_group,m_language,m_origin,m_resultGroup,m_reportPath;
-    int m_columns=0,m_selectedCategory=0;
+    int m_columns=0,m_selectedCategory=0,m_buttonWidth=0,m_buttonHeight=0;
     bool m_busy=false;
 };
