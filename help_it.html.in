@@ -309,6 +309,8 @@ small{color:#aebcc5}
 <p>Controllare tensione batteria (minimo 11 V), confermare pinza CC esterna 500 A adatta e azzerata, poi regime zero. Scegliere una sola uscita realmente presente. Seguire le istruzioni della prova singola. Nessun rilevamento automatico della pinza o esito globale.</p>
 <h4 id="workshop-extra-2j-39">DDBR3901</h4>
 <p>Controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato e nuova lettura guasti. Scegliere una prova aggiuntiva applicabile, inclusi cicli strumenti. Nessuna cancellazione o esito globale; risultato memorizzato non prova autotest recente.</p>
+<h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
+<p>Quadro acceso, motore spento. Chiudere e reinizializzare il collegamento diagnostico senza ripetere prove precedenti. Confermare la ripresa dopo chiusura. Esito limitato alla comunicazione.</p>
 <h2 id="chapter-11">11. Analisi dei registri</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>

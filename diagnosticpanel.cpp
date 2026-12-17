@@ -3497,7 +3497,8 @@ QStringList DiagnosticPanel::workshopCatalog(const QString &group)
         tb("Test cyclique de la jauge de température","Temperature gauge cycle test","Temperaturanzeige-Zyklustest","Test ciclico indicatore temperatura","Prueba cíclica del indicador de temperatura","Teste cíclico do indicador de temperatura","Temperatuurmeter-cyclustest","水温計周期テスト")+QStringLiteral(" — DDBR3915 / 2 s"),
         tb("Test long de la jauge de température","Long temperature gauge test","Langer Temperaturanzeigetest","Test lungo indicatore temperatura","Prueba larga del indicador de temperatura","Teste longo do indicador de temperatura","Lange temperatuurmetertest","水温計長時間テスト")+QStringLiteral(" — DDBR3901 / 45 s"),
         tb("Parcours de contrôle des consommations électriques","Guided current consumption checks","Geführte Stromaufnahmeprüfung","Controlli guidati assorbimento","Comprobación guiada de consumo","Verificação guiada de consumo","Begeleide stroomverbruikscontrole","電流消費ガイド試験")+QStringLiteral(" — DDBR3913"),
-        tb("Bilan initial du véhicule","Initial vehicle health check","Erste Fahrzeugzustandsprüfung","Controllo iniziale del veicolo","Comprobación inicial del vehículo","Verificação inicial do veículo","Initiële voertuigcontrole","車両初期点検")+QStringLiteral(" — DDBR3901")};
+        tb("Bilan initial du véhicule","Initial vehicle health check","Erste Fahrzeugzustandsprüfung","Controllo iniziale del veicolo","Comprobación inicial del vehículo","Verificação inicial do veículo","Initiële voertuigcontrole","車両初期点検")+QStringLiteral(" — DDBR3901"),
+        tb("Réinitialisation de la liaison de diagnostic","Diagnostic link reinitialization","Diagnoseverbindung neu initialisieren","Reinizializzazione collegamento diagnostico","Reinicialización del enlace de diagnóstico","Reinicialização da ligação de diagnóstico","Diagnoseverbinding opnieuw initialiseren","診断通信再初期化")+QStringLiteral(" — DDBR3904 / 2905")};
     return {};
 }
 QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
@@ -3505,15 +3506,15 @@ QString DiagnosticPanel::workshopEvidenceNote(const QString &group,int selected)
     // Stable per-catalogue evidence policy. These are limits, never synthetic verdicts.
     enum Evidence { Measured, Physical, Observation, Reference, Guided, Stored, External };
     static constexpr Evidence legacy[]={Measured,Measured,Measured,Observation,Measured,Measured,Observation,Observation,Measured,Measured,Observation,Observation,Measured,Observation,Physical,External,Measured,Physical,Observation,Physical,Guided,Reference,Measured,Measured,Observation,Measured,Observation};
-    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided};
+    static constexpr Evidence twoJ[]={Measured,Measured,Measured,Stored,Physical,Measured,Measured,Measured,Measured,Measured,Stored,Physical,Measured,Measured,External,Observation,Physical,External,External,External,External,External,External,Measured,External,Measured,Measured,Observation,Guided,Reference,Measured,Guided,Guided,Measured,Observation,Physical,Physical,Physical,Guided,Guided,Measured};
     static constexpr Evidence three[]={Measured,Observation,Observation,Observation,Observation,Observation};
     static_assert(sizeof(legacy)/sizeof(*legacy)==27,"legacy evidence coverage");
-    static_assert(sizeof(twoJ)/sizeof(*twoJ)==40,"2J evidence coverage");
+    static_assert(sizeof(twoJ)/sizeof(*twoJ)==41,"2J evidence coverage");
     static_assert(sizeof(three)/sizeof(*three)==6,"MEMS 3 evidence coverage");
     if(selected<0)return QString();
     Evidence evidence;
     if(group==QStringLiteral("legacy")&&selected<27)evidence=legacy[selected];
-    else if(group==QStringLiteral("2J")&&selected<40)evidence=twoJ[selected];
+    else if(group==QStringLiteral("2J")&&selected<41)evidence=twoJ[selected];
     else if(group==QStringLiteral("3")&&selected<6)evidence=three[selected];
     else return QString();
     switch(evidence){
@@ -3791,6 +3792,43 @@ void DiagnosticPanel::dispatchWorkshopTest(int selected,const QString &expected)
         choice=choices.at(kind);
         // Keep the guided overall result inconclusive; the selected test
         // records its own evidence but is not a global current-drain verdict.
+    }
+    if(kind==40){
+        // Controlled restart using the existing single serial owner. Original
+        // DDBR3904 calls shutdown then DDBR2905; no SML return code is fabricated.
+        auto *const worker=m_testBookWorker;
+        const auto origin=EcuCommunicationLog::currentPath();
+        const auto sameSession=[&](){return worker&&worker==m_testBookWorker&&EcuCommunicationLog::currentPath()==origin&&worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal;};
+        if(!sameSession()||!worker->isConnected()||!diagnosticFresh()||!stoppedCheck(choices.at(33))||!sameSession()||!worker->isConnected())return;
+        const auto instruction=tb("Contact mis, moteur arrêté. La liaison va être fermée puis réinitialisée. Aucun test précédent ne sera relancé automatiquement.","Ignition on, engine stopped. The link will be closed and reinitialized. No previous test will restart automatically.","Zündung ein, Motor aus. Verbindung wird geschlossen und neu initialisiert. Kein vorheriger Test wird automatisch wiederholt.","Quadro acceso, motore spento. Il collegamento sarà chiuso e reinizializzato. Nessun test precedente sarà ripetuto automaticamente.","Contacto puesto, motor parado. Se cerrará y reinicializará el enlace. No se repetirá automáticamente ninguna prueba anterior.","Ignição ligada, motor parado. A ligação será fechada e reinicializada. Nenhum teste anterior será repetido automaticamente.","Contact aan, motor uit. De verbinding wordt gesloten en opnieuw geïnitialiseerd. Geen eerdere test wordt automatisch herhaald.","イグニッションON、エンジン停止。通信を閉じて再初期化します。以前の試験は自動再開しません。");
+        if(QMessageBox::question(this,choice,instruction,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!sameSession()||!worker->isConnected()||!diagnosticFresh())return;
+        QDialog pending(this);pending.setWindowTitle(choice);
+        QVBoxLayout layout(&pending);QLabel label(instruction,&pending);label.setWordWrap(true);layout.addWidget(&label);
+        QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel,&pending);layout.addWidget(&buttons);
+        auto *confirm=buttons.button(QDialogButtonBox::Ok);confirm->setEnabled(false);
+        quint64 token=0;bool received=false;QVariantMap report;
+        connect(worker,&MEMSInterface::workshopSwitch2JLinkClosed,&pending,[&](quint64 t){
+            if(t==token&&sameSession())confirm->setEnabled(true);
+        },Qt::QueuedConnection);
+        connect(&buttons,&QDialogButtonBox::accepted,&pending,[&](){
+            if(!sameSession()){pending.reject();return;}confirm->setEnabled(false);worker->confirm2JWorkshopSwitchRestart(token);
+        });
+        connect(&buttons,&QDialogButtonBox::rejected,&pending,&QDialog::reject);
+        connect(worker,&MEMSInterface::discrete2JTestFinished,&pending,[&](quint64 t,int id,QVariantMap result){
+            if(t!=token||id!=Mems2JProtocol::switchWorkshopRestartId())return;
+            received=true;report=result;pending.accept();
+        },Qt::QueuedConnection);
+        token=worker->request2JWorkshopSwitchRestart(false,true);
+        if(!token){workshopInformation(this,choice,tbIncomplete());return;}
+        QTimer deadline;deadline.setSingleShot(true);connect(&deadline,&QTimer::timeout,&pending,&QDialog::reject);
+        deadline.start(60000);const int outcome=pending.exec();deadline.stop();
+        if(!received)worker->cancel2JDiscreteTest(token);
+        const bool complete=received&&outcome==QDialog::Accepted&&sameSession()&&worker->isConnected()&&linkRestartConfirmed(report);
+        if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3904/2905 controlled link restart qualified=%1 | ").arg(complete?1:0)+QString::fromUtf8(QJsonDocument::fromVariant(report).toJson(QJsonDocument::Compact)));
+        const auto conclusion=complete?tb("Liaison de diagnostic réinitialisée.","Diagnostic link reinitialized.","Diagnoseverbindung neu initialisiert.","Collegamento diagnostico reinizializzato.","Enlace de diagnóstico reinicializado.","Ligação de diagnóstico reinicializada.","Diagnoseverbinding opnieuw geïnitialiseerd.","診断通信再初期化完了。"):tbIncomplete();
+        workshopVerdict(QStringLiteral("2J"),40,complete?WorkshopState::Conform:WorkshopState::Incomplete,conclusion);
+        workshopInformation(this,choice,conclusion);
+        return;
     }
     if(kind==33){
         const bool complete=stoppedCheck(choice);

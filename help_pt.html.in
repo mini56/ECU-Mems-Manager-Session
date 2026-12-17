@@ -307,6 +307,8 @@ small{color:#aebcc5}
 <p>Verificar tensão da bateria (mínimo 11 V), confirmar pinça CC externa 500 A adequada e a zero, depois rotação zero. Escolher uma saída realmente instalada. Seguir instruções individuais. Sem deteção automática da pinça nem resultado global.</p>
 <h4 id="workshop-extra-2j-39">DDBR3901</h4>
 <p>Verificação inicial: bateria, motor parado, resultado ROM/ADC memorizado e nova leitura de falhas. Escolher um teste adicional aplicável, incluindo ciclos de instrumentos. Sem apagar nem resultado global; resultado memorizado não prova autoteste recente.</p>
+<h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
+<p>Ignição ligada, motor parado. Fechar e reinicializar a ligação sem repetir testes anteriores. Confirmar a retoma após fecho. Resultado apenas da comunicação.</p>
 <h2 id="chapter-11">11. Análise de registos</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>
