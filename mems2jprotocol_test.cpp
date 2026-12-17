@@ -6179,6 +6179,31 @@ int main(int argc, char **argv)
             ok&=require(constructorCrankRaw(sample,QDateTime::currentMSecsSinceEpoch(),a,b,seq)&&
                 a==((raw&2)?1:0)&&b==((raw&4)?1:0),"DDBR5305 4051/4052 exact raw masks");
         }
+        {
+            QVariantMap sample;
+            decodeMeasurement(0x11,QByteArray::fromHex("611106"),&sample);
+            const auto now=QDateTime::currentMSecsSinceEpoch();
+            int a=-1,b=-1;qulonglong seq=0;
+            ok&=require(constructorCrankRaw(sample,now,a,b,seq)&&a==1&&b==1,
+                "DDBR5305 coherent raw receipt accepted");
+            const auto reject=[&](const QVariantMap &bad,const char *label){
+                int first=-1,second=-1;qulonglong receipt=0;
+                ok&=require(!constructorCrankRaw(bad,now,first,second,receipt)&&
+                    first==-1&&second==-1&&receipt==0,label);
+            };
+            const auto changed=[&](const QString &mapKey,const QString &key,const QVariant &value){
+                QVariantMap bad=sample;
+                auto fields=bad.value(mapKey).toMap();
+                fields.insert(key,value);bad.insert(mapKey,fields);return bad;
+            };
+            reject(changed("_measurement_block_available","11",false),"DDBR5305 unavailable retained block rejected");
+            reject(changed("_measurement_packets_at","11",now-60000),"DDBR5305 expired raw packet rejected");
+            reject(changed("_measurement_packets_at","11",now+60000),"DDBR5305 future raw packet rejected");
+            reject(changed("_measurement_packets_sequence","11",qulonglong(seq+1)),"DDBR5305 mismatched raw receipt rejected");
+            reject(changed("_measurement_sources","secondary_sync",0x09),"DDBR5305 wrong secondary source rejected");
+            reject(changed("_measurement_sources","sync_loss_logged",0x09),"DDBR5305 wrong loss source rejected");
+            reject(changed("_measurement_packets","11",QByteArray::fromHex("611100")),"DDBR5305 inconsistent raw bits rejected");
+        }
         // DDBR4301: exact vehicle references and new consecutive receipts.
         {
             int coolant=0,oil=0;

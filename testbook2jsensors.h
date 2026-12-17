@@ -210,10 +210,21 @@ inline bool constructorCrankRaw(const QVariantMap &v,qint64 now,int &id4051,int 
     Reading secondary,loss;
     if(!reading(v,QStringLiteral("secondary_sync"),now,secondary)||
        !reading(v,QStringLiteral("sync_loss_logged"),now,loss)||secondary.sequence!=loss.sequence)return false;
-    const auto p=v.value(QStringLiteral("_measurement_packets")).toMap().value(QStringLiteral("11")).toByteArray();
-    seq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(QStringLiteral("11")).toULongLong();
-    if(p.size()<3||quint8(p.at(0))!=0x61||quint8(p.at(1))!=0x11||!seq||seq!=secondary.sequence)return false;
-    id4051=(quint8(p.at(2))&2u)?1:0;id4052=(quint8(p.at(2))&4u)?1:0;
+    const auto sources=v.value(QStringLiteral("_measurement_sources")).toMap();
+    if(sources.value(QStringLiteral("secondary_sync")).toUInt()!=0x11u||
+       sources.value(QStringLiteral("sync_loss_logged")).toUInt()!=0x11u)return false;
+    const auto key=QStringLiteral("11");
+    if(!v.value(QStringLiteral("_measurement_block_available")).toMap().value(key).toBool())return false;
+    const auto p=v.value(QStringLiteral("_measurement_packets")).toMap().value(key).toByteArray();
+    const auto packetSeq=v.value(QStringLiteral("_measurement_packets_sequence")).toMap().value(key).toULongLong();
+    const auto at=v.value(QStringLiteral("_measurement_packets_at")).toMap().value(key).toLongLong();
+    if(p.size()<3||quint8(p.at(0))!=0x61||quint8(p.at(1))!=0x11||!packetSeq||
+       packetSeq!=secondary.sequence||!MemsStructuredSample::fresh(at,now)||
+       at>secondary.at||at>loss.at)return false;
+    const int a=(quint8(p.at(2))&2u)?1:0,b=(quint8(p.at(2))&4u)?1:0;
+    // 4051 is the raw constructor bit; the displayed secondary sync is inverted.
+    if(secondary.value!=1-a||loss.value!=b)return false;
+    id4051=a;id4052=b;seq=packetSeq;
     return true;
 }
 // DDBR3906 global 4050: DAVP0046 descriptor 49, group 11, data byte
