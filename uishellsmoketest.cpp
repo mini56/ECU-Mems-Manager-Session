@@ -638,6 +638,13 @@ bool verifyApprovedVisualRules(MainWindow &window)
 
 static bool verifyWorkshopDialogThemes(MainWindow &window)
 {
+    const auto check=[](bool correct,const char *description){
+        if(!correct){
+            qCritical().noquote()<<"SESSION_UI_SMOKE_FAIL"<<description;
+            logSmoke(QStringLiteral("FAIL ")+QString::fromLatin1(description));
+        }
+        return correct;
+    };
     bool ok=true;
     const bool previous=qApp->property("ecuDarkTheme").toBool();
         QWidget owner(&window);

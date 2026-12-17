@@ -3,3 +3,5 @@ Authorized EXE-only validation.
 Workshop native indicators, buttons, theme, dropdown chevrons, eight-language help and compact window captures.
 
 Retry 1: execute and verify both themed dialog captures in the instrument-mode smoke-test route.
+
+Standalone dialog test owns its assertion helper.
