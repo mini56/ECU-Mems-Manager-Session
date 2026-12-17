@@ -1,0 +1,3 @@
+SESSION 400 - 1.4.0 x64
+Autorisation utilisateur du 17/12/2026 : lancer le run après correction de la largeur de la page Tests atelier.
+Source 9937920040fbb32266b9e50c8b9c61f4c86d8fc3. Contrôles de stabilité après rafraîchissement, fenêtre maximisée et visibilité horizontale des boutons. EXE seul, sans publication.
