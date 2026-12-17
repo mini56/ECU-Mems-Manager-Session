@@ -256,7 +256,7 @@ small{color:#aebcc5}
 <h4>Engine warm-up — DDBR4301</h4>
 <p>Select the actual vehicle, engine idling, vehicle stationary in a ventilated area. Coolant/oil targets: Mini 85/88 °C; PR3/R3R8 88/70 °C; R17 KV6 85/80 °C. Targeted ECU readings 61/01 and 61/02 with engine state and speed (at least 600 rpm). First wait for the coolant target, then check oil. If oil is too cold, wait 240 s before accepting a new reading; monitoring remains active. No overall ten-minute limit; cancel at any time. Prolonged loss of a required reading stops the check. Monitoring and simultaneous final qualification are host adaptations. Monitor actual temperature and stop if abnormal. No override or sensor-health diagnosis; original TestBook reconnection branches and acquisition timing are not reproduced.</p>
 <h4 id="testbook-ddbr3901">Initial vehicle health check — DDBR3901</h4>
-<p>Battery, stopped engine, stored ROM/ADC result and fresh fault read. Later DDBR3901 steps are not run. No overall verdict or fault clearing.</p>
+<p>After the initial check, one applicable follow-up may be selected from existing tests. Individual test prerequisites remain in force; other manufacturer branches remain incomplete. No overall verdict or fault clearing.</p>
 <h4 id="testbook-ddbr3913">Guided current consumption checks — DDBR3913</h4>
 <p>DDBR3913 checks battery voltage, asks for confirmation of an external 500 A clamp and confirms the engine is stopped before offering fitted outputs. It reuses existing current tests and their precautions. Clamp detection is not automatic; output selection is manual and opening the menu does not start an actuator test.</p>
 <h4 id="testbook-ddbr6901">Current measurement — DDBR6901</h4>
