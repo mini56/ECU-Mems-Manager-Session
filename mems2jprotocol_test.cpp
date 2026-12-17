@@ -6360,6 +6360,36 @@ int main(int argc, char **argv)
     }
     {
         using namespace TestBook2JSensors;
+        {
+            for(int raw: {0,2,8,10}){
+                QVariantMap sample;
+                QByteArray packet=QByteArray::fromHex("610f00");packet[2]=char(raw);
+                Mems2JProtocol::decodeMeasurement(0x0f,packet,&sample);
+                const auto now=QDateTime::currentMSecsSinceEpoch();
+                for(bool ignition: {false,true}){
+                    Reading actual;
+                    const QString key=ignition?QStringLiteral("ignition_on"):QStringLiteral("ac_requested");
+                    ok&=require(switchReading(sample,ignition,now,actual)&&
+                        actual.value==((raw&(ignition?2:8))?1:0),"TestBook switch coherent bit");
+                    const auto reject=[&](const QString &mapKey,const QString &field,const QVariant &value){
+                        auto bad=sample;
+                        auto fields=bad.value(mapKey).toMap();
+                        fields.insert(field,value);bad.insert(mapKey,fields);
+                        Reading untouched{7,42,99};
+                        return !switchReading(bad,ignition,now,untouched)&&
+                            untouched.value==7&&untouched.at==42&&untouched.sequence==99;
+                    };
+                    ok&=require(reject("_measurement_sources",key,0x14),"TestBook switch wrong source");
+                    ok&=require(reject("_measurement_block_available","0F",false),"TestBook switch unavailable block");
+                    ok&=require(reject("_measurement_packets_at","0F",now-60000),"TestBook switch stale packet");
+                    ok&=require(reject("_measurement_packets_at","0F",actual.at+1),"TestBook switch later packet");
+                    ok&=require(reject("_measurement_packets_sequence","0F",qulonglong(actual.sequence+1)),"TestBook switch wrong sequence");
+                    QByteArray different=packet;different[2]=char(raw^(ignition?2:8));
+                    ok&=require(reject("_measurement_packets","0F",different),"TestBook switch inconsistent bit");
+                    ok&=require(reject("_measurement_packets","0F",QByteArray::fromHex("610f")),"TestBook switch short packet");
+                }
+            }
+        }
         Series one;one.begin(1);one.add({0,1000,2});
         ok&=require(switchVerdict(one,false,1)==Verdict::Within&&switchVerdict(one,false,2)==Verdict::Incomplete,"TestBook 5702/4702 distinct receipt count");
         one.add({1,2000,3});
@@ -6427,6 +6457,12 @@ int main(int argc, char **argv)
         ok&=require(!switchRestartSeries(restarted,resumed,true)&&switchRestartSeries(restarted,resumed),"DDBR3908 early restart rejected without changing DDBR4702");
         restarted.insert("off_wait_ms",10000);
         ok&=require(switchRestartSeries(restarted,resumed,true)&&switchVerdict(resumed,true,2)==Verdict::Within,"DDBR3908 qualified restart at delay boundary");
+        for(const auto &flag:QStringList{"interrupted","recovery_required"}){
+            auto bad=restarted;bad.insert(flag,true);
+            Series untouched;untouched.count=7;
+            ok&=require(!switchRestartSeries(bad,untouched)&&!switchRestartSeries(bad,untouched,true)&&
+                untouched.count==7,"TestBook switch interrupted or unresolved restart rejected");
+        }
         restarted.insert("link_reinitialized",false);
         ok&=require(!switchRestartSeries(restarted,resumed),"DDBR4702 no success without reinitialization");
         restarted.insert("link_reinitialized",true);restarted.insert("engine_stopped",false);
