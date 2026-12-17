@@ -3445,8 +3445,12 @@ void DiagnosticPanel::runTestBookSensor()
         const int index=available.indexOf(output);
         if(index<0||index>=available.size())return;
         EcuCommunicationLog::note(QStringLiteral("DDBR3913 host current menu; battery and stopped prechecks passed; external clamp confirmed; output=%1").arg(index));
-        runTestBookCurrent(output,index);
-        return;
+        // Reuse the complete standalone paths, including A/C setup and cleanup
+        // and the isolated-bench/external-measurement choice for DDBR5604.
+        if(index==5){runTestBookCurrent(output,5);return;}
+        const int mapped[]={17,21,19,20,18,-1,22};
+        kind=mapped[index];
+        choice=choices.at(kind);
     }
     if(kind==35){
         // Controlled restart using the existing single serial owner. Original
@@ -3538,14 +3542,14 @@ void DiagnosticPanel::runTestBookSensor()
             worker->ecuFamily()==MemsEcuFamily::Mems2J&&worker->diagnosticMode()==MemsDiagnosticMode::Normal&&
             m_showing2J&&m_structuredEcuName==QStringLiteral("MEMS 2J")&&diagnosticFresh()&&EcuCommunicationLog::currentPath()==origin;};
         if(!ready())return;
-        const auto explanation=tb("Bilan initial uniquement : batterie, moteur arrêté, résultat ROM/ADC mémorisé, nouvelle lecture des défauts. Les autres étapes TestBook ne sont pas exécutées ; aucun verdict global.",
-            "Initial check only: battery, stopped engine, stored ROM/ADC result, fresh fault read. Other TestBook steps are not run; no overall verdict.",
-            "Nur Erstprüfung: Batterie, Motorstillstand, gespeichertes ROM/ADC-Ergebnis, neue Fehlerlesung. Weitere TestBook-Schritte fehlen; kein Gesamturteil.",
-            "Solo controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato, nuova lettura guasti. Altre fasi TestBook non eseguite; nessun esito globale.",
-            "Solo comprobación inicial: batería, motor parado, resultado ROM/ADC memorizado, nueva lectura de fallos. Otras etapas TestBook no ejecutadas; sin veredicto global.",
-            "Apenas verificação inicial: bateria, motor parado, resultado ROM/ADC memorizado, nova leitura de falhas. Restantes etapas TestBook não executadas; sem resultado global.",
-            "Alleen initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat, nieuwe foutlezing. Andere TestBook-stappen niet uitgevoerd; geen totaaloordeel.",
-            "初期点検のみ：バッテリー、エンジン停止、記録ROM/ADC結果、新規故障読取り。残りのTestBook手順は未実施。総合判定なし。");
+        const auto explanation=tb("Bilan initial : batterie, moteur arrêté, résultat ROM/ADC mémorisé, nouvelle lecture des défauts. Un test complémentaire peut ensuite être choisi. Séquence constructeur partielle ; aucun verdict global.",
+            "Initial check: battery, stopped engine, stored ROM/ADC result, fresh fault read. One follow-up test may then be selected. Partial manufacturer sequence; no overall verdict.",
+            "Erstprüfung: Batterie, Motorstillstand, gespeichertes ROM/ADC-Ergebnis, neue Fehlerlesung. Danach kann ein weiterer Test gewählt werden. Herstellerablauf teilweise; kein Gesamturteil.",
+            "Controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato, nuova lettura guasti. Poi si può scegliere un test aggiuntivo. Sequenza costruttore parziale; nessun esito globale.",
+            "Comprobación inicial: batería, motor parado, resultado ROM/ADC memorizado, nueva lectura de fallos. Después se puede elegir una prueba adicional. Secuencia parcial; sin veredicto global.",
+            "Verificação inicial: bateria, motor parado, resultado ROM/ADC memorizado, nova leitura de falhas. Depois pode escolher um teste adicional. Sequência parcial; sem resultado global.",
+            "Initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat, nieuwe foutlezing. Daarna kan één vervolgtest worden gekozen. Gedeeltelijk fabrikanttraject; geen totaaloordeel.",
+            "初期点検：バッテリー、エンジン停止、記録ROM/ADC結果、新規故障読取り。その後追加試験を一つ選択可能。メーカー手順は部分的、総合判定なし。");
         if(QMessageBox::question(this,choice,explanation,QMessageBox::Ok|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Ok||!ready())return;
         const auto incomplete=[&](const QString &stage){
             if(EcuCommunicationLog::currentPath()==origin)EcuCommunicationLog::note(QStringLiteral("DDBR3901 initial check incomplete at ")+stage);
@@ -3571,7 +3575,33 @@ void DiagnosticPanel::runTestBookSensor()
             QStringLiteral("\n")+faults.join(QStringLiteral("\n"));
         EcuCommunicationLog::note(QStringLiteral("DDBR3901 initial sequence only | ")+detail);
         QMessageBox::information(this,choice,detail+QStringLiteral("\n\n")+explanation);
-        return;
+        if(!ready())return;
+        // Exact card calls in DDBR3901; this is a manual host continuation,
+        // not an emulation of the original conditional branch predicates.
+        const QList<int> mapped{10,4,18,21,22,17,19,20,2,12,16,1,13};
+        QStringList available;
+        for(int index:mapped)available.append(choices.at(index));
+        bool selected=false;
+        const auto next=QInputDialog::getItem(this,choice,tb(
+            "Choisir un test complémentaire réellement applicable ; annuler pour terminer. Chaque test conserve ses propres conditions et précautions.",
+            "Select one actually applicable follow-up test; cancel to finish. Each test retains its own conditions and precautions.",
+            "Einen tatsächlich zutreffenden Folgetest auswählen; Abbrechen beendet. Jeder Test behält seine eigenen Bedingungen und Vorsichtsmaßnahmen.",
+            "Scegliere una prova aggiuntiva effettivamente applicabile; annullare per terminare. Ogni prova conserva condizioni e precauzioni proprie.",
+            "Elegir una prueba adicional realmente aplicable; cancelar para finalizar. Cada prueba conserva sus condiciones y precauciones.",
+            "Escolher um teste adicional realmente aplicável; cancelar para terminar. Cada teste mantém as suas condições e precauções.",
+            "Kies één daadwerkelijk toepasselijke vervolgtest; annuleer om te stoppen. Elke test behoudt eigen voorwaarden en voorzorgsmaatregelen.",
+            "実車に適用可能な追加試験を一つ選択。取消で終了。各試験固有の条件と注意事項は維持。"),available,0,false,&selected);
+        const int index=available.indexOf(next);
+        if(!selected||index<0||!ready())return;
+        const int target=mapped.at(index);
+        // Current and active output paths must re-check the stopped state
+        // after the initial summary and the selection dialog.
+        if(target==10||target==4||target==18||target==21||target==22||
+           target==17||target==19||target==20||target==16||target==1){
+            if(!stoppedCheck(choices.at(33))||!ready())return;
+        }
+        EcuCommunicationLog::note(QStringLiteral("DDBR3901 manual follow-up selected | ")+next);
+        kind=target;choice=choices.at(kind);
     }
     if(kind==34){
         const auto origin=EcuCommunicationLog::currentPath();
