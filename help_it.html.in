@@ -311,6 +311,8 @@ small{color:#aebcc5}
 <p>Controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato e nuova lettura guasti. Scegliere una prova aggiuntiva applicabile, inclusi cicli strumenti. Nessuna cancellazione o esito globale; risultato memorizzato non prova autotest recente.</p>
 <h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
 <p>Quadro acceso, motore spento. Chiudere e reinizializzare il collegamento diagnostico senza ripetere prove precedenti. Confermare la ripresa dopo chiusura. Esito limitato alla comunicazione.</p>
+<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<p>Leggere solo la richiesta di prolungamento alimentazione nel blocco 21/15. Non cambiare il quadro durante la lettura. Il bit non conferma tensione o disattivazione relè. Nessun comando; esito fisico inconcludente.</p>
 <h2 id="chapter-11">11. Analisi dei registri</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>

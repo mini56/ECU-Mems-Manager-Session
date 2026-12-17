@@ -293,6 +293,8 @@ small{color:#aebcc5}
 <p>Initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat en nieuwe foutlezing. Kies één toepasselijke vervolgtest inclusief instrumentcycli. Geen wissen of totaaloordeel; opgeslagen resultaat bewijst geen nieuwe zelftest.</p>
 <h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
 <p>Contact aan, motor uit. Sluit en herinitialiseer de diagnoseverbinding zonder eerdere tests te herhalen. Bevestig herstel na sluiten. Oordeel alleen over communicatie.</p>
+<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<p>Lees alleen de aanvraag voor verlengde voeding in blok 21/15. Contact tijdens lezing niet wijzigen. Bit bevestigt geen spanning of relaisuitschakeling. Geen aansturing; fysiek resultaat onbeslist.</p>
 <h2 id="chapter-11">11. Logboekanalyse</h2>
 <p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
 <p>Het tabblad Analyse kan ondersteunde CSV-/TXT-diagnoselogboeken lezen, gekozen kanalen tonen en grafieken over elkaar leggen. Gebruik de kanaallijst om de getoonde meetwaarden te kiezen en hun verloop te vergelijken.</p>

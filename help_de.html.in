@@ -309,6 +309,8 @@ small{color:#aebcc5}
 <p>Erstprüfung: Batterie, Motorstillstand, gespeichertes ROM/ADC-Ergebnis und neue Fehlerlesung. Danach eine passende Folgeprüfung einschließlich Instrumentenzyklen wählen. Keine Löschung oder Gesamtbewertung; gespeichertes Ergebnis beweist keinen neuen Selbsttest.</p>
 <h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
 <p>Zündung an, Motor aus. Diagnoseverbindung schließen und neu initialisieren, ohne frühere Tests zu wiederholen. Wiederaufnahme nach Schließen bestätigen. Ergebnis betrifft nur Kommunikation.</p>
+<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<p>Nur die Nachlaufanforderung in Block 21/15 lesen. Zündung währenddessen nicht ändern. Das Bit bestätigt weder Spannung noch Relaisabschaltung. Keine Ansteuerung; physisches Ergebnis nicht schlüssig.</p>
 <h2 id="chapter-11">11. Protokollanalyse</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
 <p>Öffnet unterstützte CSV/TXT-Messprotokolle, zeigt gewählte Kanäle und überlagert Kurven zum zeitlichen Vergleich.</p>
