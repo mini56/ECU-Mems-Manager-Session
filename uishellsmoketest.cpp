@@ -1215,6 +1215,29 @@ bool verifyUi(MainWindow &window)
              !roscoPage->findChild<QGroupBox*>(QStringLiteral("ecuRoscoNotesBox"))&&
              window.findChildren<DiagnosticPanel*>().size()==1,
              "Workshop and original ROSCO controls share stable navigation and one panel")&&ok;
+    {
+        using namespace Mems222;
+        MapTransient map;
+        map.add(true,40,850,true,true,false,1000);
+        map.add(true,41,850,true,true,false,1300);
+        map.add(true,42,850,true,true,false,1600);
+        const bool started=map.start(1700);
+        map.add(true,71,3600,false,true,false,1800);
+        map.add(true,24,1500,false,true,false,2100);
+        map.add(true,40,850,true,true,false,2400);
+        using V=LegacyMapVerdict;
+        ok=check(started&&legacyMapVerdict(map,true,true,2400,1,37,52,1)==V::WithinObservedChecks&&
+            legacyMapVerdict(map,true,true,2400,1,43,52,1)==V::OutsideIdleReference&&
+            legacyMapVerdict(map,true,true,2400,1,37,52,2)==V::Incomplete&&
+            legacyMapVerdict(map,true,true,2400,13,37,52,1)==V::Incomplete&&
+            legacyMapVerdict(map,true,true,2400,1,37,52,3)==V::Incomplete&&
+            legacyMapVerdict(map,false,true,2400,1,37,52,1)==V::Incomplete&&
+            legacyMapVerdict(map,true,true,5500,1,37,52,1)==V::Incomplete,
+            "Legacy TestBook MAP verdict only uses established and fresh measured thresholds")&&ok;
+        map.faultUnknown=true;
+        ok=check(legacyMapVerdict(map,true,true,2400,1,37,52,1)==V::Incomplete,
+            "Unknown MAP fault status prevents a conform verdict")&&ok;
+    }
     using WorkshopState=DiagnosticPanel::WorkshopState;
     for(const auto state:{WorkshopState::NotTested,WorkshopState::Running,WorkshopState::Conform,WorkshopState::Incomplete,WorkshopState::Fault}){
         ok=check(DiagnosticPanel::finalizeWorkshopState(state,false,false)==WorkshopState::Incomplete&&

@@ -505,6 +505,19 @@ struct MapTransient {
     }
     bool ready(std::int64_t now)const{return !interrupted&&started&&pressure.count>=3&&rpm.high>3500&&now>=last&&now-last<=3000;}
 };
+// DDBC5101: qualify only the documented received-pressure checks.
+// A missing transient peak is inconclusive, not proof of a fault.
+enum class LegacyMapVerdict { Incomplete, WithinObservedChecks, OutsideIdleReference };
+inline LegacyMapVerdict legacyMapVerdict(const MapTransient &m,bool accepted,bool closed,
+                                        std::int64_t now,int idleReference,int low,int high,int transientReference){
+    if(!accepted||!closed||!m.ready(now)||m.idle.count<3||m.storedFault||m.faultUnknown||
+       idleReference<1||idleReference>12||low>high)return LegacyMapVerdict::Incomplete;
+    if(m.idle.low<low||m.idle.high>high)return LegacyMapVerdict::OutsideIdleReference;
+    if(transientReference!=1&&transientReference!=2)return LegacyMapVerdict::Incomplete;
+    const int upper=transientReference==1?70:90;
+    return m.pressure.high>upper&&m.pressure.low<25?
+        LegacyMapVerdict::WithinObservedChecks:LegacyMapVerdict::Incomplete;
+}
 // MEMS 3 block 61/00 temperatures and 61/06 pressure: preserve raw word
 // and signed physical conversion, without assuming an OEM pass threshold.
 struct StructuredRange {

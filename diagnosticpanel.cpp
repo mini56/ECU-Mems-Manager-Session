@@ -1434,10 +1434,21 @@ static void workshopComparison(const QString &group,int index,TestBook2JSensors:
     workshopVerdict(group,index,verdict==TestBook2JSensors::Verdict::Within?WorkshopState::Conform:
         verdict==TestBook2JSensors::Verdict::Outside?WorkshopState::Fault:WorkshopState::Incomplete,detail);
 }
+// Prefer the complete message when a typed verdict already recorded an
+// identical measurement block. Keep distinct stage evidence and raw logs.
+static void appendWorkshopInformation(QStringList &details,const QString &title,const QString &message){
+    const QString full=title+QStringLiteral("\n")+message;
+    if(details.contains(full))return;
+    for(int i=details.size()-1;i>=0;--i){
+        const QString block=details.at(i).trimmed();
+        if(!block.isEmpty()&&message.contains(block))details.removeAt(i);
+    }
+    details.append(full);
+}
 static QMessageBox::StandardButton workshopInformation(QWidget *parent,const QString &title,const QString &message,
         QMessageBox::StandardButtons buttons=QMessageBox::Ok,QMessageBox::StandardButton defaultButton=QMessageBox::NoButton){
     if(workshopCapture&&workshopCapture->result.details.size()<100&&!message.isEmpty())
-        workshopCapture->result.details.append(title+QStringLiteral("\n")+message);
+        appendWorkshopInformation(workshopCapture->result.details,title,message);
     return QMessageBox::information(parent,title,message,buttons,defaultButton);
 }
 static QMessageBox::StandardButton workshopWarning(QWidget *parent,const QString &title,const QString &message,
@@ -3087,7 +3098,6 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
             if(mapReference>12)details+=QStringLiteral("\n")+provisionalMapReference;
             if(accepted&&closedNow&&map.ready(now())&&map.idle.count>=3&&!map.storedFault&&!map.faultUnknown){
                 const bool within=map.idle.low>=referenceLow[mapReference]&&map.idle.high<=referenceHigh[mapReference];
-                if(mapReference<=12&&!within)workshopVerdict(QStringLiteral("legacy"),4,WorkshopState::Fault,details);
                 details+=QStringLiteral("\n")+ (within?
                     tb("Toutes les mesures reçues au ralenti sont dans la plage de référence.","All received idle readings are within the reference range.","Alle empfangenen Leerlaufwerte liegen im Referenzbereich.","Tutte le misure al minimo ricevute rientrano nel riferimento.","Todas las medidas recibidas al ralentí están en el intervalo de referencia.","Todas as medições recebidas ao ralenti estão no intervalo de referência.","Alle ontvangen stationaire waarden liggen binnen het referentiebereik.","受信したアイドル値はすべて基準範囲内。"):
                     tb("Au moins une mesure reçue au ralenti est hors de la plage de référence.","At least one received idle reading is outside the reference range.","Mindestens ein empfangener Leerlaufwert liegt außerhalb des Referenzbereichs.","Almeno una misura al minimo ricevuta è fuori riferimento.","Al menos una medida recibida al ralentí está fuera del intervalo de referencia.","Pelo menos uma medição recebida ao ralenti está fora do intervalo de referência.","Minstens één ontvangen stationaire waarde ligt buiten het referentiebereik.","受信アイドル値の少なくとも一つが基準範囲外。"));
@@ -3109,6 +3119,22 @@ static void runLegacySensorObservation(QWidget *parent,MEMSInterface *worker,con
                 details+=QStringLiteral("\nMAP max: %1 | min: %2").arg(map.pressure.high>upper?observed:notObserved,map.pressure.low<lower?observed:notObserved);
             }else details+=QStringLiteral("\n")+tbIncomplete();
         }
+        const int low=mapReference>0?referenceLow[mapReference]:0;
+        const int high=mapReference>0?referenceHigh[mapReference]:0;
+        const auto qualified=legacyMapVerdict(map,accepted,closedNow,now(),mapReference,low,high,transientReference);
+        if(qualified==LegacyMapVerdict::WithinObservedChecks){
+            verdict=tb("Contrôles MAP reçus conformes : plage de ralenti et deux franchissements observés. Ne certifie pas le circuit complet.",
+                "Received MAP checks passed: idle range and both observed crossings. Does not certify the full circuit.",
+                "Empfangene MAP-Prüfungen bestanden: Leerlaufbereich und beide Grenzübertritte beobachtet. Kein Nachweis des gesamten Stromkreises.",
+                "Controlli MAP ricevuti conformi: intervallo minimo e due attraversamenti osservati. Non certifica tutto il circuito.",
+                "Controles MAP recibidos conformes: intervalo de ralentí y ambos cruces observados. No certifica todo el circuito.",
+                "Controlos MAP recebidos conformes: intervalo de ralenti e dois cruzamentos observados. Não certifica todo o circuito.",
+                "Ontvangen MAP-controles geslaagd: stationair bereik en beide grenspassages waargenomen. Geen bewijs voor het hele circuit.",
+                "受信MAP点検適合：アイドル範囲と上下閾値通過を確認。回路全体の保証ではない。");
+        }
+        workshopVerdict(QStringLiteral("legacy"),4,
+            qualified==LegacyMapVerdict::WithinObservedChecks?WorkshopState::Conform:
+            qualified==LegacyMapVerdict::OutsideIdleReference?WorkshopState::Fault:WorkshopState::Incomplete,QString());
     }else{
         const auto sensorText=[&](const Range &r,unsigned missing,unsigned invalid,unsigned dtc){
             const auto fault=r.stored?tb("Défaut mémorisé reçu","Stored fault received","Gespeicherter Fehler empfangen","Guasto memorizzato ricevuto","Fallo memorizado recibido","Falha memorizada recebida","Opgeslagen fout ontvangen","記憶故障受信"):
