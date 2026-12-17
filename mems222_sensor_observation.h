@@ -128,7 +128,10 @@ inline LambdaReading lambdaReading(const Mems16Na::SessionEvidence &s,const mems
     r.statusKnown=Mems217::present(b,9)||complete;
     if(r.statusKnown)r.statusRaw=Mems217::present(b,9)?b.bytes[9]:complete->lambda_sensor_status;
     r.loopKnown=Mems217::present(b,10)||complete;
-    if(r.loopKnown)r.loopRaw=Mems217::present(b,10)?b.bytes[10]:complete->closed_loop;
+    if(r.loopKnown){
+        r.loopRaw=Mems217::present(b,10)?b.bytes[10]:complete->closed_loop;
+        r.loopKnown=Mems217::ordinaryLoopKnown(s,r.loopRaw);
+    }
     r.frequencyKnown=Mems217::present(b,7)||complete;
     if(r.frequencyKnown)r.frequencyRaw=Mems217::present(b,7)?b.bytes[7]:complete->lambda_sensor_frequency;
     r.dutyKnown=Mems217::present(b,8)||complete;
@@ -177,6 +180,22 @@ struct LambdaObservation {
         return !interrupted&&voltage.count>=3&&lastVoltage-firstVoltage>=5000&&now>=last&&now-lastVoltage<=3000;
     }
 };
+// Qualified host observation only, not the complete DDBC5405 tactic.
+// A reported ECU status is not a diagnosis of a particular physical part.
+enum class LegacyLambdaVerdict {Incomplete,ReportedFault,ActivityObserved};
+inline LegacyLambdaVerdict legacyLambdaVerdict(const LambdaObservation &o,bool accepted,bool sameSession,std::int64_t now,bool regulation){
+    if(!accepted||!sameSession||!o.ready(now))return LegacyLambdaVerdict::Incomplete;
+    // Repeated and consistent binary fault state, without contradictory or missing state.
+    if(o.statusFault>=3&&!o.statusNormal&&!o.statusUnknown)return LegacyLambdaVerdict::ReportedFault;
+    if(o.statusFault||o.statusUnknown||o.statusNormal<3||o.loopMissing||o.openLoop||
+       o.closedLoop<3||o.closedVoltage.count!=o.closedLoop||!o.closedVoltageChanges)
+        return LegacyLambdaVerdict::Incomplete;
+    // Frequency/duty are auxiliary evidence only: no inferred OEM threshold or units.
+    if(regulation&&(o.closedFrequencyMissing||o.closedDutyMissing||o.closedDutyInvalid||
+       o.closedFrequency.count!=o.closedLoop||o.closedDuty.count!=o.closedLoop||
+       o.closedFrequency.low<=0||o.closedFrequency.high>=255))return LegacyLambdaVerdict::Incomplete;
+    return LegacyLambdaVerdict::ActivityObserved;
+}
 // DDBC5201 host observation of actual received idle/stepper fields.
 // Independent availability: no missing field is converted to zero.
 struct LegacyIdleReading {

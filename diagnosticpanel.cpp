@@ -2087,8 +2087,31 @@ static void runLegacyLambda(QWidget *parent,MEMSInterface *worker,const QString 
         "Medições adquiridas. A variação de tensão e a malha não certificam por si só o estado da sonda.",
         "Metingen verkregen. Spanningsvariatie en regelkring alleen bewijzen de sensortoestand niet.",
         "測定完了。電圧変化と燃調ループだけではセンサー正常を保証しない。"):tbIncomplete();
-    EcuCommunicationLog::note((regulation?QStringLiteral("DDBC5405 LAMBDA REGULATION observation family=%1 accepted=%2 "):QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 ")).arg(int(family)).arg(accepted?1:0)+details());
-    if(accepted||observation.interrupted)workshopInformation(parent,title,verdict+QStringLiteral("\n\n")+details());
+    const auto qualified=legacyLambdaVerdict(observation,accepted,ready(),now(),regulation);
+    const auto conclusion=qualified==LegacyLambdaVerdict::ReportedFault?
+        tb("Statut de défaut lambda répété et cohérent reçu du calculateur. Contrôler le circuit ; la pièce en cause n’est pas identifiée.",
+           "Repeated consistent lambda fault status received from the ECU. Check the circuit; the failed part is not identified.",
+           "Wiederholt konsistenter Lambda-Fehlerstatus empfangen. Stromkreis prüfen; defektes Bauteil nicht bestimmt.",
+           "Stato guasto lambda ripetuto e coerente ricevuto. Controllare il circuito; componente guasto non identificato.",
+           "Estado de fallo lambda repetido y coherente recibido. Revisar el circuito; componente averiado no identificado.",
+           "Estado de avaria lambda repetido e coerente recebido. Verificar circuito; componente avariado não identificado.",
+           "Herhaalde consistente lambdafoutstatus ontvangen. Circuit controleren; defect onderdeel niet bepaald.",
+           "ECUから一貫したラムダ故障状態を反復受信。回路を点検。故障部品は未特定。"):
+        qualified==LegacyLambdaVerdict::ActivityObserved?
+        tb("Activité lambda observée en boucle fermée, avec statut normal cohérent. Conforme à ce contrôle de réception uniquement ; limites constructeur non validées.",
+           "Lambda activity observed in closed loop with consistent normal status. Pass for this reception check only; OEM limits not validated.",
+           "Lambda-Aktivität im geschlossenen Regelkreis bei konsistent normalem Status beobachtet. Nur Empfangsprüfung bestanden; Herstellergrenzen nicht bestätigt.",
+           "Attività lambda osservata in circuito chiuso con stato normale coerente. Conforme solo a questo controllo di ricezione; limiti costruttore non validati.",
+           "Actividad lambda observada en lazo cerrado con estado normal coherente. Conforme solo a esta recepción; límites del fabricante no validados.",
+           "Atividade lambda observada em malha fechada com estado normal coerente. Conforme apenas a esta receção; limites do fabricante não validados.",
+           "Lambda-activiteit in gesloten regelkring met consistente normale status. Alleen ontvangstcontrole geslaagd; fabrieksgrenzen niet bevestigd.",
+           "正常状態が一貫し閉ループでラムダ活動を観察。受信確認のみ適合。メーカー限界は未検証。"):
+        tbIncomplete();
+    const auto state=qualified==LegacyLambdaVerdict::ReportedFault?WorkshopState::Fault:
+        qualified==LegacyLambdaVerdict::ActivityObserved?WorkshopState::Conform:WorkshopState::Incomplete;
+    workshopVerdict(QStringLiteral("legacy"),regulation?10:7,state,conclusion+QStringLiteral("\n")+details());
+    EcuCommunicationLog::note((regulation?QStringLiteral("DDBC5405 LAMBDA REGULATION observation family=%1 accepted=%2 verdict=%3 "):QStringLiteral("LEGACY LAMBDA 7D observation family=%1 accepted=%2 verdict=%3 ")).arg(int(family)).arg(accepted?1:0).arg(int(qualified))+details());
+    if(accepted||observation.interrupted)workshopInformation(parent,title,conclusion+QStringLiteral("\n\n")+verdict+QStringLiteral("\n\n")+details());
 }
 // DDBC/F/G/W/K4301: passive warm-up observation, not the complete SML tactic.
 template<typename Fresh>

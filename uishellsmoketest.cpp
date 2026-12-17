@@ -1238,6 +1238,22 @@ bool verifyUi(MainWindow &window)
         ok=check(legacyMapVerdict(map,true,true,2400,1,37,52,1)==V::Incomplete,
             "Unknown MAP fault status prevents a conform verdict")&&ok;
     }
+    {
+        using namespace Mems222;
+        LambdaReading reading;reading.rpmKnown=reading.voltageKnown=reading.statusKnown=reading.loopKnown=reading.frequencyKnown=reading.dutyKnown=true;
+        reading.rpm=800;reading.statusRaw=1;reading.loopRaw=1;reading.frequencyRaw=3;reading.dutyRaw=42;reading.voltageRaw=100;
+        LambdaObservation normal;
+        normal.add(reading,1000);reading.voltageRaw=20;normal.add(reading,3500);reading.voltageRaw=100;normal.add(reading,6000);
+        using LV=LegacyLambdaVerdict;
+        ok=check(legacyLambdaVerdict(normal,true,true,6000,true)==LV::ActivityObserved&&
+            legacyLambdaVerdict(normal,true,false,6000,true)==LV::Incomplete&&
+            legacyLambdaVerdict(normal,true,true,9001,true)==LV::Incomplete,
+            "Legacy lambda verdict requires current complete evidence")&&ok;
+        reading.statusRaw=0;LambdaObservation fault;
+        fault.add(reading,1000);fault.add(reading,3500);fault.add(reading,6000);
+        ok=check(legacyLambdaVerdict(fault,true,true,6000,false)==LV::ReportedFault,
+            "Repeated ECU lambda fault is reported without a component diagnosis")&&ok;
+    }
     using WorkshopState=DiagnosticPanel::WorkshopState;
     for(const auto state:{WorkshopState::NotTested,WorkshopState::Running,WorkshopState::Conform,WorkshopState::Incomplete,WorkshopState::Fault}){
         ok=check(DiagnosticPanel::finalizeWorkshopState(state,false,false)==WorkshopState::Incomplete&&
