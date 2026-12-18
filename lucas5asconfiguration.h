@@ -163,6 +163,63 @@ inline QVariantMap superlockingDiagnostics(const QByteArray &image)
     };
 }
 
+// Read-only live diagnostics, separate from NamedField/NamedWrite.
+// Existing 5AS image offsets (lots 03 and 06) and the Portman EEPROM
+// address mapping (image offset + 0x100). No key codes or security
+// settings are requested. These fields are never included in a backup.
+enum class DiagnosticField {
+    RemoteCount, NoIgnitionTimer, IgnitionOnlyTimer, IgnitionAndDoorTimer,
+    SuperlockingFirst, SuperlockingSecond
+};
+using DiagnosticRead=std::function<bool(DiagnosticField,quint8*)>;
+
+inline bool diagnosticAddress(DiagnosticField field,unsigned *address)
+{
+    if(!address)return false;
+    switch(field){
+    case DiagnosticField::RemoteCount:*address=0x153;return true;
+    case DiagnosticField::NoIgnitionTimer:*address=0x121;return true;
+    case DiagnosticField::IgnitionOnlyTimer:*address=0x1ad;return true;
+    case DiagnosticField::IgnitionAndDoorTimer:*address=0x120;return true;
+    case DiagnosticField::SuperlockingFirst:*address=0x136;return true;
+    case DiagnosticField::SuperlockingSecond:*address=0x19a;return true;
+    }
+    return false;
+}
+
+// Verify each informational value twice. A mismatch does not invalidate
+// independent, confirmed fields. Stop on transport failure because the
+// configuration exchange may no longer be synchronised. The caller must
+// additionally recover the normal diagnostic session before publishing.
+inline QVariantMap readLiveDiagnostics(const DiagnosticRead &read)
+{
+    if(!read)return {};
+    const std::array<DiagnosticField,6> fields{{
+        DiagnosticField::RemoteCount,DiagnosticField::NoIgnitionTimer,
+        DiagnosticField::IgnitionOnlyTimer,DiagnosticField::IgnitionAndDoorTimer,
+        DiagnosticField::SuperlockingFirst,DiagnosticField::SuperlockingSecond}};
+    std::array<quint8,6> bytes{};
+    std::array<bool,6> confirmed{};
+    for(size_t i=0;i<fields.size();++i){
+        quint8 a=0,b=0;
+        if(!read(fields[i],&a) || !read(fields[i],&b))break;
+        if(a==b){bytes[i]=a;confirmed[i]=true;}
+    }
+    QVariantMap result,timers;
+    if(confirmed[0] && bytes[0]>=1 && bytes[0]<=4)
+        result.insert(QStringLiteral("identification"),QVariantMap{
+            {QStringLiteral("registeredRemoteCount"),int(bytes[0])}});
+    if(confirmed[1])timers.insert(QStringLiteral("noIgnitionSeconds"),int(bytes[1]));
+    if(confirmed[2])timers.insert(QStringLiteral("ignitionOnlySeconds"),8*int(bytes[2]));
+    if(confirmed[3])timers.insert(QStringLiteral("ignitionAndDoorSeconds"),int(bytes[3]));
+    if(!timers.isEmpty())result.insert(QStringLiteral("timerDiagnostics"),timers);
+    if(confirmed[4] && confirmed[5])
+        result.insert(QStringLiteral("superlockingDiagnostics"),QVariantMap{
+            {QStringLiteral("complementaryFields"),(bytes[4]&4u)!=(bytes[5]&4u)},
+            {QStringLiteral("enabledStateConfirmed"),false}});
+    return result;
+}
+
 // Interpret the LED pattern using Revill's documented 128-step cycle.
 // This is descriptive only; no physical output or settings change.
 inline QVariantMap ledTiming(quint8 mask)

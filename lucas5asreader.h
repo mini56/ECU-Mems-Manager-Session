@@ -132,8 +132,9 @@ public:
     bool readLiveSettings(Lucas5AsConfiguration::Settings *out,
                           const Cancelled &cancelled,
                           Lucas5AsProtocol::StatusPacket *normalStatus,
-                          QString *trace)
+                          QString *trace,QVariantMap *diagnostics=nullptr)
     {
+        if(diagnostics)diagnostics->clear();
         if(!out || !normalStatus || !isOpen() || cancelled() ||
            m_learning.possiblyActive() || activeLockOutput()>=0)return false;
         const QString port=m_port.portName();
@@ -144,11 +145,24 @@ public:
         close();
         bool verified=false;
         Lucas5AsConfiguration::Settings candidate;
+        QVariantMap diagnosticCandidate;
         if(ended && !cancelled() && openConfigurationMode(port,cancelled)){
             const auto read=[this,&cancelled](Lucas5AsConfiguration::NamedField field,quint8 *value){
                 return readNamedSetting(field,value,cancelled);
             };
             verified=Lucas5AsConfiguration::readVerifiedSettings(read,&candidate);
+            // Only the explicit live configuration read requests these
+            // optional read-only fields. Backup, verification and writes
+            // retain the original six-setting transaction.
+            if(verified && diagnostics && !cancelled()){
+                const auto readDiagnostic=[this,&cancelled](
+                        Lucas5AsConfiguration::DiagnosticField field,quint8 *value){
+                    unsigned address=0;
+                    return Lucas5AsConfiguration::diagnosticAddress(field,&address) &&
+                        readConfigurationByte(address,value,cancelled);
+                };
+                diagnosticCandidate=Lucas5AsConfiguration::readLiveDiagnostics(readDiagnostic);
+            }
         }
         // The configuration-mode exit is not established by the sources.
         // Do not guess an exit command. Close the transport and try the
@@ -165,6 +179,7 @@ public:
         }
         if(!verified || !restored)return false;
         *out=candidate;
+        if(diagnostics)*diagnostics=diagnosticCandidate;
         return true;
     }
 
@@ -333,8 +348,16 @@ private:
                           const Cancelled &cancelled)
     {
         unsigned address=0;
-        if(!value || !portUsable() || cancelled() ||
-           !namedSettingAddress(field,&address))return false;
+        if(!namedSettingAddress(field,&address))return false;
+        return readConfigurationByte(address,value,cancelled);
+    }
+    // Private read-only transport, called only after resolution of a named
+    // setting or diagnostic field; no generic read or write exposed.
+    bool readConfigurationByte(unsigned address,quint8 *value,
+                               const Cancelled &cancelled)
+    {
+        if(!value || !portUsable() || cancelled() || address<0x100u || address>0x1ffu)
+            return false;
         const quint8 request[]={quint8(0x40u|(address&1u)),quint8(address>>1),0u,0xaau};
         for(int i=0;i<4;++i){
             if(m_port.bytesAvailable()!=0 ||
@@ -592,8 +615,14 @@ public slots:
     {
         Lucas5AsConfiguration::Settings settings;
         QString trace;
-        const bool ok=readFreshLiveSettings(&settings,&trace);
-        emit liveConfigurationRead(ok,ok?configurationPresentation(settings):QVariantMap(),trace);
+        QVariantMap diagnostics,fields;
+        const bool ok=readFreshLiveSettings(&settings,&trace,&diagnostics);
+        if(ok){
+            fields=configurationPresentation(settings);
+            for(auto it=diagnostics.cbegin();it!=diagnostics.cend();++it)
+                fields.insert(it.key(),it.value());
+        }
+        emit liveConfigurationRead(ok,fields,trace);
     }
     // Independent verification of a named reference against the connected
     // module. The result covers the six settings only; no controller write.
@@ -812,14 +841,16 @@ signals:
 
 private:
     // Reuse the same serial path and recovery semantics as lot 05.
-    bool readFreshLiveSettings(Lucas5AsConfiguration::Settings *settings,QString *trace)
+    bool readFreshLiveSettings(Lucas5AsConfiguration::Settings *settings,QString *trace,
+                               QVariantMap *diagnostics=nullptr)
     {
+        if(diagnostics)diagnostics->clear();
         if(!settings || !m_session || !m_session->isOpen() ||
            m_session->learningActive() || m_cancel.load(std::memory_order_relaxed))
             return false;
         const auto cancelled=[this](){return m_cancel.load(std::memory_order_relaxed);};
         Lucas5AsProtocol::StatusPacket freshStatus;
-        const bool ok=m_session->readLiveSettings(settings,cancelled,&freshStatus,trace);
+        const bool ok=m_session->readLiveSettings(settings,cancelled,&freshStatus,trace,diagnostics);
         if(m_session->isOpen()){
             if(!freshStatus.raw.isEmpty())
                 emit statusRead(true,Lucas5AsReader::packetValues(freshStatus),QString());

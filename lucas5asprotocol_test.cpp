@@ -492,6 +492,80 @@ int main()
                 !readVerifiedSettings(good,nullptr),"Invalid callback or destination");
     }
 
+    // Live, read-only 5AS diagnostics: same decoded values as a known local
+    // image, independent verification, no writes or changes to the backup.
+    {
+        using namespace Lucas5AsConfiguration;
+        using D=DiagnosticField;
+        const D order[]={D::RemoteCount,D::NoIgnitionTimer,D::IgnitionOnlyTimer,
+            D::IgnitionAndDoorTimer,D::SuperlockingFirst,D::SuperlockingSecond};
+        const unsigned addresses[]={0x153u,0x121u,0x1adu,0x120u,0x136u,0x19au};
+        unsigned address=0;
+        for(int i=0;i<6;++i)
+            require(diagnosticAddress(order[i],&address) && address==addresses[i],
+                    "5AS live diagnostic address must match the named image field");
+        require(!diagnosticAddress(static_cast<D>(99),&address) &&
+                !diagnosticAddress(D::RemoteCount,nullptr),
+                "Unknown live diagnostic fields do not resolve to an address");
+        quint8 fixture[]={3,11,22,33,4,0};
+        int calls=0;
+        const DiagnosticRead good=[&](D field,quint8 *value){
+            if(calls>=12 || field!=order[calls/2] || !value)return false;
+            *value=fixture[calls/2];++calls;return true;
+        };
+        auto details=readLiveDiagnostics(good);
+        require(calls==12 &&
+                details.value(QStringLiteral("identification")).toMap()
+                       .value(QStringLiteral("registeredRemoteCount")).toInt()==3,
+                "Two independent reads of each diagnostic field");
+        QByteArray image(256,char(0));
+        for(int i=0;i<6;++i)image[int(addresses[i]-0x100u)]=char(fixture[i]);
+        require(details.value(QStringLiteral("timerDiagnostics")).toMap()==timerDiagnostics(image) &&
+                details.value(QStringLiteral("superlockingDiagnostics")).toMap()==superlockingDiagnostics(image),
+                "Live diagnostic units and superlocking interpretation match local decoder");
+        for(int changed=0;changed<6;++changed){
+            calls=0;
+            const auto result=readLiveDiagnostics([&](D field,quint8 *value){
+                if(!good(field,value))return false;
+                if(calls==2*(changed+1))*value^=1;
+                return true;
+            });
+            const auto timers=result.value(QStringLiteral("timerDiagnostics")).toMap();
+            require(calls==12 &&
+                    result.contains(QStringLiteral("identification"))==(changed!=0) &&
+                    timers.contains(QStringLiteral("noIgnitionSeconds"))==(changed!=1) &&
+                    timers.contains(QStringLiteral("ignitionOnlySeconds"))==(changed!=2) &&
+                    timers.contains(QStringLiteral("ignitionAndDoorSeconds"))==(changed!=3) &&
+                    result.contains(QStringLiteral("superlockingDiagnostics"))==(changed<4),
+                    "A differing byte omits only its affected diagnostic value");
+        }
+        for(int failure=0;failure<12;++failure){
+            calls=0;
+            const auto result=readLiveDiagnostics([&](D field,quint8 *value){
+                if(calls==failure)return false;
+                return good(field,value);
+            });
+            const int complete=failure/2;
+            const auto timers=result.value(QStringLiteral("timerDiagnostics")).toMap();
+            require(calls==failure && !result.contains(QStringLiteral("superlockingDiagnostics")) &&
+                    result.contains(QStringLiteral("identification"))==(complete>=1) &&
+                    timers.contains(QStringLiteral("noIgnitionSeconds"))==(complete>=2) &&
+                    timers.contains(QStringLiteral("ignitionOnlySeconds"))==(complete>=3) &&
+                    timers.contains(QStringLiteral("ignitionAndDoorSeconds"))==(complete>=4),
+                    "Stop after transport failure; never expose an unverified value");
+        }
+        for(int n=0;n<256;++n){
+            fixture[0]=quint8(n);calls=0;
+            const auto result=readLiveDiagnostics(good);
+            require(result.contains(QStringLiteral("identification"))==(n>=1 && n<=4),
+                    "Registered remote count is available only in the documented range");
+        }
+        require(readLiveDiagnostics(DiagnosticRead()).isEmpty(),
+                "No diagnostic callback produces no readings");
+        require(values(Settings()).size()==6,
+                "Live diagnostic fields must not enlarge the editable settings schema");
+    }
+
     // Lot 06: local informational timer and locking consistency checks.
     {
         using namespace Lucas5AsConfiguration;
