@@ -26,90 +26,108 @@ small{color:#aebcc5}
 <h1>ECU MEMS Manager — User Guide</h1>
 <p><b>Version @APP_VERSION@</b> — Diagnostic software for Rover MEMS ECUs.</p>
 
-<div class="card"><p><b>A PRACTICAL OFFLINE GUIDE</b></p><p>Use the navigation panel to open a topic. The guide is bundled with the program and works without an Internet connection. This guide now includes screenshots of SESSION. Instructions describe the features actually available in the application and remain accessible offline. Manufacturer page images can be consulted in the database and IA MEMS when the relevant documentary pack is installed.</p></div>
+<p>Use the guide sections to find help for each tab, even offline. Manufacturer documents depend on the installed packs.</p>
 
 <div class="warn"><b>Safety:</b> actuator tests can operate pumps, fans, valves, injectors and ignition components. Perform tests only when the vehicle is secured and you understand the consequences of the selected command.</div>
 
-<h2 id="chapter-1">1. Connection</h2>
+<h2 id="chapter-1">Getting started and connection</h2>
 <p>Connect the supported diagnostic interface to the vehicle and select the correct serial port in <b>Options → Edit settings</b>. Switch the ignition on, then press <b>Connect</b>. The communication indicators show the current connection state. Use <b>Disconnect</b> before intentionally ending a session.</p>
 <p>If the vehicle ignition is switched off and communication is lost, the software leaves the polling loop cleanly and can reconnect when communication becomes available again.</p>
 
-
 <div class="tip"><b>ECU identification:</b> Windows can identify the USB adapter and COM port, but only a <b>successful ECU connection</b> confirms communication with the controller. The ECU identifier and live data then help identify the MEMS family and available functions. The USB check below sends no ECU command.</div>
 
+<h3 id="chapter-18">Supported ECU families</h3>
+<p>Manager supports Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J and 3</b>. Press <b>Connect</b>; available functions depend on the connected ECU. Hardware validation of the newer families remains outstanding.</p>
+<h3 id="chapter-mems2j">MEMS 2J — automatic connection and diagnostics</h3>
+<p>Connect a compatible diagnostic cable, switch on the ignition and press <b>Connect</b>. Manager automatically identifies the ECU. Use <b>Overview</b>, <b>All measurements</b> and <b>Automatic diagnostics</b> for the available functions.</p>
+<p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. Some faults are specific to the Mini MPi.</p>
+<h4>MEMS 3 — automatic connection, live data and fault codes</h4>
+<p>Connect a compatible diagnostic cable, switch on the ignition and press <b>Connect</b>. Manager automatically identifies the ECU. Use <b>Overview</b>, <b>All measurements</b> and <b>Automatic diagnostics</b> for the available functions.</p>
+<p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. Some faults are specific to the Mini MPi.</p>
+<p>MEMS 2J and MEMS 3 connections and fault clearing still require validation on real ECUs. RC5 airbag diagnostics are separate from engine diagnostics.</p>
 
-<h2 id="chapter-usb">USB cable test — adapter and COM-port detection</h2>
-<p>Open <b>USB cable test</b> in the left navigation panel. The table lists serial interfaces detected by Windows: port number (COM3, COM4…), adapter/chip family, <b>VID/PID</b> identifiers and description. The application can recognise devices such as FTDI FT232, Prolific PL2303, CH340/CH341 and Silicon Labs CP210x when the information is available.</p>
-<table><tr><th>Control</th><th>What it does</th></tr>
-<tr><td><b>Refresh</b></td><td>Reads the currently detected adapters and ports again.</td></tr>
-<tr><td><b>Monitor connection (15 s)</b></td><td>Start monitoring, then plug in the USB cable. Any newly detected COM port and adapter family will be reported.</td></tr>
-<tr><td><b>Test opening the port</b></td><td>Select a table row and run the check. This only verifies whether Windows allows the serial port to be opened. Disconnect the ECU session first if the same port is in use.</td></tr></table>
-<p>Next, select the matching COM port in <b>Options → Edit settings</b>. The serial-port list uses adapters currently reported by Windows and can accommodate a changed COM number. Manual entry is still supported if required.</p>
-<div class="tip"><b>Three different checks:</b> detected adapter = visible in Windows; openable port = accessible serial connection; <b>successful Connect</b> = actual ECU communication. A successful USB test does not validate the cable's internal wiring or the ECU response.</div>
-<p><b>Screenshot — USB cable test showing an FTDI FT232 adapter on COM4 (example).</b></p>
-<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+<h4 id="mems3-vin-identification">MEMS 3 — identification</h4>
+<p>The program attempts one optional VIN read per session after receiving normal measurements. The ECU-reported VIN appears in the diagnostic report. Raw identification and VIN replies are retained. Refusal, no response or an unrecognised format does not block normal communication. The reported value does not certify the physical vehicle identity.</p>
 
-
-<h2 id="chapter-2">2. Overview tab</h2>
+<h2 id="chapter-2">Overview</h2>
 <p>The Overview tab is the default tab shown at startup. It provides the main live gauges and status indicators for quick diagnosis: engine speed, manifold pressure, coolant and intake temperatures, battery voltage, throttle information, lambda information, idle control and ignition values.</p>
-<p>The interface remains responsive. The dark theme preserves red warning areas and green nominal areas while adapting gauges and text to the dark background.</p>
-
 
 <p>Each gauge shows a measured value and its unit. The small graphs below the gauges show about two minutes of recent history; the system-status panel summarises current conditions. These are received/interpreted values, not recommended settings.</p>
 <p><b>Screenshot — Overview gauges, recent trends and system status.</b></p>
 <p><img src=":/help/images/Capture d’écran (901).png" width="550"></p>
 
-
-<h2 id="chapter-3">3. Injection tab</h2>
+<h2 id="chapter-3">Injection</h2>
 <p>The Injection tab displays final injection time, base injection time, transient correction and transient state. The chart shows final injection over time. The side panel displays firmware, raw values and reading status. These readings are read-only when available.</p>
 
-<h2 id="chapter-4">4. Settings tab</h2>
+<h2 id="chapter-4">Settings</h2>
 <p>The Settings tab contains service adjustments such as idle, fuel and ignition-related corrections. Tooltips explain the purpose and risks of each adjustment.</p>
 <p>Idle speed difference is displayed in RPM; interpretation depends on the identified ECU.</p>
-
 
 <p>The large central dial shows engine speed. The lower controls adjust ECU-supported values, while the <b>idle contact</b> and <b>closed-loop</b> indications provide context. Review the displayed adjustment values before changing them.</p>
 <p><b>Screenshot — ECU settings: idle, fuel correction and ignition timing.</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
-
-<h2 id="chapter-5">5. Errors tab</h2>
-<p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
-<p>This tab displays ECU fault information, recorded anomalies and status checks. Faults should be read and understood before they are cleared. Some counters or status fields may require a complete ECU reset before they return to their default state.</p>
-
-
-<p>The upper panel contains <b>stored faults</b> and a dedicated clear-faults button. The lower panel lists <b>live anomalies and signals</b>, their status indicators and a separate clear action. A listed fault name is not proof that it is currently active: check the indicator and system status.</p>
-<p><b>Screenshot — Stored faults and live anomalies.</b></p>
-<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
-
-
-<h2 id="chapter-6">6. Actuators tab</h2>
+<h2 id="chapter-6">Actuators</h2>
 <p>Use this tab to test supported actuators. Available functions depend on the ECU and protocol state. Do not run injector, ignition or heater tests unless the vehicle is in a safe condition.</p>
-
 
 <p>The left panel groups tests for the pump, fans, valves and other protocol-supported actuators. The right panel provides idle stepper-motor position controls when supported by the ECU. A reset-actuators control is provided below the list.</p>
 <p><b>Screenshot — Actuator tests and idle stepper-motor controls.</b></p>
 <p><img src=":/help/images/Capture d’écran (907).png" width="550"></p>
 
+<h2 id="chapter-5">Errors</h2>
+<p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
+<p>This tab displays ECU fault information, recorded anomalies and status checks. Faults should be read and understood before they are cleared. Some counters or status fields may require a complete ECU reset before they return to their default state.</p>
 
-<h2 id="chapter-7">7. All measurements</h2>
+<p>The upper panel contains <b>stored faults</b> and a dedicated clear-faults button. The lower panel lists <b>live anomalies and signals</b>, their status indicators and a separate clear action. A listed fault name is not proof that it is currently active: check the indicator and system status.</p>
+<p><b>Screenshot — Stored faults and live anomalies.</b></p>
+<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
+
+<h2 id="chapter-10">Automatic diagnostics</h2>
+<p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
+<p>The automatic diagnostic panel evaluates current ECU values and reports normal values, warnings and anomalies. It can export a report. Coil charge time is checked against the expected range used by this application.</p>
+
+<p>The diagnostics table provides the value, status and interpretation of each check. Assess abnormal results in context. Use <b>Export report</b> to save the result.</p>
+<p><b>Screenshot — Automatic diagnostics: checks and report.</b></p>
+<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
+
+<p>The diagnostic report begins with identification, faults and checks, followed by sensors, injection, ignition, received actuator states, starting and conclusions. An asterisk (*) marks a stale measurement. The technical appendix retains readings, dates, references and raw data. Active test results remain in the session logs. Export report saves the same record as UTF-8 TXT in its original session folder. Reusing a name adds a suffix to preserve the earlier file.</p>
+<p><a href="#chapter-9">See Workshop tests for guided procedures.</a></p><h3 id="chapter-19">Basic diagnostic guidance</h3>
+<table>
+<tr><th>Symptom</th><th>Checks</th></tr>
+<tr><td>No communication</td><td>Ignition, correct serial port, diagnostic cable, ECU power and grounds.</td></tr>
+<tr><td>Abnormal MAP value</td><td>Vacuum hose, manifold connection and MAP measurement.</td></tr>
+<tr><td>Unstable idle</td><td>Idle switch, IAC position, air leaks, coolant temperature and fuel trims.</td></tr>
+<tr><td>Lambda fault</td><td>Sensor warm-up, wiring, voltage activity and closed-loop state.</td></tr>
+<tr><td>Abnormal coil charge time</td><td>Battery voltage, primary circuit, coil and wiring.</td></tr>
+</table>
+
+<h2 id="chapter-12">IA MEMS</h2>
+<p>IA MEMS helps interpret measurements and consult available documentation offline. A single reading does not prove that a component is faulty. Check the sources, vehicle and missing information. IA MEMS sends no additional ECU commands.</p>
+<p>Ask a specific question or search for an operation (such as alternator removal). If the installed documentation contains the procedure, IA MEMS can display numbered steps, document references and associated manufacturer pages. Open source pages at full size to check diagrams. The results depend on the installed sources and applicable vehicle.</p>
+<p><b>Screenshot — IA MEMS: procedure steps and manufacturer page.</b></p>
+<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
+
+<h2 id="chapter-11">Analysis</h2>
+<p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
+<p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>
+
+<p>Load a <b>CSV or TXT</b> log using the top button. Select data channels in the scrollable <b>Available channels</b> list. Use <b>Select all</b>, <b>Clear all</b> or <b>Overlay curves</b> to compare measurements over time.</p>
+<p><b>Screenshot — Analysis: log curves and selectable channels.</b></p>
+<p>Curves displays graphs; Columns shows one row per sample, with the time and one column per selected channel. Hover over a channel to read its full name. CSV/TXT files with headers and comma or semicolon separators are supported.</p>
+<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
+
+<h2 id="chapter-7">All measurements</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The <b>All measurements</b> tab shows detailed parameters and their help text, together with the raw ECU value and the interpreted value when decoding is known.</p>
 <p>Undocumented fields remain visible without inventing a conversion.</p>
-
 
 <p>The ECU received and Interpreted columns distinguish raw readings from physical measurements. Help icons explain parameters; unknown information remains indicated.</p>
 <p><b>Screenshot — All measurements: raw and interpreted values.</b></p>
 <p><img src=":/help/images/Capture d’écran (899).png" width="550"></p>
 
-
-<h2 id="chapter-8">8. All data</h2>
-<p>The tables display received values and their interpretation when available. A raw value must not be confused with a physical measurement.</p>
-<p><b>Screenshot — All data: offset, description, received and calculated.</b></p>
-<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
-<h2 id="chapter-mems16na">Naturally aspirated MEMS 1.6 — firmware-specific readings and faults</h2>
+<h3 id="chapter-mems16na">Naturally aspirated MEMS 1.6 — firmware-specific readings and faults</h3>
 <p>Manager adapts measurements and faults to the identified ECU. No manual profile selection is required. Unavailable or unconfirmed information is indicated.</p>
-<h3>Measurements: units and availability</h3>
+<h4>Measurements: units and availability</h4>
 <table>
 <tr><th>Measurement</th><th>Unit / state</th></tr>
 <tr><td>Ambient temperature</td><td>°C</td></tr>
@@ -130,7 +148,7 @@ small{color:#aebcc5}
 <tr><td>Throttle learning count</td><td>Learning count</td></tr>
 </table>
 <p>Missing, unused or unverified values are not zero measurements. The displayed units allow comparison; no additional fault threshold is inferred.</p>
-<h3>Faults and permanent tooltips</h3>
+<h4>Faults and permanent tooltips</h4>
 <p>Each DTC group has a permanent tooltip listing monitored circuits even when no fault is present. Received retains the raw value; Calculated / Interpreted details every fault and state. Stored electrical faults identify a circuit, not necessarily a failed component or a current malfunction. Unidentified indicators are not treated as known faults.</p>
 <table>
 <tr><th>Group</th><th>Possible circuits / states</th></tr>
@@ -140,45 +158,19 @@ small{color:#aebcc5}
 <tr><td>DTC 3, 4, 5</td><td>This group is unused in the documented variants. This is not evidence of fault-free operation.</td></tr>
 </table>
 <p>Physical equipment unconfirmed. This fault identifies a control output, not necessarily a fitted heater. Monitored circuits vary with the ECU and its equipment. No automatic fault clearing.</p>
-<h3>Recording and Analysis</h3>
+<h4>Recording and Analysis</h4>
 <p>TXT/CSV recordings retain ECU identity, readings and availability. Historical files remain readable. Analysis curves omit missing readings; Columns displays readings and faults. ECU communication logs remain separate.</p>
 
-<h2 id="chapter-9">9. Workshop tests — ECU / ROSCO</h2>
-<p>Open Workshop tests, then Diagnostics and repair, choose a group, then the test's ▶ Run test button. The catalogue follows the connected ECU or offline preview; offline it is reference only. Technical tests retains the existing ECU / ROSCO controls. The MEMS 1.9 and MEMS 2J benches are in Connection tests, the last menu entry. Automatic diagnostics also retains its access to tests.</p>
-<p>Each test has an orange launch button, its status and available findings. Help opens the procedure conditions and limitations; click a completed result for details. Interruptible checks retain their own controls in the procedure.</p>
-<p>Technical tests displays read and session commands in two columns. The transient RAM test is shown in the MEMS 1.6 preview or with a live combined 1.3/1.6 family. The procedure still checks RAM address compatibility. The test folder remains accessible.</p>
+<h2 id="chapter-9">Workshop tests</h2>
+<p>In Diagnostics and repair, choose a group and select ▶ Run test. The catalogue follows the connected ECU or offline selection; offline procedures are for reference only. Technical tests provides ECU / ROSCO commands. The MEMS 1.9 and 2J benches are in Connection tests.</p>
+<p>Use ? for the test conditions and limitations. Select a completed result for details. Physical observation or external measurement may be necessary; the verdict is generated automatically.</p>
+<p>The transient RAM test is available for MEMS 1.6 preview or the connected 1.3/1.6 family. The procedure checks RAM address compatibility. The test folder is accessible.</p>
 <p>In an interruptible procedure, use Cancel / stop test in its window. A stop request does not guarantee physical release of an output: follow the procedure’s result and safety instructions.</p>
-<p>Groups are buttons. The program indicators show the automatic test state: grey off, orange running, green passed, yellow inconclusive, red fault. Details appears after the test. Drop-down lists have a chevron and dialogs follow the selected theme.</p>
-<p>Each group shows its test count. Use the back arrow to return to the groups. The left indicator is automatic: grey not tested, blue running, green check passed, orange incomplete or inconclusive, red fault observed. Click the indicator for details, ? for help and Workshop test report for the session summary. Physical observations or external measurements may still be required; there is no manual verdict selection.</p>
+<p>Indicators: grey = not tested; orange = running; green = passed; yellow = inconclusive; red = fault.</p>
 <p>The workshop report is automatically saved as text in the session folder before and after each test. A changed connection or interrupted test remains inconclusive. The report button also shows the file path or a message if saving failed.</p>
 <p>This page provides the available advanced diagnostic functions for experienced users. ECU recoding remains disabled.</p>
-
-<h2 id="chapter-interactive">Interactive mode — advanced commands</h2>
-<p>This page is intended for experienced users. Do not send commands unless you understand their effects. For routine diagnostics, use <b>Connect</b> and the measurement pages.</p>
-
-<h2 id="chapter-ecu19">ECU 1.9 test — communication checks</h2>
-<p>The ECU 1.9 test checks connection and readings. Use the start and stop controls, then open the results folder to view the log. This test is separate from the USB cable test.</p>
-
-<h2 id="chapter-mems2j">MEMS 2J — automatic connection and diagnostics</h2>
-<p>Connect a compatible diagnostic cable, switch on the ignition and press <b>Connect</b>. Manager automatically identifies the ECU. Use <b>Overview</b>, <b>All measurements</b> and <b>Automatic diagnostics</b> for the available functions.</p>
-<p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. Some faults are specific to the Mini MPi.</p>
-<h3>MEMS 3 — automatic connection, live data and fault codes</h3>
-<p>Connect a compatible diagnostic cable, switch on the ignition and press <b>Connect</b>. Manager automatically identifies the ECU. Use <b>Overview</b>, <b>All measurements</b> and <b>Automatic diagnostics</b> for the available functions.</p>
-<p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. Some faults are specific to the Mini MPi.</p>
-<p>MEMS 2J and MEMS 3 connections and fault clearing still require validation on real ECUs. RC5 airbag diagnostics are separate from engine diagnostics.</p>
-
-<h2 id="chapter-10">10. Automatic diagnostics</h2>
-<p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
-<p>The automatic diagnostic panel evaluates current ECU values and reports normal values, warnings and anomalies. It can export a report. Coil charge time is checked against the expected range used by this application.</p>
-
-
-<p>For each check, the table provides a value, status and interpretation or suggested investigation. A single abnormal reading should be assessed in context. <b>Export report</b>, to the right of the Automatic report group title, preserves diagnostic observations.</p>
-<p><b>Screenshot — Automatic diagnostics: checks and report.</b></p>
-<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
-<p>Earlier illustration: the current layout and buttons may differ.</p>
-<p>The diagnostic report begins with identification, faults and checks, followed by sensors, injection, ignition, received actuator states, starting and conclusions. An asterisk (*) marks a stale measurement. The technical appendix retains readings, dates, references and raw data. Active test results remain in the session logs. Export report saves the same record as UTF-8 TXT in its original session folder. Reusing a name adds a suffix to preserve the earlier file.</p>
 <h3 id="chapter-testbook-legacy">TestBook guided tests — MEMS 1.3, 1.6 and 1.9</h3>
-<p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ Run test button. The button is disabled offline. Secure the vehicle, apply the parking brake, select neutral or P and ventilate. Do not drive during tests. Results are logged; missing readings or interruption are not a pass.</p>
+<p>In Workshop tests → Diagnostics and repair, choose a group, then ▶ Run test. The button is disabled offline. Secure the vehicle, apply the parking brake, select neutral or P and ventilate. Do not drive during tests. Results are logged; missing readings or interruption are not a pass.</p>
 <h4 id="legacy-tps">Throttle potentiometer — DDBC5704</h4>
 <p>Ignition on, engine stopped. With pedal released, wait for a reading, slowly press fully and release. Confirm only that the pedal sweep was completed; the software evaluates fresh readings. Compare received amplitude with 100 or 130 units only for the confirmed selected TestBook reference; otherwise no reference. Check supply and wiring if abnormal.</p>
 <h4 id="legacy-battery">Battery — DDBC3907</h4>
@@ -220,40 +212,26 @@ small{color:#aebcc5}
 <p>The regulation test includes closed-loop readings of raw frequency, duty cycle in percent (0–100), extrema and missing or invalid data. The change count compares successive closed-loop voltage readings without bridging missing readings or open-loop intervals. It is not a physical frequency or OEM verdict. No unproven regulation threshold is applied.</p>
 <h4 id="legacy-crank">Crankshaft signal</h4>
 <p>Ignition on, engine stopped. Start acquisition, make a normal start attempt; if the engine does not start, release the starter within 3 s. Confirm the attempt immediately. RPM and signal received together, partial or not observed; short events may be missed. Does not certify full synchronization.</p>
-<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<h4 id="workshop-extra-legacy-18">Engine warm-up — DDBC4301</h4>
 <p>Engine idling; monitor actual temperature. The displayed thermal target is indicative; reaching it does not certify the sensors.</p>
-<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<h4 id="workshop-extra-legacy-19">Active actuator test — DDBC4601</h4>
 <p>Engine stopped; choose the fitted output and confirm installation, load and protection. Observe actuation after the timed command and release; keep clear of moving parts.</p>
-<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<h4 id="workshop-extra-legacy-20">Guided diagnostics: manual selection — DDBC2906</h4>
 <p>Choose the branch matching the actual symptom. Offered tests retain their own conditions; this card does not execute a complete automatic diagnosis.</p>
-<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<h4 id="workshop-extra-legacy-21">Manufacturer references by engine — DDBC/F/G/W/K3902</h4>
 <p>Select the confirmed engine and reference. CD parameters for reference only; no adjustment or ECU command.</p>
-<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<h4 id="workshop-extra-legacy-22">Running engine observation — DDBC3906</h4>
 <p>Engine already running, vehicle stationary and ventilated. Observe fresh RPM receipts; this alone does not establish synchronization.</p>
-<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<h4 id="workshop-extra-legacy-23">Communication receipt check — DDBC3904</h4>
 <p>Ignition on. The software checks fresh complete diagnostic receipts; partial receipts are counted separately.</p>
-<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<h4 id="workshop-extra-legacy-24">Temperature gauge observation — DDBC5901</h4>
 <p>Compare the actual gauge indication with received temperatures. Never cause overheating. The ECU does not directly measure the instrument display.</p>
-<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<h4 id="workshop-extra-legacy-25">Precheck: stopped engine and voltage — DDBC3903</h4>
 <p>Ignition on, engine stopped. Complete receipts must confirm zero RPM and voltage within 11–16 V; otherwise conditions are unconfirmed.</p>
-<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<h4 id="workshop-extra-legacy-26">Idle condition observation — DDBC4701</h4>
 <p>Engine idling, pedal released. Observe RPM, temperature and idle switch; no adjustment command is sent.</p>
-<h3 id="chapter-testbook-mems3">TestBook guided tests — MEMS 3</h3>
-<p>Same access in Workshop tests → Diagnostics and repair, normal connection and fresh readings required. Passive checks only: no actuator commanded. Throttle: engine stopped, slowly sweep pedal out and back, assess variation in mV; do not apply MEMS 1.6/1.9 thresholds. Other checks record coolant/oil/intake temperatures (°C), MAP (kPa), throttle (mV) and RPM, lambda correction (%) and voltage (mV), two coil charge times (µs), and raw RPM deviation (sign and unit unknown). Missing readings remain unavailable. No OEM verdict or active coil test. Real ECU validation is still required.</p>
-<h4 id="workshop-extra-3-0">TPS</h4>
-<p>Engine stopped. Slowly sweep the pedal out and back; signal recorded in mV. MEMS 1.6/1.9 thresholds are not reused.</p>
-<h4 id="workshop-extra-3-1">61/00</h4>
-<p>Passive coolant, oil and air temperature observation in °C. Missing values flagged; no sensor certification.</p>
-<h4 id="workshop-extra-3-2">61/06</h4>
-<p>Passive observation: MAP in kPa, throttle in mV and RPM. No validated MEMS 3 OEM range for this test.</p>
-<h4 id="workshop-extra-3-3">61/0A</h4>
-<p>Read received lambda correction and voltage. No command is sent and MEMS 2J thresholds are not reused.</p>
-<h4 id="workshop-extra-3-4">61/0B</h4>
-<p>Read both coil charge times in µs. No active command or physical spark confirmation.</p>
-<h4 id="workshop-extra-3-5">61/21</h4>
-<p>Observe raw RPM deviation; sign and unit unknown. Do not interpret it as a numeric deviation in RPM.</p>
 <h3 id="chapter-testbook-2j">TestBook guided tests — MEMS 2J</h3>
-<p>In Workshop tests → Diagnostics and repair, choose a group, then the test's ▶ Run test button. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These procedures apply only to this generation.</p>
+<p>In Workshop tests → Diagnostics and repair, choose a group, then ▶ Run test. In the offline MEMS 2J preview the button is visible but disabled. Fresh measurements are required; active commands require a normal MEMS 2J connection. These procedures apply only to this generation.</p>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Do not drive during test. Incomplete test: no conclusion.</p>
 <h4 id="testbook-ddbr5101">MAP test — DDBR5101</h4>
 <p>Select the actual vehicle. Mean: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Engine idling, throttle closed, A/C and electrical loads off. Maintain for 10 seconds. MAP test inhibited: MAP fault or fault status unconfirmed. Measurement within manufacturer reference. Measurement outside reference: check circuit and mechanics.</p>
@@ -269,7 +247,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5913">Ignition coil test — DDBR5913</h4>
 <p>Select the verified topology: 4 cylinders (2 coils) or 6 cylinders (3 coils). Each coil is tested after confirmation, then the received charge times are displayed in µs. TestBook limits: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Outside range: check the circuit. Stored results have unknown age and do not prove spark. Engine stopped, parking brake on, neutral or P, starting and fuel supply prevented, suitable load, independent protection and safe power isolation. Do not touch high-voltage circuits. Each repeat requires confirmation.</p>
 <h4 id="testbook-ddbr5904">VIS/VVC valve click test — DDBR5904</h4>
-<p>On a vehicle actually fitted with both outputs, test valves 1 and 2 in sequence with the engine stopped. Confirm each activation and listen for the click. The program uses its existing timed output test and return-to-normal request. An accepted release without readback requires physical verification. If no click is heard, check the circuit and valve. Observations are logged. DDBR5905 contains no additional instruction in the TSG file.</p>
+<p>On a vehicle actually fitted with both outputs, test valves 1 and 2 in sequence with the engine stopped. Confirm each activation and listen for the click. The program uses its existing timed output test and return-to-normal request. An accepted release without readback requires physical verification. If no click is heard, check the circuit and valve. Observations are logged.</p>
 <h4 id="testbook-ddbr5501">Purge valve click test — DDBR5501</h4>
 <p>Engine stopped, installation and fuel circuit checked, ventilated area. Five timed 50% requests with normal return between activations; stop on refusal, interruption or unconfirmed release unless explicitly verified physically. Listen and confirm; no click prompts a valve and circuit check. Repeating restarts all five activations. The original specifies about five clicks per half-second and ten seconds overall; exact timing is not reproduced. If no click is heard and the test is not repeated, open LASTPOST to record external fuse, supply (≥ 11.7 V), continuity and signal-line insulation (≥ 10 kΩ) checks. Isolate power before using an ohmmeter. Operator-reported, not ECU-measured; logged only if the original session log remains active. In LASTPOST, optionally enter the lowest voltage (V) or insulation resistance (kΩ) measured across all applicable points: automatic comparison against 11.7 V and 10 kΩ, not an ECU measurement.</p>
 <h4 id="testbook-ddbr5502">Temporary purge duty at 50% — DDBR5502</h4>
@@ -279,7 +257,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5702">A/C switch test — DDBR5702</h4>
 <p>If fitted, A/C ON, blower 1 (Rover 800 KV6: LO), then A/C and blower OFF. The program reads each new received state.</p>
 <h4 id="testbook-ddbr5604">External cruise-disable relay measurement — DDBR5604</h4>
-<p>Enter actual currents measured before and during activation on an isolated, protected bench following vehicle documentation. DDBR3902 reference for Mini, PR3 and R17KV6: change of 0.5 to 5 A. Unknown vehicle: record without verdict. Yes starts the active AA test on an isolated, protected bench only; No retains manual comparison without an ECU command. Activation uses the existing approximately 1 s pulse and requires an externally recorded measurement; logical release or physical verification remains necessary. The TestBook 2 s acquisition and cruise operation on the road are not validated. Never perform while driving. DDBR7999 indicates an unavailable manufacturer option.</p>
+<p>Enter actual currents measured before and during activation on an isolated, protected bench following vehicle documentation. DDBR3902 reference for Mini, PR3 and R17KV6: change of 0.5 to 5 A. Unknown vehicle: record without verdict. Yes starts the active AA test on an isolated, protected bench only; No retains manual comparison without an ECU command. Activation uses the existing approximately 1 s pulse and requires an externally recorded measurement; logical release or physical verification remains necessary. The TestBook 2 s acquisition and cruise operation on the road are not validated. Never perform while driving. This option may be unavailable depending on vehicle equipment.</p>
 <h4 id="testbook-ddbr5300">Camshaft sensor — DDBR5300 / DDBR3906</h4>
 <p>Engine running, vehicle stationary. The test reads a fresh 61/14, 61/09, 61/11 sequence and reports manufacturer value 4050 (bit 0 of 61/11) with RPM. The host qualification threshold is 600 rpm. The result describes the ECU-reported signal without certifying the sensor or reproducing the internal TestBook verdict. Incomplete reception is inconclusive.</p>
 <h4 id="testbook-ddbr9200">Stepper motor: electrical circuit — DDBR9200</h4>
@@ -287,13 +265,13 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr8002">Guided diagnostics — DDBR8002</h4>
 <p>Manual selection of ten existing tests directly called by the original map. Each retains its own conditions and confirmations. The manufacturer's dependency order is not reproduced; unavailable tests and tests without an exact matching reference are excluded. No automatic sequence.</p>
 <h4 id="testbook-ddbr3600">Sensor fault guidance — DDBR3600</h4>
-<p>Select a circuit. A current complete 61/19 DTC read is required. History only: inspect connectors and wiring (does not prove intermittency). Present fault: LASTPOST offered for MAP, intake air, throttle and coolant; for other circuits on the card, DDBR7999 indicates detailed checks are unavailable. Latched detection alone does not prove an active fault. Guidance based on documented bits, not a reproduction of TestBook predicates. No active command or clearing.</p>
+<p>Select a circuit. A current complete 61/19 DTC read is required. History only: inspect connectors and wiring (does not prove intermittency). Latched detection alone does not prove an active fault. Guidance based on documented bits, not a reproduction of TestBook predicates. No active command or clearing.</p>
 <h4 id="testbook-ddbr3908">Ignition OFF cycle 10 seconds — DDBR3908</h4>
-<p>Secure vehicle, engine stopped. Turn ignition off and confirm immediately; keep it off until prompted. After an OFF state is received the link closes; the switch-on prompt is enabled after at least 10 seconds, then the link is reinitialized and fresh replies are checked. Actual physical OFF time depends on the operator. 61/0F readings and 1/3 s windows are host adaptations, not exact DAVP0051/DAVP0048 reproduction. Cancellation available; no calibration writes.</p>
+<p>Secure vehicle, engine stopped. Turn ignition off and confirm immediately; keep it off until prompted. After an OFF state is received the link closes; the switch-on prompt is enabled after at least 10 seconds, then the link is reinitialized and fresh replies are checked. Actual physical OFF time depends on the operator. Readings use 1- and 3-second windows. Cancellation available; no calibration writes.</p>
 <h4 id="testbook-ddbr4301">Engine warm-up — DDBR4301</h4>
 <p>Select the actual vehicle, engine idling, vehicle stationary in a ventilated area. Coolant/oil targets: Mini 85/88 °C; PR3/R3R8 88/70 °C; R17 KV6 85/80 °C. Targeted ECU readings 61/01 and 61/02 with engine state and speed (at least 600 rpm). First wait for the coolant target, then check oil. If oil is too cold, wait 240 s before accepting a new reading; monitoring remains active. No overall ten-minute limit; cancel at any time. Prolonged loss of a required reading stops the check. Monitoring and simultaneous final qualification are host adaptations. Monitor actual temperature and stop if abnormal. No override or sensor-health diagnosis; original TestBook reconnection branches and acquisition timing are not reproduced.</p>
 <h4 id="testbook-ddbr6901">Current measurement — DDBR6901</h4>
-<p>Select vehicle and output. External 500 A DC clamp on one conductor, zero and orientation checked. Measure before and during the existing timed pulse, then enter measurements. The difference is compared with available references. Indicative comparison: the approximately 1 s pulse does not reproduce the TestBook 2 s acquisition. No conclusion without external measurement and verified release. DDBR5401 (fuel pump and relay) and DDBR5402 (oxygen sensor heater) open this measurement directly for the corresponding output after confirming it is fitted. The other diagnostic branches of these cards are not reproduced. For DDBR5401 listen for the relay during activation. If the current change is outside the range, report whether a click was heard: check the pump power circuit (CSPUMP), or open manual LASTPOST checks of the relay control circuit (CSRELAY). A click does not prove contact closure. DDBR5601: select fan 1 or 2 separately, only if fitted. DDBR5602: engine stopped, A/C on and blower at 1, then switch both off even after cancellation. These shortcuts reuse the indicative measurement; the automatic two-fan sequence is not reproduced. DDBR7999 is only the original option unavailable screen. After an interpretable fan 1 measurement, the assistant offers a fan 2 test on the same vehicle only if the operator confirms it is fitted. Each measurement remains independent. Cancel if unsure. DDBR7999 is displayed when the corresponding manufacturer branch is reached. The vehicle profile confirmed for fan 1 is automatically retained for fan 2.</p>
+<p>Select vehicle and output. External 500 A DC clamp on one conductor, zero and orientation checked. Measure before and during the existing timed pulse, then enter measurements. The difference is compared with available references. Indicative comparison: the approximately 1 s pulse does not reproduce the TestBook 2 s acquisition. No conclusion without external measurement and verified release. DDBR5401 (fuel pump and relay) and DDBR5402 (oxygen sensor heater) open this measurement directly for the corresponding output after confirming it is fitted. The other diagnostic branches of these cards are not reproduced. For DDBR5401 listen for the relay during activation. If the current change is outside the range, report whether a click was heard: check the pump power circuit (CSPUMP), or open manual LASTPOST checks of the relay control circuit (CSRELAY). A click does not prove contact closure. DDBR5601: select fan 1 or 2 separately, only if fitted. DDBR5602: engine stopped, A/C on and blower at 1, then switch both off even after cancellation. These shortcuts reuse the indicative measurement; the automatic two-fan sequence is not reproduced. This option may be unavailable depending on vehicle equipment. After an interpretable fan 1 measurement, the assistant offers a fan 2 test on the same vehicle only if the operator confirms it is fitted. Each measurement remains independent. Cancel if unsure. The vehicle profile confirmed for fan 1 is automatically retained for fan 2.</p>
 <h4 id="testbook-ddbr3907">Battery test — DDBR3907</h4>
 <p>Ignition on, vehicle stationary. Read ECU-reported voltage. Manufacturer minimum: 11 V. Voltage meets TestBook minimum. Voltage too low: check battery, supply and grounds, then repeat test. The test uses acquired voltage (TestBook ID 4048, second word of 61/10), not the managed voltage.</p>
 <h4 id="testbook-ddbr5405">Oxygen sensor test — DDBR5405</h4>
@@ -308,15 +286,15 @@ small{color:#aebcc5}
 <p>After release, the program also checks return to normal idle. Without confirmation the test is incomplete.</p>
 <p>Injection and coil charge duration comparisons use contemporaneous measurements. Starting diagnosis observes RPM and synchronization. These observations do not replace individual electrical tests. In Actuators, a C1 coil result may be stored and is not proof of physical action.</p>
 <p><b>Procedures described from integrated code; full validation on a real ECU remains necessary.</b></p>
-<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<h4 id="workshop-extra-2j-29">Manufacturer references by engine — DDBR3902</h4>
 <p>Select the actual vehicle and confirmed mileage band. Displays MAP, temperature and stepper references; no calibration write.</p>
-<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<h4 id="workshop-extra-2j-31">Subsystem diagnostics — DDBR2907</h4>
 <p>Select the subsystem and confirm actual equipment. Opens available corresponding checks; does not validate all TestBook branches.</p>
-<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<h4 id="workshop-extra-2j-32">Guided warm-engine sequence — DDBR2907 / 3906 / 4301</h4>
 <p>Vehicle stationary and ventilated. The sequence checks running engine and temperature targets before offering the selected final test. An unconfirmed prerequisite stops the sequence.</p>
-<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<h4 id="workshop-extra-2j-33">Engine stopped check — DDBR3905</h4>
 <p>Engine stopped, ignition on. Fresh ECU receipts must confirm stopped state and zero RPM. Do not start during acquisition.</p>
-<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<h4 id="workshop-extra-2j-34">Received fault summary — DDBR3900</h4>
 <p>Wait for a fresh complete fault read. Summary lists received faults without clearing; an empty list does not certify fault-free operation. Circuit guidance is optional.</p>
 <h4 id="workshop-extra-2j-35">Tachometer cycle test — B7 / 2 s</h4>
 <p>Vehicle stationary, parking brake applied, neutral or P, engine stopped, ignition on. Do not start. Check instrument compatibility and prepare safe power isolation. Observe the needle during the cycle and its normal return. One F0/FF alternation with normal return is programmed; the first command follows one interval. Manual stop available. Logical ECU result does not prove needle movement.</p>
@@ -324,91 +302,51 @@ small{color:#aebcc5}
 <p>Vehicle stationary, parking brake applied, neutral or P, engine stopped, ignition on. Do not start. Check instrument compatibility and prepare safe power isolation. Observe the needle during the cycle and its normal return. One F0/FF alternation with normal return is programmed; the first command follows one interval. Manual stop available. Logical ECU result does not prove needle movement.</p>
 <h4 id="workshop-extra-2j-37">Long temperature gauge test — DDBR3901 / 45 s</h4>
 <p>Vehicle stationary, parking brake applied, neutral or P, engine stopped, ignition on. Do not start. Check instrument compatibility and prepare safe power isolation. Observe the needle during the cycle and its normal return. One F0/FF alternation with normal return is programmed; the first command follows one interval. Manual stop available. Logical ECU result does not prove needle movement.</p>
-<h4 id="workshop-extra-2j-38">DDBR3913 — Guided current consumption checks</h4>
+<h4 id="workshop-extra-2j-38">Guided current consumption checks — DDBR3913</h4>
 <p>Check battery voltage (minimum 11 V), confirm a suitable zeroed external 500 A DC clamp, then confirm zero RPM. Select one actually fitted output. Follow individual test instructions. No automatic clamp detection or overall verdict.</p>
-<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<h4 id="workshop-extra-2j-39">Initial vehicle health check — DDBR3901</h4>
 <p>Initial check: battery, stopped engine, stored ROM/ADC result and fresh fault read. Then select one applicable follow-up including instrument cycles. No clearing or overall verdict; a stored result does not prove a new self-test.</p>
-<h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
+<h4 id="workshop-extra-2j-40">Diagnostic link reinitialization — DDBR3904 / 2905</h4>
 <p>Ignition on, engine stopped. Close and reinitialize the existing diagnostic link without restarting previous tests. Confirm recovery after closure. Verdict concerns communication only.</p>
-<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<h4 id="workshop-extra-2j-41">Main relay: ECU request observation — DDBR7910 (21/15)</h4>
 <p>Read only the extended powerdown request in block 21/15. Do not change ignition during the read. The received bit proves neither actual voltage nor relay cutoff. No actuation; physical result inconclusive.</p>
-<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<h4 id="workshop-extra-2j-42">Idle check without actuation — DDBR5201</h4>
 <p>Warm engine idling, vehicle stationary, pedal released, loads and A/C off. Select actual engine. Check temperatures, temperature faults and idle error ±50 rpm. No stepper command; unmet conditions: inconclusive. The OEM 240 s oil waiting period is not reproduced.</p>
-<h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-43">Transmission switch: signal change — DRIVESW6 (21/0F)</h4>
 <p>Automatic transmission only. Level ground, parking brake applied, foot on brake, engine off, ignition on. Move selector only if permitted by the manufacturer with engine stopped; never force interlock. Return to P. Read only, max 15 s. Both electrical states received. This confirms only ECU signal variation, not mechanical position or the entire circuit. Two distinct electrical states not observed; do not condemn the switch.</p>
-<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-44">High-speed fan request — FANSWI6 (21/0F)</h4>
 <p>Read-only high-speed fan request, trinary pressure switch input (61/0F, mask 04). Stay clear of fans; do not bridge or modify the refrigerant circuit. A fresh receipt is sought for up to 15 s. The electrical result does not confirm actual fan speed or fan or pressure switch operation.</p>
-<h2 id="chapter-11">11. Log analysis</h2>
-<p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
-<p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>
+<h3 id="chapter-testbook-mems3">TestBook guided tests — MEMS 3</h3>
+<p>Same access in Workshop tests → Diagnostics and repair, normal connection and fresh readings required. Passive checks only: no actuator commanded. Throttle: engine stopped, slowly sweep pedal out and back, assess variation in mV; do not apply MEMS 1.6/1.9 thresholds. Other checks record coolant/oil/intake temperatures (°C), MAP (kPa), throttle (mV) and RPM, lambda correction (%) and voltage (mV), two coil charge times (µs), and raw RPM deviation (sign and unit unknown). Missing readings remain unavailable. No OEM verdict or active coil test. Real ECU validation is still required.</p>
+<h4 id="workshop-extra-3-0">Throttle potentiometer test</h4>
+<p>Engine stopped. Slowly sweep the pedal out and back; signal recorded in mV. MEMS 1.6/1.9 thresholds are not reused.</p>
+<h4 id="workshop-extra-3-1">Temperature check — 61/00</h4>
+<p>Passive coolant, oil and air temperature observation in °C. Missing values flagged; no sensor certification.</p>
+<h4 id="workshop-extra-3-2">MAP pressure check — 61/06</h4>
+<p>Passive observation: MAP in kPa, throttle in mV and RPM. No validated MEMS 3 OEM range for this test.</p>
+<h4 id="workshop-extra-3-3">Lambda measurement check — 61/0A</h4>
+<p>Read received lambda correction and voltage. No command is sent and MEMS 2J thresholds are not reused.</p>
+<h4 id="workshop-extra-3-4">Coil charge duration check — 61/0B</h4>
+<p>Read both coil charge times in µs. No active command or physical spark confirmation.</p>
+<h4 id="workshop-extra-3-5">Raw engine speed deviation check — 61/21</h4>
+<p>Observe raw RPM deviation; sign and unit unknown. Do not interpret it as a numeric deviation in RPM.</p>
 
+<h2 id="chapter-8">All data</h2>
+<p>The tables display received values and their interpretation when available. A raw value must not be confused with a physical measurement.</p>
+<p><b>Screenshot — All data: offset, description, received and calculated.</b></p>
+<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
 
-<p>Load a <b>CSV or TXT</b> log using the top button. Select data channels in the scrollable <b>Available channels</b> list. Use <b>Select all</b>, <b>Clear all</b> or <b>Overlay curves</b> to compare measurements over time.</p>
-<p><b>Screenshot — Analysis: log curves and selectable channels.</b></p>
-<p><b>Curves / Columns:</b> on the same row as <b>Load CSV / TXT file</b>, two separate <b>Curves</b> and <b>Columns</b> buttons are centered horizontally. The active button is orange; the Help icon sits after both buttons without covering their text. Curves shows the existing graphs; Columns displays sample time and one column for each selected channel. The right-hand channel selection and tools do not change. Hover over channel names for the full descriptions. The table scrolls both ways and accepts CSV/TXT headers with commas or semicolons.</p>
-<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
-
-
-<h2 id="chapter-12">12. IA MEMS</h2>
-<p>IA MEMS helps interpret measurements and consult available documentation offline. A single reading does not prove that a component is faulty. Check the sources, vehicle and missing information. IA MEMS sends no additional ECU commands.</p>
-<p>Ask a specific question or search for an operation (such as alternator removal). If the installed documentation contains the procedure, IA MEMS can display numbered steps, document references and associated manufacturer pages. Open source pages at full size to check diagrams. The results depend on the installed sources and applicable vehicle.</p>
-<p><b>Screenshot — IA MEMS: procedure steps and manufacturer page.</b></p>
-<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
-
-<h2 id="chapter-13">13. Snapshots</h2>
-<p>In the <b>Tools</b> panel, <b>Record</b> starts diagnostic logging and <b>Stop</b> ends it. <b>Snapshot</b> captures an image of the window; <b>View captures</b> opens the viewer to inspect, enlarge or delete images. Deletion requires confirmation.</p>
-<p>The recording file name can be edited in the lower status bar.</p>
-
-<h2 id="chapter-14">14. Tooltips and help bubble</h2>
-<p><img src=":/icons/helpbubble.png" width="14" height="14"> A small orange circled question mark indicates contextual help. Hover over it to read the help for the corresponding parameter. The symbol is identical in light and dark themes, with no coloured background. Illustrative screenshots may show the previous symbol.</p>
-
-<h2 id="chapter-15">15. Options</h2>
-<p>Options include the serial device, temperature units, interface theme, language and Desktop-shortcut settings. The Desktop shortcut can be created and maintained automatically.</p>
-
-<h3 id="ecu-fault-audible-alarm">Audible ECU fault alarm</h3>
-<p>In Options, tick or untick “Enable audible alarm for new ECU faults”, then select OK. Enabled by default, this preference is retained after restart and applies without reconnecting the ECU. A new confirmed fault triggers a sound; faults already present at connection form the baseline and unchanged faults do not trigger repeated sounds. Warning lamps, visual alerts, fault readings and logging remain active when sound is disabled. Cancel retains the previous setting.</p>
-<h2 id="chapter-16">16. Themes</h2>
-<p><b>Light:</b> light interface and gauge faces.</p>
-<p><b>Dark:</b> dark interface and gauge faces with high-contrast text, graduations and needles. Tables are also adapted for readability.</p>
-<p>Confirm a theme or language change in Options: Manager restarts automatically. Confirmation is required if an ECU is connected or recording is active.</p>
-
-<h2 id="chapter-17">17. Language</h2>
-<p>The interface supports French, English, Spanish, Italian, Portuguese, German, Dutch and Japanese. The selected language is stored in the application settings.</p>
-
-<h2 id="chapter-18">18. Supported ECU families</h2>
-<p>Manager supports Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J and 3</b>. Press <b>Connect</b>; available functions depend on the connected ECU. Hardware validation of the newer families remains outstanding.</p>
-<div class="tip"><b>Lucas 5AS immobiliser:</b> open <b>Other control units</b>, choose <b>Connect</b>, then <b>Read status</b> or <b>Live monitoring</b>. Horn, LED and hazard-light tests require confirmation explaining their effect. <b>Save diagnostic log</b> records the exchange. Physical testing is pending; remote pairing is not yet available.</div>
-<h3 id="5as-remote-operation-check">Check after arming or disarming</h3>
-<p>On a 5AS-equipped vehicle, Test after arming and Test after disarming open a guided check using the paired remote with the engine stopped, followed by an engine ECU read if communication is available. The read reports only received data. Connection loss or instantaneous signal level does not prove immobiliser state. The program does not change security configuration. Not applicable to MEMS 1.3 without 5AS. Hardware validation is required.</p>
-<p>The two original buttons Enable immobiliser and Disable immobiliser remain separate. They currently send no security modification command to the ECU. The two guided test buttons are distinct functions.</p>
-<h3 id="mems3-vin-identification">MEMS 3 — identification</h3>
-<p>The program attempts one optional VIN read per session after receiving normal measurements. The ECU-reported VIN appears in the diagnostic report. Raw identification and VIN replies are retained. Refusal, no response or an unrecognised format does not block normal communication. The reported value does not certify the physical vehicle identity.</p>
-<h2 id="chapter-19">19. Basic diagnostic guidance</h2>
-<table>
-<tr><th>Symptom</th><th>Checks</th></tr>
-<tr><td>No communication</td><td>Ignition, correct serial port, diagnostic cable, ECU power and grounds.</td></tr>
-<tr><td>Abnormal MAP value</td><td>Vacuum hose, manifold connection and MAP measurement.</td></tr>
-<tr><td>Unstable idle</td><td>Idle switch, IAC position, air leaks, coolant temperature and fuel trims.</td></tr>
-<tr><td>Lambda fault</td><td>Sensor warm-up, wiring, voltage activity and closed-loop state.</td></tr>
-<tr><td>Abnormal coil charge time</td><td>Battery voltage, primary circuit, coil and wiring.</td></tr>
-</table>
-
-<h2 id="chapter-20">20. Closing the application</h2>
-<p>The application stops automatic reconnect activity during shutdown so a lost ECU connection cannot prevent the window from closing normally.</p>
-
-<h2 id="chapter-21">21. Documentary database</h2>
-<p>The <b>Database</b> page searches ECU references, vehicles, commands and available technical documents. Search and generation filters appear above the results; selected manufacturer pages and evidence are displayed in the right-hand detail pane.</p>
+<h2 id="chapter-21">Database</h2>
+<p>Search for ECU references, commands, vehicles and available technical documents. Select a result to view its record and associated manufacturer pages.</p>
 <p>Documentary packs are <b>independent of the installed program</b>. New PDFs and searchable indexes can be installed without rebuilding the SESSION executable.</p>
 <p>A pack may contain several PDF documents and their search indexes. ECU data and ECU databases remain separate.</p>
 <div class="tip"><b>Remember:</b> a document missing from the installed database must not be invented. IA MEMS displays the relevant sources it finds and indicates the limits of transcriptions.</div>
-
 
 <p>Enter a keyword in <b>Search database</b>, then optionally choose a generation and select a result. The <b>ECU detail</b> pane shows its source document, language, page reference and image; it has independent scrolling. The Generation column helps identify relevant documentation; the All filter retains the complete result list.</p>
 <p><b>Screenshot — Documentary database: brake search, results and manufacturer source.</b></p>
 <p><img src=":/help/images/Capture d’écran (912).png" width="550"></p>
 
-
-<h2 id="chapter-22">22. Check for documentary updates</h2>
+<h3 id="chapter-22">Check for documentary updates</h3>
 <p>Open <b>Database</b> and click <b>Check for database updates</b> in the bottom status bar, next to the online-update label. This opens the documentary pack manager.</p>
 <table><tr><th>Stage</th><th>What happens</th></tr>
 <tr><td>Check</td><td>The update catalogue is checked online; a network connection is required.</td></tr>
@@ -420,22 +358,67 @@ small{color:#aebcc5}
 
 <div class="warn"><b>Important:</b> checking for updates does not guarantee immediate availability of a new pack. Do not use a PDF for another engine variant or in another language as proof of applicability.</div>
 
-<h2 id="chapter-program-update">SESSION program updates</h2>
+<h2 id="chapter-interactive">Interactive mode</h2>
+<p>This page is intended for experienced users. Do not send commands unless you understand their effects. For routine diagnostics, use <b>Connect</b> and the measurement pages.</p>
+
+<h2 id="chapter-usb">USB cable test</h2>
+<p>Open <b>USB cable test</b> in the left navigation panel. The table lists serial interfaces detected by Windows: port number (COM3, COM4…), adapter/chip family, <b>VID/PID</b> identifiers and description. The application can recognise devices such as FTDI FT232, Prolific PL2303, CH340/CH341 and Silicon Labs CP210x when the information is available.</p>
+<table><tr><th>Control</th><th>What it does</th></tr>
+<tr><td><b>Refresh</b></td><td>Reads the currently detected adapters and ports again.</td></tr>
+<tr><td><b>Monitor connection (15 s)</b></td><td>Start monitoring, then plug in the USB cable. Any newly detected COM port and adapter family will be reported.</td></tr>
+<tr><td><b>Test opening the port</b></td><td>Select a table row and run the check. This only verifies whether Windows allows the serial port to be opened. Disconnect the ECU session first if the same port is in use.</td></tr></table>
+<p>Next, select the matching COM port in <b>Options → Edit settings</b>. The serial-port list uses adapters currently reported by Windows and can accommodate a changed COM number. Manual entry is still supported if required.</p>
+<div class="tip"><b>Three different checks:</b> detected adapter = visible in Windows; openable port = accessible serial connection; <b>successful Connect</b> = actual ECU communication. A successful USB test does not validate the cable's internal wiring or the ECU response.</div>
+<p><b>Screenshot — USB cable test showing an FTDI FT232 adapter on COM4 (example).</b></p>
+<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+
+<h2 id="chapter-other-ecus">Other control units</h2>
+<h3 id="chapter-lucas5as">Lucas 5AS</h3>
+<p>Connect the 5AS separately from the engine ECU. Read states and Live monitoring display received information. Configuration, remote monitoring and learning are available for maintenance on an authorized vehicle. Secure the vehicle before horn, lamp, hazard and lock tests; save the log to retain communication records. Hardware validation is still required.</p>
+<h4 id="5as-remote-operation-check">Check after arming or disarming</h4>
+<p>On a 5AS-equipped vehicle, Test after arming and Test after disarming open a guided check using the paired remote with the engine stopped, followed by an engine ECU read if communication is available. The read reports only received data. Connection loss or instantaneous signal level does not prove immobiliser state. The program does not change security configuration. Not applicable to MEMS 1.3 without 5AS. Hardware validation is required.</p>
+<p>The two original buttons Enable immobiliser and Disable immobiliser remain separate. They currently send no security modification command to the ECU. The two guided test buttons are distinct functions.</p>
+<h3 id="chapter-rc5">SRS — RC5</h3>
+<p>Connect the RC5 airbag ECU to read identification and faults. Review and retain faults before requesting erasure. Follow manufacturer precautions for restraint systems; never actuate pyrotechnic devices. Hardware validation is still required.</p>
+
+<h2 id="chapter-ecu19">Connection tests</h2>
+<p>The MEMS 1.9 and MEMS 2J communication benches are separate from the USB cable test. Select the appropriate test, start and stop it, and review its log.</p>
+
+<h2 id="chapter-15">Options and tools</h2>
+<p>Options include the serial device, temperature units, interface theme, language and Desktop-shortcut settings. The Desktop shortcut can be created and maintained automatically.</p>
+
+<h3 id="ecu-fault-audible-alarm">Audible ECU fault alarm</h3>
+<p>In Options, tick or untick “Enable audible alarm for new ECU faults”, then select OK. Enabled by default, this preference is retained after restart and applies without reconnecting the ECU. A new confirmed fault triggers a sound; faults already present at connection form the baseline and unchanged faults do not trigger repeated sounds. Warning lamps, visual alerts, fault readings and logging remain active when sound is disabled. Cancel retains the previous setting.</p>
+<h3 id="chapter-13">Snapshots</h3>
+<p>In the <b>Tools</b> panel, <b>Record</b> starts diagnostic logging and <b>Stop</b> ends it. <b>Snapshot</b> captures an image of the window; <b>View captures</b> opens the viewer to inspect, enlarge or delete images. Deletion requires confirmation.</p>
+<p>The recording file name can be edited in the lower status bar.</p>
+
+<h3 id="chapter-14">Tooltips and help bubble</h3>
+<p><img src=":/icons/helpbubble.png" width="14" height="14"> Hover over the question mark to read help for the relevant parameter.</p>
+
+<h3 id="chapter-16">Themes</h3>
+<p>Choose the light or dark theme in Options.</p>
+
+<p>Confirm a theme or language change in Options: Manager restarts automatically. Confirmation is required if an ECU is connected or recording is active.</p>
+
+<h3 id="chapter-17">Language</h3>
+<p>The interface supports French, English, Spanish, Italian, Portuguese, German, Dutch and Japanese. The selected language is stored in the application settings.</p>
+
+<h3 id="chapter-23">Windows taskbar display</h3>
+<p>The optional <b>Automatically hide the Windows taskbar</b> setting in Options → Display is off by default. Enabling it changes the Windows taskbar behaviour for the whole desktop while SESSION runs. Move the pointer to the corresponding edge to reveal the bar.</p>
+<p>SESSION restores the previous setting when it exits normally. A separate monitor can restore it after an unexpected exit, with a further recovery check at the next launch. Windows policy may prevent the operation; the program will report the failure.</p>
+
+<h3 id="chapter-program-update">SESSION program updates</h3>
 <p>At startup, SESSION unobtrusively checks the public update repository for a newer <b>program version</b>. When one is available, an orange button appears next to the installed version in the top header. It opens the official Windows Setup download in your browser; installation remains under your control.</p>
 <p>Select <b>Help → Check for program updates</b> for a manual check. Without Internet, diagnostics continue without an automatic warning. Documentary database updates remain separate on the Database page.</p>
 <p><b>Enlarge Help images:</b> click a screenshot to open a resizable full-size view, using +, −, 100% and scrollbars. The pictures remain available offline.</p>
 
-<h2 id="chapter-23">23. Windows taskbar display</h2>
-<p>The optional <b>Automatically hide the Windows taskbar</b> setting in Options → Display is off by default. Enabling it changes the Windows taskbar behaviour for the whole desktop while SESSION runs. Move the pointer to the corresponding edge to reveal the bar.</p>
-<p>SESSION restores the previous setting when it exits normally. A separate monitor can restore it after an unexpected exit, with a further recovery check at the next launch. Windows policy may prevent the operation; the program will report the failure.</p>
-
-<h2 id="chapter-24">24. Illustrations and manufacturer pages</h2>
-<p>The screenshots in this guide come from the actual SESSION interface. They are <b>bundled into the Windows Setup</b> and require no Internet connection. Layout details may vary between software builds. Manufacturer diagrams shown in Database or IA MEMS come from installed documentary packs; use the full-size page command to review the original source. Screenshot controls shown here are in French, while the guide text is in English.</p>
+<h3 id="chapter-24">Illustrations and manufacturer pages</h3>
+<p>Illustrations are available offline. Manufacturer pages come from installed documentation packs; open them at full size to read details. Illustrations show the functions; the instructions in the text are the reference.</p>
 <p><b>Screenshot — Startup window: loading progress and serial-port detection.</b></p>
 <p><img src=":/help/images/Capture d’écran (915).png" width="550"></p>
 
-
-<h3 id="credits-mems">Acknowledgements and Credits</h3>
+<h4 id="credits-mems">Acknowledgements and Credits</h4>
 <p>ECU MEMS Manager SESSION builds upon years of research and software development by enthusiasts dedicated to Rover MEMS engine management systems.</p>
 <p><b>Special thanks to:</b></p>
 <ul>
@@ -446,6 +429,9 @@ small{color:#aebcc5}
 <li><b>haro78 — MEMSScan</b><p>For developing MEMSScan, a diagnostic and data-reading tool based in part on MEMSGauge and MEMSrosco.</p></li>
 </ul>
 <p>Their work and willingness to share knowledge have contributed to the development of MEMS diagnostic tools for the wider community.</p>
+
+<h3 id="chapter-20">Closing the application</h3>
+<p>Before closing the program, stop recording and disconnect the ECU.</p>
 
 </body>
 </html>

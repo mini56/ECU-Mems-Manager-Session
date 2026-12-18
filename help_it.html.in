@@ -22,76 +22,97 @@ small{color:#aebcc5}
 <body>
 <h1>ECU MEMS Manager — Guida utente</h1>
 <p><b>Versione @APP_VERSION@</b> — Software diagnostico per centraline Rover MEMS.</p>
-<div class="card"><b>GUIDA OFFLINE INTEGRATA</b><p>Selezionare un argomento nella navigazione. La guida funziona senza Internet.</p></div>
+<p>Consultare la guida di ogni scheda anche offline. I documenti del costruttore dipendono dai pacchetti installati.</p>
 <div class="warn"><b>Sicurezza:</b> le prove degli attuatori possono attivare pompe, ventole, valvole, iniettori e componenti dell'accensione. Eseguire test solo con il veicolo in sicurezza e dopo aver valutato le conseguenze.</div>
-<h2 id="chapter-1">1. Connessione</h2>
+<h2 id="chapter-1">Primo utilizzo e connessione</h2>
 <p>Collegare un'interfaccia diagnostica compatibile e scegliere la porta seriale corretta in Opzioni → Modifica impostazioni. Accendere il quadro e premere Connetti. Gli indicatori mostrano lo stato. Usare Disconnetti per terminare la sessione. Se si perde il collegamento quando si spegne il quadro, il programma interrompe correttamente l'acquisizione e può riconnettersi.</p>
-
 
 <div class="tip"><b>Identificazione della centralina:</b> Windows riconosce l'adattatore USB e la porta COM, ma solo una <b>connessione ECU riuscita</b> conferma la comunicazione con la centralina. Dopo la connessione, l'identificativo ECU e i dati ricevuti permettono di identificare la famiglia MEMS e le funzioni disponibili. Il test USB seguente non invia comandi alla ECU.</div>
 
-<h2 id="chapter-usb">Test cavo USB — riconoscimento dell'adattatore e della porta COM</h2>
-<p>Aprire <b>Test cavo USB</b> nel menu laterale. La tabella mostra porta COM, famiglia dell'adattatore, identificatori <b>VID/PID</b> e descrizione di Windows. Quando i dati sono disponibili, il programma riconosce FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
-<p><b>Aggiorna</b> rilegge le porte. <b>Monitora il collegamento (15 s)</b> individua una nuova porta dopo aver collegato il cavo. <b>Prova apertura porta</b> verifica che Windows permetta di aprire la porta selezionata; scollegare prima la sessione ECU se utilizza la stessa porta. Non viene inviato alcun comando ECU.</p>
-<p>Selezionare quindi la porta corretta in <b>Opzioni</b>. Se Windows assegna un numero COM diverso, la lista identifica nuovamente l'adattatore. È disponibile anche l'inserimento manuale.</p>
-<div class="tip"><b>Distinzione essenziale:</b> adattatore rilevato, porta apribile e <b>connessione ECU riuscita</b> sono tre controlli differenti. Solo l'ultimo conferma la comunicazione con la centralina; il test USB non verifica il cablaggio interno.</div><p><b>Riconoscimento del cavo USB</b></p>
-<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+<h3 id="chapter-18">Famiglie ECU supportate</h3>
+<p>Manager supporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Premere <b>Connetti</b>; le funzioni dipendono dalla centralina collegata. La verifica hardware delle famiglie più recenti resta da completare.</p>
+<h3 id="chapter-mems2j">MEMS 2J — connessione e diagnosi automatiche</h3>
+<p>Collegare il cavo diagnostico compatibile, accendere il quadro e premere <b>Connetti</b>. Manager riconosce automaticamente la centralina. Consultare <b>Panoramica</b>, <b>Tutte le misure</b> e <b>Diagnostica automatica</b>.</p>
+<p>La cancellazione dei guasti avviene solo su richiesta. Modifica i guasti memorizzati: consultarli prima di cancellarli. Regolazioni e prove attuatori sono disponibili solo per centraline compatibili. Alcuni guasti sono specifici della Mini MPi.</p>
+<h4>MEMS 3 — collegamento automatico, misure e guasti</h4>
+<p>Collegare il cavo diagnostico compatibile, accendere il quadro e premere <b>Connetti</b>. Manager riconosce automaticamente la centralina. Consultare <b>Panoramica</b>, <b>Tutte le misure</b> e <b>Diagnostica automatica</b>.</p>
+<p>La cancellazione dei guasti avviene solo su richiesta. Modifica i guasti memorizzati: consultarli prima di cancellarli. Regolazioni e prove attuatori sono disponibili solo per centraline compatibili. Alcuni guasti sono specifici della Mini MPi.</p>
+<p>Connessione e cancellazione dei guasti di MEMS 2J e MEMS 3 devono ancora essere verificate su centraline reali. La diagnosi airbag RC5 è separata da quella del motore.</p>
 
+<h4 id="mems3-vin-identification">MEMS 3 — identificazione</h4>
+<p>Il programma tenta una lettura VIN facoltativa per sessione dopo la ricezione delle misure normali. Il VIN letto dalla ECU è mostrato nel rapporto di diagnosi. Le risposte grezze di identificazione e VIN vengono conservate. Rifiuto, mancata risposta o formato non riconosciuto non bloccano la comunicazione normale. Il valore letto non certifica l’identità fisica del veicolo.</p>
 
-<h2 id="chapter-2">2. Scheda Panoramica</h2>
+<h2 id="chapter-2">Panoramica</h2>
 <p>La schermata iniziale mostra i valori in tempo reale di regime, pressione collettore, temperature, tensione batteria, farfalla, lambda, minimo e accensione. Le aree di avviso rimangono riconoscibili nel tema scuro.</p>
-<p>L'interfaccia resta adattabile. Il tema scuro conserva le zone rosse di avviso e le zone verdi di funzionamento normale, adattando strumenti e testi allo sfondo scuro. Le temperature sono quelle del liquido di raffreddamento e dell'aria aspirata. I valori ricevuti e interpretati non sono valori obiettivo da impostare.</p>
-
 
 <p>I quadranti mostrano i valori ricevuti e le unità. Sotto ciascuno è visibile un andamento recente di circa due minuti; un pannello riepiloga lo stato del sistema.</p><p><b>Panoramica dei quadranti</b></p>
 <p><img src=":/help/images/Capture d’écran (901).png" width="550"></p>
 
-
-<h2 id="chapter-3">3. Scheda Iniezione</h2>
+<h2 id="chapter-3">Iniezione</h2>
 <p>La scheda Iniezione mostra il tempo di iniezione finale, il tempo base, la correzione transitoria e il relativo stato. Il grafico mostra l’andamento dell’iniezione finale. Il pannello laterale presenta firmware, valori grezzi e stato di lettura. Le misure disponibili sono in sola lettura.</p>
 
-<h2 id="chapter-4">4. Scheda Impostazioni</h2>
+<h2 id="chapter-4">Impostazioni</h2>
 <p>La scheda Impostazioni contiene le regolazioni di servizio disponibili, in particolare le correzioni di minimo, carburante e accensione secondo la centralina. L'aiuto contestuale ne spiega lo scopo e i rischi.</p>
 <p>Lo scostamento del regime minimo è visualizzato in RPM; l’interpretazione dipende dalla centralina identificata.</p>
-
 
 <p>Il quadrante centrale indica il regime motore; sotto compaiono le regolazioni supportate per minimo, carburante e accensione. Controllare i valori prima di intervenire. Gli indicatori <b>Contatto minimo</b> e <b>Anello chiuso</b> forniscono informazioni aggiuntive.</p><p><b>Regolazioni ECU</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
-
-<h2 id="chapter-5">5. Scheda Errori</h2>
-<p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
-<p>Visualizza guasti ECU, anomalie registrate e stati. Leggere e comprendere i guasti prima di cancellarli. Alcuni contatori richiedono un riavvio completo della ECU.</p>
-
-
-<p>Il riquadro superiore riporta i guasti memorizzati con un comando di cancellazione. Quello inferiore presenta anomalie in tempo reale, indicatori e cancellazione separata. Un guasto elencato non è necessariamente attivo.</p><p><b>Errori memorizzati e anomalie</b></p>
-<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
-
-
-<h2 id="chapter-6">6. Scheda Attuatori</h2>
+<h2 id="chapter-6">Attuatori</h2>
 <p>Eseguire solo le prove supportate dal protocollo. Test di iniettori, accensione o riscaldatori possono attivare componenti del veicolo. Assicurare il veicolo prima delle prove.</p>
-
 
 <p>Il lato sinistro contiene i test attuatori. A destra è presente il comando del motorino passo-passo del minimo quando supportato. La pagina comprende il ripristino degli attuatori.</p><p><b>Prove degli attuatori</b></p>
 <p><img src=":/help/images/Capture d’écran (907).png" width="550"></p>
 
+<h2 id="chapter-5">Errori</h2>
+<p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
+<p>Visualizza guasti ECU, anomalie registrate e stati. Leggere e comprendere i guasti prima di cancellarli. Alcuni contatori richiedono un riavvio completo della ECU.</p>
 
-<h2 id="chapter-7">7. Tutte le misure</h2>
+<p>Il riquadro superiore riporta i guasti memorizzati con un comando di cancellazione. Quello inferiore presenta anomalie in tempo reale, indicatori e cancellazione separata. Un guasto elencato non è necessariamente attivo.</p><p><b>Errori memorizzati e anomalie</b></p>
+<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
+
+<h2 id="chapter-10">Diagnostica automatica</h2>
+<p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
+<p>Esamina i valori ECU correnti distinguendo stato normale, avviso e anomalia. Può esportare un rapporto. Controlla anche il tempo di carica della bobina.</p>
+
+<p>La diagnosi indica valore, stato e interpretazione di ogni controllo. Valutare le anomalie nel loro contesto. Usare <b>Esporta rapporto</b> per salvare il risultato.</p><p><b>Diagnostica automatica</b></p>
+<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
+
+<p>Il rapporto di diagnosi presenta identificazione, guasti e controlli, poi sensori, iniezione, accensione, stati ricevuti degli attuatori, avviamento e conclusioni. L’asterisco (*) indica una misura non aggiornata. L’appendice tecnica conserva misure, date, riferimenti e dati grezzi. I risultati delle prove attive restano nei registri di sessione. Esporta rapporto salva lo stesso rilevamento in TXT UTF-8 nella cartella originale della sessione. Un nome già usato riceve un suffisso.</p>
+<p><a href="#chapter-9">Consultare Test di officina per le procedure guidate.</a></p><h3 id="chapter-19">Guida diagnostica di base</h3>
+<table>
+<tr><th>Sintomo</th><th>Controlli</th></tr>
+<tr><td>Nessuna comunicazione</td><td>Quadro acceso, porta seriale corretta, cavo diagnostico, alimentazione e masse ECU.</td></tr>
+<tr><td>MAP anomalo</td><td>Tubo della depressione, raccordo al collettore e misura MAP.</td></tr>
+<tr><td>Minimo instabile</td><td>Interruttore del minimo, posizione IAC, infiltrazioni d'aria, temperatura motore e correzioni carburante.</td></tr>
+<tr><td>Guasto lambda</td><td>Riscaldamento della sonda, cablaggio, attività della tensione e stato del ciclo chiuso.</td></tr>
+<tr><td>Tempo di carica bobina anomalo</td><td>Tensione batteria, circuito primario, bobina e cablaggio.</td></tr>
+</table>
+
+<h2 id="chapter-12">IA MEMS</h2>
+<p>IA MEMS aiuta a interpretare le misure e consultare la documentazione disponibile offline. Una singola misura non dimostra che un componente sia guasto. Verificare fonti, veicolo e informazioni mancanti. IA MEMS non invia comandi aggiuntivi alla centralina.</p>
+<p>Inserire una domanda o il nome di un'operazione. Se la documentazione è installata, IA MEMS può mostrare passaggi numerati, riferimenti e pagine del costruttore. Aprire le pagine ingrandite per verificarne i dettagli.</p>
+<p><b>IA MEMS e procedura</b></p>
+<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
+
+<h2 id="chapter-11">Analisi</h2>
+<p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
+<p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>
+
+<p>Caricare un registro CSV o TXT e selezionare i canali nella lista scorrevole. È possibile selezionare tutti i canali, deselezionarli e sovrapporre le curve.</p><p><b>Analisi dei registri</b></p>
+<p>Curve mostra i grafici; Colonne presenta una riga per campione, con l’ora e una colonna per canale selezionato. Passare il mouse sul canale per leggerne il nome completo. Sono supportati file CSV/TXT con intestazioni e separatori virgola o punto e virgola.</p>
+<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
+
+<h2 id="chapter-7">Tutte le misure</h2>
 <p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
 <p>La scheda <b>Tutte le misure</b> mostra i parametri dettagliati con il relativo aiuto, il valore ricevuto dalla ECU e quello interpretato quando la decodifica è nota. I campi non documentati restano visibili senza inventare conversioni.</p>
-
 
 <p>Le colonne Ricevuto ECU e Interpretato distinguono i valori grezzi dalle misure fisiche. Le icone di aiuto spiegano i parametri; le informazioni sconosciute restano segnalate.</p><p><b>Tutte le misure</b></p>
 <p><img src=":/help/images/Capture d’écran (899).png" width="550"></p>
 
-
-<h2 id="chapter-8">8. Tutti i dati</h2>
-<p>Le tabelle mostrano i valori ricevuti e la relativa interpretazione quando disponibile. Un valore grezzo non equivale a una misura fisica.</p>
-<p><b>Dati grezzi e calcolati</b></p>
-<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
-<h2 id="chapter-mems16na">MEMS 1.6 aspirato — misure e guasti secondo il firmware</h2>
+<h3 id="chapter-mems16na">MEMS 1.6 aspirato — misure e guasti secondo il firmware</h3>
 <p>Manager adatta le misure e i guasti alla centralina identificata. Non occorre selezionare manualmente un profilo. Le informazioni non disponibili o non confermate sono segnalate.</p>
-<h3>Misure: unità e disponibilità</h3>
+<h4>Misure: unità e disponibilità</h4>
 <table>
 <tr><th>Misura</th><th>Unità / stato</th></tr>
 <tr><td>Temperatura ambiente</td><td>°C</td></tr>
@@ -112,7 +133,7 @@ small{color:#aebcc5}
 <tr><td>Numero apprendimenti farfalla</td><td>Numero di apprendimenti</td></tr>
 </table>
 <p>Un valore mancante, non utilizzato o non verificato non è una misura zero. Le unità permettono il confronto delle misure; non si deducono nuove soglie di guasto.</p>
-<h3>Guasti e aiuto permanente</h3>
+<h4>Guasti e aiuto permanente</h4>
 <p>Ogni gruppo DTC ha un aiuto permanente con i circuiti sorvegliati anche in assenza di guasti. Ricevuto mantiene il valore grezzo; Calcolato / Interpretato dettaglia tutti i guasti e stati. Un guasto elettrico memorizzato riguarda un circuito, non necessariamente un componente guasto o un guasto attuale. Gli indicatori non identificati non sono guasti noti.</p>
 <table>
 <tr><th>Gruppo</th><th>Circuiti / stati possibili</th></tr>
@@ -122,44 +143,19 @@ small{color:#aebcc5}
 <tr><td>DTC 3, 4, 5</td><td>Questo gruppo non è utilizzato nelle varianti documentate. Non dimostra l’assenza di guasti.</td></tr>
 </table>
 <p>Dotazione fisica non confermata. Il guasto indica un’uscita di comando, non necessariamente un riscaldatore montato. I circuiti sorvegliati variano secondo la centralina e il suo equipaggiamento. Nessuna cancellazione automatica.</p>
-<h3>Registri e Analisi</h3>
+<h4>Registri e Analisi</h4>
 <p>I registri TXT/CSV conservano identità ECU, misure e disponibilità. I file storici restano leggibili. Le curve omettono le misure mancanti; Colonne mostra misure e guasti. I registri comunicazione ECU rimangono separati.</p>
 
-<h2 id="chapter-9">9. Test di officina — ECU / ROSCO</h2>
-<p>Aprire Test di officina, quindi Diagnosi e riparazione, scegliere un gruppo e premere ▶ Avvia test accanto al test. Il catalogo segue la centralina connessa o l’anteprima offline; offline è di sola consultazione. Test tecnici conserva i comandi ECU / ROSCO esistenti. I banchi MEMS 1.9 e MEMS 2J sono in Test di connessione, ultima voce del menu. Anche Diagnostica automatica conserva l’accesso ai test.</p>
-<p>Ogni test mostra il pulsante arancione di avvio, lo stato e i risultati disponibili. Guida apre condizioni e limiti; selezionare un esito concluso per i dettagli. I controlli interrompibili conservano i propri comandi.</p>
-<p>Test tecnici mostra i comandi di lettura e sessione su due colonne. Il test transitorio RAM appare nell’anteprima MEMS 1.6 o con la famiglia 1.3/1.6 connessa. La procedura verifica ancora gli indirizzi RAM. La cartella dei test resta accessibile.</p>
+<h2 id="chapter-9">Test di officina</h2>
+<p>In Diagnosi e riparazione, scegliere un gruppo e premere ▶ Avvia test. Il catalogo dipende dalla centralina connessa o selezionata offline; offline si consultano soltanto le procedure. Test tecnici offre i comandi ECU / ROSCO. I banchi MEMS 1.9 e 2J sono in Test di connessione.</p>
+<p>Premere ? per le condizioni e i limiti del test. Selezionare un risultato concluso per i dettagli. Può essere necessaria un’osservazione fisica o una misura esterna; il verdetto è automatico.</p>
+<p>Il test transitorio RAM è disponibile nell’anteprima MEMS 1.6 o con la famiglia 1.3/1.6 connessa. La procedura verifica la compatibilità degli indirizzi RAM. La cartella dei test è accessibile.</p>
 <p>In una procedura interrompibile, usare Annulla / arresta test nella finestra. La richiesta non garantisce il rilascio fisico di un’uscita: seguire l’esito e le istruzioni di sicurezza.</p>
-<p>I gruppi sono pulsanti. Le spie indicano automaticamente lo stato: grigio spento, arancione in corso, verde conforme, giallo inconcludente, rosso anomalia. Dettagli appare dopo il test. Le liste hanno una freccia e le finestre seguono il tema scelto.</p>
-<p>Ogni gruppo mostra il numero di test. La freccia indietro torna ai gruppi. Indicatore automatico a sinistra: grigio non testato, blu in corso, verde conforme, arancione incompleto, rosso anomalia. Fare clic sull’indicatore per i dettagli, su ? per la guida e sul rapporto per il riepilogo della sessione. Possono servire osservazioni fisiche o misure esterne; nessuna selezione manuale del verdetto.</p>
+<p>Spie: grigio = non testato; arancione = in corso; verde = conforme; giallo = inconcludente; rosso = anomalia.</p>
 <p>Il rapporto di officina viene salvato automaticamente come testo nella cartella della sessione prima e dopo ogni test. Se la connessione cambia o il test si interrompe, il risultato resta inconcludente. Il pulsante del rapporto mostra anche il percorso o un messaggio di errore di salvataggio.</p>
 <p>Questa pagina offre le funzioni diagnostiche avanzate disponibili agli utenti esperti. La ricodifica ECU rimane disattivata.</p>
-
-<h2 id="chapter-interactive">Modalità interattiva — comandi avanzati</h2>
-<p>Questa pagina è destinata agli utenti esperti. Non inviare comandi di cui non si conoscono gli effetti. Per la diagnosi normale usare <b>Connetti</b> e le pagine delle misure.</p>
-
-<h2 id="chapter-ecu19">Test ECU 1.9 — controlli di comunicazione</h2>
-<p>Il test ECU 1.9 verifica la connessione e le letture. Usare i comandi di avvio e arresto, quindi aprire la cartella dei risultati per consultare il registro. È distinto dal test del cavo USB.</p>
-
-<h2 id="chapter-mems2j">MEMS 2J — connessione e diagnosi automatiche</h2>
-<p>Collegare il cavo diagnostico compatibile, accendere il quadro e premere <b>Connetti</b>. Manager riconosce automaticamente la centralina. Consultare <b>Panoramica</b>, <b>Tutte le misure</b> e <b>Diagnostica automatica</b>.</p>
-<p>La cancellazione dei guasti avviene solo su richiesta. Modifica i guasti memorizzati: consultarli prima di cancellarli. Regolazioni e prove attuatori sono disponibili solo per centraline compatibili. Alcuni guasti sono specifici della Mini MPi.</p>
-<h3>MEMS 3 — collegamento automatico, misure e guasti</h3>
-<p>Collegare il cavo diagnostico compatibile, accendere il quadro e premere <b>Connetti</b>. Manager riconosce automaticamente la centralina. Consultare <b>Panoramica</b>, <b>Tutte le misure</b> e <b>Diagnostica automatica</b>.</p>
-<p>La cancellazione dei guasti avviene solo su richiesta. Modifica i guasti memorizzati: consultarli prima di cancellarli. Regolazioni e prove attuatori sono disponibili solo per centraline compatibili. Alcuni guasti sono specifici della Mini MPi.</p>
-<p>Connessione e cancellazione dei guasti di MEMS 2J e MEMS 3 devono ancora essere verificate su centraline reali. La diagnosi airbag RC5 è separata da quella del motore.</p>
-
-<h2 id="chapter-10">10. Diagnostica automatica</h2>
-<p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
-<p>Esamina i valori ECU correnti distinguendo stato normale, avviso e anomalia. Può esportare un rapporto. Controlla anche il tempo di carica della bobina.</p>
-
-
-<p>Ogni controllo presenta il valore, lo stato e un'interpretazione. Un'anomalia isolata richiede ulteriori verifiche. Il pulsante <b>Esporta rapporto</b>, a destra del titolo del riquadro del rapporto automatico, consente di conservare il risultato della diagnosi.</p><p><b>Diagnostica automatica</b></p>
-<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
-<p>Illustrazione precedente: disposizione e pulsanti attuali possono essere diversi.</p>
-<p>Il rapporto di diagnosi presenta identificazione, guasti e controlli, poi sensori, iniezione, accensione, stati ricevuti degli attuatori, avviamento e conclusioni. L’asterisco (*) indica una misura non aggiornata. L’appendice tecnica conserva misure, date, riferimenti e dati grezzi. I risultati delle prove attive restano nei registri di sessione. Esporta rapporto salva lo stesso rilevamento in TXT UTF-8 nella cartella originale della sessione. Un nome già usato riceve un suffisso.</p>
 <h3 id="chapter-testbook-legacy">Test guidati TestBook — MEMS 1.3, 1.6 e 1.9</h3>
-<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ Avvia test accanto al test. Pulsante disattivato offline. Immobilizzare il veicolo, freno inserito, folle o P, ventilare. Non guidare durante le prove. Risultati registrati; dati mancanti o interruzione non equivalgono a esito positivo.</p>
+<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ Avvia test. Pulsante disattivato offline. Immobilizzare il veicolo, freno inserito, folle o P, ventilare. Non guidare durante le prove. Risultati registrati; dati mancanti o interruzione non equivalgono a esito positivo.</p>
 <h4 id="legacy-tps">Potenziometro farfalla — DDBC5704</h4>
 <p>Quadro acceso, motore spento. Pedale rilasciato, attendere una misura, premere lentamente a fondo e rilasciare. Confermare solo la corsa completa del pedale; il software valuta le nuove misure. Confrontare l’ampiezza con 100 o 130 unità solo per il riferimento TestBook confermato; altrimenti nessun riferimento. Controllare alimentazione e cablaggio.</p>
 <h4 id="legacy-battery">Batteria — DDBC3907</h4>
@@ -201,40 +197,26 @@ small{color:#aebcc5}
 <p>Il test di regolazione include in circuito chiuso frequenza grezza, duty cycle in percentuale (0–100), estremi e dati mancanti o non validi. Il contatore confronta tensioni consecutive senza collegare letture mancanti o intervalli in circuito aperto. Non rappresenta frequenza fisica né verdetto del costruttore. Nessuna soglia non dimostrata.</p>
 <h4 id="legacy-crank">Segnale albero motore</h4>
 <p>Quadro acceso, motore spento. Avviare acquisizione e tentare avviamento normale; se non parte rilasciare entro 3 s. Confermare subito. Giri e segnale ricevuti insieme, parziali o non osservati; eventi brevi possono sfuggire. Non certifica sincronizzazione completa.</p>
-<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<h4 id="workshop-extra-legacy-18">Riscaldamento motore — DDBC4301</h4>
 <p>Motore al minimo; controllare la temperatura reale. Obiettivo termico indicativo; il suo raggiungimento non certifica le sonde.</p>
-<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<h4 id="workshop-extra-legacy-19">Test attivo attuatori — DDBC4601</h4>
 <p>Motore spento; scegliere l'uscita presente e confermare impianto, carico e protezione. Osservare azionamento dopo comando temporizzato e rilascio; evitare parti mobili.</p>
-<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<h4 id="workshop-extra-legacy-20">Diagnosi guidata: selezione manuale — DDBC2906</h4>
 <p>Scegliere il ramo del sintomo reale. I test mantengono le proprie condizioni; la scheda non esegue una diagnosi automatica completa.</p>
-<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<h4 id="workshop-extra-legacy-21">Riferimenti costruttore per motore — DDBC/F/G/W/K3902</h4>
 <p>Scegliere motore e riferimento confermati. Parametri CD solo consultazione; nessuna regolazione o comando ECU.</p>
-<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<h4 id="workshop-extra-legacy-22">Osservazione motore in moto — DDBC3906</h4>
 <p>Motore già acceso, veicolo fermo e ventilato. Osservare nuove letture giri; non prova da solo la sincronizzazione.</p>
-<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<h4 id="workshop-extra-legacy-23">Controllo ricezioni comunicazione — DDBC3904</h4>
 <p>Quadro acceso. Controllo di ricezioni diagnostiche complete e recenti; ricezioni parziali contate separatamente.</p>
-<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<h4 id="workshop-extra-legacy-24">Osservazione indicatore temperatura — DDBC5901</h4>
 <p>Confrontare indicatore reale e temperature ricevute. Non provocare surriscaldamento. ECU non misura direttamente il quadro.</p>
-<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<h4 id="workshop-extra-legacy-25">Precontrollo motore fermo e tensione — DDBC3903</h4>
 <p>Quadro acceso, motore spento. Ricezioni complete devono confermare zero giri e 11–16 V; altrimenti condizioni non confermate.</p>
-<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<h4 id="workshop-extra-legacy-26">Osservazione condizioni minimo — DDBC4701</h4>
 <p>Motore al minimo, pedale rilasciato. Osservare giri, temperatura e contatto minimo; nessun comando di regolazione.</p>
-<h3 id="chapter-testbook-mems3">Test guidati TestBook — MEMS 3</h3>
-<p>Stesso accesso in Test di officina → Diagnosi e riparazione, connessione normale e misure recenti. Solo controlli passivi, nessun comando attuatore. Potenziometro: motore spento, corsa lenta andata e ritorno, variazione in mV; non applicare soglie MEMS 1.6/1.9. Altri controlli: temperature liquido/olio/aria (°C), MAP (kPa), farfalla (mV), giri/min, correzione lambda (%) e tensione (mV), tempi di carica due bobine (µs), scostamento giri grezzo (segno e unità ignoti). Dati mancanti non sostituiti. Nessun verdetto costruttore o prova attiva bobine. Necessaria validazione su ECU reale.</p>
-<h4 id="workshop-extra-3-0">TPS</h4>
-<p>Motore spento. Corsa lenta andata e ritorno; segnale in mV. Nessuna soglia MEMS 1.6/1.9 applicata.</p>
-<h4 id="workshop-extra-3-1">61/00</h4>
-<p>Osservazione passiva temperature liquido, olio e aria in °C. Dati mancanti segnalati; nessuna certificazione sonde.</p>
-<h4 id="workshop-extra-3-2">61/06</h4>
-<p>Passivo: MAP in kPa, farfalla in mV e giri/min. Nessun intervallo MEMS 3 validato.</p>
-<h4 id="workshop-extra-3-3">61/0A</h4>
-<p>Leggere correzione lambda e tensione ricevute. Nessun comando né soglie MEMS 2J.</p>
-<h4 id="workshop-extra-3-4">61/0B</h4>
-<p>Leggere tempi di carica delle due bobine in µs. Nessun comando attivo o conferma scintilla.</p>
-<h4 id="workshop-extra-3-5">61/21</h4>
-<p>Osservare scostamento giri grezzo; segno e unità ignoti. Non interpretare come scarto numerico in giri/min.</p>
 <h3 id="chapter-testbook-2j">Test guidati TestBook — MEMS 2J</h3>
-<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ Avvia test accanto al test. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le procedure valgono solo per questa generazione.</p>
+<p>In Test di officina → Diagnosi e riparazione scegliere un gruppo e premere ▶ Avvia test. Il pulsante è visibile ma disattivato nella presentazione offline MEMS 2J. Sono necessarie misure recenti; i comandi attivi richiedono una connessione normale MEMS 2J. Le procedure valgono solo per questa generazione.</p>
 <p>Veicolo fermo, freno di stazionamento inserito, folle o P, area ventilata. Non guidare. Test incompleto: nessuna conclusione.</p>
 <h4 id="testbook-ddbr5101">Test MAP — DDBR5101</h4>
 <p>Selezionare il veicolo effettivo. Media: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motore al minimo, farfalla chiusa, climatizzatore e utenze spenti. Mantenere 10 secondi. Test MAP inibito: guasto MAP o stato non confermato. Misura nel riferimento del costruttore. Misura fuori riferimento: controllare circuito e meccanica.</p>
@@ -250,7 +232,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5913">Test bobine di accensione — DDBR5913</h4>
 <p>Scegliere la topologia verificata: 4 cilindri (2 bobine) o 6 cilindri (3 bobine). Ogni bobina viene provata dopo conferma; i tempi di carica ricevuti sono mostrati in µs. Limiti TestBook: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Fuori intervallo: controllare il circuito. I risultati memorizzati di età ignota non provano la scintilla. Motore spento, freno inserito, folle o P, avviamento e carburante disattivati, carico adeguato, protezione indipendente e isolamento sicuro. Non toccare circuiti ad alta tensione. Confermare ogni ripetizione.</p>
 <h4 id="testbook-ddbr5904">Test acustico valvole VIS/VVC — DDBR5904</h4>
-<p>Su un veicolo dotato di entrambe le uscite, provare le valvole 1 e 2 in sequenza a motore spento. Confermare ogni attivazione e ascoltare il clic. Il programma usa il test temporizzato esistente e la richiesta di ritorno normale. Se il rilascio è accettato senza rilettura, verificarlo fisicamente. Se manca il clic, controllare circuito e valvola. Le osservazioni sono registrate. DDBR5905 non contiene ulteriori istruzioni nel file TSG.</p>
+<p>Su un veicolo dotato di entrambe le uscite, provare le valvole 1 e 2 in sequenza a motore spento. Confermare ogni attivazione e ascoltare il clic. Il programma usa il test temporizzato esistente e la richiesta di ritorno normale. Se il rilascio è accettato senza rilettura, verificarlo fisicamente. Se manca il clic, controllare circuito e valvola. Le osservazioni sono registrate.</p>
 <h4 id="testbook-ddbr5501">Test acustico valvola di spurgo — DDBR5501</h4>
 <p>Motore spento, impianto e circuito carburante verificati, area ventilata. Cinque comandi temporizzati al 50% con ritorno normale tra le attivazioni; arresto in caso di rifiuto, interruzione o rilascio non confermato senza verifica fisica esplicita. Ascoltare e confermare; senza clic controllare valvola e circuito. Ripetere tutte e cinque le attivazioni. Originale: circa cinque clic ogni mezzo secondo e dieci secondi totali; cadenza non riprodotta esattamente. Se non si sente alcun clic e non si ripete il test, aprire LASTPOST: controlli esterni di fusibili, alimentazione (≥ 11,7 V), continuità e isolamento delle linee di segnale (≥ 10 kΩ). Isolare l’alimentazione prima dell’ohmmetro. Dati dell’operatore, non misure ECU; registrati solo se il registro originale è ancora attivo. In LASTPOST inserire facoltativamente la tensione minima (V) o la resistenza di isolamento minima (kΩ) misurata su tutti i punti pertinenti: confronto automatico con 11,7 V e 10 kΩ, non una misura ECU.</p>
 <h4 id="testbook-ddbr5502">Comando spurgo temporaneo al 50% — DDBR5502</h4>
@@ -260,7 +242,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5702">Test interruttore climatizzatore — DDBR5702</h4>
 <p>Se presente, climatizzatore ON, ventola 1 (Rover 800 KV6: LO), poi climatizzatore e ventola OFF. Lettura di ogni nuovo stato ricevuto.</p>
 <h4 id="testbook-ddbr5604">Misura esterna del relè di disattivazione cruise control — DDBR5604</h4>
-<p>Inserire le correnti realmente misurate prima e durante l’attivazione su banco isolato e protetto secondo la documentazione del veicolo. Riferimento DDBR3902 per Mini, PR3 e R17KV6: variazione da 0,5 a 5 A. Veicolo sconosciuto: registrazione senza verdetto. Sì avvia la prova attiva AA solo su banco isolato e protetto; No mantiene il confronto manuale senza comando ECU. L’impulso esistente di circa 1 s richiede una misura esterna registrata; resta necessario verificare il rilascio logico o fisico. L’acquisizione TestBook a 2 s e il funzionamento su strada non sono validati. Mai durante la guida. DDBR7999 indica opzione costruttore non disponibile.</p>
+<p>Inserire le correnti realmente misurate prima e durante l’attivazione su banco isolato e protetto secondo la documentazione del veicolo. Riferimento DDBR3902 per Mini, PR3 e R17KV6: variazione da 0,5 a 5 A. Veicolo sconosciuto: registrazione senza verdetto. Sì avvia la prova attiva AA solo su banco isolato e protetto; No mantiene il confronto manuale senza comando ECU. L’impulso esistente di circa 1 s richiede una misura esterna registrata; resta necessario verificare il rilascio logico o fisico. L’acquisizione TestBook a 2 s e il funzionamento su strada non sono validati. Mai durante la guida. L’opzione può non essere disponibile in base all’equipaggiamento.</p>
 <h4 id="testbook-ddbr5300">Sensore albero a camme — DDBR5300 / DDBR3906</h4>
 <p>Motore acceso, veicolo fermo. Il test legge una nuova sequenza 61/14, 61/09, 61/11 e indica il valore costruttore 4050 (bit 0 di 61/11) con il regime. Soglia host 600 giri/min. Il risultato descrive il segnale ECU senza certificare il sensore o riprodurre il verdetto interno TestBook. Ricezione incompleta: nessuna conclusione.</p>
 <h4 id="testbook-ddbr9200">Motorino passo-passo: circuito elettrico — DDBR9200</h4>
@@ -268,13 +250,13 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr8002">Diagnosi guidata — DDBR8002</h4>
 <p>Selezione manuale di dieci test esistenti richiamati direttamente dalla mappa originale. Ogni test mantiene condizioni e conferme proprie. Le dipendenze del costruttore non sono riprodotte; i test non disponibili o senza corrispondenza esatta sono esclusi. Nessuna sequenza automatica.</p>
 <h4 id="testbook-ddbr3600">Guida guasti sensori — DDBR3600</h4>
-<p>Selezionare un circuito. Serve lettura DTC 61/19 attuale completa. Solo storico: controllare connettori e cablaggio (non prova intermittenza). Guasto presente: LASTPOST per MAP, aria aspirata, farfalla e refrigerante; per gli altri circuiti DDBR7999 indica dettaglio non disponibile. Rilevazione memorizzata da sola non prova un guasto attivo. Guida basata sui bit documentati, non sui predicati originali TestBook. Nessun comando attivo o cancellazione.</p>
+<p>Selezionare un circuito. Serve lettura DTC 61/19 attuale completa. Solo storico: controllare connettori e cablaggio (non prova intermittenza). Rilevazione memorizzata da sola non prova un guasto attivo. Guida basata sui bit documentati, non sui predicati originali TestBook. Nessun comando attivo o cancellazione.</p>
 <h4 id="testbook-ddbr3908">Quadro OFF 10 secondi — DDBR3908</h4>
-<p>Veicolo fermo, motore spento. Spegnere il quadro e confermare subito; lasciarlo spento fino alla richiesta successiva. Dopo la ricezione di OFF si chiude il collegamento; dopo almeno 10 secondi viene richiesta la riaccensione, quindi si reinizializza il collegamento e si controllano nuove risposte. Il tempo fisico dipende dall’operatore. Letture 61/0F e finestre 1/3 s sono un adattamento, non la riproduzione esatta di DAVP0051/DAVP0048. Annullabile; nessuna scrittura di calibrazione.</p>
+<p>Veicolo fermo, motore spento. Spegnere il quadro e confermare subito; lasciarlo spento fino alla richiesta successiva. Dopo la ricezione di OFF si chiude il collegamento; dopo almeno 10 secondi viene richiesta la riaccensione, quindi si reinizializza il collegamento e si controllano nuove risposte. Il tempo fisico dipende dall’operatore. Le letture utilizzano finestre di 1 e 3 secondi. Annullabile; nessuna scrittura di calibrazione.</p>
 <h4 id="testbook-ddbr4301">Riscaldamento motore — DDBR4301</h4>
 <p>Selezionare il veicolo effettivo, motore al minimo, veicolo fermo e ambiente ventilato. Obiettivi refrigerante/olio: Mini 85/88 °C; PR3/R3R8 88/70 °C; R17 KV6 85/80 °C. Letture ECU mirate 61/01 e 61/02 con stato motore e regime (almeno 600 giri/min). Attendere prima l’obiettivo del refrigerante, poi controllare l’olio. Se troppo freddo, attendere 240 s prima di accettare una nuova lettura; il monitoraggio resta attivo. Nessun limite globale di dieci minuti; annullabile in ogni momento. L’assenza prolungata di una misura necessaria interrompe il controllo. Monitoraggio e qualifica finale simultanea sono adattamenti del software. Sorvegliare la temperatura reale e fermare in caso di anomalia. Nessun forzamento o diagnosi dei sensori; riconnessione e cadenza TestBook non riprodotte.</p>
 <h4 id="testbook-ddbr6901">Misura corrente — DDBR6901</h4>
-<p>Scegliere veicolo e uscita. Pinza CC esterna 500 A su un conduttore, verificare zero e orientamento. Misurare prima e durante l’impulso temporizzato e inserire i valori. Confronto indicativo con i riferimenti disponibili: circa 1 s anziché acquisizione TestBook a 2 s. Nessuna conclusione senza misura esterna e rilascio verificato. DDBR5401 (pompa e relè carburante) e DDBR5402 (riscaldatore lambda) aprono direttamente questa misura per l’uscita corrispondente dopo conferma della sua presenza. Gli altri rami diagnostici delle schede non sono riprodotti. Per DDBR5401 ascoltare il relè durante l’attivazione. Se la variazione di corrente è fuori campo, indicare se si è udito un clic: controllare il circuito di potenza della pompa (CSPUMP) oppure aprire LASTPOST per il comando del relè (CSRELAY). Il clic non prova la chiusura dei contatti. DDBR5601: selezionare separatamente ventola 1 o 2, solo se presente. DDBR5602: motore spento, climatizzatore acceso e ventola su 1, poi spegnere entrambi anche dopo annullamento. Questi accessi riutilizzano la misura indicativa; la sequenza automatica delle due ventole non è riprodotta. DDBR7999 è solo la schermata originale opzione non disponibile. Dopo una misura interpretabile della ventola 1, l’assistente propone la prova della ventola 2 sullo stesso veicolo solo se l’operatore ne conferma la presenza. Le misure restano indipendenti. Annullare in caso di dubbio. DDBR7999 viene visualizzato nel ramo corrispondente del costruttore. Il profilo veicolo confermato per la ventola 1 viene mantenuto automaticamente per la ventola 2.</p>
+<p>Scegliere veicolo e uscita. Pinza CC esterna 500 A su un conduttore, verificare zero e orientamento. Misurare prima e durante l’impulso temporizzato e inserire i valori. Confronto indicativo con i riferimenti disponibili: circa 1 s anziché acquisizione TestBook a 2 s. Nessuna conclusione senza misura esterna e rilascio verificato. DDBR5401 (pompa e relè carburante) e DDBR5402 (riscaldatore lambda) aprono direttamente questa misura per l’uscita corrispondente dopo conferma della sua presenza. Gli altri rami diagnostici delle schede non sono riprodotti. Per DDBR5401 ascoltare il relè durante l’attivazione. Se la variazione di corrente è fuori campo, indicare se si è udito un clic: controllare il circuito di potenza della pompa (CSPUMP) oppure aprire LASTPOST per il comando del relè (CSRELAY). Il clic non prova la chiusura dei contatti. DDBR5601: selezionare separatamente ventola 1 o 2, solo se presente. DDBR5602: motore spento, climatizzatore acceso e ventola su 1, poi spegnere entrambi anche dopo annullamento. Questi accessi riutilizzano la misura indicativa; la sequenza automatica delle due ventole non è riprodotta. L’opzione può non essere disponibile in base all’equipaggiamento. Dopo una misura interpretabile della ventola 1, l’assistente propone la prova della ventola 2 sullo stesso veicolo solo se l’operatore ne conferma la presenza. Le misure restano indipendenti. Annullare in caso di dubbio. Il profilo veicolo confermato per la ventola 1 viene mantenuto automaticamente per la ventola 2.</p>
 <h4 id="testbook-ddbr3907">Test batteria — DDBR3907</h4>
 <p>Quadro acceso, veicolo fermo. Lettura tensione ricevuta dalla centralina. Minimo costruttore: 11 V. Tensione conforme al minimo TestBook. Tensione bassa: controllare batteria, alimentazione e masse, poi ripetere. Il test usa la tensione acquisita (ID TestBook 4048, seconda parola di 61/10), non la tensione di gestione.</p>
 <h4 id="testbook-ddbr5405">Test sonda lambda — DDBR5405</h4>
@@ -289,15 +271,15 @@ small{color:#aebcc5}
 <p>Dopo il rilascio si verifica anche il ritorno al minimo normale. Senza conferma la prova resta incompleta.</p>
 <p>I confronti delle durate d'iniezione e di carica bobine usano misure contemporanee. La diagnosi di avviamento osserva giri e sincronizzazione. Non sostituiscono le prove elettriche singole. Negli Attuatori il risultato C1 bobina può essere memorizzato e non prova l'azione fisica.</p>
 <p><b>Procedure descritte dal codice integrato; resta necessaria la validazione completa su ECU reale.</b></p>
-<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<h4 id="workshop-extra-2j-29">Riferimenti costruttore per motore — DDBR3902</h4>
 <p>Scegliere veicolo reale e fascia chilometrica confermata. Riferimenti MAP, temperature e motorino; nessuna scrittura calibrazione.</p>
-<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<h4 id="workshop-extra-2j-31">Diagnostica sottosistemi — DDBR2907</h4>
 <p>Scegliere sottosistema e confermare dotazione. Apre controlli disponibili; non valida tutti i rami TestBook.</p>
-<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<h4 id="workshop-extra-2j-32">Percorso guidato motore caldo — DDBR2907 / 3906 / 4301</h4>
 <p>Veicolo fermo e ventilato. Controlla motore in moto e obiettivi termici prima del test finale scelto. Condizione non confermata interrompe.</p>
-<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<h4 id="workshop-extra-2j-33">Controllo motore fermo — DDBR3905</h4>
 <p>Motore spento, quadro acceso. Nuove risposte ECU devono confermare arresto e zero giri. Non avviare durante acquisizione.</p>
-<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<h4 id="workshop-extra-2j-34">Riepilogo guasti ricevuti — DDBR3900</h4>
 <p>Attendere nuova lettura completa guasti. Riepilogo senza cancellazione; elenco vuoto non prova assenza di guasti. Guida circuiti facoltativa.</p>
 <h4 id="workshop-extra-2j-35">Test ciclico contagiri — B7 / 2 s</h4>
 <p>Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale. Un ciclo F0/FF con ritorno normale è programmato; primo comando dopo un intervallo. Arresto manuale disponibile. Il risultato logico ECU non prova il movimento della lancetta.</p>
@@ -305,90 +287,49 @@ small{color:#aebcc5}
 <p>Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale. Un ciclo F0/FF con ritorno normale è programmato; primo comando dopo un intervallo. Arresto manuale disponibile. Il risultato logico ECU non prova il movimento della lancetta.</p>
 <h4 id="workshop-extra-2j-37">Test lungo indicatore temperatura — DDBR3901 / 45 s</h4>
 <p>Veicolo fermo, freno inserito, folle o P, motore spento, quadro acceso. Non avviare. Verificare compatibilità dello strumento e predisporre un isolamento sicuro. Osservare la lancetta durante il ciclo e il ritorno normale. Un ciclo F0/FF con ritorno normale è programmato; primo comando dopo un intervallo. Arresto manuale disponibile. Il risultato logico ECU non prova il movimento della lancetta.</p>
-<h4 id="workshop-extra-2j-38">DDBR3913 — Controlli guidati assorbimento</h4>
+<h4 id="workshop-extra-2j-38">Controlli guidati assorbimento — DDBR3913</h4>
 <p>Controllare tensione batteria (minimo 11 V), confermare pinza CC esterna 500 A adatta e azzerata, poi regime zero. Scegliere una sola uscita realmente presente. Seguire le istruzioni della prova singola. Nessun rilevamento automatico della pinza o esito globale.</p>
-<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<h4 id="workshop-extra-2j-39">Controllo iniziale del veicolo — DDBR3901</h4>
 <p>Controllo iniziale: batteria, motore fermo, risultato ROM/ADC memorizzato e nuova lettura guasti. Scegliere una prova aggiuntiva applicabile, inclusi cicli strumenti. Nessuna cancellazione o esito globale; risultato memorizzato non prova autotest recente.</p>
-<h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
+<h4 id="workshop-extra-2j-40">Reinizializzazione collegamento diagnostico — DDBR3904 / 2905</h4>
 <p>Quadro acceso, motore spento. Chiudere e reinizializzare il collegamento diagnostico senza ripetere prove precedenti. Confermare la ripresa dopo chiusura. Esito limitato alla comunicazione.</p>
-<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<h4 id="workshop-extra-2j-41">Relè principale: osservazione richiesta ECU — DDBR7910 (21/15)</h4>
 <p>Leggere solo la richiesta di prolungamento alimentazione nel blocco 21/15. Non cambiare il quadro durante la lettura. Il bit non conferma tensione o disattivazione relè. Nessun comando; esito fisico inconcludente.</p>
-<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<h4 id="workshop-extra-2j-42">Controllo minimo senza azionamento — DDBR5201</h4>
 <p>Motore caldo al minimo, veicolo fermo, pedale rilasciato, utenze e clima spenti. Selezionare motore reale. Verificare temperature, guasti temperatura e scostamento ±50 giri/min. Nessun comando motorino; condizioni mancanti: inconcludente. Attesa olio costruttore 240 s non riprodotta.</p>
-<h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-43">Interruttore cambio: variazione segnale — DRIVESW6 (21/0F)</h4>
 <p>Solo cambio automatico. Piano, freno di stazionamento e pedale freno, motore spento, quadro acceso. Muovere il selettore solo se consentito dal costruttore a motore spento; non forzare il blocco. Tornare in P. Sola lettura, max 15 s. Ricevuti entrambi gli stati elettrici. Conferma solo la variazione del segnale ECU, non la posizione meccanica o l'intero circuito. Due stati elettrici distinti non osservati; non dichiarare guasto l'interruttore.</p>
-<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-44">Richiesta alta velocità ventola — FANSWI6 (21/0F)</h4>
 <p>Sola lettura della richiesta di alta velocità della ventola, ingresso del pressostato trinary (61/0F, maschera 04). Stare lontani dalle ventole; non ponticellare né modificare il circuito frigorifero. Attesa di una nuova ricezione per massimo 15 s. Il risultato elettrico non conferma la velocità reale né il funzionamento di ventola o pressostato.</p>
-<h2 id="chapter-11">11. Analisi dei registri</h2>
-<p><a href="#chapter-mems16na">Consultare il capitolo MEMS 1.6 aspirato per misure, guasti e registri.</a></p>
-<p>Importa registri CSV/TXT compatibili, visualizza i canali selezionati e sovrappone le curve per confrontare l'andamento nel tempo.</p>
+<h3 id="chapter-testbook-mems3">Test guidati TestBook — MEMS 3</h3>
+<p>Stesso accesso in Test di officina → Diagnosi e riparazione, connessione normale e misure recenti. Solo controlli passivi, nessun comando attuatore. Potenziometro: motore spento, corsa lenta andata e ritorno, variazione in mV; non applicare soglie MEMS 1.6/1.9. Altri controlli: temperature liquido/olio/aria (°C), MAP (kPa), farfalla (mV), giri/min, correzione lambda (%) e tensione (mV), tempi di carica due bobine (µs), scostamento giri grezzo (segno e unità ignoti). Dati mancanti non sostituiti. Nessun verdetto costruttore o prova attiva bobine. Necessaria validazione su ECU reale.</p>
+<h4 id="workshop-extra-3-0">Test potenziometro farfalla</h4>
+<p>Motore spento. Corsa lenta andata e ritorno; segnale in mV. Nessuna soglia MEMS 1.6/1.9 applicata.</p>
+<h4 id="workshop-extra-3-1">Controllo temperature — 61/00</h4>
+<p>Osservazione passiva temperature liquido, olio e aria in °C. Dati mancanti segnalati; nessuna certificazione sonde.</p>
+<h4 id="workshop-extra-3-2">Controllo pressione MAP — 61/06</h4>
+<p>Passivo: MAP in kPa, farfalla in mV e giri/min. Nessun intervallo MEMS 3 validato.</p>
+<h4 id="workshop-extra-3-3">Controllo misure lambda — 61/0A</h4>
+<p>Leggere correzione lambda e tensione ricevute. Nessun comando né soglie MEMS 2J.</p>
+<h4 id="workshop-extra-3-4">Controllo durata carica bobine — 61/0B</h4>
+<p>Leggere tempi di carica delle due bobine in µs. Nessun comando attivo o conferma scintilla.</p>
+<h4 id="workshop-extra-3-5">Controllo scostamento regime grezzo — 61/21</h4>
+<p>Osservare scostamento giri grezzo; segno e unità ignoti. Non interpretare come scarto numerico in giri/min.</p>
 
+<h2 id="chapter-8">Tutti i dati</h2>
+<p>Le tabelle mostrano i valori ricevuti e la relativa interpretazione quando disponibile. Un valore grezzo non equivale a una misura fisica.</p>
+<p><b>Dati grezzi e calcolati</b></p>
+<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
 
-<p>Caricare un registro CSV o TXT e selezionare i canali nella lista scorrevole. È possibile selezionare tutti i canali, deselezionarli e sovrapporre le curve.</p><p><b>Analisi dei registri</b></p>
-<p><b>Curve / Colonne:</b> sulla stessa riga di <b>Carica file CSV / TXT</b>, due pulsanti separati <b>Curve</b> e <b>Colonne</b> sono centrati orizzontalmente. Il pulsante attivo è arancione e l'icona di aiuto segue entrambi senza coprire il testo. Curve mantiene i grafici esistenti; Colonne visualizza l'ora e una colonna per ogni canale selezionato. La selezione dei canali e gli strumenti a destra non cambiano. Passare sul nome del canale per leggere la descrizione completa. La tabella scorre in entrambe le direzioni e supporta CSV/TXT con intestazioni, virgole e punti e virgola.</p>
-<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
-
-
-<h2 id="chapter-12">12. IA MEMS</h2>
-<p>IA MEMS aiuta a interpretare le misure e consultare la documentazione disponibile offline. Una singola misura non dimostra che un componente sia guasto. Verificare fonti, veicolo e informazioni mancanti. IA MEMS non invia comandi aggiuntivi alla centralina.</p>
-<p>Inserire una domanda o il nome di un'operazione. Se la documentazione è installata, IA MEMS può mostrare passaggi numerati, riferimenti e pagine del costruttore. Aprire le pagine ingrandite per verificarne i dettagli.</p>
-<p><b>IA MEMS e procedura</b></p>
-<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
-
-<h2 id="chapter-13">13. Catture schermo</h2>
-<p>Cattura salva un'immagine della finestra nella cartella captures. Visualizza catture permette di vedere, ingrandire o eliminare un'immagine previa conferma.</p>
-
-
-<p>Nel pannello Strumenti, <b>Registrazione</b> avvia il log diagnostico e <b>Interrompi</b> lo conclude. <b>Istantanea</b> salva un'immagine della finestra; <b>Visualizza catture</b> apre il visualizzatore.</p>
-<p>Il nome del file di registrazione è modificabile nella barra inferiore.</p>
-
-<h2 id="chapter-14">14. Aiuto contestuale</h2>
-<p><img src=":/icons/helpbubble.png" width="14" height="14"> Un piccolo punto interrogativo arancione in un cerchio indica la guida contestuale. Passare il puntatore sul simbolo per leggere la guida del parametro corrispondente. Il simbolo è identico nei temi chiaro e scuro, senza sfondo colorato. Le immagini illustrative possono mostrare il simbolo precedente.</p>
-
-<h2 id="chapter-15">15. Opzioni</h2>
-<p>Le opzioni includono porta seriale, unità di temperatura, tema, lingua e collegamento sul desktop. Il collegamento può essere mantenuto automaticamente.</p>
-
-<h3 id="ecu-fault-audible-alarm">Allarme acustico guasti ECU</h3>
-<p>In Opzioni selezionare o deselezionare «Attiva allarme acustico per nuovi guasti ECU», quindi confermare con OK. Attiva per impostazione predefinita, la preferenza viene conservata al riavvio e si applica senza riconnettere la centralina. Un nuovo guasto confermato genera un segnale; i guasti già presenti alla connessione costituiscono il riferimento e quelli invariati non generano segnali ripetuti. Spie, avvisi visivi, letture e registrazione guasti rimangono attivi. Annulla mantiene l’impostazione precedente.</p>
-<h2 id="chapter-16">16. Temi</h2>
-<p>Chiaro usa sfondi e strumenti chiari. Scuro usa sfondi scuri e scritte, lancette e tabelle ad alto contrasto, mantenendo leggibili gli avvisi.</p>
-<p>Confermare il cambio di tema o lingua nelle Opzioni: Manager si riavvia automaticamente. È richiesta conferma se una centralina è collegata o la registrazione è attiva.</p>
-
-<h2 id="chapter-17">17. Lingua</h2>
-<p>L'interfaccia supporta francese, inglese, spagnolo, italiano, portoghese, tedesco, olandese e giapponese. La scelta viene salvata nelle impostazioni SESSION.</p>
-
-<h2 id="chapter-18">18. Famiglie ECU supportate</h2>
-<p>Manager supporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Premere <b>Connetti</b>; le funzioni dipendono dalla centralina collegata. La verifica hardware delle famiglie più recenti resta da completare.</p>
-<div class="tip"><b>Immobilizer Lucas 5AS:</b> in <b>Altre centraline</b> premere <b>Connetti</b>, poi <b>Leggi stati</b> o <b>Monitoraggio in tempo reale</b>. I test di clacson, LED e luci di emergenza richiedono una conferma che ne spiega l'effetto. È possibile salvare il registro. I test reali sono da confermare; l'abbinamento telecomandi non è disponibile.</div>
-<h3 id="5as-remote-operation-check">Verifica dopo inserimento o disinserimento</h3>
-<p>Su un veicolo con 5AS, Test dopo inserimento e Test dopo disinserimento aprono una prova guidata con il telecomando associato a motore spento, seguita dalla lettura della ECU motore se la comunicazione è disponibile. Si riportano solo i dati ricevuti. La perdita di connessione o il livello istantaneo del segnale non dimostrano lo stato dell’immobilizzatore. Il programma non modifica la configurazione di sicurezza. Non applicabile a MEMS 1.3 senza 5AS. È necessaria la verifica hardware.</p>
-<p>I due pulsanti originali Attivare immobilizzatore e Disattivare immobilizzatore rimangono separati. Attualmente non inviano alcun comando di modifica della sicurezza alla ECU. I due pulsanti di prova guidata sono funzioni distinte.</p>
-<h3 id="mems3-vin-identification">MEMS 3 — identificazione</h3>
-<p>Il programma tenta una lettura VIN facoltativa per sessione dopo la ricezione delle misure normali. Il VIN letto dalla ECU è mostrato nel rapporto di diagnosi. Le risposte grezze di identificazione e VIN vengono conservate. Rifiuto, mancata risposta o formato non riconosciuto non bloccano la comunicazione normale. Il valore letto non certifica l’identità fisica del veicolo.</p>
-<h2 id="chapter-19">19. Guida diagnostica di base</h2>
-<table>
-<tr><th>Sintomo</th><th>Controlli</th></tr>
-<tr><td>Nessuna comunicazione</td><td>Quadro acceso, porta seriale corretta, cavo diagnostico, alimentazione e masse ECU.</td></tr>
-<tr><td>MAP anomalo</td><td>Tubo della depressione, raccordo al collettore e misura MAP.</td></tr>
-<tr><td>Minimo instabile</td><td>Interruttore del minimo, posizione IAC, infiltrazioni d'aria, temperatura motore e correzioni carburante.</td></tr>
-<tr><td>Guasto lambda</td><td>Riscaldamento della sonda, cablaggio, attività della tensione e stato del ciclo chiuso.</td></tr>
-<tr><td>Tempo di carica bobina anomalo</td><td>Tensione batteria, circuito primario, bobina e cablaggio.</td></tr>
-</table>
-
-<h2 id="chapter-20">20. Chiusura del programma</h2>
-<p>Alla chiusura il programma interrompe i tentativi automatici di riconnessione per evitare blocchi dopo la perdita del collegamento ECU.</p>
-
-<h2 id="chapter-21">21. Database documentale</h2>
-<p>La pagina Database ricerca riferimenti ECU, veicoli, comandi e documenti tecnici. Filtri e risultati permettono di consultare schede e pagine del costruttore. I pacchetti documentali sono indipendenti dall'eseguibile SESSION.</p>
+<h2 id="chapter-21">Database</h2>
+<p>Cercare riferimenti ECU, comandi, veicoli e documenti tecnici disponibili. Selezionare un risultato per consultare la scheda e le pagine del costruttore.</p>
 <p>Un pacchetto può contenere più documenti PDF e i relativi indici di ricerca; i futuri aggiornamenti documentali non richiedono di ricostruire il Setup di SESSION. I dati della centralina e i database ECU restano separati.</p>
 <div class="tip"><b>Da ricordare:</b> un documento assente dal database installato non deve essere inventato. IA MEMS mostra solo le fonti pertinenti trovate e segnala i limiti delle trascrizioni.</div>
-
 
 <p>Cercare una parola chiave, scegliere eventualmente una generazione e selezionare un risultato. La scheda laterale mostra documento, lingua, pagina e immagini, con scorrimento indipendente.</p><p><b>Database e pagina del costruttore</b></p>
 <p><img src=":/help/images/Capture d’écran (912).png" width="550"></p>
 
-
-<h2 id="chapter-22">22. Aggiornamenti documentali</h2>
+<h3 id="chapter-22">Aggiornamenti documentali</h3>
 <p>Aprire <b>Database</b>. Nella barra inferiore, accanto all'indicazione di aggiornamento online, premere <b>Cerca aggiornamenti</b>. Si apre la finestra dei pacchetti documentali.</p>
 <table><tr><th>Fase</th><th>Azione</th></tr>
 <tr><td>1. Verifica</td><td>Il programma consulta il catalogo online degli aggiornamenti. Per verificare le nuove offerte è necessaria una connessione a Internet.</td></tr>
@@ -400,22 +341,64 @@ small{color:#aebcc5}
 <p>Un pacchetto cifrato già scaricato può essere installato anche tramite il pulsante di installazione locale della stessa finestra. In caso di errore di rete, password o integrità, l'installazione viene rifiutata e il database precedente viene conservato.</p>
 <div class="warn"><b>Importante:</b> la verifica degli aggiornamenti non garantisce la disponibilità immediata di un nuovo pacchetto. Non usare un PDF di un'altra motorizzazione o lingua come prova di applicabilità.</div>
 
-<h2 id="chapter-program-update">Aggiornamenti del programma SESSION</h2>
-<p>All'avvio SESSION controlla discretamente il repository pubblico. Se esiste una versione più recente del <b>programma</b>, appare un pulsante arancione accanto alla versione installata nell'intestazione. Premendolo si apre nel browser il download ufficiale del Setup Windows; l'utente decide quando installarlo.</p>
-<p>Utilizzare <b>Aiuto → Controlla aggiornamenti del programma</b> per una verifica manuale. Senza Internet la diagnosi continua normalmente. Gli aggiornamenti documentali sono separati nella pagina Database.</p>
-<p><b>Ingrandire le immagini:</b> fare clic su una schermata per aprirla in una finestra ridimensionabile, usando +, −, 100 % e le barre di scorrimento, anche offline.</p>
+<h2 id="chapter-interactive">Modalità interattiva</h2>
+<p>Questa pagina è destinata agli utenti esperti. Non inviare comandi di cui non si conoscono gli effetti. Per la diagnosi normale usare <b>Connetti</b> e le pagine delle misure.</p>
 
-<h2 id="chapter-23">23. Barra delle applicazioni di Windows</h2>
+<h2 id="chapter-usb">Test cavo USB</h2>
+<p>Aprire <b>Test cavo USB</b> nel menu laterale. La tabella mostra porta COM, famiglia dell'adattatore, identificatori <b>VID/PID</b> e descrizione di Windows. Quando i dati sono disponibili, il programma riconosce FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
+<p><b>Aggiorna</b> rilegge le porte. <b>Monitora il collegamento (15 s)</b> individua una nuova porta dopo aver collegato il cavo. <b>Prova apertura porta</b> verifica che Windows permetta di aprire la porta selezionata; scollegare prima la sessione ECU se utilizza la stessa porta. Non viene inviato alcun comando ECU.</p>
+<p>Selezionare quindi la porta corretta in <b>Opzioni</b>. Se Windows assegna un numero COM diverso, la lista identifica nuovamente l'adattatore. È disponibile anche l'inserimento manuale.</p>
+<div class="tip"><b>Distinzione essenziale:</b> adattatore rilevato, porta apribile e <b>connessione ECU riuscita</b> sono tre controlli differenti. Solo l'ultimo conferma la comunicazione con la centralina; il test USB non verifica il cablaggio interno.</div><p><b>Riconoscimento del cavo USB</b></p>
+<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+
+<h2 id="chapter-other-ecus">Altre centraline</h2>
+<h3 id="chapter-lucas5as">Lucas 5AS</h3>
+<p>Collegare il 5AS separatamente dalla centralina motore. Lettura stati e monitoraggio in tempo reale mostrano le informazioni ricevute. Configurazione, monitoraggio dei telecomandi e apprendimento sono disponibili per interventi di manutenzione su un veicolo autorizzato. Mettere in sicurezza il veicolo prima di provare clacson, spia, luci di emergenza e chiusura; salvare il registro. È ancora necessaria la validazione su hardware reale.</p>
+<h4 id="5as-remote-operation-check">Verifica dopo inserimento o disinserimento</h4>
+<p>Su un veicolo con 5AS, Test dopo inserimento e Test dopo disinserimento aprono una prova guidata con il telecomando associato a motore spento, seguita dalla lettura della ECU motore se la comunicazione è disponibile. Si riportano solo i dati ricevuti. La perdita di connessione o il livello istantaneo del segnale non dimostrano lo stato dell’immobilizzatore. Il programma non modifica la configurazione di sicurezza. Non applicabile a MEMS 1.3 senza 5AS. È necessaria la verifica hardware.</p>
+<p>I due pulsanti originali Attivare immobilizzatore e Disattivare immobilizzatore rimangono separati. Attualmente non inviano alcun comando di modifica della sicurezza alla ECU. I due pulsanti di prova guidata sono funzioni distinte.</p>
+<h3 id="chapter-rc5">SRS — RC5</h3>
+<p>Collegare la centralina airbag RC5 per leggere identificazione e guasti. Consultare e conservare i guasti prima di richiederne la cancellazione. Rispettare le precauzioni del costruttore per i sistemi di ritenuta; non azionare mai gli elementi pirotecnici. È necessaria la validazione su hardware reale.</p>
+
+<h2 id="chapter-ecu19">Test di connessione</h2>
+<p>I banchi di comunicazione MEMS 1.9 e MEMS 2J sono distinti dal test cavo USB. Selezionare il test appropriato, avviarlo, arrestarlo e consultare il registro.</p>
+
+<h2 id="chapter-15">Opzioni e strumenti</h2>
+<p>Le opzioni includono porta seriale, unità di temperatura, tema, lingua e collegamento sul desktop. Il collegamento può essere mantenuto automaticamente.</p>
+
+<h3 id="ecu-fault-audible-alarm">Allarme acustico guasti ECU</h3>
+<p>In Opzioni selezionare o deselezionare «Attiva allarme acustico per nuovi guasti ECU», quindi confermare con OK. Attiva per impostazione predefinita, la preferenza viene conservata al riavvio e si applica senza riconnettere la centralina. Un nuovo guasto confermato genera un segnale; i guasti già presenti alla connessione costituiscono il riferimento e quelli invariati non generano segnali ripetuti. Spie, avvisi visivi, letture e registrazione guasti rimangono attivi. Annulla mantiene l’impostazione precedente.</p>
+<h3 id="chapter-13">Catture schermo</h3>
+<p>Cattura salva un'immagine della finestra nella cartella captures. Visualizza catture permette di vedere, ingrandire o eliminare un'immagine previa conferma.</p>
+
+<p>Nel pannello Strumenti, <b>Registrazione</b> avvia il log diagnostico e <b>Interrompi</b> lo conclude. <b>Istantanea</b> salva un'immagine della finestra; <b>Visualizza catture</b> apre il visualizzatore.</p>
+<p>Il nome del file di registrazione è modificabile nella barra inferiore.</p>
+
+<h3 id="chapter-14">Aiuto contestuale</h3>
+<p><img src=":/icons/helpbubble.png" width="14" height="14"> Passare il mouse sul punto interrogativo per leggere la guida del parametro.</p>
+
+<h3 id="chapter-16">Temi</h3>
+<p>Scegliere il tema chiaro o scuro nelle Opzioni.</p>
+
+<h3 id="chapter-17">Lingua</h3>
+<p>L'interfaccia supporta francese, inglese, spagnolo, italiano, portoghese, tedesco, olandese e giapponese. La scelta viene salvata nelle impostazioni SESSION.</p>
+
+<h3 id="chapter-23">Barra delle applicazioni di Windows</h3>
 <p>In <b>Opzioni → Visualizzazione</b>, l'opzione <b>Nascondi automaticamente la barra delle applicazioni di Windows</b> può liberare spazio verticale per strumenti e tabelle. È disattivata per impostazione predefinita.</p>
 <p>Quando viene attivata, il programma chiede a Windows di nascondere la barra delle applicazioni. Spostare il puntatore sul bordo corrispondente dello schermo per visualizzarla e allontanarlo per nasconderla. Il comportamento preciso dipende dalle impostazioni e dalla versione di Windows.</p>
 <p>L'impostazione riguarda temporaneamente <b>l'intero Windows</b>, non solo la finestra del programma. Alla chiusura normale, SESSION ripristina l'impostazione precedente. Dopo una chiusura anomala, un processo di monitoraggio può ripristinarla; al successivo avvio viene eseguito un ulteriore controllo di recupero. Se Windows rifiuta la modifica, il programma indica che non è stata applicata.</p>
 
-<h2 id="chapter-24">24. Illustrazioni del costruttore</h2>
-<p>Le 12 schermate sono già integrate nel pacchetto di installazione di SESSION e sono disponibili senza Internet. Le immagini mostrano l'interfaccia francese, mentre questo testo è in italiano. I disegni tecnici del costruttore provengono invece dai pacchetti documentali installati.</p>
+<h3 id="chapter-program-update">Aggiornamenti del programma SESSION</h3>
+<p>All'avvio SESSION controlla discretamente il repository pubblico. Se esiste una versione più recente del <b>programma</b>, appare un pulsante arancione accanto alla versione installata nell'intestazione. Premendolo si apre nel browser il download ufficiale del Setup Windows; l'utente decide quando installarlo.</p>
+<p>Utilizzare <b>Aiuto → Controlla aggiornamenti del programma</b> per una verifica manuale. Senza Internet la diagnosi continua normalmente. Gli aggiornamenti documentali sono separati nella pagina Database.</p>
+<p><b>Ingrandire le immagini:</b> fare clic su una schermata per aprirla in una finestra ridimensionabile, usando +, −, 100 % e le barre di scorrimento, anche offline.</p>
+
+<h3 id="chapter-24">Illustrazioni del costruttore</h3>
+<p>Le immagini sono disponibili offline. Le pagine del costruttore provengono dai pacchetti installati; aprirle a grandezza intera per leggere i dettagli. Le immagini illustrano le funzioni; fanno fede le istruzioni nel testo.</p>
 <p><b>Schermata iniziale</b></p>
 <p><img src=":/help/images/Capture d’écran (915).png" width="550"></p>
 
-<h3 id="credits-mems">Ringraziamenti e riconoscimenti</h3>
+<h4 id="credits-mems">Ringraziamenti e riconoscimenti</h4>
 <p>ECU MEMS Manager SESSION si inserisce nel percorso di ricerca e sviluppo di programmi dedicati ai sistemi di gestione motore Rover MEMS.</p>
 <p><b>Ringraziamenti speciali a:</b></p>
 <ul>
@@ -426,5 +409,8 @@ small{color:#aebcc5}
 <li><b>haro78 — MEMSScan</b><p>Per lo sviluppo di MEMSScan, programma di lettura e diagnosi basato anche su MEMSGauge e MEMSrosco.</p></li>
 </ul>
 <p>Le loro attività e la condivisione delle conoscenze hanno contribuito allo sviluppo degli strumenti diagnostici per la comunità MEMS.</p>
+
+<h3 id="chapter-20">Chiusura del programma</h3>
+<p>Prima di chiudere il programma, arrestare la registrazione e scollegare la ECU.</p>
 
 </body></html>

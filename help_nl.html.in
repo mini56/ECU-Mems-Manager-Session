@@ -25,61 +25,96 @@ small{color:#aebcc5}
 <body>
 <h1>ECU MEMS Manager — Gebruikershandleiding</h1>
 <p><b>Versie @APP_VERSION@</b> — Diagnosesoftware voor Rover MEMS-regeleenheden.</p>
-<div class="card"><p><b>EEN PRAKTISCHE OFFLINEHANDLEIDING</b></p><p>Gebruik het navigatiepaneel om een onderwerp te openen. De handleiding wordt meegeleverd met het programma en werkt zonder internetverbinding. Deze handleiding bevat schermafbeeldingen van SESSION. De instructies beschrijven de beschikbare functies van de toepassing en blijven offline toegankelijk. Afbeeldingen van fabrikantdocumentatie kunnen in de database en IA MEMS worden geraadpleegd wanneer het betreffende documentatiepakket is geïnstalleerd.</p></div>
+<p>Raadpleeg de hulp per tabblad, ook offline. Fabrikantdocumenten zijn afhankelijk van de geïnstalleerde pakketten.</p>
 <div class="warn"><b>Veiligheid:</b> actuatortests kunnen pompen, ventilatoren, kleppen, injectoren en ontstekingscomponenten aansturen. Voer tests alleen uit wanneer het voertuig veilig is opgesteld en u de gevolgen van de gekozen opdracht begrijpt.</div>
-<h2 id="chapter-1">1. Verbinding</h2>
+<h2 id="chapter-1">Eerste gebruik en verbinding</h2>
 <p>Sluit de ondersteunde diagnose-interface aan op het voertuig en selecteer de juiste seriële poort via <b>Opties → Instellingen wijzigen</b>. Zet het contact aan en klik op <b>Verbinden</b>. De communicatie-indicatoren tonen de actuele verbindingsstatus. Gebruik <b>Verbinding verbreken</b> voordat u een sessie bewust beëindigt.</p>
 <p>Als het contact wordt uitgeschakeld en de communicatie wegvalt, stopt de software de uitleescyclus netjes en kan deze opnieuw verbinding maken wanneer communicatie weer mogelijk is.</p>
 <div class="tip"><b>ECU-identificatie:</b> Windows kan de USB-adapter en COM-poort herkennen, maar alleen een <b>geslaagde ECU-verbinding</b> bevestigt communicatie met de regeleenheid. De ECU-identificatie en actuele gegevens helpen vervolgens de MEMS-familie en beschikbare functies vast te stellen. De onderstaande USB-controle verstuurt geen ECU-opdracht.</div>
-<h2 id="chapter-usb">USB-kabeltest — detectie van adapter en COM-poort</h2>
-<p>Open <b>USB-kabeltest</b> in het linkernavigatiepaneel. De tabel toont door Windows gedetecteerde seriële interfaces: poortnummer (COM3, COM4…), adapter-/chipfamilie, <b>VID/PID</b>-identificatie en beschrijving. De toepassing kan onder meer FTDI FT232, Prolific PL2303, CH340/CH341 en Silicon Labs CP210x herkennen wanneer de informatie beschikbaar is.</p>
-<table><tr><th>Bediening</th><th>Werking</th></tr>
-<tr><td><b>Vernieuwen</b></td><td>Leest de momenteel gedetecteerde adapters en poorten opnieuw uit.</td></tr>
-<tr><td><b>Aansluiting bewaken (15 s)</b></td><td>Start de bewaking en sluit daarna de USB-kabel aan. Nieuw gedetecteerde COM-poorten en adapterfamilies worden gemeld.</td></tr>
-<tr><td><b>Poortopening testen</b></td><td>Selecteer een rij in de tabel en voer de controle uit. Hiermee wordt uitsluitend gecontroleerd of Windows de seriële poort kan openen. Verbreek eerst de ECU-verbinding als dezelfde poort in gebruik is.</td></tr></table>
-<p>Selecteer vervolgens de bijbehorende COM-poort via <b>Opties → Instellingen wijzigen</b>. De lijst gebruikt de door Windows gemelde adapters en houdt rekening met een gewijzigd COM-nummer. Handmatige invoer blijft indien nodig mogelijk.</p>
-<div class="tip"><b>Drie verschillende controles:</b> gedetecteerde adapter = zichtbaar in Windows; poort kan worden geopend = toegankelijke seriële verbinding; <b>geslaagde verbinding</b> = werkelijke ECU-communicatie. Een geslaagde USB-test bevestigt niet de interne bedrading van de kabel of de ECU-respons.</div>
-<p><b>Schermafbeelding — USB-kabeltest met een FTDI FT232-adapter op COM4 (voorbeeld).</b></p>
-<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
-<h2 id="chapter-2">2. Overzicht</h2>
+<h3 id="chapter-18">Ondersteunde ECU-families</h3>
+<p>Manager ondersteunt Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J en 3</b>. Klik op <b>Verbinden</b>; de beschikbare functies hangen af van de verbonden ECU. Hardwarevalidatie van de nieuwere families moet nog plaatsvinden.</p>
+<h3 id="chapter-mems2j">MEMS 2J — automatische verbinding en diagnose</h3>
+<p>Sluit een geschikte diagnosekabel aan, zet het contact aan en klik op <b>Verbinden</b>. Manager identificeert de ECU automatisch. Gebruik <b>Overzicht</b>, <b>Alle metingen</b> en <b>Automatische diagnose</b> voor de beschikbare functies.</p>
+<p>Storingen worden uitsluitend op uw verzoek gewist. Dit wijzigt de opgeslagen storingsinformatie: bekijk de storingen voordat u ze wist. Afstellingen en actuatortests zijn alleen beschikbaar voor compatibele ECU's. Sommige storingen zijn specifiek voor de Mini MPi.</p>
+<h4>MEMS 3 — automatische verbinding, actuele gegevens en storingscodes</h4>
+<p>Sluit een geschikte diagnosekabel aan, zet het contact aan en klik op <b>Verbinden</b>. Manager identificeert de ECU automatisch. Gebruik <b>Overzicht</b>, <b>Alle metingen</b> en <b>Automatische diagnose</b> voor de beschikbare functies.</p>
+<p>Storingen worden uitsluitend op uw verzoek gewist. Dit wijzigt de opgeslagen storingsinformatie: bekijk de storingen voordat u ze wist. Afstellingen en actuatortests zijn alleen beschikbaar voor compatibele ECU's. Sommige storingen zijn specifiek voor de Mini MPi.</p>
+<p>Verbindingen en het wissen van storingen voor MEMS 2J en MEMS 3 moeten nog op echte ECU's worden gevalideerd. RC5-airbagdiagnose staat los van motordiagnose.</p>
+<h4 id="mems3-vin-identification">MEMS 3 — identificatie</h4>
+<p>Het programma probeert eenmaal per sessie optioneel het VIN uit te lezen na ontvangst van normale metingen. Het ECU-VIN verschijnt in het diagnoserapport. Ruwe identificatie- en VIN-antwoorden blijven behouden. Weigering, geen antwoord of onbekend formaat blokkeert normale communicatie niet. De uitgelezen waarde certificeert de fysieke voertuigidentiteit niet.</p>
+
+<h2 id="chapter-2">Overzicht</h2>
 <p>Het tabblad Overzicht wordt standaard bij het opstarten getoond. Het bevat de belangrijkste actuele meters en statusindicatoren voor snelle diagnose: motortoerental, inlaatspruitstukdruk, koelvloeistof- en inlaatluchttemperatuur, accuspanning, gasklepinformatie, lambda-informatie, stationairregeling en ontstekingswaarden.</p>
-<p>De interface blijft reageren. Het donkere thema behoudt rode waarschuwingsgebieden en groene normale gebieden en past de meters en tekst aan de donkere achtergrond aan.</p>
+
 <p>Elke meter toont een meetwaarde en de bijbehorende eenheid. De kleine grafieken onder de meters tonen ongeveer twee minuten recente geschiedenis; het systeemstatuspaneel vat de actuele toestand samen. Dit zijn ontvangen of geïnterpreteerde waarden, geen aanbevolen instellingen.</p>
 <p><b>Schermafbeelding — Overzichtsmeters, recente trends en systeemstatus.</b></p>
 <p><img src=":/help/images/Capture d’écran (901).png" width="550"></p>
-<h2 id="chapter-3">3. Injectie</h2>
+
+<h2 id="chapter-3">Injectie</h2>
 <p>Het tabblad Injectie toont de uiteindelijke injectieduur, basisinjectieduur, overgangscorrectie en overgangsstatus. De grafiek toont de uiteindelijke injectieduur in de tijd. Het zijpaneel toont firmware, ruwe waarden en uitleesstatus. Deze gegevens zijn alleen-lezen wanneer ze beschikbaar zijn.</p>
-<h2 id="chapter-4">4. Afstellingen</h2>
+
+<h2 id="chapter-4">Afstellingen</h2>
 <p>Het tabblad Afstellingen bevat serviceafstellingen, zoals correcties voor stationair toerental, brandstof en ontsteking. Tooltips leggen het doel en de risico's van elke afstelling uit.</p>
 <p>De afwijking van het stationaire toerental wordt weergegeven in omw/min; de interpretatie hangt af van de geïdentificeerde ECU.</p>
 <p>De grote centrale meter toont het motortoerental. Met de onderste bedieningen worden door de ECU ondersteunde waarden aangepast; de indicatoren <b>stationaircontact</b> en <b>gesloten regelkring</b> geven context. Controleer de weergegeven afstelwaarden voordat u ze wijzigt.</p>
 <p><b>Schermafbeelding — ECU-afstellingen: stationair toerental, brandstofcorrectie en ontstekingstijdstip.</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
-<h2 id="chapter-5">5. Storingen</h2>
+
+<h2 id="chapter-6">Actuatoren</h2>
+<p>Gebruik dit tabblad om ondersteunde actuatoren te testen. De beschikbare functies hangen af van de ECU en protocolstatus. Voer geen injector-, ontstekings- of verwarmingstests uit tenzij het voertuig zich in een veilige toestand bevindt.</p>
+<p>Het linkerpaneel groepeert tests voor de pomp, ventilatoren, kleppen en andere door het protocol ondersteunde actuatoren. Het rechterpaneel biedt bediening van de positie van de stationairstappenmotor wanneer de ECU dit ondersteunt. Onder de lijst bevindt zich een bediening om de actuatoren te resetten.</p>
+<p><b>Schermafbeelding — Actuatortests en bediening van de stationairstappenmotor.</b></p>
+<p><img src=":/help/images/Capture d’écran (907).png" width="550"></p>
+
+<h2 id="chapter-5">Storingen</h2>
 <p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
 <p>Dit tabblad toont ECU-storingsinformatie, geregistreerde afwijkingen en statuscontroles. Lees en begrijp storingen voordat u ze wist. Voor sommige tellers of statusvelden kan een volledige ECU-reset nodig zijn om de standaardtoestand te herstellen.</p>
 <p>Het bovenste paneel bevat <b>opgeslagen storingen</b> en een afzonderlijke wisknop. Het onderste paneel toont <b>actuele afwijkingen en signalen</b>, hun statusindicatoren en een afzonderlijke wisactie. Een vermelde storingsnaam bewijst niet dat de storing actief is: controleer de indicator en systeemstatus.</p>
 <p><b>Schermafbeelding — Opgeslagen storingen en actuele afwijkingen.</b></p>
 <p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
-<h2 id="chapter-6">6. Actuatoren</h2>
-<p>Gebruik dit tabblad om ondersteunde actuatoren te testen. De beschikbare functies hangen af van de ECU en protocolstatus. Voer geen injector-, ontstekings- of verwarmingstests uit tenzij het voertuig zich in een veilige toestand bevindt.</p>
-<p>Het linkerpaneel groepeert tests voor de pomp, ventilatoren, kleppen en andere door het protocol ondersteunde actuatoren. Het rechterpaneel biedt bediening van de positie van de stationairstappenmotor wanneer de ECU dit ondersteunt. Onder de lijst bevindt zich een bediening om de actuatoren te resetten.</p>
-<p><b>Schermafbeelding — Actuatortests en bediening van de stationairstappenmotor.</b></p>
-<p><img src=":/help/images/Capture d’écran (907).png" width="550"></p>
-<h2 id="chapter-7">7. Alle metingen</h2>
+
+<h2 id="chapter-10">Automatische diagnose</h2>
+<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
+<p>Het automatische diagnosepaneel beoordeelt actuele ECU-waarden en meldt normale waarden, waarschuwingen en afwijkingen. Een rapport kan worden geëxporteerd. De bobinelaadtijd wordt gecontroleerd aan de hand van het door deze toepassing gebruikte verwachte bereik.</p>
+<p>De diagnose geeft waarde, status en interpretatie per controle. Beoordeel afwijkingen in hun context. Gebruik <b>Rapport exporteren</b> om het resultaat op te slaan.</p>
+<p><b>Schermafbeelding — Automatische diagnose: controles en rapport.</b></p>
+<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
+
+<p>Het diagnoserapport begint met identificatie, storingen en controles, gevolgd door sensoren, injectie, ontsteking, ontvangen actuatortoestanden, starten en conclusies. Een sterretje (*) markeert een niet-actuele meting. De technische bijlage bewaart meetwaarden, datums, referenties en ruwe gegevens. Resultaten van actieve tests blijven in de sessielogboeken. Rapport exporteren bewaart hetzelfde verslag als UTF-8-TXT in de oorspronkelijke sessiemap. Een hergebruikte naam krijgt een achtervoegsel.</p>
+<p><a href="#chapter-9">Zie Werkplaatstests voor begeleide procedures.</a></p><h3 id="chapter-19">Basisrichtlijnen voor diagnose</h3>
+<table>
+<tr><th>Symptoom</th><th>Controles</th></tr>
+<tr><td>Geen communicatie</td><td>Contact, juiste seriële poort, diagnosekabel, ECU-voeding en massa-aansluitingen.</td></tr>
+<tr><td>Afwijkende MAP-waarde</td><td>Vacuümslang, spruitstukaansluiting en MAP-meting.</td></tr>
+<tr><td>Onstabiel stationair toerental</td><td>Stationairschakelaar, IAC-positie, luchtlekkage, koelvloeistoftemperatuur en brandstofcorrecties.</td></tr>
+<tr><td>Lambdastoring</td><td>Opwarming sonde, bedrading, spanningsverloop en toestand gesloten regelkring.</td></tr>
+<tr><td>Afwijkende bobinelaadtijd</td><td>Accuspanning, primair circuit, bobine en bedrading.</td></tr>
+</table>
+
+<h2 id="chapter-12">IA MEMS</h2>
+<p>IA MEMS helpt meetwaarden te interpreteren en beschikbare documentatie offline te raadplegen. Eén enkele meetwaarde bewijst niet dat een onderdeel defect is. Controleer de bronnen, het voertuig en ontbrekende informatie. IA MEMS verstuurt geen aanvullende ECU-opdrachten.</p>
+<p>Stel een specifieke vraag of zoek een handeling (bijvoorbeeld demontage van de dynamo). Als de geïnstalleerde documentatie de procedure bevat, kan IA MEMS genummerde stappen, documentreferenties en bijbehorende fabrikantpagina's tonen. Open bronpagina's op volledige grootte om schema's te controleren. De resultaten hangen af van de geïnstalleerde bronnen en het betreffende voertuig.</p>
+<p><b>Schermafbeelding — IA MEMS: procedurestappen en fabrikantpagina.</b></p>
+<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
+
+<h2 id="chapter-11">Analyse</h2>
+<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
+<p>Het tabblad Analyse kan ondersteunde CSV-/TXT-diagnoselogboeken lezen, gekozen kanalen tonen en grafieken over elkaar leggen. Gebruik de kanaallijst om de getoonde meetwaarden te kiezen en hun verloop te vergelijken.</p>
+<p>Laad een <b>CSV- of TXT</b>-logboek met de bovenste knop. Selecteer gegevenskanalen in de schuifbare lijst <b>Beschikbare kanalen</b>. Gebruik <b>Alles selecteren</b>, <b>Alles deselecteren</b> of <b>Grafieken overlappen</b> om het verloop van meetwaarden te vergelijken.</p>
+<p><b>Schermafbeelding — Analyse: logboekgrafieken en selecteerbare kanalen.</b></p>
+<p>Grafieken toont grafieken; Kolommen toont één rij per meting, met de tijd en één kolom per gekozen kanaal. Houd de muis boven een kanaal voor de volledige naam. CSV-/TXT-bestanden met kopteksten en komma- of puntkommascheiding worden ondersteund.</p>
+<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
+
+<h2 id="chapter-7">Alle metingen</h2>
 <p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
 <p>Het tabblad <b>Alle metingen</b> toont gedetailleerde parameters en hun toelichting, samen met de ruwe ECU-waarde en de geïnterpreteerde waarde wanneer de decodering bekend is.</p>
 <p>Niet-gedocumenteerde velden blijven zichtbaar zonder een omrekening te verzinnen.</p>
 <p>De kolommen Ontvangen van ECU en Geïnterpreteerd onderscheiden ruwe uitlezingen van fysieke meetwaarden. Help-pictogrammen lichten de parameters toe; onbekende informatie blijft als zodanig aangegeven.</p>
 <p><b>Schermafbeelding — Alle metingen: ruwe en geïnterpreteerde waarden.</b></p>
 <p><img src=":/help/images/Capture d’écran (899).png" width="550"></p>
-<h2 id="chapter-8">8. Alle gegevens</h2>
-<p>De tabellen tonen ontvangen waarden en hun interpretatie wanneer deze beschikbaar is. Een ruwe waarde mag niet worden verward met een fysieke meetwaarde.</p>
-<p><b>Schermafbeelding — Alle gegevens: offset, beschrijving, ontvangen en berekend.</b></p>
-<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
-<h2 id="chapter-mems16na">Atmosferische MEMS 1.6 — firmwareafhankelijke meetwaarden en storingen</h2>
+<h3 id="chapter-mems16na">Atmosferische MEMS 1.6 — firmwareafhankelijke meetwaarden en storingen</h3>
 <p>Manager past metingen en storingen aan de geïdentificeerde ECU aan. Handmatige profielkeuze is niet nodig. Niet-beschikbare of onbevestigde informatie wordt aangegeven.</p>
-<h3>Metingen: eenheden en beschikbaarheid</h3>
+<h4>Metingen: eenheden en beschikbaarheid</h4>
 <table>
 <tr><th>Meetwaarde</th><th>Eenheid / toestand</th></tr>
 <tr><td>Omgevingstemperatuur</td><td>°C</td></tr>
@@ -100,7 +135,7 @@ small{color:#aebcc5}
 <tr><td>Aantal inleerbewerkingen gasklep</td><td>aantal</td></tr>
 </table>
 <p>Ontbrekende, ongebruikte of niet-geverifieerde waarden zijn geen nulmetingen. De weergegeven eenheden maken vergelijking mogelijk; er wordt geen extra storingsdrempel afgeleid.</p>
-<h3>Storingen en permanente tooltips</h3>
+<h4>Storingen en permanente tooltips</h4>
 <p>Elke DTC-groep heeft een permanente tooltip met de bewaakte circuits, ook als er geen storing aanwezig is. Ontvangen behoudt de ruwe waarde; Berekend / Geïnterpreteerd beschrijft elke storing en toestand. Opgeslagen elektrische storingen duiden op een circuit, niet noodzakelijk op een defect onderdeel of actuele storing. Niet-geïdentificeerde indicatoren worden niet als bekende storingen behandeld.</p>
 <table>
 <tr><th>Groep</th><th>Mogelijke circuits / toestanden</th></tr>
@@ -110,38 +145,19 @@ small{color:#aebcc5}
 <tr><td>DTC 3, 4, 5</td><td>Deze groep wordt bij de gedocumenteerde varianten niet gebruikt. Dit bewijst niet dat er geen storingen zijn.</td></tr>
 </table>
 <p>Fysieke uitrusting niet bevestigd. Deze storing duidt op een aanstuuruitgang, niet noodzakelijk op een gemonteerde verwarming. Bewaakte circuits verschillen per ECU en uitrusting. Storingen worden niet automatisch gewist.</p>
-<h3>Opname en analyse</h3>
+<h4>Opname en analyse</h4>
 <p>TXT-/CSV-opnamen behouden ECU-identificatie, meetwaarden en beschikbaarheid. Historische bestanden blijven leesbaar. Analysegrafieken slaan ontbrekende meetwaarden over; Kolommen toont meetwaarden en storingen. ECU-communicatielogboeken blijven afzonderlijk.</p>
-<h2 id="chapter-9">9. Werkplaatstests — ECU / ROSCO</h2>
-<p>Open Werkplaatstests, vervolgens Diagnose en reparatie, kies een groep en druk op ▶ Test starten bij de test. De catalogus volgt de aangesloten ECU of offline-weergave; offline alleen raadplegen. Technische tests behoudt de bestaande ECU-/ROSCO-bediening. De MEMS 1.9- en MEMS 2J-testbanken staan onder Verbindingstests, de laatste menukeuze. Automatische diagnose behoudt eveneens toegang tot de tests.</p>
-<p>Elke test toont de oranje startknop, status en beschikbare resultaten. Help opent de voorwaarden en beperkingen; klik op een afgerond resultaat voor details. Onderbreekbare tests behouden hun eigen bediening.</p>
-<p>Technische tests toont lees- en sessieopdrachten in twee kolommen. De tijdelijke RAM-test verschijnt in de MEMS 1.6-weergave of bij de aangesloten familie 1.3/1.6. De procedure controleert nog steeds de RAM-adressen. De testmap blijft toegankelijk.</p>
+
+<h2 id="chapter-9">Werkplaatstests</h2>
+<p>Kies in Diagnose en reparatie een groep en druk op ▶ Test starten. De catalogus volgt de aangesloten of offline gekozen ECU; offline zijn procedures alleen te raadplegen. Technische tests biedt ECU-/ROSCO-opdrachten. De MEMS 1.9- en 2J-testbanken staan bij Verbindingstests.</p>
+<p>Gebruik ? voor de testvoorwaarden en beperkingen. Selecteer een afgerond resultaat voor details. Fysieke waarneming of externe meting kan nodig zijn; het oordeel is automatisch.</p>
+<p>De tijdelijke RAM-test is beschikbaar bij MEMS 1.6-weergave of de aangesloten 1.3/1.6-familie. De procedure controleert de RAM-adrescompatibiliteit. De testmap is toegankelijk.</p>
 <p>Gebruik bij een onderbreekbare procedure Test annuleren / stoppen in het venster. Een stopverzoek garandeert geen fysieke vrijgave van een uitgang: volg het resultaat en de veiligheidsinstructies.</p>
-<p>Groepen zijn knoppen. De lampjes tonen automatisch de status: grijs uit, oranje bezig, groen geslaagd, geel onbeslist, rood afwijking. Details verschijnt na de test. Keuzelijsten hebben een pijltje en vensters volgen het gekozen thema.</p>
-<p>Elke groep toont het aantal tests. De terugpijl opent het groepenoverzicht. Automatische indicator links: grijs niet getest, blauw bezig, groen geslaagd, oranje onvolledig, rood afwijking. Klik op de indicator voor details, ? voor hulp en het werkplaatstestrapport voor het sessieoverzicht. Fysieke waarnemingen of externe metingen kunnen nodig zijn; geen handmatige resultaatkeuze.</p>
+<p>Indicatoren: grijs = niet getest; oranje = bezig; groen = geslaagd; geel = onbeslist; rood = afwijking.</p>
 <p>Het werkplaatsrapport wordt voor en na elke test automatisch als tekst in de sessiemap opgeslagen. Bij een gewijzigde verbinding of afgebroken test blijft het resultaat onbeslist. De rapportknop toont ook het bestandspad of een melding als opslaan mislukt.</p>
 <p>Deze pagina biedt de beschikbare geavanceerde diagnosefuncties voor ervaren gebruikers. Herprogrammering van de ECU blijft uitgeschakeld.</p>
-<h2 id="chapter-interactive">Interactieve modus — geavanceerde opdrachten</h2>
-<p>Deze pagina is bedoeld voor ervaren gebruikers. Verstuur geen opdrachten waarvan u de gevolgen niet begrijpt. Gebruik voor normale diagnose <b>Verbinden</b> en de meetpagina's.</p>
-<h2 id="chapter-ecu19">ECU 1.9-test — communicatiecontroles</h2>
-<p>De ECU 1.9-test controleert de verbinding en uitlezingen. Gebruik de start- en stopknoppen en open vervolgens de resultatenmap om het logboek te bekijken. Deze test staat los van de USB-kabeltest.</p>
-<h2 id="chapter-mems2j">MEMS 2J — automatische verbinding en diagnose</h2>
-<p>Sluit een geschikte diagnosekabel aan, zet het contact aan en klik op <b>Verbinden</b>. Manager identificeert de ECU automatisch. Gebruik <b>Overzicht</b>, <b>Alle metingen</b> en <b>Automatische diagnose</b> voor de beschikbare functies.</p>
-<p>Storingen worden uitsluitend op uw verzoek gewist. Dit wijzigt de opgeslagen storingsinformatie: bekijk de storingen voordat u ze wist. Afstellingen en actuatortests zijn alleen beschikbaar voor compatibele ECU's. Sommige storingen zijn specifiek voor de Mini MPi.</p>
-<h3>MEMS 3 — automatische verbinding, actuele gegevens en storingscodes</h3>
-<p>Sluit een geschikte diagnosekabel aan, zet het contact aan en klik op <b>Verbinden</b>. Manager identificeert de ECU automatisch. Gebruik <b>Overzicht</b>, <b>Alle metingen</b> en <b>Automatische diagnose</b> voor de beschikbare functies.</p>
-<p>Storingen worden uitsluitend op uw verzoek gewist. Dit wijzigt de opgeslagen storingsinformatie: bekijk de storingen voordat u ze wist. Afstellingen en actuatortests zijn alleen beschikbaar voor compatibele ECU's. Sommige storingen zijn specifiek voor de Mini MPi.</p>
-<p>Verbindingen en het wissen van storingen voor MEMS 2J en MEMS 3 moeten nog op echte ECU's worden gevalideerd. RC5-airbagdiagnose staat los van motordiagnose.</p>
-<h2 id="chapter-10">10. Automatische diagnose</h2>
-<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
-<p>Het automatische diagnosepaneel beoordeelt actuele ECU-waarden en meldt normale waarden, waarschuwingen en afwijkingen. Een rapport kan worden geëxporteerd. De bobinelaadtijd wordt gecontroleerd aan de hand van het door deze toepassing gebruikte verwachte bereik.</p>
-<p>Voor elke controle toont de tabel een waarde, status en interpretatie of voorgesteld onderzoek. Beoordeel een afzonderlijke afwijkende waarde in haar context. Met <b>Rapport exporteren</b> rechts naast de titel van het automatische rapport worden diagnosebevindingen bewaard.</p>
-<p><b>Schermafbeelding — Automatische diagnose: controles en rapport.</b></p>
-<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
-<p>Eerdere afbeelding: huidige indeling en knoppen kunnen verschillen.</p>
-<p>Het diagnoserapport begint met identificatie, storingen en controles, gevolgd door sensoren, injectie, ontsteking, ontvangen actuatortoestanden, starten en conclusies. Een sterretje (*) markeert een niet-actuele meting. De technische bijlage bewaart meetwaarden, datums, referenties en ruwe gegevens. Resultaten van actieve tests blijven in de sessielogboeken. Rapport exporteren bewaart hetzelfde verslag als UTF-8-TXT in de oorspronkelijke sessiemap. Een hergebruikte naam krijgt een achtervoegsel.</p>
 <h3 id="chapter-testbook-legacy">TestBook-geleide tests — MEMS 1.3, 1.6 en 1.9</h3>
-<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ Test starten bij de test. Offline is de knop uitgeschakeld. Zet voertuig vast, handrem aan, neutraal of P en ventileer. Niet rijden tijdens tests. Resultaten worden gelogd; ontbrekende waarden of afbreken betekenen geen geslaagde test.</p>
+<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ Test starten. Offline is de knop uitgeschakeld. Zet voertuig vast, handrem aan, neutraal of P en ventileer. Niet rijden tijdens tests. Resultaten worden gelogd; ontbrekende waarden of afbreken betekenen geen geslaagde test.</p>
 <h4 id="legacy-tps">Gaskleppotentiometer — DDBC5704</h4>
 <p>Contact aan, motor uit. Pedaal los, wacht op meting, trap langzaam volledig in en laat los. Bevestig alleen de volledige pedaalslag; software beoordeelt nieuwe metingen. Vergelijk amplitude met 100 of 130 eenheden alleen bij bevestigde TestBook-referentie; anders geen referentie. Controleer voeding en bedrading.</p>
 <h4 id="legacy-battery">Accu — DDBC3907</h4>
@@ -183,40 +199,26 @@ small{color:#aebcc5}
 <p>De regelingstest toont in gesloten regelkring ruwe frequentie, dutycycle in procent (0–100), extrema en ontbrekende of ongeldige gegevens. De veranderingsteller vergelijkt opeenvolgende spanningen zonder ontbrekende waarden of open-regelkringperioden te overbruggen. Geen fysieke frequentie of fabrieksoordeel. Geen onbewezen drempels.</p>
 <h4 id="legacy-crank">Krukassignaal</h4>
 <p>Contact aan, motor uit. Start meting, doe normale startpoging; bij niet aanslaan binnen 3 s loslaten. Bevestig direct. Toerental en signaal samen, gedeeltelijk of niet waargenomen; korte gebeurtenissen kunnen ontbreken. Geen bewijs van volledige synchronisatie.</p>
-<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<h4 id="workshop-extra-legacy-18">Motor opwarmen — DDBC4301</h4>
 <p>Motor stationair; bewaak werkelijke temperatuur. Het temperatuurdoel is indicatief en bewijst geen sensorwerking.</p>
-<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<h4 id="workshop-extra-legacy-19">Actieve actuatortest — DDBC4601</h4>
 <p>Motor uit; kies aanwezige uitgang en bevestig installatie, belasting en bescherming. Observeer werking na tijdcommando en vrijgave; vermijd bewegende delen.</p>
-<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<h4 id="workshop-extra-legacy-20">Begeleide diagnose: handmatige selectie — DDBC2906</h4>
 <p>Kies de tak bij het werkelijke symptoom. Tests behouden hun voorwaarden; geen volledige automatische diagnose.</p>
-<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<h4 id="workshop-extra-legacy-21">Fabrieksreferenties per motor — DDBC/F/G/W/K3902</h4>
 <p>Kies bevestigde motor en referentie. CD-parameters ter inzage; geen afstelling of ECU-commando.</p>
-<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<h4 id="workshop-extra-legacy-22">Motorloopwaarneming — DDBC3906</h4>
 <p>Motor loopt al, voertuig stil en geventileerd. Observeer nieuwe toerentalwaarden; dit bewijst geen volledige synchronisatie.</p>
-<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<h4 id="workshop-extra-legacy-23">Communicatieontvangst controleren — DDBC3904</h4>
 <p>Contact aan. Controle van recente volledige diagnoseontvangsten; gedeeltelijke apart geteld.</p>
-<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<h4 id="workshop-extra-legacy-24">Temperatuurmeter observeren — DDBC5901</h4>
 <p>Vergelijk echte meter met ontvangen temperaturen. Geen oververhitting veroorzaken. ECU meet de meter niet rechtstreeks.</p>
-<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<h4 id="workshop-extra-legacy-25">Voorcontrole motor uit en spanning — DDBC3903</h4>
 <p>Contact aan, motor uit. Volledige ontvangsten moeten nul rpm en 11–16 V bevestigen; anders voorwaarden onbevestigd.</p>
-<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<h4 id="workshop-extra-legacy-26">Stationaire omstandigheden observeren — DDBC4701</h4>
 <p>Motor stationair, pedaal los. Observeer toerental, temperatuur en stationaircontact; geen afstelcommando.</p>
-<h3 id="chapter-testbook-mems3">TestBook-geleide tests — MEMS 3</h3>
-<p>Zelfde toegang in Werkplaatstests → Diagnose en reparatie, normale verbinding en recente metingen. Alleen passieve controles, geen actuatorcommando. Potentiometer: motor uit, pedaal langzaam heen en terug, variatie in mV; geen MEMS 1.6/1.9-grenzen. Overige controles: temperaturen koelvloeistof/olie/lucht (°C), MAP (kPa), gasklep (mV), rpm, lambdacorrectie (%) en spanning (mV), twee bobinelaadtijden (µs), ruwe toerentalafwijking (teken en eenheid onbekend). Ontbrekende waarden blijven onbeschikbaar. Geen fabrieksoordeel of actieve bobinetest. Validatie op echte ECU nodig.</p>
-<h4 id="workshop-extra-3-0">TPS</h4>
-<p>Motor uit. Pedaal langzaam heen en terug; signaal in mV. Geen MEMS 1.6/1.9-grenzen.</p>
-<h4 id="workshop-extra-3-1">61/00</h4>
-<p>Passieve koelvloeistof-, olie- en luchttemperaturen in °C. Ontbrekende waarden gemeld; geen sensorcertificering.</p>
-<h4 id="workshop-extra-3-2">61/06</h4>
-<p>Passief: MAP in kPa, gasklep in mV en rpm. Geen gevalideerd MEMS 3-bereik.</p>
-<h4 id="workshop-extra-3-3">61/0A</h4>
-<p>Lees ontvangen lambdacorrectie en spanning. Geen commando of MEMS 2J-grenzen.</p>
-<h4 id="workshop-extra-3-4">61/0B</h4>
-<p>Lees beide bobinelaadtijden in µs. Geen actief commando of vonkbevestiging.</p>
-<h4 id="workshop-extra-3-5">61/21</h4>
-<p>Observeer ruwe toerentalafwijking; teken en eenheid onbekend. Niet als numerieke rpm-afwijking interpreteren.</p>
 <h3 id="chapter-testbook-2j">TestBook-geleide tests — MEMS 2J</h3>
-<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ Test starten bij de test. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De procedures gelden alleen voor deze generatie.</p>
+<p>Kies in Werkplaatstests → Diagnose en reparatie een groep en druk op ▶ Test starten. In de offline MEMS 2J-weergave is de knop zichtbaar maar uitgeschakeld. Recente metingen zijn vereist; actieve opdrachten vereisen een normale MEMS 2J-verbinding. De procedures gelden alleen voor deze generatie.</p>
 <p>Voertuig stil, parkeerrem aangetrokken, neutraal of P, geventileerde ruimte. Niet rijden. Test onvolledig: geen conclusie.</p>
 <h4 id="testbook-ddbr5101">MAP-test — DDBR5101</h4>
 <p>Kies het werkelijke voertuig. Gemiddelde: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor stationair, gasklep gesloten, airco en verbruikers uit. Houd 10 seconden aan. MAP-test geblokkeerd: MAP-storing of status onbevestigd. Meting binnen fabrieksreferentie. Meting buiten referentie: controleer circuit en mechaniek.</p>
@@ -232,7 +234,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5913">Bobinetest — DDBR5913</h4>
 <p>Kies de geverifieerde topologie: 4 cilinders (2 bobines) of 6 cilinders (3 bobines). Elke bobine wordt na bevestiging getest; de ontvangen laadtijden worden in µs getoond. TestBook-grenzen: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Buiten bereik: controleer circuit. Opgeslagen resultaten van onbekende leeftijd bewijzen geen vonk. Motor uit, handrem, neutraal of P, starten en brandstoftoevoer voorkomen, geschikte belasting, onafhankelijke bescherming en veilige uitschakeling. Hoogspanningscircuits niet aanraken. Elke herhaling bevestigen.</p>
 <h4 id="testbook-ddbr5904">VIS/VVC-kleppen kliktest — DDBR5904</h4>
-<p>Bij een voertuig met beide uitgangen de kleppen 1 en 2 achtereenvolgens testen met uitgeschakelde motor. Bevestig elke activering en luister naar de klik. Het programma gebruikt de bestaande getimede uitgangstest en terugkeer naar normaal. Aanvaarde vrijgave zonder uitlezing moet fysiek worden gecontroleerd. Zonder klik: controleer circuit en klep. Waarnemingen worden gelogd. DDBR5905 bevat geen aanvullende instructies in het TSG-bestand.</p>
+<p>Bij een voertuig met beide uitgangen de kleppen 1 en 2 achtereenvolgens testen met uitgeschakelde motor. Bevestig elke activering en luister naar de klik. Het programma gebruikt de bestaande getimede uitgangstest en terugkeer naar normaal. Aanvaarde vrijgave zonder uitlezing moet fysiek worden gecontroleerd. Zonder klik: controleer circuit en klep. Waarnemingen worden gelogd.</p>
 <h4 id="testbook-ddbr5501">Spoelklep-kliktest — DDBR5501</h4>
 <p>Motor uit, installatie en brandstofcircuit gecontroleerd, geventileerde ruimte. Vijf getimede 50%-aanvragen met normale regeling ertussen; stoppen bij weigering, onderbreking of onbevestigde vrijgave zonder expliciete fysieke controle. Luister en bevestig; zonder klik klep en circuit controleren. Herhaling begint alle vijf activeringen opnieuw. De kaart vermeldt circa vijf klikken per halve seconde en tien seconden totaal; oorspronkelijke timing niet exact gereproduceerd. Zonder klik en zonder herhaling LASTPOST openen: externe controle van zekeringen, voeding (≥ 11,7 V), continuïteit en isolatie van signaallijnen (≥ 10 kΩ). Isoleer de voeding vóór gebruik van de ohmmeter. Gebruikersresultaten, geen ECU-metingen; alleen vastgelegd als het oorspronkelijke sessielog nog actief is. Voer in LASTPOST desgewenst de laagste spanning (V) of isolatieweerstand (kΩ) in van alle relevante meetpunten: automatische vergelijking met 11,7 V en 10 kΩ, geen ECU-meting.</p>
 <h4 id="testbook-ddbr5502">Tijdelijke spoelklepaansturing op 50% — DDBR5502</h4>
@@ -242,7 +244,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5702">Aircoschakelaartest — DDBR5702</h4>
 <p>Indien aanwezig: airco aan, aanjager 1 (Rover 800 KV6: LO), daarna beide uit. Elke nieuwe ontvangen toestand wordt gelezen.</p>
 <h4 id="testbook-ddbr5604">Externe meting van het cruise-uitschakelrelais — DDBR5604</h4>
-<p>Voer werkelijke stroommetingen vóór en tijdens activering in, op een geïsoleerde en beveiligde proefbank volgens voertuigdocumentatie. DDBR3902-referentie voor Mini, PR3 en R17KV6: verandering 0,5 tot 5 A. Onbekend voertuig: registratie zonder oordeel. Ja start de actieve AA-test uitsluitend op een geïsoleerde, beveiligde proefbank; Nee behoudt de handmatige vergelijking zonder ECU-opdracht. De bestaande puls van circa 1 s vereist een extern geregistreerde meting; logische vrijgave of fysieke controle blijft nodig. De TestBook-meting na 2 s en werking op de weg zijn niet gevalideerd. Nooit tijdens het rijden testen. DDBR7999 betekent dat de fabrikantoptie niet beschikbaar is.</p>
+<p>Voer werkelijke stroommetingen vóór en tijdens activering in, op een geïsoleerde en beveiligde proefbank volgens voertuigdocumentatie. DDBR3902-referentie voor Mini, PR3 en R17KV6: verandering 0,5 tot 5 A. Onbekend voertuig: registratie zonder oordeel. Ja start de actieve AA-test uitsluitend op een geïsoleerde, beveiligde proefbank; Nee behoudt de handmatige vergelijking zonder ECU-opdracht. De bestaande puls van circa 1 s vereist een extern geregistreerde meting; logische vrijgave of fysieke controle blijft nodig. De TestBook-meting na 2 s en werking op de weg zijn niet gevalideerd. Nooit tijdens het rijden testen. Deze optie kan afhankelijk van de uitrusting niet beschikbaar zijn.</p>
 <h4 id="testbook-ddbr5300">Nokkenassensor — DDBR5300 / DDBR3906</h4>
 <p>Motor draait, voertuig staat stil. De test leest een nieuwe reeks 61/14, 61/09, 61/11 en toont fabriekswaarde 4050 (bit 0 van 61/11) met toerental. Hostgrens 600 t/min. Het resultaat beschrijft het ECU-signaal zonder de sensor te certificeren of het interne TestBook-oordeel te reproduceren. Onvolledige ontvangst: geen oordeel.</p>
 <h4 id="testbook-ddbr9200">Stappenmotor: elektrisch circuit — DDBR9200</h4>
@@ -250,13 +252,13 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr8002">Geleide diagnose — DDBR8002</h4>
 <p>Handmatige selectie van tien bestaande tests die rechtstreeks in de originele kaart worden aangeroepen. Elke test behoudt zijn voorwaarden en bevestigingen. De afhankelijkheidsvolgorde van de fabrikant wordt niet nagebootst; niet-beschikbare tests en tests zonder exacte referentie zijn uitgesloten. Geen automatische reeks.</p>
 <h4 id="testbook-ddbr3600">Sensorstoringsadvies — DDBR3600</h4>
-<p>Kies een circuit. Actuele volledige DTC-uitlezing 61/19 vereist. Alleen historie: stekkers en bedrading controleren (geen bewijs van intermitterende storing). Actieve storing: LASTPOST voor MAP, inlaatlucht, gasklep en koelvloeistof; voor overige circuits meldt DDBR7999 dat details niet beschikbaar zijn. Opgeslagen detectie alleen bewijst geen actieve storing. Advies op basis van gedocumenteerde bits, geen reproductie van TestBook-predicaten. Geen actieve aansturing of wissen.</p>
+<p>Kies een circuit. Actuele volledige DTC-uitlezing 61/19 vereist. Alleen historie: stekkers en bedrading controleren (geen bewijs van intermitterende storing). Opgeslagen detectie alleen bewijst geen actieve storing. Advies op basis van gedocumenteerde bits, geen reproductie van TestBook-predicaten. Geen actieve aansturing of wissen.</p>
 <h4 id="testbook-ddbr3908">Contact UIT 10 seconden — DDBR3908</h4>
-<p>Voertuig vast, motor uit. Contact uitzetten en onmiddellijk bevestigen; uit laten tot de volgende instructie. Na ontvangst van UIT wordt de verbinding gesloten; na minstens 10 seconden volgt de inschakelinstructie, daarna worden de verbinding en nieuwe antwoorden gecontroleerd. De fysieke UIT-tijd hangt af van de gebruiker. 61/0F en vensters van 1/3 s zijn een softwareaanpassing, geen exacte reproductie van DAVP0051/DAVP0048. Annuleren mogelijk; geen kalibratieschrijven.</p>
+<p>Voertuig vast, motor uit. Contact uitzetten en onmiddellijk bevestigen; uit laten tot de volgende instructie. Na ontvangst van UIT wordt de verbinding gesloten; na minstens 10 seconden volgt de inschakelinstructie, daarna worden de verbinding en nieuwe antwoorden gecontroleerd. De fysieke UIT-tijd hangt af van de gebruiker. De meetvensters duren 1 en 3 seconden. Annuleren mogelijk; geen kalibratieschrijven.</p>
 <h4 id="testbook-ddbr4301">Motor opwarmen — DDBR4301</h4>
 <p>Kies het werkelijke voertuig, motor stationair, voertuig stil en ruimte geventileerd. Doelen koelvloeistof/olie: Mini 85/88 °C; PR3/R3R8 88/70 °C; R17 KV6 85/80 °C. Gerichte ECU-metingen 61/01 en 61/02 met motortoestand en toerental (minstens 600 t/min). Wacht eerst op het koelvloeistofdoel en controleer daarna de olie. Bij te koude olie 240 s wachten voordat een nieuwe meting wordt aanvaard; bewaking blijft actief. Geen algemene tienminutengrens; altijd annuleerbaar. Langdurig ontbreken van een vereiste meting stopt de controle. Bewaking en gelijktijdige eindkwalificatie zijn softwareaanpassingen. Bewaak de werkelijke temperatuur en stop bij afwijkingen. Geen forcering of sensordiagnose; herverbindingspaden en TestBook-meetinterval niet gereproduceerd.</p>
 <h4 id="testbook-ddbr6901">Stroommeting — DDBR6901</h4>
-<p>Kies voertuig en uitgang. Externe 500 A DC-stroomtang op één geleider, controleer nul en richting. Meet voor en tijdens de getimede puls en voer waarden in. Indicatieve vergelijking van verschil met beschikbare referenties: circa 1 s, niet de TestBook-meting na 2 s. Geen conclusie zonder externe meting en bevestigde vrijgave. DDBR5401 (brandstofpomp en relais) en DDBR5402 (lambdaverwarming) openen deze meting rechtstreeks voor de betreffende uitgang na bevestiging dat die aanwezig is. De overige diagnosetakken van deze kaarten zijn niet nagebouwd. Luister bij DDBR5401 tijdens activering naar het relais. Bij stroomverandering buiten het bereik aangeven of een klik hoorbaar was: controleer het pompvermogenscircuit (CSPUMP) of open LASTPOST voor het relaisstuurcircuit (CSRELAY). Een klik bewijst geen gesloten contacten. DDBR5601: kies ventilator 1 of 2 afzonderlijk, uitsluitend indien aanwezig. DDBR5602: motor uit, airco aan en aanjager op 1; daarna beide uitschakelen, ook na annuleren. Deze snelkoppelingen gebruiken de indicatieve meting; de automatische volgorde van beide ventilatoren is niet nagebootst. DDBR7999 is alleen het oorspronkelijke scherm optie niet beschikbaar. Na een interpreteerbare meting van ventilator 1 biedt de assistent de test van ventilator 2 op hetzelfde voertuig alleen aan als de gebruiker bevestigt dat deze aanwezig is. Elke meting blijft onafhankelijk. Annuleer bij twijfel. DDBR7999 wordt weergegeven bij de overeenkomstige fabrikanttak. Het voor ventilator 1 bevestigde voertuigprofiel blijft automatisch behouden voor ventilator 2.</p>
+<p>Kies voertuig en uitgang. Externe 500 A DC-stroomtang op één geleider, controleer nul en richting. Meet voor en tijdens de getimede puls en voer waarden in. Indicatieve vergelijking van verschil met beschikbare referenties: circa 1 s, niet de TestBook-meting na 2 s. Geen conclusie zonder externe meting en bevestigde vrijgave. DDBR5401 (brandstofpomp en relais) en DDBR5402 (lambdaverwarming) openen deze meting rechtstreeks voor de betreffende uitgang na bevestiging dat die aanwezig is. De overige diagnosetakken van deze kaarten zijn niet nagebouwd. Luister bij DDBR5401 tijdens activering naar het relais. Bij stroomverandering buiten het bereik aangeven of een klik hoorbaar was: controleer het pompvermogenscircuit (CSPUMP) of open LASTPOST voor het relaisstuurcircuit (CSRELAY). Een klik bewijst geen gesloten contacten. DDBR5601: kies ventilator 1 of 2 afzonderlijk, uitsluitend indien aanwezig. DDBR5602: motor uit, airco aan en aanjager op 1; daarna beide uitschakelen, ook na annuleren. Deze snelkoppelingen gebruiken de indicatieve meting; de automatische volgorde van beide ventilatoren is niet nagebootst. Deze optie kan afhankelijk van de uitrusting niet beschikbaar zijn. Na een interpreteerbare meting van ventilator 1 biedt de assistent de test van ventilator 2 op hetzelfde voertuig alleen aan als de gebruiker bevestigt dat deze aanwezig is. Elke meting blijft onafhankelijk. Annuleer bij twijfel. Het voor ventilator 1 bevestigde voertuigprofiel blijft automatisch behouden voor ventilator 2.</p>
 <h4 id="testbook-ddbr3907">Accutest — DDBR3907</h4>
 <p>Contact aan, voertuig stil. Lees ECU-spanning. Fabrieksminimum: 11 V. Spanning voldoet aan TestBook-minimum. Spanning te laag: controleer accu, voeding en massa, herhaal test. De test gebruikt de gemeten spanning (TestBook-ID 4048, tweede woord van 61/10), niet de regelspanning.</p>
 <h4 id="testbook-ddbr5405">Lambdasondetest — DDBR5405</h4>
@@ -271,15 +273,15 @@ small{color:#aebcc5}
 <p>Na vrijgave wordt ook terugkeer naar normaal stationair gecontroleerd. Zonder bevestiging blijft de test onvolledig.</p>
 <p>Vergelijkingen van injectie- en bobinelaadtijden gebruiken gelijktijdige metingen. Startdiagnose observeert toerental en synchronisatie. Dit vervangt geen individuele elektrische test. Bij Actuatoren kan een C1-bobineresultaat opgeslagen zijn; het bewijst geen fysieke werking.</p>
 <p><b>Procedures beschreven op basis van geïntegreerde code; volledige validatie op een echte ECU blijft nodig.</b></p>
-<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<h4 id="workshop-extra-2j-29">Fabrieksreferenties per motor — DDBR3902</h4>
 <p>Kies werkelijk voertuig en bevestigde kilometerklasse. MAP-, temperatuur- en stappenmotorreferenties; geen kalibratieschrijven.</p>
-<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<h4 id="workshop-extra-2j-31">Deelsysteemdiagnose — DDBR2907</h4>
 <p>Kies subsysteem en bevestig uitrusting. Opent beschikbare controles; niet alle TestBook-takken worden gevalideerd.</p>
-<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<h4 id="workshop-extra-2j-32">Begeleide warmmotorprocedure — DDBR2907 / 3906 / 4301</h4>
 <p>Voertuig stil en geventileerd. Controleert motorloop en temperatuurdoelen vóór gekozen eindtest. Onbevestigde voorwaarde stopt traject.</p>
-<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<h4 id="workshop-extra-2j-33">Motorstilstand controleren — DDBR3905</h4>
 <p>Motor uit, contact aan. Nieuwe ECU-antwoorden moeten stilstand en nul rpm bevestigen. Niet starten tijdens acquisitie.</p>
-<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<h4 id="workshop-extra-2j-34">Overzicht ontvangen storingen — DDBR3900</h4>
 <p>Wacht op nieuwe volledige foutuitlezing. Overzicht zonder wissen; lege lijst bewijst geen storingsvrij systeem. Circuitadvies optioneel.</p>
 <h4 id="workshop-extra-2j-35">Toerenteller-cyclustest — B7 / 2 s</h4>
 <p>Voertuig stil, handrem, neutraal of P, motor uit, contact aan. Niet starten. Controleer instrumentcompatibiliteit en bereid veilige stroomonderbreking voor. Observeer de wijzer tijdens de cyclus en normale terugkeer. Eén F0/FF-wisseling met normale terugkeer geprogrammeerd; eerste opdracht na één interval. Handmatige stop mogelijk. Logisch ECU-resultaat bewijst geen wijzerbeweging.</p>
@@ -287,75 +289,49 @@ small{color:#aebcc5}
 <p>Voertuig stil, handrem, neutraal of P, motor uit, contact aan. Niet starten. Controleer instrumentcompatibiliteit en bereid veilige stroomonderbreking voor. Observeer de wijzer tijdens de cyclus en normale terugkeer. Eén F0/FF-wisseling met normale terugkeer geprogrammeerd; eerste opdracht na één interval. Handmatige stop mogelijk. Logisch ECU-resultaat bewijst geen wijzerbeweging.</p>
 <h4 id="workshop-extra-2j-37">Lange temperatuurmetertest — DDBR3901 / 45 s</h4>
 <p>Voertuig stil, handrem, neutraal of P, motor uit, contact aan. Niet starten. Controleer instrumentcompatibiliteit en bereid veilige stroomonderbreking voor. Observeer de wijzer tijdens de cyclus en normale terugkeer. Eén F0/FF-wisseling met normale terugkeer geprogrammeerd; eerste opdracht na één interval. Handmatige stop mogelijk. Logisch ECU-resultaat bewijst geen wijzerbeweging.</p>
-<h4 id="workshop-extra-2j-38">DDBR3913 — Begeleide stroomverbruikscontrole</h4>
+<h4 id="workshop-extra-2j-38">Begeleide stroomverbruikscontrole — DDBR3913</h4>
 <p>Controleer accuspanning (minimaal 11 V), bevestig geschikte genulde externe 500 A DC-tang, daarna nul toerental. Kies één werkelijk aanwezige uitgang. Volg individuele testinstructies. Geen automatische tangdetectie of totaaloordeel.</p>
-<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<h4 id="workshop-extra-2j-39">Initiële voertuigcontrole — DDBR3901</h4>
 <p>Initiële controle: accu, motor uit, opgeslagen ROM/ADC-resultaat en nieuwe foutlezing. Kies één toepasselijke vervolgtest inclusief instrumentcycli. Geen wissen of totaaloordeel; opgeslagen resultaat bewijst geen nieuwe zelftest.</p>
-<h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
+<h4 id="workshop-extra-2j-40">Diagnoseverbinding opnieuw initialiseren — DDBR3904 / 2905</h4>
 <p>Contact aan, motor uit. Sluit en herinitialiseer de diagnoseverbinding zonder eerdere tests te herhalen. Bevestig herstel na sluiten. Oordeel alleen over communicatie.</p>
-<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<h4 id="workshop-extra-2j-41">Hoofdrelais: ECU-aanvraag observeren — DDBR7910 (21/15)</h4>
 <p>Lees alleen de aanvraag voor verlengde voeding in blok 21/15. Contact tijdens lezing niet wijzigen. Bit bevestigt geen spanning of relaisuitschakeling. Geen aansturing; fysiek resultaat onbeslist.</p>
-<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<h4 id="workshop-extra-2j-42">Stationaircontrole zonder aansturing — DDBR5201</h4>
 <p>Warme motor stationair, voertuig stil, pedaal los, verbruikers en airco uit. Kies werkelijke motor. Controleer temperaturen, temperatuurstoringen en afwijking ±50 t/min. Geen stappenmotorcommando; voorwaarden onvoldoende: onbeslist. Fabriekswachttijd olie 240 s niet nagebootst.</p>
-<h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-43">Transmissieschakelaar: signaalwisseling — DRIVESW6 (21/0F)</h4>
 <p>Alleen automaat. Vlakke grond, handrem, voetrem, motor uit, contact aan. Keuzehendel alleen volgens fabrikant bij stilstaande motor bewegen; vergrendeling niet forceren. Terug naar P. Alleen uitlezen, max. 15 s. Beide elektrische toestanden ontvangen. Alleen ECU-signaalwisseling bevestigd, niet mechanische stand of de hele kring. Geen twee verschillende elektrische toestanden waargenomen; schakelaar niet afkeuren.</p>
-<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-44">Aanvraag hoge ventilatorsnelheid — FANSWI6 (21/0F)</h4>
 <p>Alleen uitlezen van de aanvraag voor hoge ventilatorsnelheid, ingang van de trinaire drukschakelaar (61/0F, masker 04). Blijf uit de buurt van ventilatoren; overbrug of wijzig het koelmiddelcircuit niet. Maximaal 15 s wachten op een nieuw bericht. Het elektrische resultaat bevestigt geen werkelijke snelheid of werking van ventilator of drukschakelaar.</p>
-<h2 id="chapter-11">11. Logboekanalyse</h2>
-<p><a href="#chapter-mems16na">Zie het hoofdstuk over atmosferische MEMS 1.6 voor meetwaarden, storingen en opnamen.</a></p>
-<p>Het tabblad Analyse kan ondersteunde CSV-/TXT-diagnoselogboeken lezen, gekozen kanalen tonen en grafieken over elkaar leggen. Gebruik de kanaallijst om de getoonde meetwaarden te kiezen en hun verloop te vergelijken.</p>
-<p>Laad een <b>CSV- of TXT</b>-logboek met de bovenste knop. Selecteer gegevenskanalen in de schuifbare lijst <b>Beschikbare kanalen</b>. Gebruik <b>Alles selecteren</b>, <b>Alles deselecteren</b> of <b>Grafieken overlappen</b> om het verloop van meetwaarden te vergelijken.</p>
-<p><b>Schermafbeelding — Analyse: logboekgrafieken en selecteerbare kanalen.</b></p>
-<p><b>Grafieken / Kolommen:</b> op dezelfde rij als <b>CSV-/TXT-bestand laden</b> staan twee afzonderlijke, horizontaal gecentreerde knoppen <b>Grafieken</b> en <b>Kolommen</b>. De actieve knop is oranje; het help-pictogram staat achter beide knoppen zonder tekst te bedekken. Grafieken toont de bestaande grafieken; Kolommen toont het meettijdstip en één kolom per gekozen kanaal. De kanaalselectie en hulpmiddelen rechts blijven ongewijzigd. Beweeg de aanwijzer boven kanaalnamen voor de volledige beschrijvingen. De tabel kan in beide richtingen worden verschoven en accepteert CSV-/TXT-kopregels met komma's of puntkomma's.</p>
-<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
-<h2 id="chapter-12">12. IA MEMS</h2>
-<p>IA MEMS helpt meetwaarden te interpreteren en beschikbare documentatie offline te raadplegen. Eén enkele meetwaarde bewijst niet dat een onderdeel defect is. Controleer de bronnen, het voertuig en ontbrekende informatie. IA MEMS verstuurt geen aanvullende ECU-opdrachten.</p>
-<p>Stel een specifieke vraag of zoek een handeling (bijvoorbeeld demontage van de dynamo). Als de geïnstalleerde documentatie de procedure bevat, kan IA MEMS genummerde stappen, documentreferenties en bijbehorende fabrikantpagina's tonen. Open bronpagina's op volledige grootte om schema's te controleren. De resultaten hangen af van de geïnstalleerde bronnen en het betreffende voertuig.</p>
-<p><b>Schermafbeelding — IA MEMS: procedurestappen en fabrikantpagina.</b></p>
-<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
-<h2 id="chapter-13">13. Schermafbeeldingen</h2>
-<p>In het paneel <b>Hulpmiddelen</b> start <b>Opnemen</b> de diagnoseregistratie en beëindigt <b>Stoppen</b> deze. <b>Schermafbeelding</b> maakt een afbeelding van het venster; <b>Opnamen bekijken</b> opent de viewer om afbeeldingen te bekijken, vergroten of verwijderen. Verwijderen vereist bevestiging.</p>
-<p>De naam van het opnamebestand kan in de onderste statusbalk worden gewijzigd.</p>
-<h2 id="chapter-14">14. Tooltips en helpballonnen</h2>
-<p><img src=":/icons/helpbubble.png" width="14" height="14"> Een klein oranje omcirkeld vraagteken duidt op contextuele hulp. Beweeg de aanwijzer erboven om de uitleg bij de betreffende parameter te lezen. Het symbool is gelijk in het lichte en donkere thema en heeft geen gekleurde achtergrond. Illustratieve schermafbeeldingen kunnen het eerdere symbool tonen.</p>
-<h2 id="chapter-15">15. Opties</h2>
-<p>Opties omvatten de seriële interface, temperatuureenheden, interfacethema, taal en instellingen voor de bureaubladsnelkoppeling. De bureaubladsnelkoppeling kan automatisch worden gemaakt en onderhouden.</p>
-<h3 id="ecu-fault-audible-alarm">Geluidsalarm voor ECU-storingen</h3>
-<p>Schakel in Opties ‘Geluidsalarm bij nieuwe ECU-storingen inschakelen’ in of uit en bevestig met OK. Standaard ingeschakeld; de voorkeur blijft na herstart behouden en geldt zonder opnieuw verbinding te maken. Een nieuwe bevestigde storing geeft een signaal. Storingen bij verbinding vormen de referentie; ongewijzigde storingen geven geen herhaalde signalen. Controlelampjes, visuele waarschuwingen, uitlezing en registratie blijven actief. Annuleren behoudt de vorige instelling.</p>
-<h2 id="chapter-16">16. Thema's</h2>
-<p><b>Licht:</b> lichte interface en wijzerplaten.</p>
-<p><b>Donker:</b> donkere interface en wijzerplaten met contrastrijke tekst, schaalverdelingen en wijzers. Tabellen worden eveneens aangepast voor de leesbaarheid.</p>
-<p>Bevestig een thema- of taalwijziging in Opties: Manager wordt automatisch opnieuw gestart. Bevestiging is vereist als een ECU verbonden is of een opname actief is.</p>
-<h2 id="chapter-17">17. Taal</h2>
-<p>De interface ondersteunt Frans, Engels, Spaans, Italiaans, Portugees, Duits, Nederlands en Japans. De gekozen taal wordt opgeslagen in de toepassingsinstellingen. Voor Nederlands worden de bestaande Engelstalige ECU-referentiegegevens gebruikt zolang er geen afzonderlijk Nederlandstalig referentiepakket beschikbaar is.</p>
-<h2 id="chapter-18">18. Ondersteunde ECU-families</h2>
-<p>Manager ondersteunt Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J en 3</b>. Klik op <b>Verbinden</b>; de beschikbare functies hangen af van de verbonden ECU. Hardwarevalidatie van de nieuwere families moet nog plaatsvinden.</p>
-<div class="tip"><b>Lucas 5AS-startonderbreker:</b> open <b>Andere regeleenheden</b>, kies <b>Verbinden</b> en vervolgens <b>Status uitlezen</b> of <b>Livebewaking</b>. Tests van claxon, led en alarmlichten vereisen een bevestiging die het effect uitlegt. <b>Diagnoselogboek opslaan</b> registreert de uitwisseling. Fysieke tests moeten nog plaatsvinden; raadpleeg de beschikbare functies van uw programmaversie voor het koppelen van afstandsbedieningen.</div>
-<h3 id="5as-remote-operation-check">Controle na inschakelen of uitschakelen</h3>
-<p>Bij voertuigen met 5AS openen Test na inschakelen en Test na uitschakelen een begeleide controle met de gekoppelde afstandsbediening en uitgeschakelde motor. Daarna wordt de motor-ECU uitgelezen als communicatie beschikbaar is. Alleen ontvangen gegevens worden weergegeven. Verbindingsverlies of een momentaan signaalniveau bewijst de toestand van de startonderbreker niet. Het programma wijzigt geen beveiligingsconfiguratie. Niet van toepassing op MEMS 1.3 zonder 5AS. Hardwarevalidatie vereist.</p>
-<p>De twee oorspronkelijke knoppen Startonderbreker activeren en Startonderbreker deactiveren blijven afzonderlijk behouden. Ze sturen momenteel geen opdracht voor wijziging van de beveiliging naar de ECU. De twee begeleide testknoppen zijn afzonderlijke functies.</p>
-<h3 id="mems3-vin-identification">MEMS 3 — identificatie</h3>
-<p>Het programma probeert eenmaal per sessie optioneel het VIN uit te lezen na ontvangst van normale metingen. Het ECU-VIN verschijnt in het diagnoserapport. Ruwe identificatie- en VIN-antwoorden blijven behouden. Weigering, geen antwoord of onbekend formaat blokkeert normale communicatie niet. De uitgelezen waarde certificeert de fysieke voertuigidentiteit niet.</p>
-<h2 id="chapter-19">19. Basisrichtlijnen voor diagnose</h2>
-<table>
-<tr><th>Symptoom</th><th>Controles</th></tr>
-<tr><td>Geen communicatie</td><td>Contact, juiste seriële poort, diagnosekabel, ECU-voeding en massa-aansluitingen.</td></tr>
-<tr><td>Afwijkende MAP-waarde</td><td>Vacuümslang, spruitstukaansluiting en MAP-meting.</td></tr>
-<tr><td>Onstabiel stationair toerental</td><td>Stationairschakelaar, IAC-positie, luchtlekkage, koelvloeistoftemperatuur en brandstofcorrecties.</td></tr>
-<tr><td>Lambdastoring</td><td>Opwarming sonde, bedrading, spanningsverloop en toestand gesloten regelkring.</td></tr>
-<tr><td>Afwijkende bobinelaadtijd</td><td>Accuspanning, primair circuit, bobine en bedrading.</td></tr>
-</table>
-<h2 id="chapter-20">20. Toepassing afsluiten</h2>
-<p>De toepassing stopt automatisch opnieuw verbinden tijdens het afsluiten, zodat een verloren ECU-verbinding niet verhindert dat het venster normaal wordt gesloten.</p>
-<h2 id="chapter-21">21. Documentatiedatabase</h2>
-<p>De pagina <b>Database</b> doorzoekt ECU-referenties, voertuigen, opdrachten en beschikbare technische documenten. Zoek- en generatiefilters staan boven de resultaten; gekozen fabrikantpagina's en bewijsmateriaal worden in het rechter detailpaneel weergegeven.</p>
+<h3 id="chapter-testbook-mems3">TestBook-geleide tests — MEMS 3</h3>
+<p>Zelfde toegang in Werkplaatstests → Diagnose en reparatie, normale verbinding en recente metingen. Alleen passieve controles, geen actuatorcommando. Potentiometer: motor uit, pedaal langzaam heen en terug, variatie in mV; geen MEMS 1.6/1.9-grenzen. Overige controles: temperaturen koelvloeistof/olie/lucht (°C), MAP (kPa), gasklep (mV), rpm, lambdacorrectie (%) en spanning (mV), twee bobinelaadtijden (µs), ruwe toerentalafwijking (teken en eenheid onbekend). Ontbrekende waarden blijven onbeschikbaar. Geen fabrieksoordeel of actieve bobinetest. Validatie op echte ECU nodig.</p>
+<h4 id="workshop-extra-3-0">Gaskleppotentiometertest</h4>
+<p>Motor uit. Pedaal langzaam heen en terug; signaal in mV. Geen MEMS 1.6/1.9-grenzen.</p>
+<h4 id="workshop-extra-3-1">Temperatuurcontrole — 61/00</h4>
+<p>Passieve koelvloeistof-, olie- en luchttemperaturen in °C. Ontbrekende waarden gemeld; geen sensorcertificering.</p>
+<h4 id="workshop-extra-3-2">MAP-drukcontrole — 61/06</h4>
+<p>Passief: MAP in kPa, gasklep in mV en rpm. Geen gevalideerd MEMS 3-bereik.</p>
+<h4 id="workshop-extra-3-3">Lambdametingen controleren — 61/0A</h4>
+<p>Lees ontvangen lambdacorrectie en spanning. Geen commando of MEMS 2J-grenzen.</p>
+<h4 id="workshop-extra-3-4">Bobinelaadtijden controleren — 61/0B</h4>
+<p>Lees beide bobinelaadtijden in µs. Geen actief commando of vonkbevestiging.</p>
+<h4 id="workshop-extra-3-5">Ruwe toerentalafwijking controleren — 61/21</h4>
+<p>Observeer ruwe toerentalafwijking; teken en eenheid onbekend. Niet als numerieke rpm-afwijking interpreteren.</p>
+
+<h2 id="chapter-8">Alle gegevens</h2>
+<p>De tabellen tonen ontvangen waarden en hun interpretatie wanneer deze beschikbaar is. Een ruwe waarde mag niet worden verward met een fysieke meetwaarde.</p>
+<p><b>Schermafbeelding — Alle gegevens: offset, beschrijving, ontvangen en berekend.</b></p>
+<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
+
+<h2 id="chapter-21">Database</h2>
+<p>Zoek ECU-referenties, opdrachten, voertuigen en beschikbare technische documenten. Kies een resultaat om het dossier en de bijbehorende fabrikantpagina’s te raadplegen.</p>
 <p>Documentatiepakketten zijn <b>onafhankelijk van het geïnstalleerde programma</b>. Nieuwe PDF's en doorzoekbare indexen kunnen worden geïnstalleerd zonder het SESSION-programma opnieuw te bouwen.</p>
 <p>Een pakket kan verschillende PDF-documenten en hun zoekindexen bevatten. ECU-gegevens en ECU-databases blijven afzonderlijk.</p>
 <div class="tip"><b>Onthoud:</b> een document dat ontbreekt in de geïnstalleerde database mag niet worden verzonnen. IA MEMS toont de relevante gevonden bronnen en geeft de beperkingen van transcripties aan.</div>
 <p>Voer een trefwoord in bij <b>Database doorzoeken</b>, kies eventueel een generatie en selecteer een resultaat. Het paneel <b>ECU-details</b> toont brondocument, taal, paginaverwijzing en afbeelding en heeft een eigen schuifbalk. De kolom Generatie helpt relevante documentatie te vinden; het filter Alles behoudt de volledige resultatenlijst.</p>
 <p><b>Schermafbeelding — Documentatiedatabase: zoeken naar remmen, resultaten en fabrikantbron.</b></p>
 <p><img src=":/help/images/Capture d’écran (912).png" width="550"></p>
-<h2 id="chapter-22">22. Documentatie-updates zoeken</h2>
+<h3 id="chapter-22">Documentatie-updates zoeken</h3>
 <p>Open <b>Database</b> en klik op <b>Zoeken naar database-updates</b> in de onderste statusbalk naast het label voor online-updates. Hiermee wordt het beheer van documentatiepakketten geopend.</p>
 <table><tr><th>Stap</th><th>Wat gebeurt er?</th></tr>
 <tr><td>Controleren</td><td>De updatecatalogus wordt online gecontroleerd; een netwerkverbinding is vereist.</td></tr>
@@ -365,18 +341,66 @@ small{color:#aebcc5}
 <tr><td>Gebruiken</td><td>Goedgekeurde bronnen worden beschikbaar in Database en IA MEMS, onafhankelijk van ECU-opdrachten.</td></tr></table>
 <p>Gebruik <b>Lokaal versleuteld pakket installeren</b> om een reeds gedownload pakket te laden. Bij een netwerk-, wachtwoord- of integriteitsfout wordt installatie geweigerd en blijft de vorige database behouden.</p>
 <div class="warn"><b>Belangrijk:</b> controleren op updates garandeert niet dat er onmiddellijk een nieuw pakket beschikbaar is. Gebruik een PDF voor een andere motorvariant of in een andere taal niet als bewijs van toepasbaarheid.</div>
-<h2 id="chapter-program-update">SESSION-programma-updates</h2>
+
+<h2 id="chapter-interactive">Interactieve modus</h2>
+<p>Deze pagina is bedoeld voor ervaren gebruikers. Verstuur geen opdrachten waarvan u de gevolgen niet begrijpt. Gebruik voor normale diagnose <b>Verbinden</b> en de meetpagina's.</p>
+
+<h2 id="chapter-usb">USB-kabeltest</h2>
+<p>Open <b>USB-kabeltest</b> in het linkernavigatiepaneel. De tabel toont door Windows gedetecteerde seriële interfaces: poortnummer (COM3, COM4…), adapter-/chipfamilie, <b>VID/PID</b>-identificatie en beschrijving. De toepassing kan onder meer FTDI FT232, Prolific PL2303, CH340/CH341 en Silicon Labs CP210x herkennen wanneer de informatie beschikbaar is.</p>
+<table><tr><th>Bediening</th><th>Werking</th></tr>
+<tr><td><b>Vernieuwen</b></td><td>Leest de momenteel gedetecteerde adapters en poorten opnieuw uit.</td></tr>
+<tr><td><b>Aansluiting bewaken (15 s)</b></td><td>Start de bewaking en sluit daarna de USB-kabel aan. Nieuw gedetecteerde COM-poorten en adapterfamilies worden gemeld.</td></tr>
+<tr><td><b>Poortopening testen</b></td><td>Selecteer een rij in de tabel en voer de controle uit. Hiermee wordt uitsluitend gecontroleerd of Windows de seriële poort kan openen. Verbreek eerst de ECU-verbinding als dezelfde poort in gebruik is.</td></tr></table>
+<p>Selecteer vervolgens de bijbehorende COM-poort via <b>Opties → Instellingen wijzigen</b>. De lijst gebruikt de door Windows gemelde adapters en houdt rekening met een gewijzigd COM-nummer. Handmatige invoer blijft indien nodig mogelijk.</p>
+<div class="tip"><b>Drie verschillende controles:</b> gedetecteerde adapter = zichtbaar in Windows; poort kan worden geopend = toegankelijke seriële verbinding; <b>geslaagde verbinding</b> = werkelijke ECU-communicatie. Een geslaagde USB-test bevestigt niet de interne bedrading van de kabel of de ECU-respons.</div>
+<p><b>Schermafbeelding — USB-kabeltest met een FTDI FT232-adapter op COM4 (voorbeeld).</b></p>
+<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+
+<h2 id="chapter-other-ecus">Andere regeleenheden</h2>
+<h3 id="chapter-lucas5as">Lucas 5AS</h3>
+<p>Verbind de 5AS afzonderlijk van de motor-ECU. Status lezen en livebewaking tonen ontvangen gegevens. Configuratie, afstandsbedieningbewaking en inleren zijn beschikbaar voor onderhoud aan een bevoegd voertuig. Beveilig het voertuig vóór claxon-, lamp-, alarmlicht- en vergrendelingstests; sla het logboek op. Validatie op echte hardware is nog nodig.</p>
+<h4 id="5as-remote-operation-check">Controle na inschakelen of uitschakelen</h4>
+<p>Bij voertuigen met 5AS openen Test na inschakelen en Test na uitschakelen een begeleide controle met de gekoppelde afstandsbediening en uitgeschakelde motor. Daarna wordt de motor-ECU uitgelezen als communicatie beschikbaar is. Alleen ontvangen gegevens worden weergegeven. Verbindingsverlies of een momentaan signaalniveau bewijst de toestand van de startonderbreker niet. Het programma wijzigt geen beveiligingsconfiguratie. Niet van toepassing op MEMS 1.3 zonder 5AS. Hardwarevalidatie vereist.</p>
+<p>De twee oorspronkelijke knoppen Startonderbreker activeren en Startonderbreker deactiveren blijven afzonderlijk behouden. Ze sturen momenteel geen opdracht voor wijziging van de beveiliging naar de ECU. De twee begeleide testknoppen zijn afzonderlijke functies.</p>
+<h3 id="chapter-rc5">SRS — RC5</h3>
+<p>Verbind de RC5-airbag-ECU om identificatie en storingen te lezen. Bekijk en bewaar storingen voordat u wissen aanvraagt. Volg de voorzorgsmaatregelen van de fabrikant voor beveiligingssystemen; activeer nooit pyrotechnische onderdelen. Hardwarevalidatie is nog nodig.</p>
+
+<h2 id="chapter-ecu19">Verbindingstests</h2>
+<p>De communicatiebanken MEMS 1.9 en MEMS 2J staan los van de USB-kabeltest. Kies de juiste test, start en stop deze en raadpleeg het logboek.</p>
+
+<h2 id="chapter-15">Opties en hulpmiddelen</h2>
+<p>Opties omvatten de seriële interface, temperatuureenheden, interfacethema, taal en instellingen voor de bureaubladsnelkoppeling. De bureaubladsnelkoppeling kan automatisch worden gemaakt en onderhouden.</p>
+<h3 id="ecu-fault-audible-alarm">Geluidsalarm voor ECU-storingen</h3>
+<p>Schakel in Opties ‘Geluidsalarm bij nieuwe ECU-storingen inschakelen’ in of uit en bevestig met OK. Standaard ingeschakeld; de voorkeur blijft na herstart behouden en geldt zonder opnieuw verbinding te maken. Een nieuwe bevestigde storing geeft een signaal. Storingen bij verbinding vormen de referentie; ongewijzigde storingen geven geen herhaalde signalen. Controlelampjes, visuele waarschuwingen, uitlezing en registratie blijven actief. Annuleren behoudt de vorige instelling.</p>
+<h3 id="chapter-13">Schermafbeeldingen</h3>
+<p>In het paneel <b>Hulpmiddelen</b> start <b>Opnemen</b> de diagnoseregistratie en beëindigt <b>Stoppen</b> deze. <b>Schermafbeelding</b> maakt een afbeelding van het venster; <b>Opnamen bekijken</b> opent de viewer om afbeeldingen te bekijken, vergroten of verwijderen. Verwijderen vereist bevestiging.</p>
+<p>De naam van het opnamebestand kan in de onderste statusbalk worden gewijzigd.</p>
+
+<h3 id="chapter-14">Tooltips en helpballonnen</h3>
+<p><img src=":/icons/helpbubble.png" width="14" height="14"> Houd de muis boven het vraagteken om de hulp voor de parameter te lezen.</p>
+
+<h3 id="chapter-16">Thema's</h3>
+<p>Kies het lichte of donkere thema in Opties.</p>
+
+<p>Bevestig een thema- of taalwijziging in Opties: Manager wordt automatisch opnieuw gestart. Bevestiging is vereist als een ECU verbonden is of een opname actief is.</p>
+
+<h3 id="chapter-17">Taal</h3>
+<p>De interface ondersteunt Frans, Engels, Spaans, Italiaans, Portugees, Duits, Nederlands en Japans. De gekozen taal wordt opgeslagen in de toepassingsinstellingen. Voor Nederlands worden de bestaande Engelstalige ECU-referentiegegevens gebruikt zolang er geen afzonderlijk Nederlandstalig referentiepakket beschikbaar is.</p>
+
+<h3 id="chapter-23">Weergave van de Windows-taakbalk</h3>
+<p>De optionele instelling <b>Windows-taakbalk automatisch verbergen</b> via Opties → Weergave is standaard uitgeschakeld. Bij inschakeling verandert het gedrag van de Windows-taakbalk voor het volledige bureaublad zolang SESSION draait. Beweeg de aanwijzer naar de betreffende schermrand om de taakbalk te tonen.</p>
+<p>SESSION herstelt de vorige instelling wanneer het normaal wordt afgesloten. Een afzonderlijke bewaking kan de instelling na een onverwachte afsluiting herstellen, met een extra herstelcontrole bij de volgende start. Windows-beleid kan de handeling verhinderen; het programma meldt de fout.</p>
+
+<h3 id="chapter-program-update">SESSION-programma-updates</h3>
 <p>Bij het opstarten controleert SESSION op de achtergrond of in de openbare update-repository een nieuwere <b>programmaversie</b> beschikbaar is. Zo ja, verschijnt een oranje knop naast de geïnstalleerde versie in de bovenste balk. Hiermee wordt de officiële Windows Setup-download in uw browser geopend; u houdt zelf controle over de installatie.</p>
 <p>Kies <b>Help → Zoeken naar programma-updates</b> voor een handmatige controle. Zonder internet blijft de diagnose werken zonder automatische waarschuwing. Updates van de documentatiedatabase blijven afzonderlijk op de databasepagina.</p>
 <p><b>Helpafbeeldingen vergroten:</b> klik op een schermafbeelding om deze op volledige grootte in een aanpasbaar venster te openen, met +, −, 100% en schuifbalken. De afbeeldingen blijven offline beschikbaar.</p>
-<h2 id="chapter-23">23. Weergave van de Windows-taakbalk</h2>
-<p>De optionele instelling <b>Windows-taakbalk automatisch verbergen</b> via Opties → Weergave is standaard uitgeschakeld. Bij inschakeling verandert het gedrag van de Windows-taakbalk voor het volledige bureaublad zolang SESSION draait. Beweeg de aanwijzer naar de betreffende schermrand om de taakbalk te tonen.</p>
-<p>SESSION herstelt de vorige instelling wanneer het normaal wordt afgesloten. Een afzonderlijke bewaking kan de instelling na een onverwachte afsluiting herstellen, met een extra herstelcontrole bij de volgende start. Windows-beleid kan de handeling verhinderen; het programma meldt de fout.</p>
-<h2 id="chapter-24">24. Illustraties en fabrikantpagina's</h2>
-<p>De schermafbeeldingen in deze handleiding zijn afkomstig uit de werkelijke SESSION-interface. Ze worden <b>meegeleverd met de Windows Setup</b> en vereisen geen internetverbinding. Indelingsdetails kunnen per programmaversie verschillen. Fabrikantschema's in Database of IA MEMS komen uit geïnstalleerde documentatiepakketten; gebruik de weergave op volledige grootte om de originele bron te raadplegen. De schermafbeeldingen tonen Franstalige bedieningselementen, terwijl de handleidingstekst Nederlands is.</p>
+
+<h3 id="chapter-24">Illustraties en fabrikantpagina's</h3>
+<p>Illustraties zijn offline beschikbaar. Fabrikantpagina’s komen uit de geïnstalleerde documentatiepakketten; open ze op volledige grootte voor details. Afbeeldingen tonen de functies; de instructies in de tekst zijn leidend.</p>
 <p><b>Schermafbeelding — Startvenster: laadvoortgang en detectie van seriële poorten.</b></p>
 <p><img src=":/help/images/Capture d’écran (915).png" width="550"></p>
-<h3 id="credits-mems">Dankbetuigingen en credits</h3>
+<h4 id="credits-mems">Dankbetuigingen en credits</h4>
 <p>ECU MEMS Manager SESSION bouwt voort op jaren onderzoek en softwareontwikkeling door liefhebbers van Rover MEMS-motormanagementsystemen.</p>
 <p><b>Bijzondere dank aan:</b></p>
 <ul>
@@ -387,5 +411,9 @@ small{color:#aebcc5}
 <li><b>haro78 — MEMSScan</b><p>Voor de ontwikkeling van MEMSScan, een diagnose- en uitleeshulpmiddel dat gedeeltelijk is gebaseerd op MEMSGauge en MEMSrosco.</p></li>
 </ul>
 <p>Hun werk en bereidheid om kennis te delen hebben bijgedragen aan de ontwikkeling van MEMS-diagnosehulpmiddelen voor de bredere gemeenschap.</p>
+
+<h3 id="chapter-20">Toepassing afsluiten</h3>
+<p>Stop de opname en verbreek de ECU-verbinding voordat u het programma sluit.</p>
+
 </body>
 </html>

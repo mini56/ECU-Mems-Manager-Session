@@ -20,76 +20,97 @@ small{color:#aebcc5}
 <body>
 <h1>ECU MEMS Manager — Guia do utilizador</h1>
 <p><b>Versão @APP_VERSION@</b> — Diagnóstico de centralinas Rover MEMS.</p>
-<div class="card"><b>GUIA OFFLINE INTEGRADO</b><p>Escolha um tema na navegação. Este guia está incluído no programa e funciona sem Internet.</p></div>
+<p>Consulte a ajuda de cada separador, mesmo offline. Os documentos do fabricante dependem dos pacotes instalados.</p>
 <div class="warn"><b>Segurança:</b> os testes de atuadores podem acionar bombas, ventoinhas, válvulas, injetores e componentes da ignição. Faça-os apenas com o veículo em segurança e conhecendo os efeitos da operação.</div>
-<h2 id="chapter-1">1. Ligação</h2>
+<h2 id="chapter-1">Primeira utilização e ligação</h2>
 <p>Ligue uma interface de diagnóstico compatível ao veículo e escolha a porta série em Opções → Editar definições. Ligue a ignição e prima Ligar. Os indicadores mostram o estado da comunicação. Prima Desligar para terminar a sessão. Quando a ignição é desligada, o programa interrompe a leitura de forma segura e pode voltar a ligar.</p>
-
 
 <div class="tip"><b>Identificação da centralina:</b> o Windows reconhece o adaptador USB e a porta COM, mas só uma <b>ligação ECU bem-sucedida</b> confirma a comunicação com a centralina. Depois da ligação, o identificador ECU e os dados recebidos permitem identificar a família MEMS e as funções disponíveis. O teste USB seguinte não envia comandos à ECU.</div>
 
-<h2 id="chapter-usb">Teste do cabo USB — identificação do adaptador e da porta COM</h2>
-<p>Abra <b>Teste do cabo USB</b> na navegação lateral. A tabela apresenta a porta COM, a família do adaptador, os identificadores <b>VID/PID</b> e a descrição fornecida pelo Windows. Quando os dados estão disponíveis, são reconhecidos FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
-<p><b>Atualizar</b> renova a lista. <b>Monitorizar ligação (15 s)</b> identifica uma nova porta ao ligar o cabo. <b>Testar abertura da porta</b> verifica apenas se o Windows permite abrir a porta selecionada; desligue primeiro a sessão ECU quando utiliza essa porta. O teste não envia comandos à ECU.</p>
-<p>Em <b>Opções</b>, selecione a porta COM correspondente. A lista acompanha alterações do número COM e permite introdução manual quando necessária.</p>
-<div class="tip"><b>Atenção à diferença:</b> detetar o adaptador, conseguir abrir a porta e <b>estabelecer a ligação ECU</b> são três verificações distintas. Apenas a última confirma a comunicação real com a centralina. O teste USB não verifica a cablagem interna.</div><p><b>Deteção do cabo USB</b></p>
-<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+<h3 id="chapter-18">Famílias ECU suportadas</h3>
+<p>Manager suporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Prima <b>Ligar</b>; as funções disponíveis dependem da ECU ligada. A validação em hardware das famílias mais recentes continua pendente.</p>
+<h3 id="chapter-mems2j">MEMS 2J — ligação e diagnóstico automáticos</h3>
+<p>Ligue o cabo de diagnóstico compatível, ligue a ignição e prima <b>Ligar</b>. Manager identifica automaticamente a ECU. Consulte <b>Visão geral</b>, <b>Todas as medições</b> e <b>Diagnóstico automático</b>.</p>
+<p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Algumas avarias são específicas do Mini MPi.</p>
+<h4>MEMS 3 — ligação automática, medições e avarias</h4>
+<p>Ligue o cabo de diagnóstico compatível, ligue a ignição e prima <b>Ligar</b>. Manager identifica automaticamente a ECU. Consulte <b>Visão geral</b>, <b>Todas as medições</b> e <b>Diagnóstico automático</b>.</p>
+<p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Algumas avarias são específicas do Mini MPi.</p>
+<p>A ligação e a eliminação de avarias MEMS 2J e MEMS 3 ainda devem ser validadas em ECU reais. O diagnóstico do airbag RC5 é separado do diagnóstico do motor.</p>
 
+<h4 id="mems3-vin-identification">MEMS 3 — identificação</h4>
+<p>O programa tenta uma leitura VIN opcional por sessão após receber medições normais. O VIN recebido da ECU aparece no relatório de diagnóstico. As respostas brutas de identificação e VIN são conservadas. Recusa, falta de resposta ou formato não reconhecido não bloqueiam a comunicação normal. O valor lido não certifica a identidade física do veículo.</p>
 
-<h2 id="chapter-2">2. Separador Visão geral</h2>
+<h2 id="chapter-2">Visão geral</h2>
 <p>É a página inicial. Mostra conta-rotações e indicadores em tempo real de pressão no coletor, temperaturas, tensão da bateria, borboleta, lambda, ralenti e ignição. Os avisos conservam as cores no tema escuro.</p>
-<p>A interface continua adaptável. O tema escuro conserva as zonas vermelhas de aviso e as zonas verdes de funcionamento normal, adaptando os mostradores e os textos ao fundo escuro. As temperaturas correspondem ao líquido de refrigeração e ao ar de admissão. Os valores recebidos e interpretados não são valores-alvo a aplicar.</p>
-
 
 <p>Os mostradores apresentam os valores recebidos e as unidades. Pequenos gráficos indicam aproximadamente dois minutos de histórico; o estado geral aparece num painel próprio.</p><p><b>Visão geral dos mostradores</b></p>
 <p><img src=":/help/images/Capture d’écran (901).png" width="550"></p>
 
-
-<h2 id="chapter-3">3. Separador Injeção</h2>
+<h2 id="chapter-3">Injeção</h2>
 <p>O separador Injeção apresenta o tempo de injeção final, o tempo base, a correção transitória e o respetivo estado. O gráfico mostra a evolução da injeção final. O painel lateral apresenta firmware, valores brutos e estado da leitura. As medições disponíveis são apenas de leitura.</p>
 
-<h2 id="chapter-4">4. Separador Definições</h2>
+<h2 id="chapter-4">Definições</h2>
 <p>O separador Definições contém os ajustes de serviço disponíveis, nomeadamente as correções de ralenti, combustível e ignição conforme a ECU. A ajuda contextual explica a finalidade e os riscos dos ajustes.</p>
 <p>O desvio do regime de ralenti é apresentado em RPM; a interpretação depende da ECU identificada.</p>
-
 
 <p>O mostrador central indica a rotação do motor; os comandos inferiores permitem as regulações de ralenti, combustível e ignição suportadas pela ECU. Verifique os valores antes de os alterar. Os indicadores <b>Contacto de ralenti</b> e <b>Malha fechada</b> fornecem informação adicional.</p><p><b>Regulações da ECU</b></p>
 <p><img src=":/help/images/Capture d’écran (896).png" width="550"></p>
 
-
-<h2 id="chapter-5">5. Separador Erros</h2>
-<p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
-<p>Apresenta avarias ECU, anomalias registadas e estados associados. Leia e compreenda os erros antes de os apagar. Alguns contadores necessitam de reinicialização completa da ECU.</p>
-
-
-<p>A secção superior apresenta erros memorizados e o respetivo botão para apagar. A inferior contém anomalias em tempo real, indicadores de estado e um comando separado. Uma linha visível não significa necessariamente uma avaria ativa.</p><p><b>Erros e anomalias em direto</b></p>
-<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
-
-
-<h2 id="chapter-6">6. Separador Atuadores</h2>
+<h2 id="chapter-6">Atuadores</h2>
 <p>Use apenas os testes de atuadores suportados. Ensaios de injetores, ignição ou aquecimento podem ativar componentes. Coloque sempre o veículo em condições de segurança.</p>
-
 
 <p>À esquerda estão os testes de atuadores; à direita, quando suportado, o controlo do motor passo a passo do ralenti. Existe também a função de reposição dos atuadores.</p><p><b>Testes de atuadores</b></p>
 <p><img src=":/help/images/Capture d’écran (907).png" width="550"></p>
 
+<h2 id="chapter-5">Erros</h2>
+<p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
+<p>Apresenta avarias ECU, anomalias registadas e estados associados. Leia e compreenda os erros antes de os apagar. Alguns contadores necessitam de reinicialização completa da ECU.</p>
 
-<h2 id="chapter-7">7. Todas as medições</h2>
+<p>A secção superior apresenta erros memorizados e o respetivo botão para apagar. A inferior contém anomalias em tempo real, indicadores de estado e um comando separado. Uma linha visível não significa necessariamente uma avaria ativa.</p><p><b>Erros e anomalias em direto</b></p>
+<p><img src=":/help/images/Capture d’écran (897).png" width="550"></p>
+
+<h2 id="chapter-10">Diagnóstico automático</h2>
+<p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
+<p>Avalia as medições ECU e indica valores normais, avisos e anomalias. Pode exportar um relatório. Verifica também o tempo de carga da bobina.</p>
+
+<p>O diagnóstico indica valor, estado e interpretação de cada controlo. Avalie anomalias no seu contexto. Use <b>Exportar relatório</b> para guardar o resultado.</p><p><b>Diagnóstico automático</b></p>
+<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
+
+<p>O relatório de diagnóstico apresenta primeiro a identificação, avarias e verificações, seguidas de sensores, injeção, ignição, estados recebidos dos atuadores, arranque e conclusões. Um asterisco (*) indica uma medição não atualizada. O anexo técnico conserva medições, datas, referências e dados brutos. Os resultados de testes ativos permanecem nos registos de sessão. Exportar relatório guarda o mesmo registo em TXT UTF-8 na pasta original da sessão. Um nome repetido recebe um sufixo.</p>
+<p><a href="#chapter-9">Consulte Testes de oficina para os procedimentos guiados.</a></p><h3 id="chapter-19">Orientações de diagnóstico</h3>
+<table>
+<tr><th>Sintoma</th><th>Verificações</th></tr>
+<tr><td>Sem comunicação</td><td>Ignição, porta série correta, cabo de diagnóstico, alimentação e massas ECU.</td></tr>
+<tr><td>MAP anormal</td><td>Tubo de vácuo, ligação ao coletor e medição MAP.</td></tr>
+<tr><td>Ralenti instável</td><td>Interruptor de ralenti, posição IAC, entradas de ar, temperatura do motor e correções de combustível.</td></tr>
+<tr><td>Avaria lambda</td><td>Aquecimento da sonda, cablagem, atividade da tensão e estado do circuito fechado.</td></tr>
+<tr><td>Tempo de carga da bobina anormal</td><td>Tensão da bateria, circuito primário, bobina e cablagem.</td></tr>
+</table>
+
+<h2 id="chapter-12">IA MEMS</h2>
+<p>IA MEMS ajuda a interpretar as medições e a consultar a documentação disponível sem Internet. Uma medição isolada não prova que um componente esteja avariado. Verifique fontes, veículo e informações em falta. IA MEMS não envia comandos adicionais à ECU.</p>
+<p>Pesquise um componente ou uma operação. Quando existe documentação instalada, IA MEMS pode apresentar passos numerados, referências e páginas do fabricante. Abra a página ampliada para verificar diagramas.</p>
+<p><b>IA MEMS e procedimento</b></p>
+<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
+
+<h2 id="chapter-11">Análise</h2>
+<p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
+<p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>
+
+<p>Carregue um registo CSV ou TXT e selecione os canais na lista com deslocamento. Pode selecionar tudo, desmarcar tudo ou sobrepor curvas.</p><p><b>Análise de registos</b></p>
+<p>Curvas mostra gráficos; Colunas apresenta uma linha por amostra, com a hora e uma coluna por canal selecionado. Passe o cursor sobre um canal para ver o nome completo. São suportados ficheiros CSV/TXT com cabeçalhos e separadores vírgula ou ponto e vírgula.</p>
+<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
+
+<h2 id="chapter-7">Todas as medições</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>O separador <b>Todas as medições</b> apresenta os parâmetros detalhados e a respetiva ajuda, o valor recebido da ECU e o interpretado quando a descodificação é conhecida. Os campos não documentados continuam visíveis sem inventar conversões.</p>
-
 
 <p>As colunas Recebido ECU e Interpretado distinguem os valores brutos das medições físicas. Os ícones de ajuda explicam os parâmetros; a informação desconhecida permanece assinalada.</p><p><b>Todas as medições</b></p>
 <p><img src=":/help/images/Capture d’écran (899).png" width="550"></p>
 
-
-<h2 id="chapter-8">8. Todos os dados</h2>
-<p>As tabelas mostram os valores recebidos e a sua interpretação quando disponível. Um valor bruto não equivale a uma medição física.</p>
-<p><b>Dados brutos e calculados</b></p>
-<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
-<h2 id="chapter-mems16na">MEMS 1.6 atmosférico — medições e avarias por firmware</h2>
+<h3 id="chapter-mems16na">MEMS 1.6 atmosférico — medições e avarias por firmware</h3>
 <p>Manager adapta as medições e avarias à ECU identificada. Não é necessário selecionar manualmente um perfil. A informação indisponível ou não confirmada é assinalada.</p>
-<h3>Medições: unidades e disponibilidade</h3>
+<h4>Medições: unidades e disponibilidade</h4>
 <table>
 <tr><th>Medição</th><th>Unidade / estado</th></tr>
 <tr><td>Temperatura ambiente</td><td>°C</td></tr>
@@ -110,7 +131,7 @@ small{color:#aebcc5}
 <tr><td>Número de aprendizagens da borboleta</td><td>Número de aprendizagens</td></tr>
 </table>
 <p>Um valor ausente, não utilizado ou não verificado não é uma medição zero. As unidades permitem comparar as medições; não são deduzidos novos limiares de avaria.</p>
-<h3>Avarias e ajuda permanente</h3>
+<h4>Avarias e ajuda permanente</h4>
 <p>Cada grupo DTC tem ajuda permanente com os circuitos monitorizados, mesmo sem avaria. Recebido conserva o valor bruto; Calculado / Interpretado detalha todas as avarias e estados. Uma avaria elétrica memorizada identifica um circuito, não necessariamente um componente avariado ou uma avaria atual. Indicadores não identificados não são avarias conhecidas.</p>
 <table>
 <tr><th>Grupo</th><th>Circuitos / estados possíveis</th></tr>
@@ -120,44 +141,19 @@ small{color:#aebcc5}
 <tr><td>DTC 3, 4, 5</td><td>Este grupo não é utilizado nas variantes documentadas. Não demonstra a ausência de avarias.</td></tr>
 </table>
 <p>Equipamento físico não confirmado. A avaria identifica uma saída de comando, não necessariamente um aquecedor instalado. Os circuitos monitorizados variam conforme a ECU e o equipamento. Sem apagamento automático.</p>
-<h3>Registos e Análise</h3>
+<h4>Registos e Análise</h4>
 <p>Os registos TXT/CSV conservam a identidade ECU, as medições e a disponibilidade. Os ficheiros antigos continuam legíveis. As curvas omitem medições ausentes; Colunas mostra medições e avarias. Os registos de comunicação ECU permanecem separados.</p>
 
-<h2 id="chapter-9">9. Testes de oficina — ECU / ROSCO</h2>
-<p>Abrir Testes de oficina, depois Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste junto ao teste. O catálogo segue a ECU ligada ou a apresentação offline; offline é só para consulta. Testes técnicos mantém os comandos ECU / ROSCO existentes. Os bancos MEMS 1.9 e MEMS 2J estão em Testes de ligação, última entrada do menu. Diagnóstico automático também mantém o acesso aos testes.</p>
-<p>Cada teste apresenta o botão laranja de início, o estado e os resultados disponíveis. Ajuda abre as condições e limitações; clique num resultado concluído para ver detalhes. Os testes interrompíveis mantêm os seus próprios comandos.</p>
-<p>Testes técnicos apresenta os comandos de leitura e sessão em duas colunas. O teste transitório RAM aparece na apresentação MEMS 1.6 ou com a família 1.3/1.6 ligada. O procedimento continua a verificar os endereços RAM. A pasta dos testes permanece acessível.</p>
+<h2 id="chapter-9">Testes de oficina</h2>
+<p>Em Diagnóstico e reparação, escolha um grupo e prima ▶ Iniciar teste. O catálogo depende da ECU ligada ou selecionada offline; offline as instruções são apenas para consulta. Testes técnicos oferece comandos ECU / ROSCO. Os bancos MEMS 1.9 e 2J estão em Testes de ligação.</p>
+<p>Prima ? para consultar condições e limites. Selecione um resultado concluído para ler os detalhes. Pode ser necessária uma observação física ou medição externa; o veredicto é automático.</p>
+<p>O teste transitório RAM está disponível na apresentação MEMS 1.6 ou com a família 1.3/1.6 ligada. O procedimento verifica a compatibilidade dos endereços RAM. A pasta de testes está acessível.</p>
 <p>Num procedimento interrompível, use Cancelar / parar teste na janela. O pedido não garante a libertação física de uma saída: siga o resultado e as instruções de segurança.</p>
-<p>Os grupos são botões. Os indicadores mostram o estado automaticamente: cinzento apagado, laranja em curso, verde conforme, amarelo inconclusivo, vermelho anomalia. Detalhes aparece após o teste. As listas têm uma seta e as janelas seguem o tema escolhido.</p>
-<p>Cada grupo mostra o número de testes. A seta permite voltar aos grupos. Indicador automático à esquerda: cinzento não testado, azul em curso, verde conforme, laranja incompleto, vermelho anomalia. Premir o indicador para detalhes, ? para ajuda e o relatório para o resumo da sessão. Podem ser necessárias observações físicas ou medições externas; não há seleção manual do veredito.</p>
+<p>Indicadores: cinzento = não testado; laranja = em curso; verde = conforme; amarelo = inconclusivo; vermelho = anomalia.</p>
 <p>O relatório de oficina é guardado automaticamente como texto na pasta da sessão antes e depois de cada teste. Se a ligação mudar ou o teste for interrompido, o resultado fica inconclusivo. O botão do relatório mostra também o caminho do ficheiro ou uma mensagem de falha de gravação.</p>
 <p>Esta página apresenta as funções de diagnóstico avançadas disponíveis para utilizadores experientes. A recodificação ECU permanece desativada.</p>
-
-<h2 id="chapter-interactive">Modo interativo — comandos avançados</h2>
-<p>Esta página destina-se a utilizadores experientes. Não envie comandos cujos efeitos desconhece. Para o diagnóstico habitual, utilize <b>Ligar</b> e as páginas de medições.</p>
-
-<h2 id="chapter-ecu19">Teste ECU 1.9 — verificação de comunicação</h2>
-<p>O teste ECU 1.9 verifica a ligação e as leituras. Utilize os comandos de início e paragem e abra a pasta de resultados para consultar o registo. É distinto do teste do cabo USB.</p>
-
-<h2 id="chapter-mems2j">MEMS 2J — ligação e diagnóstico automáticos</h2>
-<p>Ligue o cabo de diagnóstico compatível, ligue a ignição e prima <b>Ligar</b>. Manager identifica automaticamente a ECU. Consulte <b>Visão geral</b>, <b>Todas as medições</b> e <b>Diagnóstico automático</b>.</p>
-<p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Algumas avarias são específicas do Mini MPi.</p>
-<h3>MEMS 3 — ligação automática, medições e avarias</h3>
-<p>Ligue o cabo de diagnóstico compatível, ligue a ignição e prima <b>Ligar</b>. Manager identifica automaticamente a ECU. Consulte <b>Visão geral</b>, <b>Todas as medições</b> e <b>Diagnóstico automático</b>.</p>
-<p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Algumas avarias são específicas do Mini MPi.</p>
-<p>A ligação e a eliminação de avarias MEMS 2J e MEMS 3 ainda devem ser validadas em ECU reais. O diagnóstico do airbag RC5 é separado do diagnóstico do motor.</p>
-
-<h2 id="chapter-10">10. Diagnóstico automático</h2>
-<p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
-<p>Avalia as medições ECU e indica valores normais, avisos e anomalias. Pode exportar um relatório. Verifica também o tempo de carga da bobina.</p>
-
-
-<p>Cada verificação apresenta valor, estado e interpretação. Uma única anomalia exige confirmação adicional. O botão <b>Exportar relatório</b>, à direita do título do bloco do relatório automático, permite conservar o resultado do diagnóstico.</p><p><b>Diagnóstico automático</b></p>
-<p><img src=":/help/images/Capture d’écran (898).png" width="550"></p>
-<p>Ilustração anterior: a disposição e os botões atuais podem ser diferentes.</p>
-<p>O relatório de diagnóstico apresenta primeiro a identificação, avarias e verificações, seguidas de sensores, injeção, ignição, estados recebidos dos atuadores, arranque e conclusões. Um asterisco (*) indica uma medição não atualizada. O anexo técnico conserva medições, datas, referências e dados brutos. Os resultados de testes ativos permanecem nos registos de sessão. Exportar relatório guarda o mesmo registo em TXT UTF-8 na pasta original da sessão. Um nome repetido recebe um sufixo.</p>
 <h3 id="chapter-testbook-legacy">Testes guiados TestBook — MEMS 1.3, 1.6 e 1.9</h3>
-<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste junto ao teste. Botão desativado offline. Imobilizar veículo, travão de estacionamento, ponto morto ou P, ventilação adequada. Não conduzir durante testes. Resultados registados; dados ausentes ou interrupção não significam sucesso.</p>
+<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste. Botão desativado offline. Imobilizar veículo, travão de estacionamento, ponto morto ou P, ventilação adequada. Não conduzir durante testes. Resultados registados; dados ausentes ou interrupção não significam sucesso.</p>
 <h4 id="legacy-tps">Potenciómetro borboleta — DDBC5704</h4>
 <p>Ignição ligada, motor parado. Pedal solto, aguardar leitura, pressionar lentamente até ao fundo e soltar. Confirmar apenas o curso completo do pedal; o programa avalia as novas medições. Comparar amplitude com 100 ou 130 unidades só para referência TestBook confirmada; caso contrário sem referência. Verificar alimentação e cablagem.</p>
 <h4 id="legacy-battery">Bateria — DDBC3907</h4>
@@ -199,40 +195,26 @@ small{color:#aebcc5}
 <p>O teste de regulação inclui em malha fechada frequência bruta, ciclo de trabalho em percentagem (0–100), extremos e dados ausentes ou inválidos. O contador compara tensões consecutivas sem ligar leituras ausentes ou intervalos de malha aberta. Não representa frequência física nem veredito do fabricante. Sem limiares não demonstrados.</p>
 <h4 id="legacy-crank">Sinal da cambota</h4>
 <p>Ignição ligada, motor parado. Iniciar aquisição e tentativa normal; se não arrancar, soltar em até 3 s. Confirmar logo depois. RPM e sinal juntos, parciais ou não observados; eventos breves podem escapar. Não certifica sincronização completa.</p>
-<h4 id="workshop-extra-legacy-18">DDBC4301</h4>
+<h4 id="workshop-extra-legacy-18">Aquecimento do motor — DDBC4301</h4>
 <p>Motor ao ralenti; vigiar temperatura real. O alvo térmico é indicativo e atingi-lo não certifica sensores.</p>
-<h4 id="workshop-extra-legacy-19">DDBC4601</h4>
+<h4 id="workshop-extra-legacy-19">Teste ativo de atuadores — DDBC4601</h4>
 <p>Motor parado; escolher saída equipada e confirmar instalação, carga e proteção. Observar atuação após comando temporizado e libertação; evitar peças móveis.</p>
-<h4 id="workshop-extra-legacy-20">DDBC2906</h4>
+<h4 id="workshop-extra-legacy-20">Diagnóstico guiado: seleção manual — DDBC2906</h4>
 <p>Escolher o ramo do sintoma real. Os testes mantêm as condições; a ficha não executa diagnóstico automático completo.</p>
-<h4 id="workshop-extra-legacy-21">DDBC/F/G/W/K3902</h4>
+<h4 id="workshop-extra-legacy-21">Referências do fabricante por motor — DDBC/F/G/W/K3902</h4>
 <p>Escolher motor e referência confirmados. Parâmetros CD só consulta; sem ajuste nem comando ECU.</p>
-<h4 id="workshop-extra-legacy-22">DDBC3906</h4>
+<h4 id="workshop-extra-legacy-22">Observação motor em funcionamento — DDBC3906</h4>
 <p>Motor já em marcha, veículo imobilizado e ventilado. Observar novas rotações; não prova por si a sincronização.</p>
-<h4 id="workshop-extra-legacy-23">DDBC3904</h4>
+<h4 id="workshop-extra-legacy-23">Verificação de receções de comunicação — DDBC3904</h4>
 <p>Ignição ligada. Verifica receções completas e recentes; parciais contadas separadamente.</p>
-<h4 id="workshop-extra-legacy-24">DDBC5901</h4>
+<h4 id="workshop-extra-legacy-24">Observação indicador temperatura — DDBC5901</h4>
 <p>Comparar indicador real com temperaturas recebidas. Não provocar sobreaquecimento. ECU não mede diretamente o painel.</p>
-<h4 id="workshop-extra-legacy-25">DDBC3903</h4>
+<h4 id="workshop-extra-legacy-25">Pré-verificação motor parado e tensão — DDBC3903</h4>
 <p>Ignição ligada, motor parado. Receções completas devem confirmar zero rpm e 11–16 V; caso contrário condições não confirmadas.</p>
-<h4 id="workshop-extra-legacy-26">DDBC4701</h4>
+<h4 id="workshop-extra-legacy-26">Observação condições de ralenti — DDBC4701</h4>
 <p>Motor ao ralenti, pedal solto. Observar rpm, temperatura e contacto de ralenti; sem comando de ajuste.</p>
-<h3 id="chapter-testbook-mems3">Testes guiados TestBook — MEMS 3</h3>
-<p>Mesmo acesso em Testes de oficina → Diagnóstico e reparação, ligação normal e medições recentes. Só controlos passivos, nenhum comando de atuador. Potenciómetro: motor parado, curso lento de ida e volta, variação em mV; não aplicar limites MEMS 1.6/1.9. Outros controlos: temperaturas líquido/óleo/ar (°C), MAP (kPa), borboleta (mV), rpm, correção lambda (%) e tensão (mV), tempos de carga das duas bobinas (µs), desvio bruto de rpm (sinal e unidade desconhecidos). Dados ausentes não substituídos. Sem veredito do fabricante nem teste ativo de bobinas. Validação em ECU real necessária.</p>
-<h4 id="workshop-extra-3-0">TPS</h4>
-<p>Motor parado. Curso lento de ida e volta; sinal em mV. Sem limites MEMS 1.6/1.9.</p>
-<h4 id="workshop-extra-3-1">61/00</h4>
-<p>Observação passiva temperaturas líquido, óleo e ar em °C. Dados ausentes assinalados; sem certificar sensores.</p>
-<h4 id="workshop-extra-3-2">61/06</h4>
-<p>Passivo: MAP em kPa, borboleta em mV e rpm. Sem faixa MEMS 3 validada.</p>
-<h4 id="workshop-extra-3-3">61/0A</h4>
-<p>Ler correção lambda e tensão recebidas. Sem comando nem limites MEMS 2J.</p>
-<h4 id="workshop-extra-3-4">61/0B</h4>
-<p>Ler tempos de carga das duas bobinas em µs. Sem comando ativo nem confirmação de faísca.</p>
-<h4 id="workshop-extra-3-5">61/21</h4>
-<p>Observar desvio bruto de rpm; sinal e unidade desconhecidos. Não interpretar como desvio numérico em rpm.</p>
 <h3 id="chapter-testbook-2j">Testes guiados TestBook — MEMS 2J</h3>
-<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste junto ao teste. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os procedimentos aplicam-se apenas a esta geração.</p>
+<p>Em Testes de oficina → Diagnóstico e reparação, escolher um grupo e premir ▶ Iniciar teste. O botão está visível mas desativado na apresentação offline MEMS 2J. São necessárias medições recentes; os comandos ativos exigem ligação normal MEMS 2J. Os procedimentos aplicam-se apenas a esta geração.</p>
 <p>Veículo parado, travão de estacionamento acionado, ponto morto ou P, área ventilada. Não conduzir. Teste incompleto: sem conclusão.</p>
 <h4 id="testbook-ddbr5101">Teste MAP — DDBR5101</h4>
 <p>Selecionar o veículo real. Média: Mini ≤500 mi: 32–48 kPa, &gt;500 mi: 29–44 kPa; PR3/MGF &lt;100 mi: 34–44 kPa, 100–500 mi: 32–42 kPa, &gt;500 mi: 30–40 kPa; R3R8 34–44 kPa; R17KV6 30–50 kPa. Motor ao ralenti, borboleta fechada, ar condicionado e consumidores desligados. Manter 10 segundos. Teste MAP inibido: avaria MAP ou estado não confirmado. Medição dentro da referência do fabricante. Medição fora da referência: verificar circuito e mecânica.</p>
@@ -248,7 +230,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5913">Teste das bobinas de ignição — DDBR5913</h4>
 <p>Selecionar topologia verificada: 4 cilindros (2 bobinas) ou 6 cilindros (3 bobinas). Cada bobina é testada após confirmação; os tempos de carga recebidos são apresentados em µs. Limites TestBook: 1300–8400 µs (DDBR5913 v1.15, RESULTS4/RESULTS6). Fora do intervalo: verificar circuito. Resultados memorizados de idade desconhecida não provam faísca. Motor parado, travão acionado, ponto morto ou P, impedir arranque e combustível, carga adequada, proteção independente e corte seguro. Não tocar nos circuitos de alta tensão. Confirmar cada repetição.</p>
 <h4 id="testbook-ddbr5904">Teste acústico das válvulas VIS/VVC — DDBR5904</h4>
-<p>Num veículo equipado com ambas as saídas, testar as válvulas 1 e 2 sucessivamente com o motor parado. Confirmar cada ativação e ouvir o clique. O programa usa o teste temporizado e o retorno normal existentes. A libertação aceite sem releitura requer verificação física. Sem clique, verificar circuito e válvula. As observações são registadas. DDBR5905 não contém instruções adicionais no ficheiro TSG.</p>
+<p>Num veículo equipado com ambas as saídas, testar as válvulas 1 e 2 sucessivamente com o motor parado. Confirmar cada ativação e ouvir o clique. O programa usa o teste temporizado e o retorno normal existentes. A libertação aceite sem releitura requer verificação física. Sem clique, verificar circuito e válvula. As observações são registadas.</p>
 <h4 id="testbook-ddbr5501">Teste acústico da purga — DDBR5501</h4>
 <p>Motor parado, instalação e circuito de combustível verificados, zona ventilada. Cinco pedidos temporizados a 50% com retorno normal entre ativações; parar perante recusa, interrupção ou libertação não confirmada sem verificação física explícita. Ouvir e confirmar; sem clique verificar válvula e circuito. Repetir as cinco ativações. A ficha indica cerca de cinco cliques por meio segundo e dez segundos no total; cadência original não reproduzida exatamente. Se não houver clique e não se repetir o teste, abrir LASTPOST: controlos externos de fusíveis, alimentação (≥ 11,7 V), continuidade e isolamento das linhas de sinal (≥ 10 kΩ). Isolar a alimentação antes do ohmímetro. Resultados declarados pelo operador, não medidos pela ECU; registados apenas se o registo original continuar ativo. Em LASTPOST introduzir opcionalmente a tensão mínima (V) ou resistência de isolamento mínima (kΩ) medida em todos os pontos aplicáveis: comparação automática com 11,7 V e 10 kΩ, não uma medição ECU.</p>
 <h4 id="testbook-ddbr5502">Purga temporária a 50% — DDBR5502</h4>
@@ -258,7 +240,7 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr5702">Teste do interruptor do ar condicionado — DDBR5702</h4>
 <p>Se equipado, ar condicionado ON, ventilador 1 (Rover 800 KV6: LO), depois ambos OFF. Leitura de cada novo estado recebido.</p>
 <h4 id="testbook-ddbr5604">Medição externa do relé de desativação do controlo de cruzeiro — DDBR5604</h4>
-<p>Introduzir correntes realmente medidas antes e durante a ativação numa bancada isolada e protegida, conforme a documentação do veículo. Referência DDBR3902 para Mini, PR3 e R17KV6: variação de 0,5 a 5 A. Veículo desconhecido: registo sem veredito. Sim inicia o teste ativo AA apenas em bancada isolada e protegida; Não mantém a comparação manual sem comando ECU. O impulso existente de cerca de 1 s requer medição externa registada; a libertação lógica ou verificação física continua necessária. A aquisição TestBook a 2 s e o funcionamento em estrada não estão validados. Nunca verificar em andamento. DDBR7999 indica opção do fabricante indisponível.</p>
+<p>Introduzir correntes realmente medidas antes e durante a ativação numa bancada isolada e protegida, conforme a documentação do veículo. Referência DDBR3902 para Mini, PR3 e R17KV6: variação de 0,5 a 5 A. Veículo desconhecido: registo sem veredito. Sim inicia o teste ativo AA apenas em bancada isolada e protegida; Não mantém a comparação manual sem comando ECU. O impulso existente de cerca de 1 s requer medição externa registada; a libertação lógica ou verificação física continua necessária. A aquisição TestBook a 2 s e o funcionamento em estrada não estão validados. Nunca verificar em andamento. Esta opção pode não estar disponível conforme o equipamento.</p>
 <h4 id="testbook-ddbr5300">Sensor da árvore de cames — DDBR5300 / DDBR3906</h4>
 <p>Motor em funcionamento, veículo parado. O teste lê uma nova sequência 61/14, 61/09, 61/11 e apresenta o valor do fabricante 4050 (bit 0 de 61/11) com a rotação. Limiar do programa: 600 rpm. O resultado descreve o sinal da ECU sem certificar o sensor nem reproduzir o veredicto interno TestBook. Receção incompleta: sem conclusão.</p>
 <h4 id="testbook-ddbr9200">Motor passo a passo: circuito elétrico — DDBR9200</h4>
@@ -266,13 +248,13 @@ small{color:#aebcc5}
 <h4 id="testbook-ddbr8002">Diagnóstico guiado — DDBR8002</h4>
 <p>Seleção manual de dez testes existentes chamados diretamente pelo mapa original. Cada teste mantém as suas condições e confirmações. A ordem de dependências do fabricante não é reproduzida; os testes indisponíveis ou sem referência exata são excluídos. Sem sequência automática.</p>
 <h4 id="testbook-ddbr3600">Orientação de falhas de sensores — DDBR3600</h4>
-<p>Selecionar circuito. É necessária leitura DTC 61/19 atual completa. Só histórico: verificar fichas e cablagem (não prova intermitência). Falha presente: LASTPOST para MAP, ar de admissão, borboleta e líquido de arrefecimento; para outros circuitos DDBR7999 indica detalhe indisponível. Deteção registada isolada não prova falha ativa. Orientação baseada em bits documentados, não reprodução dos predicados TestBook. Sem comando ativo ou eliminação.</p>
+<p>Selecionar circuito. É necessária leitura DTC 61/19 atual completa. Só histórico: verificar fichas e cablagem (não prova intermitência). Deteção registada isolada não prova falha ativa. Orientação baseada em bits documentados, não reprodução dos predicados TestBook. Sem comando ativo ou eliminação.</p>
 <h4 id="testbook-ddbr3908">Ignição OFF 10 segundos — DDBR3908</h4>
-<p>Veículo imobilizado, motor parado. Desligar a ignição e confirmar imediatamente; manter desligada até à próxima instrução. Após receber OFF fecha-se a ligação; depois de pelo menos 10 segundos pede-se para ligar, reinicializa-se a comunicação e verificam-se novas respostas. O tempo físico depende do operador. As leituras 61/0F e janelas de 1/3 s são uma adaptação, não uma reprodução exata de DAVP0051/DAVP0048. Cancelamento possível; sem escrita de calibração.</p>
+<p>Veículo imobilizado, motor parado. Desligar a ignição e confirmar imediatamente; manter desligada até à próxima instrução. Após receber OFF fecha-se a ligação; depois de pelo menos 10 segundos pede-se para ligar, reinicializa-se a comunicação e verificam-se novas respostas. O tempo físico depende do operador. As leituras utilizam intervalos de 1 e 3 segundos. Cancelamento possível; sem escrita de calibração.</p>
 <h4 id="testbook-ddbr4301">Aquecimento do motor — DDBR4301</h4>
 <p>Selecionar o veículo real, motor ao ralenti, veículo imobilizado e local ventilado. Alvos refrigerante/óleo: Mini 85/88 °C; PR3/R3R8 88/70 °C; R17 KV6 85/80 °C. Leituras ECU 61/01 e 61/02 com estado e regime (pelo menos 600 rpm). Aguardar primeiro o alvo do líquido, depois verificar o óleo. Se estiver demasiado frio, esperar 240 s antes de aceitar uma nova leitura; a monitorização continua ativa. Sem limite global de dez minutos; cancelar a qualquer momento. A ausência prolongada de uma leitura necessária interrompe a verificação. Monitorização e qualificação final simultânea são adaptações do programa. Vigiar a temperatura real e parar se houver anomalia. Sem forçamento nem diagnóstico dos sensores; reconexão e cadência TestBook não reproduzidas.</p>
 <h4 id="testbook-ddbr6901">Medição de corrente — DDBR6901</h4>
-<p>Escolher veículo e saída. Pinça CC externa 500 A num condutor, verificar zero e orientação. Medir antes e durante impulso temporizado e introduzir valores. Comparação indicativa da diferença com referências disponíveis: cerca de 1 s, não aquisição TestBook a 2 s. Sem conclusão sem medição externa e libertação verificada. DDBR5401 (bomba e relé de combustível) e DDBR5402 (aquecedor lambda) abrem diretamente esta medição para a saída correspondente após confirmação da sua presença. Os restantes ramos de diagnóstico destas fichas não são reproduzidos. Para DDBR5401 ouvir o relé durante a ativação. Se a variação de corrente estiver fora do intervalo, indicar se houve clique: verificar o circuito de potência da bomba (CSPUMP) ou abrir LASTPOST para o circuito de comando do relé (CSRELAY). O clique não prova fecho dos contactos. DDBR5601: selecionar separadamente ventilador 1 ou 2, apenas se instalado. DDBR5602: motor parado, ar condicionado ligado e ventilador em 1; depois desligar ambos mesmo após cancelamento. Estes atalhos reutilizam a medição indicativa; a sequência automática dos dois ventiladores não é reproduzida. DDBR7999 é apenas o ecrã original de opção indisponível. Após uma medição interpretável do ventilador 1, o assistente propõe testar o ventilador 2 no mesmo veículo apenas se o operador confirmar a sua presença. Cada medição permanece independente. Cancelar em caso de dúvida. DDBR7999 é apresentado no ramo correspondente do fabricante. O perfil do veículo confirmado para o ventilador 1 é mantido automaticamente para o ventilador 2.</p>
+<p>Escolher veículo e saída. Pinça CC externa 500 A num condutor, verificar zero e orientação. Medir antes e durante impulso temporizado e introduzir valores. Comparação indicativa da diferença com referências disponíveis: cerca de 1 s, não aquisição TestBook a 2 s. Sem conclusão sem medição externa e libertação verificada. DDBR5401 (bomba e relé de combustível) e DDBR5402 (aquecedor lambda) abrem diretamente esta medição para a saída correspondente após confirmação da sua presença. Os restantes ramos de diagnóstico destas fichas não são reproduzidos. Para DDBR5401 ouvir o relé durante a ativação. Se a variação de corrente estiver fora do intervalo, indicar se houve clique: verificar o circuito de potência da bomba (CSPUMP) ou abrir LASTPOST para o circuito de comando do relé (CSRELAY). O clique não prova fecho dos contactos. DDBR5601: selecionar separadamente ventilador 1 ou 2, apenas se instalado. DDBR5602: motor parado, ar condicionado ligado e ventilador em 1; depois desligar ambos mesmo após cancelamento. Estes atalhos reutilizam a medição indicativa; a sequência automática dos dois ventiladores não é reproduzida. Esta opção pode não estar disponível conforme o equipamento. Após uma medição interpretável do ventilador 1, o assistente propõe testar o ventilador 2 no mesmo veículo apenas se o operador confirmar a sua presença. Cada medição permanece independente. Cancelar em caso de dúvida. O perfil do veículo confirmado para o ventilador 1 é mantido automaticamente para o ventilador 2.</p>
 <h4 id="testbook-ddbr3907">Teste bateria — DDBR3907</h4>
 <p>Ignição ligada, veículo parado. Ler tensão recebida pela ECU. Mínimo fabricante: 11 V. Tensão conforme ao mínimo TestBook. Tensão insuficiente: verificar bateria, alimentação e massas, repetir teste. O teste usa a tensão adquirida (ID TestBook 4048, segunda palavra de 61/10), não a tensão de gestão.</p>
 <h4 id="testbook-ddbr5405">Teste sonda lambda — DDBR5405</h4>
@@ -287,15 +269,15 @@ small{color:#aebcc5}
 <p>Após libertação verifica-se também o retorno ao ralenti normal. Sem confirmação o teste fica incompleto.</p>
 <p>As comparações de durações de injeção e carga das bobinas usam medições contemporâneas. O diagnóstico de arranque observa rotação e sincronização. Não substituem testes elétricos individuais. Em Atuadores, o resultado C1 da bobina pode estar memorizado e não comprova ação física.</p>
 <p><b>Procedimentos descritos a partir do código integrado; falta validação completa em ECU real.</b></p>
-<h4 id="workshop-extra-2j-29">DDBR3902</h4>
+<h4 id="workshop-extra-2j-29">Referências do fabricante por motor — DDBR3902</h4>
 <p>Escolher veículo real e faixa de quilometragem confirmada. Referências MAP, temperatura e motor passo a passo; sem escrita de calibração.</p>
-<h4 id="workshop-extra-2j-31">DDBR2907</h4>
+<h4 id="workshop-extra-2j-31">Diagnóstico de subsistemas — DDBR2907</h4>
 <p>Escolher subsistema e confirmar equipamento. Abre controlos disponíveis; não valida todos os ramos TestBook.</p>
-<h4 id="workshop-extra-2j-32">DDBR2907 / 3906 / 4301</h4>
+<h4 id="workshop-extra-2j-32">Sequência guiada motor quente — DDBR2907 / 3906 / 4301</h4>
 <p>Veículo imobilizado e ventilado. Verifica motor em marcha e alvos térmicos antes do teste final escolhido. Condição não confirmada interrompe.</p>
-<h4 id="workshop-extra-2j-33">DDBR3905</h4>
+<h4 id="workshop-extra-2j-33">Controlo motor parado — DDBR3905</h4>
 <p>Motor parado, ignição ligada. Novas respostas ECU devem confirmar paragem e zero rpm. Não arrancar durante aquisição.</p>
-<h4 id="workshop-extra-2j-34">DDBR3900</h4>
+<h4 id="workshop-extra-2j-34">Resumo de falhas recebidas — DDBR3900</h4>
 <p>Aguardar nova leitura completa de falhas. Resumo sem apagar; lista vazia não certifica ausência de avarias. Orientação opcional.</p>
 <h4 id="workshop-extra-2j-35">Teste cíclico do conta-rotações — B7 / 2 s</h4>
 <p>Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal. Uma alternância F0/FF com retorno normal está programada; primeiro comando após um intervalo. Paragem manual disponível. O resultado lógico ECU não prova movimento do ponteiro.</p>
@@ -303,90 +285,49 @@ small{color:#aebcc5}
 <p>Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal. Uma alternância F0/FF com retorno normal está programada; primeiro comando após um intervalo. Paragem manual disponível. O resultado lógico ECU não prova movimento do ponteiro.</p>
 <h4 id="workshop-extra-2j-37">Teste longo do indicador de temperatura — DDBR3901 / 45 s</h4>
 <p>Veículo parado, travão acionado, ponto morto ou P, motor parado, ignição ligada. Não arrancar. Verificar compatibilidade do instrumento e preparar corte seguro. Observar o ponteiro durante o ciclo e o retorno normal. Uma alternância F0/FF com retorno normal está programada; primeiro comando após um intervalo. Paragem manual disponível. O resultado lógico ECU não prova movimento do ponteiro.</p>
-<h4 id="workshop-extra-2j-38">DDBR3913 — Verificação guiada de consumo</h4>
+<h4 id="workshop-extra-2j-38">Verificação guiada de consumo — DDBR3913</h4>
 <p>Verificar tensão da bateria (mínimo 11 V), confirmar pinça CC externa 500 A adequada e a zero, depois rotação zero. Escolher uma saída realmente instalada. Seguir instruções individuais. Sem deteção automática da pinça nem resultado global.</p>
-<h4 id="workshop-extra-2j-39">DDBR3901</h4>
+<h4 id="workshop-extra-2j-39">Verificação inicial do veículo — DDBR3901</h4>
 <p>Verificação inicial: bateria, motor parado, resultado ROM/ADC memorizado e nova leitura de falhas. Escolher um teste adicional aplicável, incluindo ciclos de instrumentos. Sem apagar nem resultado global; resultado memorizado não prova autoteste recente.</p>
-<h4 id="workshop-extra-2j-40">DDBR3904 / DDBR2905</h4>
+<h4 id="workshop-extra-2j-40">Reinicialização da ligação de diagnóstico — DDBR3904 / 2905</h4>
 <p>Ignição ligada, motor parado. Fechar e reinicializar a ligação sem repetir testes anteriores. Confirmar a retoma após fecho. Resultado apenas da comunicação.</p>
-<h4 id="workshop-extra-2j-41">DDBR7910 — 21/15</h4>
+<h4 id="workshop-extra-2j-41">Relé principal: observação do pedido ECU — DDBR7910 (21/15)</h4>
 <p>Ler apenas o pedido de prolongação de alimentação no bloco 21/15. Não alterar a ignição durante a leitura. O bit não confirma tensão nem corte do relé. Sem comando; resultado físico inconclusivo.</p>
-<h4 id="workshop-extra-2j-42">DDBR5201</h4>
+<h4 id="workshop-extra-2j-42">Verificação do ralenti sem atuação — DDBR5201</h4>
 <p>Motor quente ao ralenti, veículo parado, pedal solto, consumidores e ar condicionado desligados. Selecionar motor real. Verificar temperaturas, falhas de temperatura e desvio ±50 rpm. Sem comando do motor passo a passo; condições insuficientes: inconclusivo. Espera de óleo de 240 s do fabricante não reproduzida.</p>
-<h4 id="workshop-extra-2j-43">DRIVESW6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-43">Interruptor da transmissão: mudança de sinal — DRIVESW6 (21/0F)</h4>
 <p>Só caixa automática. Piso plano, travão de estacionamento e pedal do travão, motor parado, ignição ligada. Mover seletor só se permitido pelo fabricante com motor parado; não forçar bloqueio. Voltar a P. Só leitura, máx. 15 s. Recebidos ambos os estados elétricos. Confirma só variação do sinal ECU, não a posição mecânica nem todo o circuito. Dois estados elétricos distintos não observados; não condenar o interruptor.</p>
-<h4 id="workshop-extra-2j-44">FANSWI6 — 21/0F</h4>
+<h4 id="workshop-extra-2j-44">Pedido de alta velocidade do ventilador — FANSWI6 (21/0F)</h4>
 <p>Só leitura do pedido de alta velocidade do ventilador, entrada do pressóstato trinário (61/0F, máscara 04). Afastar-se dos ventiladores; não ligar em ponte nem alterar o circuito frigorífico. Aguarda-se uma nova receção durante até 15 s. O resultado elétrico não confirma a velocidade real nem o funcionamento do ventilador ou pressóstato.</p>
-<h2 id="chapter-11">11. Análise de registos</h2>
-<p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
-<p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>
+<h3 id="chapter-testbook-mems3">Testes guiados TestBook — MEMS 3</h3>
+<p>Mesmo acesso em Testes de oficina → Diagnóstico e reparação, ligação normal e medições recentes. Só controlos passivos, nenhum comando de atuador. Potenciómetro: motor parado, curso lento de ida e volta, variação em mV; não aplicar limites MEMS 1.6/1.9. Outros controlos: temperaturas líquido/óleo/ar (°C), MAP (kPa), borboleta (mV), rpm, correção lambda (%) e tensão (mV), tempos de carga das duas bobinas (µs), desvio bruto de rpm (sinal e unidade desconhecidos). Dados ausentes não substituídos. Sem veredito do fabricante nem teste ativo de bobinas. Validação em ECU real necessária.</p>
+<h4 id="workshop-extra-3-0">Teste potenciómetro borboleta</h4>
+<p>Motor parado. Curso lento de ida e volta; sinal em mV. Sem limites MEMS 1.6/1.9.</p>
+<h4 id="workshop-extra-3-1">Verificação de temperaturas — 61/00</h4>
+<p>Observação passiva temperaturas líquido, óleo e ar em °C. Dados ausentes assinalados; sem certificar sensores.</p>
+<h4 id="workshop-extra-3-2">Verificação pressão MAP — 61/06</h4>
+<p>Passivo: MAP em kPa, borboleta em mV e rpm. Sem faixa MEMS 3 validada.</p>
+<h4 id="workshop-extra-3-3">Verificação das medições lambda — 61/0A</h4>
+<p>Ler correção lambda e tensão recebidas. Sem comando nem limites MEMS 2J.</p>
+<h4 id="workshop-extra-3-4">Verificação da duração de carga das bobinas — 61/0B</h4>
+<p>Ler tempos de carga das duas bobinas em µs. Sem comando ativo nem confirmação de faísca.</p>
+<h4 id="workshop-extra-3-5">Verificação do desvio de rotação bruto — 61/21</h4>
+<p>Observar desvio bruto de rpm; sinal e unidade desconhecidos. Não interpretar como desvio numérico em rpm.</p>
 
+<h2 id="chapter-8">Todos os dados</h2>
+<p>As tabelas mostram os valores recebidos e a sua interpretação quando disponível. Um valor bruto não equivale a uma medição física.</p>
+<p><b>Dados brutos e calculados</b></p>
+<p><img src=":/help/images/Capture d’écran (900).png" width="550"></p>
 
-<p>Carregue um registo CSV ou TXT e selecione os canais na lista com deslocamento. Pode selecionar tudo, desmarcar tudo ou sobrepor curvas.</p><p><b>Análise de registos</b></p>
-<p><b>Curvas / Colunas:</b> na mesma linha que <b>Carregar ficheiro CSV / TXT</b>, dois botões separados <b>Curvas</b> e <b>Colunas</b> ficam centrados horizontalmente. O botão ativo é laranja; o ícone de ajuda aparece depois dos botões sem tapar o texto. Curvas mantém os gráficos existentes; Colunas mostra a hora e uma coluna por via selecionada. A seleção das vias e os comandos à direita não mudam. Passe o ponteiro sobre o nome para ver a descrição completa. A tabela tem deslocamento horizontal e vertical e aceita CSV/TXT com cabeçalhos separados por vírgulas ou ponto e vírgula.</p>
-<p><img src=":/help/images/Capture d’écran (911).png" width="550"></p>
-
-
-<h2 id="chapter-12">12. IA MEMS</h2>
-<p>IA MEMS ajuda a interpretar as medições e a consultar a documentação disponível sem Internet. Uma medição isolada não prova que um componente esteja avariado. Verifique fontes, veículo e informações em falta. IA MEMS não envia comandos adicionais à ECU.</p>
-<p>Pesquise um componente ou uma operação. Quando existe documentação instalada, IA MEMS pode apresentar passos numerados, referências e páginas do fabricante. Abra a página ampliada para verificar diagramas.</p>
-<p><b>IA MEMS e procedimento</b></p>
-<p><img src=":/help/images/Capture d’écran (914).png" width="550"></p>
-
-<h2 id="chapter-13">13. Capturas de ecrã</h2>
-<p>Captura guarda uma imagem da janela na pasta captures. Ver capturas permite pré-visualizar, ampliar ou apagar imagens após confirmação.</p>
-
-
-<p>Na secção Ferramentas, <b>Gravação</b> inicia o registo de diagnóstico e <b>Parar</b> termina-o. <b>Captura instantânea</b> guarda uma imagem; <b>Ver capturas</b> permite consultar as imagens.</p>
-<p>O nome do ficheiro de gravação pode ser editado na barra inferior.</p>
-
-<h2 id="chapter-14">14. Ajuda contextual</h2>
-<p><img src=":/icons/helpbubble.png" width="14" height="14"> Um pequeno ponto de interrogação laranja dentro de um círculo indica ajuda contextual. Passe o ponteiro sobre o símbolo para ler a ajuda do parâmetro correspondente. O símbolo é idêntico nos temas claro e escuro, sem fundo colorido. As capturas ilustrativas podem mostrar o símbolo anterior.</p>
-
-<h2 id="chapter-15">15. Opções</h2>
-<p>As opções incluem porta série, unidades de temperatura, tema, idioma e atalho no ambiente de trabalho. O atalho pode ser criado e mantido automaticamente.</p>
-
-<h3 id="ecu-fault-audible-alarm">Alarme sonoro de avarias da ECU</h3>
-<p>Em Opções, selecionar ou desmarcar «Ativar alarme sonoro para novas avarias da ECU» e confirmar com OK. Ativa por predefinição, a preferência é mantida após reiniciar e aplica-se sem voltar a ligar a ECU. Uma nova avaria confirmada gera um sinal; as avarias presentes na ligação servem de referência e as inalteradas não geram sinais repetidos. Os indicadores, avisos visuais, leituras e registos de avarias permanecem ativos. Cancelar mantém a definição anterior.</p>
-<h2 id="chapter-16">16. Temas</h2>
-<p>Claro utiliza fundo e mostradores claros. Escuro utiliza fundo escuro com texto, agulhas e tabelas de alto contraste, mantendo os avisos legíveis.</p>
-<p>Confirme a alteração de tema ou idioma nas Opções: Manager reinicia automaticamente. É solicitada confirmação se uma ECU estiver ligada ou uma gravação estiver ativa.</p>
-
-<h2 id="chapter-17">17. Idioma</h2>
-<p>A interface suporta francês, inglês, espanhol, italiano, português, alemão, neerlandês e japonês. O idioma selecionado fica guardado nas definições de SESSION.</p>
-
-<h2 id="chapter-18">18. Famílias ECU suportadas</h2>
-<p>Manager suporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Prima <b>Ligar</b>; as funções disponíveis dependem da ECU ligada. A validação em hardware das famílias mais recentes continua pendente.</p>
-<div class="tip"><b>Imobilizador Lucas 5AS:</b> em <b>Outras unidades</b>, selecione <b>Ligar</b>, depois <b>Ler estados</b> ou <b>Monitorização em direto</b>. Os testes da buzina, LED e luzes de emergência pedem confirmação e explicam o efeito. Pode guardar o registo. Falta validação num módulo real; a programação de telecomandos ainda não está disponível.</div>
-<h3 id="5as-remote-operation-check">Verificação após armar ou desarmar</h3>
-<p>Num veículo com 5AS, Testar após armar e Testar após desarmar abrem um teste guiado com o comando associado e o motor parado, seguido da leitura da ECU do motor se existir comunicação. São apresentados apenas os dados recebidos. A perda de ligação ou o nível instantâneo do sinal não comprovam o estado do imobilizador. O programa não altera a configuração de segurança. Não aplicável a MEMS 1.3 sem 5AS. É necessária validação em hardware.</p>
-<p>Os dois botões originais Ativar imobilizador e Desativar imobilizador são mantidos separadamente. Atualmente não enviam qualquer comando de alteração da segurança à ECU. Os dois botões de teste guiado são funções distintas.</p>
-<h3 id="mems3-vin-identification">MEMS 3 — identificação</h3>
-<p>O programa tenta uma leitura VIN opcional por sessão após receber medições normais. O VIN recebido da ECU aparece no relatório de diagnóstico. As respostas brutas de identificação e VIN são conservadas. Recusa, falta de resposta ou formato não reconhecido não bloqueiam a comunicação normal. O valor lido não certifica a identidade física do veículo.</p>
-<h2 id="chapter-19">19. Orientações de diagnóstico</h2>
-<table>
-<tr><th>Sintoma</th><th>Verificações</th></tr>
-<tr><td>Sem comunicação</td><td>Ignição, porta série correta, cabo de diagnóstico, alimentação e massas ECU.</td></tr>
-<tr><td>MAP anormal</td><td>Tubo de vácuo, ligação ao coletor e medição MAP.</td></tr>
-<tr><td>Ralenti instável</td><td>Interruptor de ralenti, posição IAC, entradas de ar, temperatura do motor e correções de combustível.</td></tr>
-<tr><td>Avaria lambda</td><td>Aquecimento da sonda, cablagem, atividade da tensão e estado do circuito fechado.</td></tr>
-<tr><td>Tempo de carga da bobina anormal</td><td>Tensão da bateria, circuito primário, bobina e cablagem.</td></tr>
-</table>
-
-<h2 id="chapter-20">20. Encerrar o programa</h2>
-<p>O programa interrompe as tentativas automáticas de reconexão ao fechar, evitando bloqueios quando a ECU fica indisponível.</p>
-
-<h2 id="chapter-21">21. Base documental</h2>
-<p>A página Base de dados pesquisa referências ECU, veículos, comandos e documentação técnica. Os filtros permitem localizar fichas e páginas do fabricante. Os pacotes documentais são independentes do executável SESSION.</p>
+<h2 id="chapter-21">Base de dados</h2>
+<p>Pesquise referências ECU, comandos, veículos e documentos técnicos disponíveis. Selecione um resultado para consultar a ficha e as páginas do fabricante.</p>
 <p>Um pacote pode conter vários documentos PDF e os respetivos índices de pesquisa; as futuras atualizações documentais não exigem reconstruir o instalador do SESSION. Os dados da ECU e as bases ECU permanecem separados.</p>
 <div class="tip"><b>A recordar:</b> um documento ausente da base instalada não deve ser inventado. A IA MEMS apresenta apenas as fontes pertinentes encontradas e indica os limites das transcrições.</div>
-
 
 <p>Introduza uma palavra na pesquisa, escolha uma geração se necessário e selecione um resultado. A ficha lateral mostra documento, idioma, página e ilustrações, com deslocamento próprio.</p><p><b>Base documental e página original</b></p>
 <p><img src=":/help/images/Capture d’écran (912).png" width="550"></p>
 
-
-<h2 id="chapter-22">22. Atualizações documentais</h2>
+<h3 id="chapter-22">Atualizações documentais</h3>
 <p>Abra <b>Base de dados</b>. Na barra inferior, junto à indicação de atualização online, prima <b>Procurar atualizações</b>. Abre-se a janela dos pacotes documentais.</p>
 <table><tr><th>Etapa</th><th>Ação</th></tr>
 <tr><td>1. Verificação</td><td>O programa consulta o catálogo de atualizações online. É necessária uma ligação à Internet para verificar novas ofertas.</td></tr>
@@ -398,22 +339,64 @@ small{color:#aebcc5}
 <p>Um pacote cifrado já transferido também pode ser instalado pelo botão de instalação local dessa janela. Em caso de erro de rede, palavra-passe ou integridade, a instalação é recusada e a base anterior é conservada.</p>
 <div class="warn"><b>Importante:</b> verificar atualizações não garante a disponibilidade imediata de um novo pacote. Não utilize um PDF de outra motorização ou idioma como prova de aplicabilidade.</div>
 
-<h2 id="chapter-program-update">Atualizações do programa SESSION</h2>
-<p>No arranque, SESSION consulta discretamente o repositório público. Se estiver disponível uma versão mais recente do <b>programa</b>, surge um botão laranja junto da versão instalada no cabeçalho. Este botão abre no navegador a transferência oficial do Setup Windows; cabe ao utilizador decidir quando o instalar.</p>
-<p>Também é possível utilizar <b>Ajuda → Procurar atualizações do programa</b>. Sem Internet, os diagnósticos continuam normalmente. As atualizações documentais permanecem separadas na página Base de dados.</p>
-<p><b>Ampliar imagens:</b> clique numa captura para abrir numa janela redimensionável, usando +, −, 100 % e as barras de deslocamento, mesmo offline.</p>
+<h2 id="chapter-interactive">Modo interativo</h2>
+<p>Esta página destina-se a utilizadores experientes. Não envie comandos cujos efeitos desconhece. Para o diagnóstico habitual, utilize <b>Ligar</b> e as páginas de medições.</p>
 
-<h2 id="chapter-23">23. Barra de tarefas do Windows</h2>
+<h2 id="chapter-usb">Teste do cabo USB</h2>
+<p>Abra <b>Teste do cabo USB</b> na navegação lateral. A tabela apresenta a porta COM, a família do adaptador, os identificadores <b>VID/PID</b> e a descrição fornecida pelo Windows. Quando os dados estão disponíveis, são reconhecidos FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
+<p><b>Atualizar</b> renova a lista. <b>Monitorizar ligação (15 s)</b> identifica uma nova porta ao ligar o cabo. <b>Testar abertura da porta</b> verifica apenas se o Windows permite abrir a porta selecionada; desligue primeiro a sessão ECU quando utiliza essa porta. O teste não envia comandos à ECU.</p>
+<p>Em <b>Opções</b>, selecione a porta COM correspondente. A lista acompanha alterações do número COM e permite introdução manual quando necessária.</p>
+<div class="tip"><b>Atenção à diferença:</b> detetar o adaptador, conseguir abrir a porta e <b>estabelecer a ligação ECU</b> são três verificações distintas. Apenas a última confirma a comunicação real com a centralina. O teste USB não verifica a cablagem interna.</div><p><b>Deteção do cabo USB</b></p>
+<p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
+
+<h2 id="chapter-other-ecus">Outras centralinas</h2>
+<h3 id="chapter-lucas5as">Lucas 5AS</h3>
+<p>Ligue o 5AS separadamente da ECU do motor. A leitura dos estados e o acompanhamento em direto mostram as informações recebidas. A configuração, monitorização de telecomandos e aprendizagem estão disponíveis para manutenção num veículo autorizado. Imobilize o veículo antes dos testes de buzina, luz, luzes de emergência e fecho; guarde o registo. Falta validação em equipamento real.</p>
+<h4 id="5as-remote-operation-check">Verificação após armar ou desarmar</h4>
+<p>Num veículo com 5AS, Testar após armar e Testar após desarmar abrem um teste guiado com o comando associado e o motor parado, seguido da leitura da ECU do motor se existir comunicação. São apresentados apenas os dados recebidos. A perda de ligação ou o nível instantâneo do sinal não comprovam o estado do imobilizador. O programa não altera a configuração de segurança. Não aplicável a MEMS 1.3 sem 5AS. É necessária validação em hardware.</p>
+<p>Os dois botões originais Ativar imobilizador e Desativar imobilizador são mantidos separadamente. Atualmente não enviam qualquer comando de alteração da segurança à ECU. Os dois botões de teste guiado são funções distintas.</p>
+<h3 id="chapter-rc5">SRS — RC5</h3>
+<p>Ligue a ECU de airbag RC5 para ler identificação e falhas. Consulte e guarde as falhas antes de pedir a eliminação. Respeite as precauções do fabricante para sistemas de retenção; nunca acione elementos pirotécnicos. Falta validação em equipamento real.</p>
+
+<h2 id="chapter-ecu19">Testes de ligação</h2>
+<p>Os bancos de comunicação MEMS 1.9 e MEMS 2J são distintos do teste do cabo USB. Selecione o teste adequado, inicie-o, pare-o e consulte o registo.</p>
+
+<h2 id="chapter-15">Opções e ferramentas</h2>
+<p>As opções incluem porta série, unidades de temperatura, tema, idioma e atalho no ambiente de trabalho. O atalho pode ser criado e mantido automaticamente.</p>
+
+<h3 id="ecu-fault-audible-alarm">Alarme sonoro de avarias da ECU</h3>
+<p>Em Opções, selecionar ou desmarcar «Ativar alarme sonoro para novas avarias da ECU» e confirmar com OK. Ativa por predefinição, a preferência é mantida após reiniciar e aplica-se sem voltar a ligar a ECU. Uma nova avaria confirmada gera um sinal; as avarias presentes na ligação servem de referência e as inalteradas não geram sinais repetidos. Os indicadores, avisos visuais, leituras e registos de avarias permanecem ativos. Cancelar mantém a definição anterior.</p>
+<h3 id="chapter-13">Capturas de ecrã</h3>
+<p>Captura guarda uma imagem da janela na pasta captures. Ver capturas permite pré-visualizar, ampliar ou apagar imagens após confirmação.</p>
+
+<p>Na secção Ferramentas, <b>Gravação</b> inicia o registo de diagnóstico e <b>Parar</b> termina-o. <b>Captura instantânea</b> guarda uma imagem; <b>Ver capturas</b> permite consultar as imagens.</p>
+<p>O nome do ficheiro de gravação pode ser editado na barra inferior.</p>
+
+<h3 id="chapter-14">Ajuda contextual</h3>
+<p><img src=":/icons/helpbubble.png" width="14" height="14"> Passe o cursor sobre o ponto de interrogação para ler a ajuda do parâmetro.</p>
+
+<h3 id="chapter-16">Temas</h3>
+<p>Escolha o tema claro ou escuro nas Opções.</p>
+
+<h3 id="chapter-17">Idioma</h3>
+<p>A interface suporta francês, inglês, espanhol, italiano, português, alemão, neerlandês e japonês. O idioma selecionado fica guardado nas definições de SESSION.</p>
+
+<h3 id="chapter-23">Barra de tarefas do Windows</h3>
 <p>Em <b>Opções → Apresentação</b>, a opção <b>Ocultar automaticamente a barra de tarefas do Windows</b> pode libertar espaço vertical para os mostradores e tabelas. Está desativada por predefinição.</p>
 <p>Quando é ativada, o programa pede ao Windows que oculte a barra de tarefas. Mova o ponteiro para a margem correspondente do ecrã para mostrar a barra e afaste-o para a ocultar. O comportamento exato depende das definições e da versão do Windows.</p>
 <p>Esta definição afeta temporariamente <b>todo o Windows</b>, não apenas a janela do programa. No fecho normal, SESSION repõe a definição anterior. Após um fecho inesperado, um processo de monitorização pode repô-la; no arranque seguinte é efetuada outra verificação de recuperação. Se o Windows recusar a alteração, o programa indica que não foi aplicada.</p>
 
-<h2 id="chapter-24">24. Ilustrações do fabricante</h2>
-<p>As 12 capturas deste guia estão integradas no instalador SESSION e são consultadas sem Internet. As imagens mostram a interface em francês; as instruções estão em português. Os desenhos do fabricante provêm dos pacotes documentais instalados.</p>
+<h3 id="chapter-program-update">Atualizações do programa SESSION</h3>
+<p>No arranque, SESSION consulta discretamente o repositório público. Se estiver disponível uma versão mais recente do <b>programa</b>, surge um botão laranja junto da versão instalada no cabeçalho. Este botão abre no navegador a transferência oficial do Setup Windows; cabe ao utilizador decidir quando o instalar.</p>
+<p>Também é possível utilizar <b>Ajuda → Procurar atualizações do programa</b>. Sem Internet, os diagnósticos continuam normalmente. As atualizações documentais permanecem separadas na página Base de dados.</p>
+<p><b>Ampliar imagens:</b> clique numa captura para abrir numa janela redimensionável, usando +, −, 100 % e as barras de deslocamento, mesmo offline.</p>
+
+<h3 id="chapter-24">Ilustrações do fabricante</h3>
+<p>As ilustrações estão disponíveis offline. As páginas do fabricante provêm dos pacotes instalados; abra-as em tamanho real para ler os detalhes. As ilustrações mostram as funções; as instruções no texto são a referência.</p>
 <p><b>Arranque</b></p>
 <p><img src=":/help/images/Capture d’écran (915).png" width="550"></p>
 
-<h3 id="credits-mems">Agradecimentos e créditos</h3>
+<h4 id="credits-mems">Agradecimentos e créditos</h4>
 <p>O ECU MEMS Manager SESSION dá continuidade a anos de investigação e desenvolvimento de programas dedicados aos sistemas de gestão do motor Rover MEMS.</p>
 <p><b>Agradecimentos especiais a:</b></p>
 <ul>
@@ -424,5 +407,8 @@ small{color:#aebcc5}
 <li><b>haro78 — MEMSScan</b><p>Pelo desenvolvimento do MEMSScan, ferramenta de leitura e diagnóstico baseada também no MEMSGauge e no MEMSrosco.</p></li>
 </ul>
 <p>O seu trabalho e a partilha de conhecimentos contribuíram para o desenvolvimento de ferramentas de diagnóstico para a comunidade MEMS.</p>
+
+<h3 id="chapter-20">Encerrar o programa</h3>
+<p>Antes de encerrar o programa, pare o registo e desligue a ECU.</p>
 
 </body></html>
