@@ -41,7 +41,7 @@ fi
 SQL_PLUGINS="$APP/Contents/PlugIns/sqldrivers"
 test -f "$SQL_PLUGINS/libqsqlite.dylib"
 rm -f -- "$SQL_PLUGINS/libqsqlodbc.dylib" "$SQL_PLUGINS/libqsqlpsql.dylib"
-lipo -verify_arch x86_64 "$SQL_PLUGINS/libqsqlite.dylib"
+lipo "$SQL_PLUGINS/libqsqlite.dylib" -verify_arch x86_64
 echo "SQLITE_PLUGIN_X86_64_PRESENT"
 # Refuse to package a remaining absolute non-system dynamic-library reference.
 while IFS= read -r -d '' binary; do
@@ -51,7 +51,7 @@ while IFS= read -r -d '' binary; do
         echo "Dépendance externe non embarquée : $binary" >&2; exit 1
     fi
 done < <(find "$APP" -type f -print0)
-lipo -verify_arch x86_64 "$APP/Contents/MacOS/ecu_mems_manager"
+lipo "$APP/Contents/MacOS/ecu_mems_manager" -verify_arch x86_64
 # If macdeployqt signed the bundle, removal of optional plug-ins changes its seal.
 # Restore an ad-hoc signature only; no Developer ID signing or notarization.
 if codesign -dv "$APP" >/dev/null 2>&1; then
@@ -64,5 +64,10 @@ QT_QPA_PLATFORM=offscreen "$APP/Contents/MacOS/ecu_mems_manager" --session-i18n-
 otool -l "$APP/Contents/MacOS/ecu_mems_manager" | grep -A5 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
 # Test artifact only; signing and notarization require the owner's identity.
 DMG="$BUILD/ECU-MEMS-Manager-SESSION-$MEMS_BUILD_NUMBER-macOS-Intel.dmg"
-hdiutil create -volname "ECU MEMS Manager" -srcfolder "$APP" -format UDZO "$DMG"
+# The DMG must contain the .app directory itself, not just its Contents.
+STAGE="$(mktemp -d "$BUILD/dmg-stage.XXXXXX")"
+trap 'rm -rf -- "$STAGE"' EXIT
+ditto "$APP" "$STAGE/ECU MEMS Manager.app"
+test -x "$STAGE/ECU MEMS Manager.app/Contents/MacOS/ecu_mems_manager"
+hdiutil create -volname "ECU MEMS Manager" -srcfolder "$STAGE" -fs HFS+ -format UDZO "$DMG"
 shasum -a 256 "$DMG"

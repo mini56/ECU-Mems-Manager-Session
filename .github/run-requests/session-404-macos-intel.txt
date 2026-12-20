@@ -1,0 +1,5 @@
+SESSION 404 - 1.4.4 macOS Intel x86_64
+Autorisation utilisateur : « Corrige te relance » après l'échec de SESSION 403.
+Base : ffed9762885007dd91860df498a2be05b0378bc6.
+Correction exclusive de la syntaxe des deux contrôles lipo et vérification de la présence du paquet .app complet dans le fichier DMG monté. Compilation et tests précédents conservés.
+DMG de test uniquement, aucun changement de la branche Windows, aucune release.
