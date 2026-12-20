@@ -1,0 +1,5 @@
+SESSION 405 - 1.4.5 macOS Intel x86_64
+Autorisation utilisateur : « Corrige et relance » après l'échec de SESSION 404.
+Base : 25af56d5c53197a7d9adfa51e659b07e8d5f19bd.
+Le RUN 404 a validé compilation, protocoles, SQLite, architecture et dépendances. Exécuter le test de démarrage et des huit langues avec Cocoa, seul plug-in graphique effectivement déployé, sans supprimer ni contourner les contrôles.
+DMG de test uniquement, aucun changement de la branche Windows, aucune release.

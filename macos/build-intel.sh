@@ -59,7 +59,11 @@ if codesign -dv "$APP" >/dev/null 2>&1; then
     codesign --verify --deep --strict "$APP"
 fi
 # Smoke-test the actual embedded eight-language catalogues after deployment.
-QT_QPA_PLATFORM=offscreen "$APP/Contents/MacOS/ecu_mems_manager" --session-i18n-selftest
+# macdeployqt embeds the native Cocoa plug-in, not the SDK's offscreen plug-in.
+test -f "$APP/Contents/PlugIns/platforms/libqcocoa.dylib"
+lipo "$APP/Contents/PlugIns/platforms/libqcocoa.dylib" -verify_arch x86_64
+QT_QPA_PLATFORM=cocoa "$APP/Contents/MacOS/ecu_mems_manager" --session-i18n-selftest
+echo "MACOS_COCOA_I18N_STARTUP_PASS"
 # Record compatibility metadata from the deployed binaries (not merely the requested target).
 otool -l "$APP/Contents/MacOS/ecu_mems_manager" | grep -A5 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX"
 # Test artifact only; signing and notarization require the owner's identity.
