@@ -1,0 +1,5 @@
+SESSION 403 - 1.4.3 macOS Intel x86_64
+Autorisation utilisateur : « Ok corrige et relance » après l'échec de SESSION 402.
+Base : e3048f90e1398e609ce1d74c124635ba1dc162ad.
+La compilation et les tests protocolaires de 402 ont réussi. Corriger exclusivement le déploiement des deux pilotes SQL serveur inutilisés de Qt, conserver SQLite et contrôler toutes les références absolues non système.
+DMG de test uniquement, aucun changement de la branche Windows, aucune release.

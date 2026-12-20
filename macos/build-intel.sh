@@ -28,14 +28,36 @@ ctest --test-dir "$BUILD" --output-on-failure --build-config Release --no-tests=
 "$BUILD/mems_ecu_reference_routing_selftest"
 test -d "$APP"
 "$QT5_PREFIX/bin/macdeployqt" "$APP" -always-overwrite
+# Qt 5's official macOS package contains optional server-SQL drivers with
+# obsolete vendor-library references. The application stores all of its
+# databases in SQLite. Check the actual checked-out source before omitting
+# only the two unused server-SQL plug-ins from the deployed app.
+if git -C "$ROOT" grep -n -E '"Q(ODBC|PSQL)(3)?"' -- '*.cpp' '*.h' '*.ui'; then
+    echo "Un pilote SQL serveur est utilisé : vérifier son déploiement." >&2
+    exit 1
+else
+    test "$?" -eq 1
+fi
+SQL_PLUGINS="$APP/Contents/PlugIns/sqldrivers"
+test -f "$SQL_PLUGINS/libqsqlite.dylib"
+rm -f -- "$SQL_PLUGINS/libqsqlodbc.dylib" "$SQL_PLUGINS/libqsqlpsql.dylib"
+lipo -verify_arch x86_64 "$SQL_PLUGINS/libqsqlite.dylib"
+echo "SQLITE_PLUGIN_X86_64_PRESENT"
 # Refuse to package a remaining absolute non-system dynamic-library reference.
 while IFS= read -r -d '' binary; do
     if ! file "$binary" | grep -q 'Mach-O'; then continue; fi
-    if otool -L "$binary" | tail -n +2 | grep -E '^[[:space:]]+(/usr/local/|/opt/|/Users/|/private/)' ; then
+    deps="$(otool -L "$binary")"
+    if printf '%s\n' "$deps" | tail -n +2 | grep -E '^[[:space:]]+/' | grep -Ev '^[[:space:]]+(/System/Library/|/usr/lib/)' ; then
         echo "Dépendance externe non embarquée : $binary" >&2; exit 1
     fi
 done < <(find "$APP" -type f -print0)
 lipo -verify_arch x86_64 "$APP/Contents/MacOS/ecu_mems_manager"
+# If macdeployqt signed the bundle, removal of optional plug-ins changes its seal.
+# Restore an ad-hoc signature only; no Developer ID signing or notarization.
+if codesign -dv "$APP" >/dev/null 2>&1; then
+    codesign --force --deep --sign - "$APP"
+    codesign --verify --deep --strict "$APP"
+fi
 # Smoke-test the actual embedded eight-language catalogues after deployment.
 QT_QPA_PLATFORM=offscreen "$APP/Contents/MacOS/ecu_mems_manager" --session-i18n-selftest
 # Record compatibility metadata from the deployed binaries (not merely the requested target).
