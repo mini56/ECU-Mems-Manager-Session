@@ -1,0 +1,5 @@
+SESSION 401 - 1.4.1 macOS Intel x86_64
+Autorisation utilisateur : « Continue » après la préparation du portage et l'annonce explicite de la prochaine compilation DMG.
+Base du portage : 6135d775fefdc8d918ff50c470c48f1cbe9671ff.
+DMG de test uniquement, aucun Setup Windows, aucune release, aucun changement de la branche Windows.
+IA GenAI native non incluse à ce stade ; validation matérielle ultérieure.

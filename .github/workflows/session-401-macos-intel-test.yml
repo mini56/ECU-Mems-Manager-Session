@@ -1,0 +1,74 @@
+# SESSION 401, version interne 1.4.1. Premier portage macOS Intel.
+name: SESSION 401 - macOS Intel - DMG de test
+run-name: SESSION 401 - macOS Intel - ${{ github.sha }}
+on:
+  push:
+    branches: [port/macos-intel]
+    paths:
+      - '.github/run-requests/session-401-macos-intel.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: session-401-macos-intel
+  cancel-in-progress: false
+jobs:
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      MEMS_BUILD_NUMBER: '401'
+      MEMS_BUILD_JOBS: '3'
+      MEMS_MACOS_TARGET: '11.0'
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - name: Checkout du commit exact
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Vérifier architecture et numéro
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$MEMS_BUILD_NUMBER" = 401
+          sw_vers
+          xcodebuild -version
+          cmake --version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Installer Qt 5.15.2 Intel et OpenSSL
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'aqtinstall==3.3.0'
+          python -m aqt install-qt mac desktop 5.15.2 clang_64 -m qtcharts -O "$RUNNER_TEMP/Qt"
+          QT5_PREFIX="$RUNNER_TEMP/Qt/5.15.2/clang_64"
+          test -x "$QT5_PREFIX/bin/macdeployqt"
+          test -f "$QT5_PREFIX/lib/cmake/Qt5SerialPort/Qt5SerialPortConfig.cmake"
+          test -f "$QT5_PREFIX/lib/cmake/Qt5Charts/Qt5ChartsConfig.cmake"
+          if ! brew list --versions openssl@3; then brew install openssl@3; fi
+          OPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
+          echo "QT5_PREFIX=$QT5_PREFIX" >> "$GITHUB_ENV"
+          echo "OPENSSL_ROOT_DIR=$OPENSSL_ROOT_DIR" >> "$GITHUB_ENV"
+      - name: Compiler, tester et empaqueter le DMG SESSION 401
+        shell: bash
+        run: bash macos/build-intel.sh
+      - name: Valider le fichier DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          DMG="build-macos-intel-401/ECU-MEMS-Manager-SESSION-401-macOS-Intel.dmg"
+          test -s "$DMG"
+          hdiutil verify "$DMG"
+          shasum -a 256 "$DMG"
+      - name: Conserver le DMG de test (aucune release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: SESSION-401-macOS-Intel-DMG
+          path: build-macos-intel-401/ECU-MEMS-Manager-SESSION-401-macOS-Intel.dmg
+          if-no-files-found: error
+          retention-days: 30
