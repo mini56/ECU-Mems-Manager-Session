@@ -1,0 +1,5 @@
+SESSION 402 - 1.4.2 macOS Intel x86_64
+Autorisation utilisateur : « Ok corrige et relance » après l'échec de SESSION 401.
+Base : 5d2e7067d266fa61b2a060eb24449f34141c7e9e.
+Correction : adapter le transport natif de réveil série MEMS 1.9 aux primitives macOS, supprimer l'inclusion redondante du journal brut. Conserver les commandes, les temporisations, la voie Windows et les contrôles du RUN 401.
+DMG de test uniquement. IA native non incluse à ce stade. Aucune release.

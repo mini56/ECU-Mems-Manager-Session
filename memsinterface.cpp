@@ -15,7 +15,6 @@
 #endif
 #endif
 #include "memsinterface.h"
-#include "ecucommunicationtraceio.h"
 #include "mems16na_live_trace.h"
 #include "mems_structured_sample_qt.h"
 #include "mems_partial_values.h"

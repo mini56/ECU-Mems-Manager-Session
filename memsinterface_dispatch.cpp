@@ -9,6 +9,10 @@
 #include <QThread>
 #include <QVariant>
 #include <QSerialPort>
+#ifdef __APPLE__
+#include <sys/ioctl.h>
+#include <termios.h>
+#endif
 #include "serialadapterdetector.h"
 #include "mems19protocol.h"
 #include "mems2jprotocol.h"
@@ -377,17 +381,46 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
         if (detail) *detail = QStringLiteral("port-open-failed");
         return false;
     }
+#ifdef __APPLE__
+    const int handle = m_memsinfo.sd;
+    const auto setLineHigh=[handle](bool high) {
+        return ioctl(handle, high ? TIOCCBRK : TIOCSBRK, 0) == 0;
+    };
+    const auto readByte=[this](unsigned char &byte) {
+        return mems_read_serial(&m_memsinfo, &byte, 1) == 1;
+    };
+    const auto writeByte=[this](unsigned char byte) {
+        return mems_write_serial(&m_memsinfo, &byte, 1) == 1;
+    };
+#else
     const HANDLE handle = m_memsinfo.sd;
-    const auto fail=[this, handle, detail](const QString &reason) -> bool {
-        ClearCommBreak(handle);
+    const auto setLineHigh=[handle](bool high) {
+        return (high ? ClearCommBreak(handle) : SetCommBreak(handle)) != FALSE;
+    };
+    const auto readByte=[handle](unsigned char &byte) {
+        DWORD count = 0;
+        return ecu_trace_read_file(handle, &byte, 1, &count, NULL) && count == 1;
+    };
+    const auto writeByte=[handle](unsigned char byte) {
+        DWORD written = 0;
+        return ecu_trace_write_file(handle, &byte, 1, &written, NULL) && written == 1;
+    };
+#endif
+    const auto fail=[this, &setLineHigh, detail](const QString &reason) -> bool {
+        setLineHigh(true);
         mems_disconnect(&m_memsinfo);
         m_connectedState.storeRelease(0);
         if (detail) *detail = reason;
         return false;
     };
 
+#ifdef __APPLE__
+    if (tcflush(handle, TCIOFLUSH) != 0)
+        return fail(QStringLiteral("port-purge-failed"));
+#else
     PurgeComm(handle, PURGE_RXCLEAR | PURGE_TXCLEAR);
-    if (!ClearCommBreak(handle))
+#endif
+    if (!setLineHigh(true))
         return fail(QStringLiteral("break-control-unavailable"));
 
     // Keep the actual line idle after opening. For a recently closed 1.9
@@ -405,9 +438,7 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
     {
         if (cancelled())
             return fail(QStringLiteral("connection-cancelled"));
-        const BOOL changed = Mems19Protocol::slowBitHigh(bit)
-            ? ClearCommBreak(handle) : SetCommBreak(handle);
-        if (!changed)
+        if (!setLineHigh(Mems19Protocol::slowBitHigh(bit)))
             return fail(QStringLiteral("slow-init-break-control-failed"));
 
         const qint64 deadline =
@@ -416,7 +447,7 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
         if (remaining > 0)
             QThread::msleep(static_cast<unsigned long>(remaining));
     }
-    if (!ClearCommBreak(handle))
+    if (!setLineHigh(true))
         return fail(QStringLiteral("break-clear-failed"));
 
     // Read sync 55 + two key bytes, accepting partial USB delivery.
@@ -428,8 +459,7 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
     while (timer.elapsed() < 2000 && !gotKeys && !cancelled())
     {
         unsigned char byte = 0;
-        DWORD count = 0;
-        if (ecu_trace_read_file(handle, &byte, 1, &count, NULL) && count == 1)
+        if (readByte(byte))
         {
             reply.append(char(byte));
             gotKeys = Mems19Protocol::keyComplement(reply, &invertedKey);
@@ -442,8 +472,7 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
 
     QThread::msleep(50);
     const unsigned char ack = invertedKey;
-    DWORD written = 0;
-    if (!ecu_trace_write_file(handle, &ack, 1, &written, NULL) || written != 1)
+    if (!writeByte(ack))
         return fail(QStringLiteral("key-ack-write-failed"));
 
     QByteArray confirmation;
@@ -452,8 +481,7 @@ bool MEMSInterface::performMems19Wakeup(const QString &devicePath, QString *deta
     while (timer.elapsed() < 1600 && !confirmed && !cancelled())
     {
         unsigned char byte = 0;
-        DWORD count = 0;
-        if (ecu_trace_read_file(handle, &byte, 1, &count, NULL) && count == 1)
+        if (readByte(byte))
         {
             confirmation.append(char(byte));
             confirmed = Mems19Protocol::hasAddressConfirmation(confirmation);
