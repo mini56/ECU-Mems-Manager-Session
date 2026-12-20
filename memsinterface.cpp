@@ -10,8 +10,12 @@
 #else
 #include <unistd.h>
 #include <sys/select.h>
+#ifdef __APPLE__
+#include <termios.h>
+#endif
 #endif
 #include "memsinterface.h"
+#include "ecucommunicationtraceio.h"
 #include "mems16na_live_trace.h"
 #include "mems_structured_sample_qt.h"
 #include "mems_partial_values.h"
@@ -137,6 +141,9 @@ void MEMSInterface::onSaveAdjustmentsRequested()
         emit errorSendingCommand();
         return;
     }
+#elif defined(__APPLE__)
+    const unsigned previousReadTimeout = m_memsinfo.read_timeout_ms;
+    m_memsinfo.read_timeout_ms = 700;
 #endif
 
     QElapsedTimer transactionTimer;
@@ -150,6 +157,8 @@ void MEMSInterface::onSaveAdjustmentsRequested()
         m_stopPolling=true;
         emit adjustmentsSaveDiagnostic(QStringLiteral("SAVE81_RESTAURATION_TIMEOUT_ECHEC"));
     }
+#elif defined(__APPLE__)
+    m_memsinfo.read_timeout_ms = previousReadTimeout;
 #endif
 
     if (received && reply == 0x00) {
@@ -217,6 +226,9 @@ void MEMSInterface::executeResetCommand(uint8_t command)
         emit errorSendingCommand();
         return;
     }
+#elif defined(__APPLE__)
+    const unsigned previousReadTimeout = m_memsinfo.read_timeout_ms;
+    m_memsinfo.read_timeout_ms = command==0x0Fu ? resetAdjustmentsTimeoutMs : resetEcuTimeoutMs;
 #else
     Q_UNUSED(resetAdjustmentsTimeoutMs)
     Q_UNUSED(resetEcuTimeoutMs)
@@ -233,6 +245,8 @@ void MEMSInterface::executeResetCommand(uint8_t command)
         m_stopPolling=true;
         emit resetCommandDiagnostic(tag+QStringLiteral("_RESTAURATION_TIMEOUT_ECHEC"));
     }
+#elif defined(__APPLE__)
+    m_memsinfo.read_timeout_ms = previousReadTimeout;
 #endif
     if (received && reply==0x00) {
         emit resetCommandDiagnostic(tag+QStringLiteral("_ACK_00_DUREE_TRANSACTION_MS=%1").arg(elapsed));
@@ -2843,7 +2857,11 @@ bool MEMSInterface::sendRoscoReadCommand(quint8 command,QByteArray *captured)
   }
 
   unsigned char tx = command;
+#ifdef __APPLE__
+  if (tcflush(fd, TCIFLUSH) < 0 || mems_write_serial(&m_memsinfo, &tx, 1) != 1)
+#else
   if (write(fd, &tx, 1) != 1)
+#endif
   {
     if(!captured)emit errorSendingCommand();
     return false;
@@ -2869,11 +2887,18 @@ bool MEMSInterface::sendRoscoReadCommand(quint8 command,QByteArray *captured)
       ssize_t n = read(fd, buf, sizeof(buf));
       if (n > 0)
       {
+#ifdef __APPLE__
+        ecu_trace_bytes("RX",buf,static_cast<size_t>(n));
+#endif
         response.append(reinterpret_cast<const char*>(buf), int(n));
         timer.restart();
       }
     }
   }
+#ifdef __APPLE__
+  if (ecuFamily() == MemsEcuFamily::Mems19)
+    response = Mems19Protocol::normalizedReply(response, command, m_kline19LocalEcho);
+#endif
 #endif
 
   if (m_shutdownRequested.loadAcquire() == 0) {

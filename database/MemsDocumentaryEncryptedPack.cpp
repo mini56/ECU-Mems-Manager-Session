@@ -10,6 +10,10 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <bcrypt.h>
+#elif defined(__APPLE__)
+#include <openssl/evp.h>
+#include <openssl/crypto.h>
+#include <memory>
 #endif
 
 namespace {
@@ -110,6 +114,49 @@ QString authenticatedAesDecrypt(const QByteArray &bytes,
     }
     return QString();
 }
+#elif defined(__APPLE__)
+QString authenticatedAesDecrypt(const QByteArray &bytes,
+                                const QByteArray &secret,
+                                const QByteArray &nonce,
+                                const QByteArray &salt,
+                                QByteArray *output)
+{
+    QByteArray key=QPasswordDigestor::deriveKeyPbkdf2(
+        QCryptographicHash::Sha256,secret,salt,kIterations,32);
+    if(key.size()!=32)
+        return reject(QStringLiteral("dérivation de la clé impossible."));
+    std::unique_ptr<EVP_CIPHER_CTX,decltype(&EVP_CIPHER_CTX_free)>
+        context(EVP_CIPHER_CTX_new(),EVP_CIPHER_CTX_free);
+    EVP_CIPHER_CTX *ctx=context.get();
+    const auto *raw=reinterpret_cast<const unsigned char *>(bytes.constData());
+    const int size=bytes.size()-kHeaderLength-kTagLength;
+    int aadLength=0,actual=0,finalLength=0;
+    output->resize(size+EVP_MAX_BLOCK_LENGTH);
+    auto *plain=reinterpret_cast<unsigned char *>(output->data());
+    const bool initialized=ctx &&
+        EVP_DecryptInit_ex(ctx,EVP_aes_256_gcm(),nullptr,nullptr,nullptr)==1 &&
+        EVP_CIPHER_CTX_ctrl(ctx,EVP_CTRL_GCM_SET_IVLEN,nonce.size(),nullptr)==1 &&
+        EVP_DecryptInit_ex(ctx,nullptr,nullptr,
+            reinterpret_cast<const unsigned char *>(key.constData()),
+            reinterpret_cast<const unsigned char *>(nonce.constData()))==1;
+    OPENSSL_cleanse(key.data(),static_cast<size_t>(key.size()));
+    const bool authenticated=initialized &&
+        EVP_DecryptUpdate(ctx,nullptr,&aadLength,raw,kHeaderLength)==1 &&
+        EVP_DecryptUpdate(ctx,plain,&actual,raw+kHeaderLength,size)==1 &&
+        actual>=0 && actual<=size &&
+        EVP_CIPHER_CTX_ctrl(ctx,EVP_CTRL_GCM_SET_TAG,kTagLength,
+            const_cast<unsigned char *>(raw+kHeaderLength+size))==1 &&
+        EVP_DecryptFinal_ex(ctx,plain+actual,&finalLength)==1 &&
+        actual+finalLength==size;
+    if(!authenticated){
+        OPENSSL_cleanse(output->data(),static_cast<size_t>(output->size()));
+        output->clear();
+        return reject(QStringLiteral(
+            "mot de passe incorrect ou paquet altéré (authentification AES-GCM)."));
+    }
+    output->resize(size);
+    return QString();
+}
 #endif
 } // namespace
 
@@ -143,7 +190,7 @@ QString MemsDocumentaryEncryptedPack::decryptToZip(
     const QByteArray salt=encoded.mid(9,16);
     const QByteArray nonce=encoded.mid(25,12);
     QByteArray plaintext;
-#ifdef Q_OS_WIN
+#if defined(Q_OS_WIN) || defined(__APPLE__)
     QByteArray passwordBytes=password.toUtf8();
     const QString decryptError=authenticatedAesDecrypt(
         encoded,passwordBytes,nonce,salt,&plaintext);

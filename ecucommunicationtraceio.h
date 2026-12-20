@@ -44,6 +44,39 @@ static inline BOOL ecu_trace_write_file(HANDLE h,LPCVOID bytes,DWORD qty,LPDWORD
     return ok;
 }
 #endif
+#elif defined(__APPLE__)
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+static inline void ecu_trace_bytes(const char *dir,const uint8_t *data,size_t n)
+{
+    const char *path=getenv("ECU_MEMS_COMM_TRACE_FILE");
+    if(!path||!*path||!data||!n)return;
+    const int fd=open(path,O_WRONLY|O_APPEND|O_CLOEXEC|O_NOFOLLOW);
+    if(fd<0)return;
+    struct stat status;
+    if(fstat(fd,&status)!=0||!S_ISREG(status.st_mode)){close(fd);return;}
+    struct timeval now;
+    struct tm tm;
+    if(gettimeofday(&now,NULL)!=0||!localtime_r(&now.tv_sec,&tm)){close(fd);return;}
+    for(size_t offset=0;offset<n;offset+=96){
+        size_t count=n-offset>96?96:n-offset;
+        char line[420];
+        int used=snprintf(line,sizeof(line),"%04d-%02d-%02d %02d:%02d:%02d.%03ld | %s |",
+            tm.tm_year+1900,tm.tm_mon+1,tm.tm_mday,tm.tm_hour,tm.tm_min,tm.tm_sec,
+            (long)(now.tv_usec/1000),dir);
+        if(used<0||used>=128)break;
+        for(size_t i=0;i<count;++i)
+            used+=snprintf(line+used,sizeof(line)-(size_t)used," %02X",(unsigned)data[offset+i]);
+        line[used++]='\r';line[used++]='\n';
+        if(write(fd,line,(size_t)used)!=used)break;
+    }
+    close(fd);
+}
 #else
 static inline void ecu_trace_bytes(const char *dir,const uint8_t *data,size_t n)
 {(void)dir;(void)data;(void)n;}

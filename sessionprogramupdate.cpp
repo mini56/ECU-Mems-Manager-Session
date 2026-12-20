@@ -22,14 +22,23 @@
 namespace {
 const QString kManifest=QStringLiteral(
     "https://raw.githubusercontent.com/mini56/"
-    "ECU-Mems-Manager-Session-MAJ/main/manifest.json");
+    "ECU-Mems-Manager-Session-MAJ/main/"
+#ifdef __APPLE__
+    "manifest-macos-intel.json");
+#else
+    "manifest.json");
+#endif
 bool officialSetup(const QUrl &url){
     return url.isValid() && url.scheme()==QStringLiteral("https") &&
         url.host()==QStringLiteral("github.com") && url.port(443)==443 &&
         url.userInfo().isEmpty() && url.fragment().isEmpty() &&
         !url.hasQuery() && url.path().startsWith(QStringLiteral(
            "/mini56/ECU-Mems-Manager-Session-MAJ/releases/download/")) &&
+#ifdef __APPLE__
+        url.path().endsWith(QStringLiteral("-macOS-Intel.dmg"));
+#else
         url.path().endsWith(QStringLiteral("-Setup.exe"));
+#endif
 }
 
 // Same thin orange outline as SESSION's Sommaire / About menu icons.

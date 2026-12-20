@@ -46,6 +46,13 @@ inline QString libroscoDevicePath(const QString &portName, const QString &system
 #ifdef Q_OS_WIN
     Q_UNUSED(systemLocation);
     return QStringLiteral("\\\\.\\") + stripWindowsDevicePrefix(portName);
+#elif defined(__APPLE__)
+    QString path = systemLocation.isEmpty() ? portName : systemLocation;
+    if (path.startsWith(QStringLiteral("/dev/tty.")))
+        path.replace(0, 9, QStringLiteral("/dev/cu."));
+    if (!path.startsWith(QLatin1Char('/')))
+        path.prepend(QStringLiteral("/dev/"));
+    return path;
 #else
     return systemLocation.isEmpty() ? portName : systemLocation;
 #endif

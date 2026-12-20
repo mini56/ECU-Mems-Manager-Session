@@ -268,6 +268,10 @@ typedef struct
     int sd;
     //! Lock to prevent multiple simultaneous open/close/read/write operations
     pthread_mutex_t mutex;
+#ifdef __APPLE__
+    bool mutex_initialized;
+    unsigned read_timeout_ms;
+#endif
 #endif
 } mems_info;
 

@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFileInfoList>
+#elif defined(__APPLE__)
+#include <QSerialPortInfo>
 #elif defined(WIN32)
 #include <stdio.h>
 #include <windows.h>
@@ -85,21 +87,14 @@ QStringList SerialDevEnumerator::getSerialDevList(QString savedDevName)
 
 #elif defined(__APPLE__)
 
-  QDir dev("/dev", "cu.usbserial*", QDir::NoSort, QDir::Files | QDir::System | QDir::Hidden | QDir::NoDotAndDotDot);
-  QFileInfoList files = dev.entryInfoList();
-  foreach(const QFileInfo file, files)
+  // Qt enumerates FTDI, CH340/CH341 and USB CDC adapters through IOKit.
+  for (const QSerialPortInfo &port : QSerialPortInfo::availablePorts())
   {
-    if (file.exists())
-    {
-      if (file.isSymLink())
-      {
-        serialDevices.append(file.symLinkTarget());
-      }
-      else
-      {
-        serialDevices.append(file.absoluteFilePath());
-      }
-    }
+    QString path = port.systemLocation();
+    if (path.startsWith(QStringLiteral("/dev/tty.")))
+      path.replace(0, 9, QStringLiteral("/dev/cu."));
+    if (!path.isEmpty())
+      serialDevices.append(path);
   }
 
 #elif defined(WIN32)

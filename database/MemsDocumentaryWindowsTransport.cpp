@@ -5,6 +5,16 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QUrl>
+#ifdef __APPLE__
+#include <QEventLoop>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QSaveFile>
+#include <QSslConfiguration>
+#include <QSslSocket>
+#include <QTimer>
+#endif
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -276,6 +286,112 @@ MemsDocumentaryHttpResult singleRequest(
 }
 
 } // namespace
+#elif defined(__APPLE__)
+namespace {
+constexpr qint64 kPackLimit = 256LL * 1024 * 1024;
+bool validUrl(const QUrl &url)
+{
+    return url.isValid() && url.scheme()==QStringLiteral("https") &&
+        !url.host().isEmpty() && url.userInfo().isEmpty() &&
+        url.fragment().isEmpty() && url.port(443)==443;
+}
+MemsDocumentaryHttpResult macRequest(const QUrl &source,qint64 maxBytes,
+                                      const QString &destination,
+                                      const QByteArray &expected)
+{
+    MemsDocumentaryHttpResult result;
+    if(!validUrl(source) || maxBytes<=0 || maxBytes>kPackLimit ||
+       (!destination.isEmpty() && !QRegularExpression(QStringLiteral("^[a-f0-9]{64}$"))
+         .match(QString::fromLatin1(expected)).hasMatch())){
+        result.error=QStringLiteral("Adresse HTTPS, limite ou empreinte invalide.");
+        return result;
+    }
+    if(!QSslSocket::supportsSsl()){
+        result.error=QStringLiteral("Moteur TLS indisponible.");
+        return result;
+    }
+    if(!destination.isEmpty() && QFileInfo(destination).isSymLink()){
+        result.error=QStringLiteral("Destination de téléchargement invalide.");
+        return result;
+    }
+    QNetworkAccessManager network;
+    QUrl url=source;
+    for(int redirects=0;redirects<6;++redirects){
+        QNetworkRequest request(url);
+        request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,QNetworkRequest::ManualRedirectPolicy);
+        auto ssl=QSslConfiguration::defaultConfiguration();
+        ssl.setProtocol(QSsl::TlsV1_2OrLater);
+        request.setSslConfiguration(ssl);
+        QNetworkReply *reply=network.get(request);
+        reply->setReadBufferSize(128*1024);
+        QEventLoop loop;
+        QTimer idle,total;
+        idle.setSingleShot(true);
+        total.setSingleShot(true);
+        QSaveFile file(destination);
+        QCryptographicHash sha(QCryptographicHash::Sha256);
+        bool failed=false;
+        result.bytes=0;
+        result.body.clear();
+        auto consume=[&](){
+            idle.start(30000);
+            const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if(status!=200){reply->readAll();return;}
+            if(!destination.isEmpty() && !file.isOpen() && !file.open(QIODevice::WriteOnly)){
+                failed=true;reply->abort();return;
+            }
+            while(reply->bytesAvailable()>0){
+                const QByteArray bytes=reply->read(64*1024);
+                if(bytes.isEmpty())break;
+                if(bytes.size()>maxBytes-result.bytes){
+                    failed=true;reply->abort();return;
+                }
+                result.bytes+=bytes.size();
+                if(destination.isEmpty())result.body+=bytes;
+                else{
+                    sha.addData(bytes);
+                    if(file.write(bytes)!=bytes.size()){failed=true;reply->abort();return;}
+                }
+            }
+        };
+        QObject::connect(reply,&QNetworkReply::readyRead,&loop,consume);
+        QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+        QObject::connect(&idle,&QTimer::timeout,reply,&QNetworkReply::abort);
+        QObject::connect(&total,&QTimer::timeout,reply,&QNetworkReply::abort);
+        idle.start(30000);
+        total.start(15*60*1000);
+        if(!reply->isFinished())loop.exec(QEventLoop::ExcludeUserInputEvents);
+        consume();
+        idle.stop();total.stop();
+        result.httpStatus=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QUrl redirect=reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
+        const auto error=reply->error();
+        const QString errorText=reply->errorString();
+        delete reply;
+        if(!failed && error==QNetworkReply::NoError && !redirect.isEmpty() &&
+           result.httpStatus>=300 && result.httpStatus<400){
+            url=url.resolved(redirect);
+            if(!validUrl(url))break;
+            continue;
+        }
+        if(failed || error!=QNetworkReply::NoError || result.httpStatus!=200 ||
+           result.bytes<=0){
+            result.error=failed?QStringLiteral("Taille ou écriture invalide."):errorText;
+            if(result.error.isEmpty())result.error=QStringLiteral("Réponse HTTPS invalide.");
+            return result;
+        }
+        if(!destination.isEmpty() &&
+           (sha.result().toHex()!=expected || !file.commit())){
+            result.error=QStringLiteral("Empreinte SHA-256 ou finalisation invalide.");
+            return result;
+        }
+        result.error.clear();
+        return result;
+    }
+    result.error=QStringLiteral("Redirection HTTPS non autorisée ou excessive.");
+    return result;
+}
+} // namespace
 #endif
 
 MemsDocumentaryHttpResult MemsDocumentaryWindowsTransport::get(
@@ -333,6 +449,8 @@ MemsDocumentaryHttpResult MemsDocumentaryWindowsTransport::get(
         if(attempt+1<kAttempts)
             std::this_thread::sleep_for(std::chrono::milliseconds(350*(attempt+1)));
     }
+#elif defined(__APPLE__)
+    return macRequest(QUrl(url,QUrl::StrictMode),maxBytes,destinationFile,expectedSha256);
 #else
     Q_UNUSED(url)
     Q_UNUSED(maxBytes)
