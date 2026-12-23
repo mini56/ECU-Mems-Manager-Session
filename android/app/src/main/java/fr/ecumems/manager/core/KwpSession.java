@@ -173,7 +173,8 @@ public final class KwpSession implements Closeable {
             Mems2jLinkRestart.run(result,new Mems2jLinkRestart.Transport(){
                 @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
                 @Override public void suspend()throws IOException{
-                    explicit2jReady();ready=false;identityAttempted=false;identity2j=null;
+                    if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
+                    ready=false;identityAttempted=false;identity2j=null;
                     link.setBreak(false);link.suspendForRestart();trace.accept("2J PORT USB SUSPENDU");
                 }
                 @Override public void resume(BooleanSupplier local)throws IOException{
