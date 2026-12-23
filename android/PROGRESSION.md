@@ -59,3 +59,8 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 - Ajout des températures huile, ambiante et carburant déjà décodées par le moteur de lecture 2J/3. Les valeurs non reçues restent indisponibles.
 - Correction du retour d'échec de demande de permission USB sur le bloc concerné (moteur, 5AS ou RC5) et remise à zéro de l'état de sélection.
 - Trois tests de décodage ajoutés, non exécutés. Aucun build ni run ni modification de la DLL ou des sources Windows.
+
+## 23/12/2026 — Lot A07 (export des acquisitions)
+- Sélecteur des sessions locales terminées, export ZIP comprenant communication.log et mesures.csv via le sélecteur de fichiers Android (Storage Access Framework), sans permission de stockage générale ni réseau.
+- Export hors du thread d'affichage, connexion ECU et export mutuellement exclusifs. Rejet des dossiers invalides et des sessions incomplètes ; retour explicite en cas d'échec. Pas d'effacement des sessions d'origine.
+- Tests unitaires de contenu ZIP et de chemins invalides ajoutés, non exécutés. Aucun build ni run. Le rapport lisible, courbes et fonctions atelier restent à réaliser.

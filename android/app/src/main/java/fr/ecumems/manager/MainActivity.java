@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MainActivity extends Activity {
+    private static final int EXPORT_SESSION=401;
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION";
     private static final int GREY=0xff8493a3, ORANGE=0xffff9a41, GREEN=0xff65d48a, RED=0xffff7373, WHITE=0xfff0f3f5;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -33,7 +34,10 @@ public final class MainActivity extends Activity {
     private final TextView[] dtc=new TextView[6];
     private UsbManager manager;
     private Spinner adapter, family;
-    private Button refresh,connect,disconnect;
+    private Button refresh,connect,disconnect,exportSession;
+    private TextView exportStatus;
+    private String pendingExport;
+    private boolean exporting;
     private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
     private View bar;
     private final TextView[] auxStatus=new TextView[2],auxDetail=new TextView[2],auxData=new TextView[2];
@@ -71,6 +75,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         manager=(UsbManager)getSystemService(USB_SERVICE);
+        if(b!=null)pendingExport=b.getString("pendingExport");
         createUi();
         if(Build.VERSION.SDK_INT>=33){
             registerReceiver(permissionReceiver,new IntentFilter(USB_PERMISSION),Context.RECEIVER_NOT_EXPORTED);
@@ -139,6 +144,10 @@ public final class MainActivity extends Activity {
         margin(root,label("Autres calculateurs",21,WHITE),-2);
         addAuxBlock(root,0,"Lucas 5AS");
         addAuxBlock(root,1,"SRS RC5 / EC5");
+        margin(root,label("Sessions enregistrées",21,WHITE),-2);
+        exportSession=button("Exporter une session (ZIP)");margin(root,exportSession,-2);
+        exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
+        exportSession.setOnClickListener(v->chooseSession());
         controls(false);
     }
     private void addAuxBlock(LinearLayout root,int index,String name){
@@ -163,7 +172,9 @@ public final class MainActivity extends Activity {
         TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);live.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
+        busy=busy||exporting||pendingExport!=null;
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
+        exportSession.setEnabled(!busy);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
@@ -201,7 +212,7 @@ public final class MainActivity extends Activity {
         controls(false);
     }
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||ports.isEmpty())return;
+        if(active||pending!=null||exporting||pendingExport!=null||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         clearFamily(selectedFamily);activeFamily=selectedFamily;
@@ -306,6 +317,43 @@ public final class MainActivity extends Activity {
             dtc[i].setTextColor(result.missing?GREY:result.faultBits!=0?RED:result.verified?GREEN:ORANGE);
         }
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
+    }
+    private java.io.File sessionsRoot(){return new java.io.File(getFilesDir(),"sessions");}
+    private void chooseSession(){
+        if(active||pending!=null||exporting||pendingExport!=null)return;
+        List<String> sessions=SessionArchive.list(sessionsRoot());
+        if(sessions.isEmpty()){exportStatus.setText("Aucune session enregistrée");return;}
+        new android.app.AlertDialog.Builder(this).setTitle("Choisir une session")
+            .setItems(sessions.toArray(new String[0]),(dialog,index)->{
+                pendingExport=sessions.get(index);controls(false);
+                Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/zip");
+                intent.putExtra(Intent.EXTRA_TITLE,"ECU-MEMS-"+pendingExport+".zip");
+                try{startActivityForResult(intent,EXPORT_SESSION);}
+                catch(RuntimeException e){pendingExport=null;controls(false);exportStatus.setText("Sélecteur de fichiers indisponible");}
+            }).setNegativeButton("Annuler",null).show();
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=EXPORT_SESSION)return;
+        String session=pendingExport;pendingExport=null;
+        if(session==null||resultCode!=RESULT_OK||data==null||data.getData()==null){controls(active||pending!=null);return;}
+        android.net.Uri uri=data.getData();
+        exporting=true;controls(false);exportStatus.setText("Export en cours…");
+        worker.execute(()->{
+            String message;
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                if(out==null)throw new IOException("Destination inaccessible");
+                SessionArchive.write(sessionsRoot(),session,out);
+                message="Session exportée : "+session;
+            }catch(IOException|RuntimeException e){message="Échec export : "+String.valueOf(e.getMessage())+" (le fichier de destination peut être incomplet)";}
+            final String result=message;
+            post(()->{exporting=false;exportStatus.setText(result);controls(active||pending!=null);});
+        });
     }
     private void stopSession(String reason){
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}

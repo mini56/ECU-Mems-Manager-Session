@@ -1,0 +1,52 @@
+package fr.ecumems.manager.core;
+
+import java.io.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/** Export only files created by the application's offline session journal. */
+public final class SessionArchive {
+    private static final String[] FILES={"communication.log","mesures.csv"};
+    private SessionArchive(){}
+    private static boolean validName(String name){
+        return name!=null&&name.matches("[0-9]{8}-[0-9]{6}-[a-f0-9]{8}");
+    }
+    public static List<String> list(File root){
+        List<String> result=new ArrayList<>();
+        File[] entries=root.listFiles();
+        if(entries!=null)for(File entry:entries)
+            if(entry.isDirectory()&&validName(entry.getName()))result.add(entry.getName());
+        result.sort(Collections.reverseOrder());
+        return result;
+    }
+    public static void write(File root,String name,OutputStream output)throws IOException{
+        if(!validName(name))throw new IOException("Nom de session invalide");
+        File session=new File(root,name);
+        if(!session.isDirectory())throw new IOException("Session introuvable");
+        if(!session.getCanonicalFile().getParentFile().equals(root.getCanonicalFile()))
+            throw new IOException("Dossier de session invalide");
+        for(String filename:FILES){
+            File file=new File(session,filename);
+            if(!file.isFile()||!file.getCanonicalFile().getParentFile().equals(session.getCanonicalFile()))
+                throw new IOException("Fichier de session manquant : "+filename);
+        }
+        try(ZipOutputStream zip=new ZipOutputStream(output)){
+            byte[] buffer=new byte[8192];
+            for(String filename:FILES){
+                zip.putNextEntry(new ZipEntry(filename));
+                try(InputStream in=new FileInputStream(new File(session,filename))){
+                    int length;
+                    while((length=in.read(buffer))!=-1){
+                        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Export interrompu");
+                        zip.write(buffer,0,length);
+                    }
+                }
+                zip.closeEntry();
+            }
+            zip.finish();
+        }
+    }
+}
