@@ -10,11 +10,13 @@ public final class KwpSample {
     private final StringBuilder evidence=new StringBuilder();
     private final boolean mems3;
     private String faults="--";
+    private byte[] faultPayload;
     public final long receivedAtMs=System.currentTimeMillis();
     public KwpSample(boolean mems3){this.mems3=mems3;}
     public Map<String,Double> values(){return Collections.unmodifiableMap(values);}
     public String evidence(){return evidence.toString();}
     public String faults(){return faults;}
+    public byte[] faultPayload(){return faultPayload==null?null:faultPayload.clone();}
     private void word(String key,byte[] p,int offset,double factor,double bias){
         if(p.length>=offset+2){
             int n=KwpCodec.word(p,offset);
@@ -26,7 +28,7 @@ public final class KwpSample {
         if(evidence.length()>0)evidence.append('\n');
         evidence.append(Hex.of(request)).append(" → ").append(payload==null?"absent":Hex.of(payload));
         if(request.length>0&&mems3&&Hex.u(request[0])==0x18){faults=KwpDtc.mems3(payload).text;return;}
-        if(request.length>=2&&!mems3&&Hex.u(request[0])==0x21&&Hex.u(request[1])==0x19){faults=KwpDtc.mems2j(payload).text;return;}
+        if(request.length>=2&&!mems3&&Hex.u(request[0])==0x21&&Hex.u(request[1])==0x19){faults=KwpDtc.mems2j(payload).text;faultPayload=payload==null?null:payload.clone();return;}
         if(payload==null||payload.length<1||Hex.u(payload[0])==0x7f)return;
         if(request.length<2||payload.length<2||Hex.u(payload[0])!=0x61||payload[1]!=request[1])return;
         int id=Hex.u(request[1]);

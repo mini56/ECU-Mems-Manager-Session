@@ -36,7 +36,10 @@ public final class MainActivity extends Activity {
     private final TextView[] dtc=new TextView[6];
     private UsbManager manager;
     private Spinner adapter, family;
-    private Button refresh,connect,disconnect,exportSession,clearRosco;
+    private Button refresh,connect,disconnect,exportSession,clearRosco,clear2j;
+    private TextView clear2jStatus;
+    private AtomicBoolean clear2jRequested;
+    private boolean clear2jWaiting,clear2jReady;
     private TextView clearStatus;
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
@@ -202,6 +205,9 @@ public final class MainActivity extends Activity {
         clearRosco=button("Effacer les défauts MEMS 1.x");clearRosco.setEnabled(false);margin(root,clearRosco,-2);
         clearStatus=label("--",14,GREY);margin(root,clearStatus,-2);
         clearRosco.setOnClickListener(v->askRoscoClear());
+        clear2j=button("Effacer les historiques MEMS 2J");clear2j.setEnabled(false);clear2j.setVisibility(View.GONE);margin(root,clear2j,-2);
+        clear2jStatus=label("--",14,GREY);clear2jStatus.setVisibility(View.GONE);margin(root,clear2jStatus,-2);
+        clear2j.setOnClickListener(v->askMems2jClear());
         workshopPanel=column();margin(workshopPanel,label("Tests atelier MEMS 1.x",20,WHITE),-2);
         stepperButton=button("Test moteur pas à pas");stepperButton.setEnabled(false);margin(workshopPanel,stepperButton,-2);
         outputSelector=new Spinner(this);
@@ -401,7 +407,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
-        clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
+        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -449,6 +455,7 @@ public final class MainActivity extends Activity {
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
         boolean rosco=selectedFamily<=1;
         AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
+        AtomicBoolean request2j=new AtomicBoolean(false);clear2jRequested=request2j;
         AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
         AtomicBoolean stepperCancel=new AtomicBoolean(false);
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
@@ -456,6 +463,8 @@ public final class MainActivity extends Activity {
         sensorStatus.setText(observation.status());
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
         mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
+        clear2j.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
+        clear2jStatus.setText("--");
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -571,6 +580,15 @@ public final class MainActivity extends Activity {
                         while(!cancelled.get()){
                             KwpSample sample=ecu.readSample(is3?Mems2jMeasurements.Group.BASIC:mems2jGroup.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
+                            if(!is3&&!cancelled.get()&&request2j.getAndSet(false)){
+                                Mems2jFaultClear.Result result=ecu.clearMems2jFaults(sample.faultPayload());
+                                String message=result.description();journal.accept(message);
+                                post(()->{
+                                    clear2jStatus.setText(message);clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);
+                                    kwpFaults.setText(result.after==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.after).text);
+                                });
+                                if(result.uncertain())throw new IOException("Historique 2J non confirmé ; reconnexion manuelle requise");
+                            }
                             Thread.sleep(250);
                         }
                     }
@@ -604,7 +622,7 @@ public final class MainActivity extends Activity {
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -623,7 +641,19 @@ public final class MainActivity extends Activity {
         showValues(sample.values());
         if(activeFamily==2)showValues(sample.values(),live2j);
         raw.setText(sample.evidence());
-        kwpFaults.setText(sample.faults());
+        if(activeFamily!=2||!clear2jWaiting)kwpFaults.setText(sample.faults());
+        if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());clear2j.setEnabled(active&&stop!=null&&!stop.get()&&!clear2jWaiting&&clear2jReady);}
+    }
+    private void askMems2jClear(){
+        if(!active||activeFamily!=2||clear2jWaiting||!clear2jReady||clear2jRequested==null||stop==null||stop.get())return;
+        AtomicBoolean request=clear2jRequested,sessionStop=stop;
+        new android.app.AlertDialog.Builder(this).setTitle("Effacer les historiques MEMS 2J ?")
+            .setMessage("Les historiques ciblés seront perdus. Immobiliser le véhicule selon la procédure atelier. Le logiciel renouvelle la session de diagnostic, envoie CB une seule fois puis relit les groupes historiques. Les défauts présents peuvent persister.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,i)->{
+                if(!active||activeFamily!=2||clear2jRequested!=request||stop!=sessionStop||sessionStop.get()||!clear2j.isEnabled())return;
+                clear2jWaiting=true;clear2jReady=false;clear2j.setEnabled(false);kwpFaults.setText("Relecture DTC en attente");
+                clear2jStatus.setText("Effacement demandé · ne pas interrompre le dialogue");request.set(true);
+            }).show();
     }
     private void askRoscoClear(){
         if(!active||activeFamily<0||activeFamily>1||clearWaiting||workshopWaiting||clearRequested==null||stop==null||stop.get())return;

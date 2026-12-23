@@ -15,15 +15,17 @@ public final class KwpSession implements Closeable {
     private final Wire wire;
     private final Consumer<String> trace;
     private final boolean mems3;
+    private final BooleanSupplier cancelled;
     private boolean ready,closed;
     public KwpSession(SerialLink link,boolean mems3,BooleanSupplier cancelled,Consumer<String> trace){
-        this.link=link;this.mems3=mems3;this.trace=trace;this.wire=new Wire(link,cancelled,trace);
+        this.link=link;this.mems3=mems3;this.trace=trace;this.cancelled=cancelled;this.wire=new Wire(link,cancelled,trace);
     }
     private static byte[] tail(byte[] src,int n){return Arrays.copyOfRange(src,n,src.length);}
     private static boolean partialPrefix(byte[] buf,byte[] sent){return buf.length<sent.length&&KwpCodec.prefix(sent,buf);}
-    private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout) throws IOException{
+    private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout) throws IOException{return receive(sent,cmd,expected,timeout,false);}
+    private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout,boolean explicitPending) throws IOException{
         long deadline=Wire.now()+timeout;
-        boolean pending=false;
+        boolean pending=false;long pendingCeiling=-1;
         byte[] buffer=new byte[0];
         while(true){
             while(buffer.length>0){
@@ -47,7 +49,11 @@ public final class KwpSession implements Closeable {
                 if(KwpCodec.prefix(payload,expected))return payload;
                 if(payload.length>=3&&Hex.u(payload[0])==0x7f&&payload[1]==cmd[0]){
                     if(Hex.u(payload[2])==0x78){
-                        if(!pending){pending=true;deadline+=timeout;}
+                        if(explicitPending){
+                            long now=Wire.now();if(pendingCeiling<0)pendingCeiling=now+65535;
+                            int window=payload.length>=5?KwpCodec.word(payload,3):10000;
+                            deadline=Math.min(pendingCeiling,now+window);pending=true;
+                        }else if(!pending){pending=true;deadline+=timeout;}
                         continue;
                     }
                     return payload;
@@ -63,10 +69,11 @@ public final class KwpSession implements Closeable {
             }
         }
     }
-    private byte[] exchange(byte[] cmd,byte[] expected,int timeout)throws IOException{
+    private byte[] exchange(byte[] cmd,byte[] expected,int timeout)throws IOException{return exchange(cmd,expected,timeout,false);}
+    private byte[] exchange(byte[] cmd,byte[] expected,int timeout,boolean explicitPending)throws IOException{
         byte[] sent=KwpCodec.encode(cmd,mems3);
         wire.send(sent);
-        byte[] result=receive(sent,cmd,expected,timeout);
+        byte[] result=receive(sent,cmd,expected,timeout,explicitPending);
         wire.pause(50);
         return result;
     }
@@ -127,6 +134,15 @@ public final class KwpSession implements Closeable {
         }
         if(responses==0)throw new IOException("Aucune réponse ECU pendant le cycle");
         return result;
+    }
+    public Mems2jFaultClear.Result clearMems2jFaults(byte[] before)throws IOException{
+        if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
+        trace.accept("CB BEFORE 61 19 "+(before==null?"absent":Hex.of(before)));
+        return Mems2jFaultClear.run(before,(cmd,expected,timeout,pending)->{
+            byte[] result=exchange(cmd,expected,timeout,pending);
+            trace.accept("CB "+Hex.of(cmd)+" → "+(result==null?"absent":Hex.of(result)));
+            return result;
+        },cancelled);
     }
     private boolean readBlock(KwpSample sample,int id)throws IOException{
         byte[] command=Hex.bytes(0x21,id);
