@@ -15,10 +15,11 @@ public final class Mems2jWorkshop {
         PUMP("Pompe carburant",0xa1),MIL("Témoin moteur MIL",0xa2),AC("Relais climatisation",0xa3),
         FAN("Ventilateur radiateur",0xa4),AUX_FAN("Ventilateur auxiliaire",0xa5),HEATER("Chauffage lambda",0xa6),
         VIS1("VIS/VVT 1",0xa7),VIS2("VIS/VVT 2",0xa8),BAY_FAN("Ventilateur compartiment moteur",0xa9),CRUISE_DISABLE("Inhibition régulateur",0xaa),
-        PURGE("Purge canister proportionnelle",0xb1),MAP("Contrôle MAP DDBR5101",0x07),TPS("Balayage papillon DDBR5704",0x08),CRANK("Contrôle vilebrequin DDBR5305",0x11),IAC_OBSERVE("Observer moteur pas à pas 2J",0x12),IAC_MOVE("Déplacer moteur pas à pas 2J (B2)",0xb2);
+        PURGE("Purge canister proportionnelle",0xb1),MAP("Contrôle MAP DDBR5101",0x07),TPS("Balayage papillon DDBR5704",0x08),CRANK("Contrôle vilebrequin DDBR5305",0x11),IAC_OBSERVE("Observer moteur pas à pas 2J",0x12),IAC_MOVE("Déplacer moteur pas à pas 2J (B2)",0xb2),IAC_ABSOLUTE("Cible absolue pas à pas (B2, essai court)",0xb2),IAC_QUARTER("Fraction de course pas à pas (B2, essai court)",0xb2);
         public final String label;final int id;
         Action(String label,int id){this.label=label;this.id=id;}
         public boolean pulse(){return this==IGNITION||this==INJECTION;}
+        public boolean iacMove(){return this==IAC_MOVE||this==IAC_ABSOLUTE||this==IAC_QUARTER;}
         public boolean timed(){return id>=0xa1&&id<=0xaa||id==0xb1;}
         public boolean readOnly(){return this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP||this==TPS||this==CRANK||this==IAC_OBSERVE;
         } public boolean operatorFinish(){return this==TPS||this==CRANK;}
@@ -27,7 +28,7 @@ public final class Mems2jWorkshop {
     public static final class Request {
         public final Action action;public final int topology,channel;
         public Request(Action action,int topology,int channel){this.action=action;this.topology=topology;this.channel=channel;}
-        public boolean valid(){if(action==null)return false;if(action==Action.IAC_MOVE)return channel!=0&&Math.abs((long)channel)<=10;if(action==Action.MAP)return channel>=0&&channel<Mems2jSensors.MAP_PROFILES.length;if(action.timed())return channel>=0&&channel<=(action==Action.PURGE?10000:1);return (!action.pulse()||
+        public boolean valid(){if(action==null)return false;if(action==Action.IAC_MOVE)return channel!=0&&Math.abs((long)channel)<=10;if(action==Action.IAC_ABSOLUTE)return channel>=0&&channel<=32767;if(action==Action.IAC_QUARTER)return channel>=0&&channel<=4;if(action==Action.MAP)return channel>=0&&channel<Mems2jSensors.MAP_PROFILES.length;if(action.timed())return channel>=0&&channel<=(action==Action.PURGE?10000:1);return (!action.pulse()||
             ((topology==4||topology==6)&&channel>=1&&channel<=(action==Action.IGNITION?topology/2:topology)));}
         byte[] command(){if(!valid())throw new IllegalArgumentException("Topologie");return action==Action.RELEASE?Hex.bytes(0x20):Hex.bytes(0x31,action.id,channel);}
         byte[] expected(){return action==Action.RELEASE?Hex.bytes(0x60):Hex.bytes(0x71,action.id);}
@@ -45,7 +46,7 @@ public final class Mems2jWorkshop {
         public boolean mustClose(){return request.action==Action.RELEASE&&attempted&&!refused;}
         public boolean uncertain(){if(timedResult!=null)return timedResult.uncertain();return failed||(attempted&&!refused&&(!acknowledged||interrupted));}
         public String description(){
-            if(request.action==Action.MAP||request.action==Action.TPS||request.action==Action.CRANK||request.action==Action.IAC_OBSERVE||request.action==Action.IAC_MOVE)return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
+            if(request.action==Action.MAP||request.action==Action.TPS||request.action==Action.CRANK||request.action==Action.IAC_OBSERVE||request.action.iacMove())return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
             if(timedResult!=null)return request.action.label+" · "+(request.action==Action.PURGE?request.channel/100.0+" %":request.channel==1?"marche":"arrêt")+" : "+timedResult.description();
             if(request.action==Action.BATTERY)return request.action.label+" : "+(samples==3&&observationMs>=500&&!failed&&!interrupted?(minMv>=11000?"Minimum 11 V respecté":"Tension sous 11 V"):"Observation non concluante")+(samples==0?"":" · "+samples+" lecture(s), "+minMv/1000.0+" à "+maxMv/1000.0+" V / "+observationMs+" ms")+(detail.isEmpty()?"":" · "+detail)+" · Tension lue par l’ECU, pas une mesure indépendante de batterie.";
             if(request.action==Action.SELF_TEST_READ||request.action==Action.ROM_TEST){
@@ -67,7 +68,7 @@ public final class Mems2jWorkshop {
     }
     static Result run(Request request,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,LongSupplier clock,Pause pause,BooleanSupplier finish,Consumer<String> progress){
         Result r=new Result(request);
-        if(!request.valid()||request.action.timed()||request.action==Action.IAC_OBSERVE||request.action==Action.IAC_MOVE){r.detail="Topologie/voie non confirmée ou transport spécialisé requis";return r;}
+        if(!request.valid()||request.action.timed()||request.action==Action.IAC_OBSERVE||request.action.iacMove()){r.detail="Topologie/voie non confirmée ou transport spécialisé requis";return r;}
         try{
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
             if(request.action==Action.MAP){Mems2jSensors.map(r,tx,stop,clock,pause);return r;}

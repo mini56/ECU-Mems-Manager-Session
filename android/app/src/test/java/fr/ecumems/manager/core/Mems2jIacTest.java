@@ -47,6 +47,17 @@ public class Mems2jIacTest {
             assertTrue(f.started);assertEquals(22,f.target);assertTrue(f.released);assertEquals(miss,r.uncertain());
         }
     }
+    @Test public void calibratedAbsoluteAndQuarterAreNotRelative(){
+        Mems2jIac.Observation o=new Mems2jIac.Observation();
+        o.stoppedBefore=o.stoppedAfter=o.firstPosition=o.lastPosition=o.stable=true;
+        o.before=new Mems2jIac.State();o.after=new Mems2jIac.State();
+        o.course=101;o.initial=o.finalPosition=o.selected=o.commanded=o.demanded=20;
+        o.speed=50;o.force=65535;o.timeout=100;o.timerState=1;
+        assertEquals(51,Mems2jIac.target(o,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_QUARTER,0,2)));
+        assertEquals(100,Mems2jIac.target(o,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_ABSOLUTE,0,100)));
+        assertEquals(-1,Mems2jIac.target(o,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_ABSOLUTE,0,102)));
+        assertEquals(-1,Mems2jIac.target(o,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_ABSOLUTE,0,20)));
+    }
     @Test public void unknownMapDoesNotInventAddresses(){assertNull(Mems2jIac.layout("UNKNOWN"));}
     @Test public void controlStateUsesIndependentBits(){
         Mems2jIac.Layout l=Mems2jIac.layout("KSJ3P010");

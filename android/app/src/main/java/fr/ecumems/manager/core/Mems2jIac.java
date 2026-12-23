@@ -110,6 +110,15 @@ public final class Mems2jIac {
         if(!o.eligible()||delta==0||Math.abs((long)delta)>10)return -1;
         int target=o.initial+delta;return target>=0&&target<=o.course?target:-1;
     }
+    static int target(Observation o,Mems2jWorkshop.Request request){
+        if(!o.eligible()||!request.valid())return -1;
+        if(request.action==Mems2jWorkshop.Action.IAC_MOVE)return target(o,request.channel);
+        int target;
+        if(request.action==Mems2jWorkshop.Action.IAC_ABSOLUTE)target=request.channel;
+        else if(request.action==Mems2jWorkshop.Action.IAC_QUARTER)target=(o.course*request.channel+2)/4;
+        else return -1;
+        return target>=0&&target<=o.course&&target!=o.initial?target:-1;
+    }
     static byte[] force(int target,int course){
         if(course<=0||course>32767||target<0||target>course)throw new IllegalArgumentException("Course IAC");
         return Hex.bytes(0x30,0xb2,0xff,target>>>8,target&255);
@@ -121,7 +130,7 @@ public final class Mems2jIac {
             if(stop.getAsBoolean())return;
             if(!Mems2jWorkshop.sessionGranted(tx.read(Hex.bytes(0x21,0x18),Hex.bytes(0x61,0x18),400))){r.detail="Niveau de session 3 non confirmé";return;}
             observe(o,tx,l,stop);
-            wanted=target(o,r.request.channel);
+            wanted=target(o,r.request);
             if(wanted<0||l==null){r.detail="Course, état stable ou cible calibrée non confirmés ; aucun déplacement demandé";return;}
             if(stop.getAsBoolean())return;
             State check=state(tx,l,stop);
@@ -161,7 +170,7 @@ public final class Mems2jIac {
             }
             r.failed|=tx.unresolved();r.interrupted=stop.getAsBoolean();
             r.detail+=(r.detail.isEmpty()?"":" · ")+(!r.attempted?"B2 non envoyé":r.refused?"B2 refusé":r.acknowledged?"B2 acquitté":"Départ non confirmé")+
-                (wanted<0?"":" · cible "+wanted/2.0+" pas")+(positionReceived?" · position estimée observée "+observed/2.0+" pas":" · déplacement non observé")+
+                (wanted<0?"":" · cible "+wanted/2.0+" pas")+(positionReceived?" · position estimée observée "+observed/2.0+" pas"+(observed==wanted?" · cible estimée atteinte":" · cible estimée non atteinte"):" · déplacement non observé")+
                 (r.attempted&&!r.refused?" · libération "+(releaseAck?"acquittée":"NON CONFIRMÉE")+" · retour logique "+(normal?"observé":"NON CONFIRMÉ"):"")+
                 " · Aucun renouvellement et aucune preuve de mouvement physique.";
         }
