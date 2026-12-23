@@ -14,12 +14,20 @@ public final class Wire {
     private final Consumer<String> trace;
     private final byte[] buffer = new byte[256];
     private int start, end;
+    private boolean cleanup;
     public Wire(SerialLink link, BooleanSupplier cancelled, Consumer<String> trace) {
         this.link = link; this.cancelled = cancelled; this.trace = trace;
     }
     public static long now() { return System.nanoTime()/1_000_000L; }
     public void check() throws IOException {
-        if(cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) throw new IOException("Connexion interrompue");
+        if((!cleanup&&cancelled.getAsBoolean()) || Thread.currentThread().isInterrupted()) throw new IOException("Connexion interrompue");
+    }
+    // Only the owning session calls this for its bounded release exchange.
+    // User cancellation must not prevent an attempt to de-energize an output.
+    interface Cleanup<T>{T run()throws IOException;}
+    <T>T withCleanup(Cleanup<T> action)throws IOException{
+        boolean prior=cleanup;cleanup=true;
+        try{return action.run();}finally{cleanup=prior;}
     }
     public void waitUntil(long deadline) throws IOException {
         while(true) {

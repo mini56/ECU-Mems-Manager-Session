@@ -127,6 +127,35 @@ public final class RoscoSession implements Closeable {
         trace.accept("CLEAR CC REPLY "+Hex.of(Hex.bytes(receipt)));
         return receipt;
     }
+    private int workshopByte(int cmd)throws IOException{
+        if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        command(cmd);
+        int answer=wire.next(Wire.now()+1000);
+        trace.accept("ATELIER "+Hex.of(Hex.bytes(cmd,answer)));
+        return answer;
+    }
+    // A canceled command can have left delayed bytes on the line. Observe
+    // a bounded quiet interval before this one attempt at global release.
+    private boolean releaseWorkshop()throws IOException{
+        return wire.withCleanup(()->{
+            Wire.Burst tail=wire.capture(60,350,512);
+            int response=workshopByte(0xf4);
+            boolean confirmed=tail.quiet&&!tail.overflow&&response==0;
+            trace.accept(confirmed?"ATELIER F4 LIBERATION CONFIRMEE":"ATELIER F4 LIBERATION NON CONFIRMEE");
+            return confirmed;
+        });
+    }
+    public RoscoWorkshop.StepperResult testStepper(BooleanSupplier stopped){
+        return RoscoWorkshop.stepper(new RoscoWorkshop.StepperTransport(){
+            @Override public int position()throws IOException{return workshopByte(0xfb);}
+            @Override public RoscoWorkshop.Safety sample()throws IOException{
+                long start=Wire.now();byte[] raw=frame(0x80);
+                return RoscoWorkshop.Safety.from80(raw,Wire.now()-start);
+            }
+            @Override public void step(boolean opening)throws IOException{workshopByte(opening?0xfd:0xfe);}
+            @Override public boolean release()throws IOException{return releaseWorkshop();}
+        },stopped,Wire::now);
+    }
     /** Distinct ordinary readback, without optional D1 or another CC. */
     public RoscoSample readAfterClear()throws IOException{return readPair();}
     private RoscoSample readPair() throws IOException {
