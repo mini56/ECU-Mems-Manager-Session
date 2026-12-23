@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class RoscoSensorObservation {
     public enum Mode {
-        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin"),MAP("Pression collecteur (MAP)"),TEMPERATURE("Sondes de température"),BATTERY("Tension alimentation");
+        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin"),MAP("Pression collecteur (MAP)"),TEMPERATURE("Sondes de température"),BATTERY("Tension alimentation"),LAMBDA("Signal sonde lambda"),LAMBDA_REGULATION("Régulation lambda (fréquence / rapport cyclique)");
         public final String label;
         Mode(String label){this.label=label;}
         @Override public String toString(){return label;}
@@ -34,6 +34,7 @@ public final class RoscoSensorObservation {
     private RoscoMapObservation map;
     private RoscoElectricalObservation.Temperature temperature;
     private RoscoElectricalObservation.Battery battery;
+    private RoscoLambdaObservation lambda;
     private Range tps=new Range(),rpm=new Range(),signal=new Range();
     private int receipts,paired,positivePair;
     private boolean rising,falling,tpsFault,tpsFaultUnknown;
@@ -49,6 +50,7 @@ public final class RoscoSensorObservation {
         if(closed||mode!=null||latest==null||now<latestAt||now-latestAt>1500)return false;
         if(selected==Mode.TEMPERATURE)return !latest.frame80.isEmpty();
         if(selected==Mode.BATTERY)return RoscoElectricalObservation.Battery.eligible(latest);
+        if(selected==Mode.LAMBDA||selected==Mode.LAMBDA_REGULATION){Integer speed=value(latest,"rpm");return speed!=null&&speed>0;}
         Integer speed=value(latest,"rpm"),rotation=value(latest,"crank_signal"),pot=value(latest,"throttle_pot_raw");
         if(selected==Mode.MAP){
             Integer pressure=value(latest,"map_kpa"),closed=value(latest,"throttle_closed");
@@ -65,6 +67,7 @@ public final class RoscoSensorObservation {
         map=selected==Mode.MAP?new RoscoMapObservation(ref,transientRef):null;
         temperature=selected==Mode.TEMPERATURE?new RoscoElectricalObservation.Temperature():null;
         battery=selected==Mode.BATTERY?new RoscoElectricalObservation.Battery():null;
+        lambda=selected==Mode.LAMBDA||selected==Mode.LAMBDA_REGULATION?new RoscoLambdaObservation(selected==Mode.LAMBDA_REGULATION):null;
         mode=selected;reference=ref;startedAt=now;first=last=-1;receipts=paired=positivePair=0;
         tps=new Range();rpm=new Range();signal=new Range();rising=falling=tpsFault=tpsFaultUnknown=false;
         status=selected.label+" : acquisition démarrée, attendre une lecture.";
@@ -78,7 +81,9 @@ public final class RoscoSensorObservation {
         if(mode==null||at<=startedAt||at<=last)return;
         if(at-(last<0?startedAt:last)>3000){interrupt("rupture de fraîcheur");return;}
         Integer speed=value(sample,"rpm"),rot=value(sample,"crank_signal_raw");
-        if(mode==Mode.TEMPERATURE){
+        if(mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION){
+            if(!lambda.add(sample,at)){interrupt("régime absent ou moteur arrêté");return;}
+        }else if(mode==Mode.TEMPERATURE){
             temperature.add(sample,at);
         }else if(mode==Mode.BATTERY){
             if(!battery.add(sample,at)){interrupt("moteur non arrêté ou tension non reçue");return;}
@@ -102,6 +107,7 @@ public final class RoscoSensorObservation {
     }
     private boolean fresh(long now){return last>=0&&now>=last&&now-last<=3000;}
     private String details(){
+        if(mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION)return lambda.details();
         if(mode==Mode.TEMPERATURE)return temperature.details();
         if(mode==Mode.BATTERY)return battery.details();
         if(mode==Mode.MAP)return map.details();
@@ -111,7 +117,7 @@ public final class RoscoSensorObservation {
         return "Régime "+rpm.describe("tr/min")+" ; signal "+signal.describe("brut")+" ; paires "+paired+" ; paires positives "+positivePair;
     }
     public synchronized boolean ready(long now){
-        return mode!=null&&fresh(now)&&(mode==Mode.TEMPERATURE?temperature.ready(now):mode==Mode.BATTERY?battery.ready(now):mode==Mode.MAP?map.canFinish(now):mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
+        return mode!=null&&fresh(now)&&(mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION?lambda.ready(now):mode==Mode.TEMPERATURE?temperature.ready(now):mode==Mode.BATTERY?battery.ready(now):mode==Mode.MAP?map.canFinish(now):mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
     }
     public synchronized boolean canAdvance(long now){return mode==Mode.MAP&&map.canAdvance(now);}
     public synchronized boolean advance(long now){
@@ -120,6 +126,7 @@ public final class RoscoSensorObservation {
     }
     public synchronized String finish(long now){
         if(mode==null)return status;
+        if(mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION)return complete(mode.label+" : "+lambda.result(now));
         if(mode==Mode.TEMPERATURE)return complete(mode.label+" : "+temperature.result(now));
         if(mode==Mode.BATTERY)return complete(mode.label+" : "+battery.result(now));
         if(mode==Mode.MAP)return complete(mode.label+" : "+map.result(now));
