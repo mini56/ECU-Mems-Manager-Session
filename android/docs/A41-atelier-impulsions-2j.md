@@ -1,0 +1,2 @@
+# A41 — MEMS 2J atelier C1/C2 et fin de session
+Portage des routines testIgnitionInjection et requestGlobalActuatorRelease2J : demande explicite, topologie 4/6 et voie confirmées, niveau session 3 (61/18) et régime nul (61/09) lus fraîchement avant C1/C2. Réponse exacte 71 C1/C2, pas de réémission, aucune déduction électrique. Fin de session globale 20/60, fermeture après tentative non refusée et reconnexion manuelle ; ce n'est pas une coupure d'alimentation. Exclusion mutuelle avec CB/C9/réglages, journal et aide. Tests ajoutés non exécutés.

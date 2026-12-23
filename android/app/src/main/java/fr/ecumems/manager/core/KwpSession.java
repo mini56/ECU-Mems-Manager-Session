@@ -156,6 +156,7 @@ public final class KwpSession implements Closeable {
         trace.accept("ATELIER 2J "+Hex.of(cmd)+" → "+(response==null?"absent":Hex.of(response)));
         return response;
     }
+    public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request){return Mems2jWorkshop.run(request,this::explicit2jExchange,cancelled);}
     public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
         return Mems2jLearnedSettings.run(action,this::explicit2jExchange,cancelled);
     }
