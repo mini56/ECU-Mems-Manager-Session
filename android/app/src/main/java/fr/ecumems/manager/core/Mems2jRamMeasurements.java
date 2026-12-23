@@ -55,10 +55,132 @@ public final class Mems2jRamMeasurements {
         {0x0298,0x02a4,0x0270,0x0274,0x035a,0x0362,0x0557,0x0434,1},
         {0x0298,0x02a4,0x0270,0x0274,0x035a,0x0362,0x0555,0x0432,1}
     };
+    // Exact read-only flag mappings from documentedRam2JReads.
+    private static final int[][] BACKUP={
+        {0x056c,0x056e,0x0571,0x0575,0x02,0x08,0x01,0x01,0x02},
+        {0x0576,0x0578,0x057b,0x057f,0x02,0x08,0x01,0x01,0x02},
+        {0x0641,0x0642,0x0645,0x064a,0x02,0x08,0x80,0x80,0x02},
+        {0x0649,0x064a,0x064d,0x0652,0x02,0x08,0x80,0x80,0x02},
+        {0x05d0,0x05d2,0x05d5,0x05d9,0x04,0x10,0x01,0x02,0x04},
+        {0x057c,0x057e,0x0581,0x0585,0x04,0x10,0x01,0x02,0x04},
+        {0x057c,0x057e,0x0581,0x0585,0x04,0x10,0x01,0x02,0x04},
+        {0x0590,0x0592,0x0595,0x0599,0x04,0x10,0x01,0x02,0x04},
+        {0x058e,0x0590,0x0593,0x0597,0x04,0x10,0x01,0x02,0x04}
+    };
+    private static final int[][] INTERNAL={
+        {0x0573,0x0574,0x0577,0x0224,0x057e,0x20,1,1,0x20,8},
+        {0x057d,0x057e,0x0581,0x0224,0x0588,0x20,1,1,0x20,8},
+        {0x0648,0x0649,0x064c,0x02a2,0x0653,0x20,1,0x20,0x20,8},
+        {0x0650,0x0651,0x0654,0x02a5,0x065b,0x20,1,0x20,0x40,0x10},
+        {0x05d7,0x05d8,0x05db,0x0281,0x05e2,0x40,4,0x10,0x80,0x20},
+        {0x0583,0x0584,0x0587,0x022f,0x058e,0x40,4,0x10,0x80,0x20},
+        {0x0583,0x0584,0x0587,0x022f,0x058e,0x40,4,0x10,0x80,0x20},
+        {0x0597,0x0598,0x059b,0x0238,0x05a2,0x40,4,0x10,0x80,0x20},
+        {0x0595,0x0596,0x0599,0x0238,0x05a0,0x40,4,0x10,0x80,0x20}
+    };
+    private static final int[][] SYSTEM={
+        {0x05b4,0x0221,0x0222,0x057c,2,2,8},
+        {0x05bc,0x0221,0x0222,0x0586,2,2,8},
+        {0x068a,0x029f,0x02a0,0x0651,1,4,8},
+        {0x0692,0x02a2,0x02a3,0x0659,1,4,0x10},
+        {0x0618,0x027e,0x027f,0x05e0,0x10,0x10,0x20},
+        {0x05c4,0x022c,0x022d,0x058c,0x10,0x10,0x20},
+        {0x05c4,0x022c,0x022d,0x058c,0x10,0x10,0x20},
+        {0x05d8,0x0235,0x0236,0x05a0,0x10,0x10,0x20},
+        {0x05d4,0x0235,0x0236,0x059e,0x10,0x10,0x20}
+    };
+    private static final int[][] COMBUSTION={
+        {0x0579,0x0576,1,0x20},
+        {0x0583,0x0580,1,0x20},
+        {0x064e,0x064b,1,0x20},
+        {0x0656,0x0653,2,0x20},
+        {0x05dd,0x05da,4,0x80},
+        {0x0589,0x0586,4,0x80},
+        {0x0589,0x0586,4,0x80},
+        {0x059d,0x059a,4,0x80},
+        {0x059b,0x0598,4,0x80}
+    };
+    private static final int[][] IDLETEST={
+        {0x0570,0x057b,0x057f,0x01,0x80,0x80},
+        {0x057a,0x0585,0x0589,0x01,0x80,0x80},
+        {0x0644,0x0650,0x0654,0x80,0x80,0x80},
+        {0x064c,0x0659,0x065d,0x80,0x01,0x01},
+        {0x05d4,0x05e0,0x05e4,0x02,0x02,0x02},
+        {0x0580,0x058c,0x0590,0x02,0x02,0x02},
+        {0x0580,0x058c,0x0590,0x02,0x02,0x02},
+        {0x0594,0x05a0,0x05a4,0x02,0x02,0x02},
+        {0x0592,0x059e,0x05a2,0x02,0x02,0x02}
+    };
+    private static final int[][] STRATEGY={
+        {0x051c,0x0523,0x021e,0x0226,0x0221,0,1,0x10,1},
+        {0x0526,0x052d,0x021e,0x0226,0x0221,0,1,0x10,1},
+        {0x05e6,0x05ef,0x029b,0x02a5,0x029e,0x02a4,2,0x20,0x80},
+        {0x05ee,0x05f7,0x029e,0x02a8,0x02a1,0x02a7,2,0x20,0x80},
+        {0x0580,0x0587,0x027b,0x0284,0x027e,0,1,1,8},
+        {0x052c,0x0533,0x0229,0x0232,0x022c,0,1,1,8},
+        {0x052c,0x0533,0x0229,0x0232,0x022c,0,1,1,8},
+        {0x0540,0x0547,0x0232,0x023b,0x0235,0,1,1,8},
+        {0x053e,0x0545,0x0232,0x023b,0x0235,0,1,1,8}
+    };
+    private static final int[][] IMMOBILISED={{0x0571,0x80},{0x057b,0x80},{0x0646,0x40},{0x064e,0x40},{0x05d6,1},{0x0582,1},{0x0582,1},{0x0596,1},{0x0594,1}};
+    private static final int[][] STEP={{0x0222,0x0226,4,4},{0x0222,0x0226,4,4},{0x02a0,0x02a5,8,4},{0x02a3,0x02a8,8,4},{0x027f,0x0283,0x20,0x40},{0x022d,0x0231,0x20,0x40},{0x022d,0x0231,0x20,0x40},{0x0236,0x023a,0x20,0x40},{0x0236,0x023a,0x20,0x40}};
+    private static void strategies(List<Window> windows,int index){
+        int[] b=BACKUP[index],i=INTERNAL[index],s=SYSTEM[index],c=COMBUSTION[index],t=IDLETEST[index],v=STRATEGY[index],step=STEP[index],imm=IMMOBILISED[index];
+        boolean early=index<3,kmj=index==2||index==3;
+        ArrayList<Field> flags=new ArrayList<>();
+        java.util.Collections.addAll(flags,
+            flag("intake_air_backup_active","Secours température air admission",b[0],b[4]),
+            flag("ambient_air_failure_flag","Défaillance température ambiante",b[0],b[5]),
+            flag("map_range_backup_logged","MAP : hors plage mémorisé",b[1],b[6]),
+            flag("map_variation_backup_logged","MAP : variation insuffisante mémorisée",b[2],b[7]),
+            flag("map_backup_active","MAP : valeur de secours active",b[3],b[8]),
+            flag("ecu_serial_noise_flag","Bruit liaison série",i[0],i[5]),
+            flag("ecu_serial_data_loss_flag","Perte de données série",i[1],i[5]),
+            flag("ecu_serial_frame_error_flag","Erreur de trame série",i[2],i[6]),
+            flag("idle_control_abort_flag","Abandon régulation de ralenti",i[4],i[8]),
+            flag("adaptation_disabled_fault_flag","Adaptations inhibées sur défaut",i[4],i[9]),
+            flag("fuel_cranking_inhibited","Injection au démarrage inhibée",c[0],c[2]),
+            flag("ignition_coil_stop_request","Demande d'arrêt des bobines",c[1],c[3]),
+            flag("ecu_message_contents_error_flag","Erreur contenu message",s[3],s[6]),
+            flag("idle_test_conditions_met","Conditions test ralenti réunies",t[0],t[3]),
+            flag("idle_test_pass_signal","Signal positif test ralenti",t[1],t[4]),
+            flag("idle_test_speed_difference_in_range","Écart régime dans plage du test",t[2],t[5]),
+            flag("diagnostic_fuel_disable","Inhibition injection par diagnostic",b[0]+4,index<2?0x20:kmj?0x10:0x40),
+            flag("diagnostic_ignition_disable","Inhibition allumage par diagnostic",b[0]+6,index<4?1:2),
+            flag("ecu_immobilised","ECU : état immobilisé déclaré",imm[0],imm[1]),
+            flag("idle_learning_authorized","Apprentissage ralenti autorisé",b[0]+12,early?2:index==3?4:8),
+            flag("iac_monitor_pass_signal","Signal positif moniteur IAC",b[0]+(early?12:13),early?0x80:index==3?1:2),
+            flag("iac_monitor_abort_signal","Abandon moniteur IAC",b[0]+12,early?4:index==3?8:0x10),
+            flag("ecu_self_test_ram_positive_flag","Signal positif autotest RAM",b[0]+5,index<2?0x40:kmj?0x20:0x80),
+            flag("ecu_self_test_read_guard","Indicateur lecture autotest C8",b[0]+10,index<4?0x10:0x20));
+        if(index<4)flags.add(flag("engine_failed_start","Échec démarrage détecté",b[0]+10,4));
+        windows.add(new Window(b[0],21,flags.toArray(new Field[0])));
+        windows.add(new Window(v[0],12,
+            raw("throttle_strategy_state","État stratégie papillon",v[0],1),
+            raw("map_strategy_state","État stratégie MAP",v[1],1)));
+        ArrayList<Field> sync=new ArrayList<>();
+        java.util.Collections.addAll(sync,
+            flag("crank_missing_tooth_validation_failed","Validation dent manquante échouée",v[2],v[6]),
+            flag("crank_missing_tooth_interval_invalid","Intervalle dent manquante invalide",v[3],v[7]),
+            flag("cam_signal_ok","Signal arbre à cames déclaré correct",v[4],v[8]),
+            flag("ecu_serial_unexpected_interrupt_flag","Interruption série inattendue",i[3],i[7]),
+            flag("iac_moving","État mouvement IAC interne",v[2],kmj?0x20:8),
+            flag("iac_force_requested","Demande forçage IAC",step[0],step[2]),
+            flag("iac_lock_requested","Demande verrouillage IAC",step[1],step[3]),
+            flag("ecu_saved_data_defaults_warning","Données sauvegardées : valeurs par défaut",s[1],s[4]),
+            flag("ecu_saved_data_not_latest_warning","Données sauvegardées non les plus récentes",s[2],s[5]));
+        if(v[5]!=0)sync.add(flag("cam_sync_loss_detected","Perte synchronisation arbre à cames",v[5],4));
+        windows.add(new Window(v[2],13,sync.toArray(new Field[0])));
+        windows.add(new Window(s[0],1,flag("ecu_tx_buffer_loss_flag","Perte tampon transmission ECU",s[0],4)));
+        int stack=kmj?0x48:index==4?0x94:0x40;
+        windows.add(new Window(stack,8,raw("cpu32_stack_word0_raw","Pile CPU32 : mot brut 0",stack,4),raw("cpu32_stack_word1_raw","Pile CPU32 : mot brut 1",stack+4,4)));
+    }
     static int index(String rom){for(int i=0;i<ROMS.length;i++)if(ROMS[i].equals(rom))return i;return -1;}
     static List<Window> windows(String rom,Mems2jMeasurements.Group group){
         ArrayList<Window> windows=new ArrayList<>();int index=index(rom);
-        if(index<0||group!=Mems2jMeasurements.Group.RAM_POWERTRAIN)return windows;
+        if(index<0)return windows;
+        if(group==Mems2jMeasurements.Group.RAM_STRATEGIES){strategies(windows,index);return windows;}
+        if(group!=Mems2jMeasurements.Group.RAM_POWERTRAIN)return windows;
         int[] m=POWER[index];int corrected=m[0],base=m[1],async=m[2],advance=m[4],count=m[7],banks=m[8];
         ArrayList<Field> fuel=new ArrayList<>();
         for(int i=0;i<banks;i++){

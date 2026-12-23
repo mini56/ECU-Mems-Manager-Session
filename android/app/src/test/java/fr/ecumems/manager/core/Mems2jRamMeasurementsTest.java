@@ -11,6 +11,18 @@ public class Mems2jRamMeasurementsTest{
         }
         assertTrue(Mems2jRamMeasurements.windows("UNKNOWN",Mems2jMeasurements.Group.RAM_POWERTRAIN).isEmpty());
     }
+    @Test public void strategyWindowsAreBoundedForEveryRom(){
+        for(String rom:Mems2jRamMeasurements.ROMS){
+            List<Mems2jRamMeasurements.Window> w=Mems2jRamMeasurements.windows(rom,Mems2jMeasurements.Group.RAM_STRATEGIES);
+            assertEquals(5,w.size());assertEquals(21,w.get(0).count);assertEquals(13,w.get(2).count);
+            byte[] p=new byte[9];p[0]=0x63;java.util.Arrays.fill(p,1,5,(byte)255);
+            assertEquals(4294967295.0,w.get(4).decode(p).get("cpu32_stack_word0_raw"),0.0);
+        }
+        Mems2jRamMeasurements.Window b=Mems2jRamMeasurements.windows("KSJ3P010",Mems2jMeasurements.Group.RAM_STRATEGIES).get(0);
+        byte[] p=new byte[22];p[0]=0x63;p[1]=4;
+        assertEquals(1.0,b.decode(p).get("intake_air_backup_active"),0.0);
+        assertFalse(b.decode(p).containsKey("engine_failed_start"));
+    }
     @Test public void signed32AndCorrectBankLayout(){
         Mems2jRamMeasurements.Window w=Mems2jRamMeasurements.windows("KSJ3P010",Mems2jMeasurements.Group.RAM_POWERTRAIN).get(0);
         assertArrayEquals(Hex.bytes(0x23,0,2,0x98,16),w.request());
