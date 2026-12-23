@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class RoscoSensorObservation {
     public enum Mode {
-        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin");
+        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin"),MAP("Pression collecteur (MAP)");
         public final String label;
         Mode(String label){this.label=label;}
         @Override public String toString(){return label;}
@@ -31,6 +31,7 @@ public final class RoscoSensorObservation {
     private long latestAt=-1,startedAt=-1,first=-1,last=-1;
     private Mode mode;
     private int reference;
+    private RoscoMapObservation map;
     private Range tps=new Range(),rpm=new Range(),signal=new Range();
     private int receipts,paired,positivePair;
     private boolean rising,falling,tpsFault,tpsFaultUnknown;
@@ -45,12 +46,19 @@ public final class RoscoSensorObservation {
     public synchronized boolean canStart(Mode selected,long now){
         if(closed||mode!=null||latest==null||now<latestAt||now-latestAt>1500)return false;
         Integer speed=value(latest,"rpm"),rotation=value(latest,"crank_signal"),pot=value(latest,"throttle_pot_raw");
+        if(selected==Mode.MAP){
+            Integer pressure=value(latest,"map_kpa"),closed=value(latest,"throttle_closed");
+            return speed!=null&&speed>0&&pressure!=null&&closed!=null&&closed==1;
+        }
         return speed!=null&&speed==0&&(rotation==null||rotation==0)
             &&(selected!=Mode.TPS||(pot!=null&&pot>=0&&pot<=254));
     }
-    public synchronized boolean start(Mode selected,int ref,long now){
+    public synchronized boolean start(Mode selected,int ref,long now){return start(selected,ref,0,now);}
+    public synchronized boolean start(Mode selected,int ref,int transientRef,long now){
         if(selected==null||!canStart(selected,now))return false;
         if(selected==Mode.TPS&&(ref<0||ref>=TPS_REFERENCES.length))return false;
+        if(selected==Mode.MAP&&!RoscoMapObservation.validReferences(ref,transientRef))return false;
+        map=selected==Mode.MAP?new RoscoMapObservation(ref,transientRef):null;
         mode=selected;reference=ref;startedAt=now;first=last=-1;receipts=paired=positivePair=0;
         tps=new Range();rpm=new Range();signal=new Range();rising=falling=tpsFault=tpsFaultUnknown=false;
         status=selected.label+" : acquisition démarrée, attendre une lecture.";
@@ -64,7 +72,9 @@ public final class RoscoSensorObservation {
         if(mode==null||at<=startedAt||at<=last)return;
         if(at-(last<0?startedAt:last)>3000){interrupt("rupture de fraîcheur");return;}
         Integer speed=value(sample,"rpm"),rot=value(sample,"crank_signal_raw");
-        if(mode==Mode.TPS){
+        if(mode==Mode.MAP){
+            if(!map.add(sample,at)){interrupt("régime, MAP ou état papillon non exploitable");return;}
+        }else if(mode==Mode.TPS){
             Integer pot=value(sample,"throttle_pot_raw");
             if(speed==null||speed!=0||(rot!=null&&rot!=0)||pot==null||pot<0||pot>254){interrupt("moteur non arrêté ou TPS non exploitable");return;}
             if(tps.count>0){rising|=pot>tps.last;falling|=pot<tps.last;}
@@ -82,16 +92,23 @@ public final class RoscoSensorObservation {
     }
     private boolean fresh(long now){return last>=0&&now>=last&&now-last<=3000;}
     private String details(){
+        if(mode==Mode.MAP)return map.details();
         if(mode==Mode.TPS)
             return "TPS "+tps.describe("brut")+(tps.count>0?" ; amplitude "+(tps.high-tps.low):"")
                 +" ; défaut mémorisé "+(tpsFault?"reçu":tpsFaultUnknown?"inconnu":"non reçu");
         return "Régime "+rpm.describe("tr/min")+" ; signal "+signal.describe("brut")+" ; paires "+paired+" ; paires positives "+positivePair;
     }
     public synchronized boolean ready(long now){
-        return mode!=null&&fresh(now)&&(mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
+        return mode!=null&&fresh(now)&&(mode==Mode.MAP?map.canFinish(now):mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
+    }
+    public synchronized boolean canAdvance(long now){return mode==Mode.MAP&&map.canAdvance(now);}
+    public synchronized boolean advance(long now){
+        if(!canAdvance(now)||!map.advance(now))return false;
+        status=mode.label+" : acquisition transitoire démarrée · "+details();return true;
     }
     public synchronized String finish(long now){
         if(mode==null)return status;
+        if(mode==Mode.MAP)return complete(mode.label+" : "+map.result(now));
         String verdict="Observations insuffisantes";
         if(ready(now)){
             if(mode==Mode.TPS){

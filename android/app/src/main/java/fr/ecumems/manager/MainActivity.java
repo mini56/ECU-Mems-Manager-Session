@@ -41,7 +41,7 @@ public final class MainActivity extends Activity {
     private boolean clearWaiting;
     private LinearLayout workshopPanel;
     private Spinner sensorSelector;
-    private Button sensorStart,sensorFinish,sensorCancel;
+    private Button sensorStart,sensorAdvance,sensorFinish,sensorCancel;
     private TextView sensorStatus;
     private RoscoSensorObservation sensorObservation;
     private Button stepperButton,outputButton,workshopStopButton,releaseAllButton;
@@ -208,6 +208,7 @@ public final class MainActivity extends Activity {
         margin(workshopPanel,label("Contrôles des capteurs (lecture seule)",17,WHITE),-2);
         sensorSelector=new Spinner(this);sensorSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,RoscoSensorObservation.Mode.values()));margin(workshopPanel,sensorSelector,-2);
         sensorStart=button("Démarrer l’observation");sensorStart.setEnabled(false);margin(workshopPanel,sensorStart,-2);
+        sensorAdvance=button("Démarrer la mesure transitoire MAP");sensorAdvance.setEnabled(false);sensorAdvance.setVisibility(View.GONE);margin(workshopPanel,sensorAdvance,-2);
         sensorFinish=button("Cycle ou tentative effectué(e)");sensorFinish.setEnabled(false);margin(workshopPanel,sensorFinish,-2);
         sensorCancel=button("Annuler l’observation");sensorCancel.setEnabled(false);margin(workshopPanel,sensorCancel,-2);
         sensorStatus=label("Sélectionner un test",14,GREY);margin(workshopPanel,sensorStatus,-2);
@@ -216,6 +217,7 @@ public final class MainActivity extends Activity {
             @Override public void onNothingSelected(AdapterView<?> parent){updateRoscoActions();}
         });
         sensorStart.setOnClickListener(v->askSensor());
+        sensorAdvance.setOnClickListener(v->{if(sensorObservation!=null&&sensorAdvance.isEnabled()){sensorObservation.advance(Wire.now());refreshSensor();}});
         sensorFinish.setOnClickListener(v->{if(sensorObservation!=null&&sensorFinish.isEnabled()){sensorObservation.finish(Wire.now());refreshSensor();}});
         sensorCancel.setOnClickListener(v->{if(sensorObservation!=null){sensorObservation.interrupt("annulation opérateur");refreshSensor();}});
         margin(root,workshopPanel,-2);
@@ -270,7 +272,7 @@ public final class MainActivity extends Activity {
     private void clearValues(){
         clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
-        sensorStart.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
+        sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
@@ -489,6 +491,8 @@ public final class MainActivity extends Activity {
             sensorSelector.setEnabled(free);
             RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();
             sensorStart.setEnabled(free&&sensorObservation!=null&&mode!=null&&sensorObservation.canStart(mode,Wire.now()));
+            sensorAdvance.setVisibility(mode==RoscoSensorObservation.Mode.MAP?View.VISIBLE:View.GONE);
+            sensorAdvance.setEnabled(liveSession&&observing&&sensorObservation.canAdvance(Wire.now()));
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
             sensorCancel.setEnabled(liveSession&&observing);
         }
@@ -506,17 +510,29 @@ public final class MainActivity extends Activity {
             final int[] selected={0};
             new android.app.AlertDialog.Builder(this).setTitle("TPS : référence du véhicule")
                 .setSingleChoiceItems(RoscoSensorObservation.TPS_REFERENCES,0,(d,i)->selected[0]=i)
-                .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(d,i)->confirmSensor(observation,token,mode,selected[0])).show();
-        }else confirmSensor(observation,token,mode,0);
+                 .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(d,i)->confirmSensor(observation,token,mode,selected[0],0)).show();
+        }else if(mode==RoscoSensorObservation.Mode.MAP){
+            final int[] idle={0};
+            new android.app.AlertDialog.Builder(this).setTitle("MAP : référence ralenti confirmée")
+                .setSingleChoiceItems(RoscoMapObservation.IDLE_REFERENCES,0,(d,i)->idle[0]=i)
+                .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(d,i)->{
+                    final int[] transientRef={0};
+                    new android.app.AlertDialog.Builder(this).setTitle("MAP : branche transitoire confirmée")
+                        .setSingleChoiceItems(RoscoMapObservation.TRANSIENT_REFERENCES,0,(dd,j)->transientRef[0]=j)
+                        .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(dd,j)->confirmSensor(observation,token,mode,idle[0],transientRef[0])).show();
+                }).show();
+        }else confirmSensor(observation,token,mode,0,0);
     }
-    private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref){
-        String instruction=mode==RoscoSensorObservation.Mode.TPS?
+    private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
+        String instruction=mode==RoscoSensorObservation.Mode.MAP?
+            "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur au ralenti, pédale relâchée. Attendre les lectures de ralenti, puis déclencher la mesure transitoire. Appliquer uniquement la procédure autorisée pour le véhicule et revenir au ralenti. Ne jamais dépasser le régime autorisé ; le logiciel relève le passage éventuel au-dessus de 3500 tr/min, sans commander le moteur. En cas de doute sur la référence ou ses tranches, sélectionner Référence non établie. Les cartes homologues restent indicatives.":
+            mode==RoscoSensorObservation.Mode.TPS?
             "Contact mis, moteur arrêté et véhicule immobilisé. Pédale relâchée au départ. Démarrer l’observation, attendre une mesure puis effectuer un aller-retour complet et lent de la pédale. Confirmer le cycle effectué.":
             "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Contact mis, moteur arrêté. Démarrer l’observation, effectuer une tentative normale de démarrage et confirmer immédiatement après. Le programme ne commande pas le démarreur.";
         new android.app.AlertDialog.Builder(this).setTitle(mode.label).setMessage(instruction)
             .setNegativeButton("Annuler",null).setPositiveButton("Démarrer",(d,i)->{
                 if(sensorObservation!=observation||stop!=token||token.get()||!sensorStart.isEnabled()||sensorSelector.getSelectedItem()!=mode)return;
-                if(!observation.start(mode,ref,Wire.now()))sensorStatus.setText("Mesure initiale absente ou périmée ; attendre une lecture exploitable.");
+                if(!observation.start(mode,ref,transientRef,Wire.now()))sensorStatus.setText("Mesure initiale absente ou périmée ; attendre une lecture exploitable.");
                 else refreshSensor();updateRoscoActions();
             }).show();
     }
