@@ -53,3 +53,9 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 - RC5 / EC5 : 2400 8N1, réveil et ping validé par réponse C2 00 3D, lecture EE identifiant/configuration/code-barres, 33 défauts, 3C complément (association par nombre de records concordant). Les codes inconnus et réceptions partielles sont conservés.
 - Sources de référence : lucas5asreader.h, lucas5asprotocol.h et rc5protocol.h. Tests de framing ajoutés mais non exécutés.
 - Les interventions atelier, apprentissage/association et opérations d'effacement ne sont pas encore portées. A06 reste ouverte. Aucune modification du programme bureau ou de sa DLL. Aucun run ni build.
+
+## 23/12/2026 — Lot A06 (défauts ROSCO et état USB)
+- DTC 0–5 affichés avec distinction défaut commun reconnu, réception non qualifiée et donnée absente. Portage de ordinaryFaultMask/circuit de mems16na_decoder.h : DTC0 01/02 ; DTC1 02/20/80. Rouge si défaut commun reçu, vert uniquement pour absence de bit commun dans un groupe 0/1 qualifié, orange en cas d'interprétation partielle sans défaut confirmé, gris si absent. Aucun état global « sans défaut » déduit ; les groupes spécifiques au firmware restent à porter.
+- Ajout des températures huile, ambiante et carburant déjà décodées par le moteur de lecture 2J/3. Les valeurs non reçues restent indisponibles.
+- Correction du retour d'échec de demande de permission USB sur le bloc concerné (moteur, 5AS ou RC5) et remise à zéro de l'état de sélection.
+- Trois tests de décodage ajoutés, non exécutés. Aucun build ni run ni modification de la DLL ou des sources Windows.

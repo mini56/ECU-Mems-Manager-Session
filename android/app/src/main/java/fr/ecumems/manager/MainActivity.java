@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class MainActivity extends Activity {
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION";
-    private static final int GREY=0xff8493a3, ORANGE=0xffff9a41, GREEN=0xff65d48a, WHITE=0xfff0f3f5;
+    private static final int GREY=0xff8493a3, ORANGE=0xffff9a41, GREEN=0xff65d48a, RED=0xffff7373, WHITE=0xfff0f3f5;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ArrayList<UsbSerialPort> ports=new ArrayList<>();
     private final LinkedHashMap<String,TextView> live=new LinkedHashMap<>();
@@ -120,6 +120,9 @@ public final class MainActivity extends Activity {
         addValue(root,"rpm","Régime","tr/min");
         addValue(root,"coolant_c","Liquide de refroidissement","°C");
         addValue(root,"intake_c","Température d'air","°C");
+        addValue(root,"oil_c","Température d’huile","°C");
+        addValue(root,"ambient_c","Température ambiante","°C");
+        addValue(root,"fuel_temp_c","Température carburant","°C");
         addValue(root,"map_kpa","Pression collecteur","kPa");
         addValue(root,"battery_v","Tension batterie","V");
         addValue(root,"throttle_deg","Papillon","°");
@@ -128,7 +131,7 @@ public final class MainActivity extends Activity {
         addValue(root,"lambda_feedback_percent","Correction lambda","%");
         addValue(root,"idle_steps","Moteur pas à pas","pas");
         addValue(root,"coil_us","Temps charge bobine","µs");
-        dtcTitle=label("Groupes DTC — octets reçus",20,WHITE);margin(root,dtcTitle,-2);
+        dtcTitle=label("Groupes DTC — interprétation",20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
         kwpFaults=label("--",15,GREY);kwpFaults.setVisibility(View.GONE);margin(root,kwpFaults,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
@@ -176,7 +179,7 @@ public final class MainActivity extends Activity {
     private void clearValues(){
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
-        for(int i=0;i<6;i++)dtc[i].setText("DTC "+i+" : --");
+        for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
         raw.setText("--");kwpFaults.setText("--");
     }
     private void refreshAdapters(){
@@ -207,14 +210,14 @@ public final class MainActivity extends Activity {
         pending=selected;pendingFamily=selectedFamily;
         PendingIntent permission=PendingIntent.getBroadcast(this,1,new Intent(USB_PERMISSION).setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         try{manager.requestPermission(d,permission);}
-        catch(RuntimeException e){pending=null;activeDevice=-1;setStatus("Déconnecté",GREY,"Impossible de demander l'autorisation USB");controls(false);}
+        catch(RuntimeException e){pending=null;activeDevice=-1;setFamilyStatus(selectedFamily,"Déconnecté",GREY,"Impossible de demander l’autorisation USB");activeFamily=-1;controls(false);}
     }
     private void begin(UsbSerialPort selected,int selectedFamily){
         if(active||destroyed)return;
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
         boolean rosco=selectedFamily<=1;
         if(selectedFamily<4){
-            dtcTitle.setText(rosco?"Groupes DTC — octets reçus":"Défauts ECU — réception");
+            dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
             kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
         }
@@ -298,7 +301,9 @@ public final class MainActivity extends Activity {
         showValues(sample.values());
         for(int i=0;i<6;i++){
             Integer b=sample.dtcBytes().get(i);
-            dtc[i].setText("DTC "+i+" : "+(b==null?"--":String.format(Locale.ROOT,"%02X (brut)",b)));
+            RoscoDtc.Group result=RoscoDtc.decode(i,b);
+            dtc[i].setText("DTC "+i+" : "+result.description());
+            dtc[i].setTextColor(result.missing?GREY:result.faultBits!=0?RED:result.verified?GREEN:ORANGE);
         }
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
     }
