@@ -23,7 +23,7 @@ public class Mems2jWorkshopTest {
     @Test public void batteryUsesThreeIndependentReadsOver500ms(){
         long[] time={0};int[] n={0};
         Mems2jWorkshop.Result r=Mems2jWorkshop.run(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.BATTERY,0,0),(cmd,expected,timeout,pending)->{
-            assertArrayEquals(Hex.bytes(0x21,0x10),cmd);n[0]++;int mv=11000+n[0];return Hex.bytes(0x61,0x10,mv>>>8,mv&255);
+            assertArrayEquals(Hex.bytes(0x21,0x10),cmd);n[0]++;int mv=11000+n[0];return Hex.bytes(0x61,0x10,0,0,mv>>>8,mv&255);
         },()->false,()->time[0],ms->time[0]+=ms);
         assertEquals(3,n[0]);assertEquals(500,r.observationMs);assertEquals(11001,r.minMv);assertTrue(r.description().contains("Minimum 11 V respecté"));
     }
