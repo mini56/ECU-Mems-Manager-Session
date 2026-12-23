@@ -19,6 +19,7 @@ public final class KwpSession implements Closeable {
     private BooleanSupplier restartStop=()->false;
     private boolean ready,closed,identityAttempted;
     private Mems2jIdentity.Result identity2j;
+    private final java.util.Set<String> refusedRamWindows=new java.util.HashSet<>();
     public KwpSession(SerialLink link,boolean mems3,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;this.mems3=mems3;this.trace=trace;this.cancelled=cancelled;this.wire=new Wire(link,()->cancelled.getAsBoolean()||restartStop.getAsBoolean(),trace);
     }
@@ -150,8 +151,26 @@ public final class KwpSession implements Closeable {
                 identity2j=Mems2jIdentity.compare(p[0],p[1],p[2]);trace.accept(identity2j.description());
             }
             result.apply2jIdentity(identity2j);
+            if(group!=null&&group.ram())readRamGroup(result,group);
         }
         return result;
+    }
+    private void readRamGroup(KwpSample sample,Mems2jMeasurements.Group group)throws IOException{
+        String rom=identity2j==null?"":identity2j.consistent;
+        java.util.List<Mems2jRamMeasurements.Window> windows=Mems2jRamMeasurements.windows(rom,group);
+        if(windows.isEmpty()){sample.ramStatus(group,"Disposition mémoire non corroborée : aucune demande 23. Le dialogue normal reste disponible.");return;}
+        Mems2jIac.Transport ram=iacTransport();int received=0,refused=0;
+        for(Mems2jRamMeasurements.Window w:windows){
+            String key=Hex.of(w.request());
+            if(refusedRamWindows.contains(key)){refused++;continue;}
+            byte[] reply=ram.ram(w.address,w.count,false);
+            if(sample.ramReceipt(w,reply)){received++;continue;}
+            if(Mems2jLearnedSettings.refused(reply,0x23)){refusedRamWindows.add(key);refused++;continue;}
+            // 63 has no address. Never repeat or issue another 23 when
+            // this reply cannot be assigned; close before any further exchange.
+            throw new IOException("Lecture mémoire 23 non résolue ("+key+") ; reconnexion nécessaire");
+        }
+        sample.ramStatus(group,"ROM "+rom+" · "+received+"/"+windows.size()+" fenêtres fraîches"+(refused>0?" · "+refused+" refusée(s), non répétées dans cette session":""));
     }
     private void explicit2jReady()throws IOException{
         if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
@@ -174,7 +193,7 @@ public final class KwpSession implements Closeable {
                 @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
                 @Override public void suspend()throws IOException{
                     if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
-                    ready=false;identityAttempted=false;identity2j=null;
+                    ready=false;identityAttempted=false;identity2j=null;refusedRamWindows.clear();
                     link.setBreak(false);link.suspendForRestart();trace.accept("2J PORT USB SUSPENDU");
                 }
                 @Override public void resume(BooleanSupplier local)throws IOException{

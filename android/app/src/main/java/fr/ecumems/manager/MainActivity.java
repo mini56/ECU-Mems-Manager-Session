@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
     private LinearLayout workshopPanel,mems2jPanel;
+    private TextView ram2jStatus;
     private final AtomicReference<Mems2jMeasurements.Group> mems2jGroup=new AtomicReference<>(Mems2jMeasurements.Group.BASIC);
     private Spinner sensorSelector;
     private Button sensorStart,sensorAdvance,sensorFinish,sensorCancel;
@@ -396,12 +397,15 @@ public final class MainActivity extends Activity {
         addValue2j(adaptations,"idle_target_correction_rpm","Correction cible ralenti","tr/min");
         addValue2j(adaptations,"injection_adaptation_us","Adaptation injection 1","µs");
         addValue2j(adaptations,"injection_adaptation2_us","Adaptation injection 2","µs");
-        LinearLayout[] groups={common,injection,inputs,outputs,adaptations};
+        LinearLayout ramPower=column();
+        for(Mems2jRamMeasurements.Field f:Mems2jRamMeasurements.fields(Mems2jMeasurements.Group.RAM_POWERTRAIN))addValue2j(ramPower,f.key,f.label,f.unit);
+        ram2jStatus=label("--",14,GREY);ram2jStatus.setVisibility(View.GONE);margin(mems2jPanel,ram2jStatus,-2);
+        LinearLayout[] groups={common,injection,inputs,outputs,adaptations,ramPower};
         for(int i=1;i<groups.length;i++){groups[i].setVisibility(View.GONE);margin(mems2jPanel,groups[i],-2);}
         select.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
                 if(position<0||position>=groups.length)return;
-                mems2jGroup.set(Mems2jMeasurements.Group.values()[position]);
+                mems2jGroup.set(Mems2jMeasurements.Group.values()[position]);ram2jStatus.setVisibility(mems2jGroup.get().ram()?View.VISIBLE:View.GONE);ram2jStatus.setText("--");showValues(java.util.Collections.emptyMap(),live2j);
                 for(int i=0;i<groups.length;i++)groups[i].setVisibility(i==position?View.VISIBLE:View.GONE);
             }
             @Override public void onNothingSelected(AdapterView<?> parent){}
@@ -448,6 +452,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
+        if(ram2jStatus!=null)ram2jStatus.setText("--");
         clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
@@ -704,12 +709,14 @@ public final class MainActivity extends Activity {
     private void showValues(Map<String,Double> values,Map<String,TextView> target){
         for(Map.Entry<String,TextView> pair:target.entrySet()){
             TextView t=pair.getValue();Double value=values.get(pair.getKey());
-            t.setText(value==null?"-- "+t.getTag():String.format(Locale.FRANCE,Math.abs(value-Math.rint(value))<1e-8?"%.0f %s":"%.1f %s",value,t.getTag()));
+            int precision=Mems2jRamMeasurements.precision(pair.getKey());
+            String format=precision>=0?"%."+precision+"f %s":Math.abs(value==null?0:value-Math.rint(value))<1e-8?"%.0f %s":"%.1f %s";
+            t.setText(value==null?"-- "+t.getTag():String.format(Locale.FRANCE,format,value,t.getTag()));
         }
     }
     private void showKwpSample(KwpSample sample){
         showValues(sample.values());
-        if(activeFamily==2){showValues(sample.values(),live2j);if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
+        if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         raw.setText(sample.evidence());
         if(activeFamily!=2||(!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)))kwpFaults.setText(sample.faults());
         if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());settings2jReady=!sample.values().isEmpty();workshop2jReady=settings2jReady;update2jControls();if(settings2jWaiting)show2jAdaptations(null);}

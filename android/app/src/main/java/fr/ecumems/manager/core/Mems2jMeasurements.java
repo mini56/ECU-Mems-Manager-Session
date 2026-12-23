@@ -8,10 +8,11 @@ public final class Mems2jMeasurements {
     private Mems2jMeasurements(){}
     public enum Group {
         BASIC("Mesures principales"),INJECTION("Injection"),INPUTS("Entrées et synchronisation"),
-        OUTPUTS("Demandes de sorties"),ADAPTATIONS("Adaptations et distribution");
+        OUTPUTS("Demandes de sorties"),ADAPTATIONS("Adaptations et distribution"),RAM_POWERTRAIN("Injection / allumage internes (RAM)");
         public final String label;
         Group(String label){this.label=label;}
         @Override public String toString(){return label;}
+        public boolean ram(){return this==RAM_POWERTRAIN;}
         int[] requests(){
             switch(this){
                 case INJECTION:return new int[]{0x0c,0x0d};
