@@ -107,7 +107,7 @@ public final class RoscoSample {
         single("lambda_correction_raw", b, 12, 1);
         // Raw-only flags and optional fields remain available in the CSV.
         single("input_80_0B_raw",a,11,1);single("input_80_0C_raw",a,12,1);
-        single("input_80_1B_raw",a,27,1);single("lambda_status_raw",b,9,1);
+        single("ignition_primary_raw",b,1,1);single("input_80_1B_raw",a,27,1);single("lambda_status_raw",b,9,1);
         single("lambda_frequency_raw",b,7,1);single("lambda_duty_raw",b,8,1);single("hot_idle_raw",a,16,1);
         single("idle_correction_raw",b,19,1);single("learn_count_raw",b,31,1);
         single("dtc_indirect_raw",b,16,1);single("ignition_adjustment_raw",b,18,1);

@@ -218,7 +218,7 @@ public final class MainActivity extends Activity {
         });
         sensorStart.setOnClickListener(v->askSensor());
         sensorAdvance.setOnClickListener(v->{if(sensorObservation!=null&&sensorAdvance.isEnabled()){sensorObservation.advance(Wire.now());refreshSensor();}});
-        sensorFinish.setOnClickListener(v->{if(sensorObservation!=null&&sensorFinish.isEnabled()){sensorObservation.finish(Wire.now());refreshSensor();}});
+        sensorFinish.setOnClickListener(v->finishSensor());
         sensorCancel.setOnClickListener(v->{if(sensorObservation!=null){sensorObservation.interrupt("annulation opérateur");refreshSensor();}});
         margin(root,workshopPanel,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
@@ -370,7 +370,7 @@ public final class MainActivity extends Activity {
                                 RoscoWorkshop.Action action=workshopRequest.getAndSet(null);
                                 if(!cancelled.get()&&action!=null){
                                     observation.invalidate();
-                                    String message;boolean uncertain;
+                                    String message;boolean uncertain;boolean askVisual=false;
                                     if(action==RoscoWorkshop.Action.STEPPER){
                                         RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();
@@ -394,10 +394,13 @@ public final class MainActivity extends Activity {
                                         uncertain=!released;
                                     }else{
                                         RoscoWorkshop.OutputResult result=ecu.testOutput(action,()->cancelled.get()||stepperCancel.get());
-                                        message=result.description();uncertain=result.uncertain();
+                                        message=result.description();uncertain=result.uncertain();askVisual=action.lamp()&&result.complete();
                                     }
-                                    journal.accept("ATELIER "+message);
-                                    post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;updateRoscoActions();});
+                                    journal.accept("ATELIER "+message+(askVisual?" · Observation visuelle à renseigner":""));
+                                    final boolean visual=askVisual;
+                                    post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;updateRoscoActions();
+                                        if(visual&&!cancelled.get())askLampVisual(observation,cancelled,action);
+                                    });
                                     if(uncertain)throw new IOException("Commande atelier non confirmée : "+message);
                                 }
                             }
@@ -495,7 +498,7 @@ public final class MainActivity extends Activity {
             sensorAdvance.setVisibility(mode==RoscoSensorObservation.Mode.MAP||(stagedInput&&observing)?View.VISIBLE:View.GONE);
             sensorAdvance.setText(stagedInput&&observing?sensorObservation.advanceLabel():"Démarrer la mesure transitoire MAP");
             sensorAdvance.setEnabled(liveSession&&observing&&sensorObservation.canAdvance(Wire.now()));
-            sensorFinish.setText(mode==RoscoSensorObservation.Mode.TEMPERATURE||mode==RoscoSensorObservation.Mode.BATTERY||mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?"Terminer et enregistrer":"Cycle ou tentative effectué(e)");
+            sensorFinish.setText(mode==RoscoSensorObservation.Mode.MIL?"Déclarer l’état du MIL":mode==RoscoSensorObservation.Mode.CONTACT?"Terminer et enregistrer":mode==RoscoSensorObservation.Mode.TEMPERATURE||mode==RoscoSensorObservation.Mode.BATTERY||mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?"Terminer et enregistrer":"Cycle ou tentative effectué(e)");
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
             sensorCancel.setEnabled(liveSession&&observing);
         }
@@ -503,6 +506,28 @@ public final class MainActivity extends Activity {
     private void refreshSensor(){
         if(sensorObservation!=null)sensorStatus.setText(sensorObservation.status());
         updateRoscoActions();
+    }
+    private void finishSensor(){
+        RoscoSensorObservation observation=sensorObservation;
+        if(observation==null||!sensorFinish.isEnabled())return;
+        if(sensorSelector.getSelectedItem()!=RoscoSensorObservation.Mode.MIL){observation.finish(Wire.now());refreshSensor();return;}
+        AtomicBoolean token=stop;final int[] selected={0};
+        new android.app.AlertDialog.Builder(this).setTitle("Témoin MIL : état constaté")
+            .setSingleChoiceItems(RoscoContactObservation.LAMP_STATES,0,(d,i)->selected[0]=i)
+            .setNegativeButton("Annuler",null).setPositiveButton("Enregistrer",(d,i)->{
+                if(sensorObservation!=observation||stop!=token||token==null||token.get())return;
+                if(observation.finishLamp(Wire.now(),selected[0]))refreshSensor();
+            }).show();
+    }
+    private void askLampVisual(RoscoSensorObservation observation,AtomicBoolean token,RoscoWorkshop.Action action){
+        final int[] selected={0};
+        new android.app.AlertDialog.Builder(this).setTitle(action.label)
+            .setSingleChoiceItems(RoscoContactObservation.LAMP_CYCLE_STATES,0,(d,i)->selected[0]=i)
+            .setNegativeButton("Non renseigné",null).setPositiveButton("Enregistrer",(d,i)->{
+                if(sensorObservation!=observation||stop!=token||token.get())return;
+                String note=action.label+" : déclaration opérateur — "+RoscoContactObservation.LAMP_CYCLE_STATES[selected[0]]+" ; aucune polarité ni certification électrique.";
+                if(observation.note(note))workshopStatus.setText(workshopStatus.getText()+"\n"+note);
+            }).show();
     }
     private void askSensor(){
         RoscoSensorObservation observation=sensorObservation;
@@ -538,7 +563,9 @@ public final class MainActivity extends Activity {
         }else confirmSensor(observation,token,mode,0,0);
     }
     private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
-        String instruction=mode==RoscoSensorObservation.Mode.PN?
+        String instruction=mode==RoscoSensorObservation.Mode.CONTACT||mode==RoscoSensorObservation.Mode.MIL?
+            "Contact mis, moteur arrêté, véhicule immobilisé. Ne pas démarrer ni couper le contact pendant cette observation. Le programme contrôle la réception ECM, sans autotest interne. Pour le MIL, déclarer uniquement l’état visuel réellement constaté.":
+            mode==RoscoSensorObservation.Mode.PN?
             "Boîte automatique uniquement. Véhicule immobilisé conformément à la procédure atelier, frein de stationnement et frein de service maintenus, contact mis, moteur arrêté. Confirmer successivement les positions P, D, P sans forcer ni contourner le verrouillage du sélecteur. Revenir en P après le test ou son interruption. Le programme ne commande pas la boîte.":
             mode==RoscoSensorObservation.Mode.AC?
             "Véhicule équipé de climatisation, immobilisé, contact mis, moteur arrêté. Confirmer successivement les positions arrêt, marche, arrêt du seul commutateur. Remettre à l’arrêt après le test ou son interruption. Le programme ne commande pas le compresseur.":
@@ -568,7 +595,7 @@ public final class MainActivity extends Activity {
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
         AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
         AtomicBoolean cancel=workshopCancel,sessionStop=stop;
-        String precautions=action==RoscoWorkshop.Action.RESET_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la remise à zéro des valeurs apprises ; opération distincte de l’effacement DTC. Les valeurs précédentes ne sont pas restaurées automatiquement.":action==RoscoWorkshop.Action.SAVE_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la mémorisation des adaptations actuelles dans le calculateur. Ne pas interrompre l’alimentation pendant l’échange.":action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
+        String precautions=action.lamp()?"Moteur arrêté. Confirmer le témoin réellement équipé et observer ses deux états pendant le bref cycle de commande, suivi de la libération. Ne pas déduire une polarité physique des commandes.":action==RoscoWorkshop.Action.RESET_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la remise à zéro des valeurs apprises ; opération distincte de l’effacement DTC. Les valeurs précédentes ne sont pas restaurées automatiquement.":action==RoscoWorkshop.Action.SAVE_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la mémorisation des adaptations actuelles dans le calculateur. Ne pas interrompre l’alimentation pendant l’échange.":action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
         android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("Atelier : "+action.label)
             .setMessage(precautions)
             .setNegativeButton("Annuler",null);

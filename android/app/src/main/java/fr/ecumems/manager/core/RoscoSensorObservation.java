@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class RoscoSensorObservation {
     public enum Mode {
-        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin"),MAP("Pression collecteur (MAP)"),TEMPERATURE("Sondes de température"),BATTERY("Tension alimentation"),LAMBDA("Signal sonde lambda"),LAMBDA_REGULATION("Régulation lambda (fréquence / rapport cyclique)"),IDLE("Ralenti chaud et position pas à pas"),PN("Entrée sélecteur P/N (boîte automatique)"),AC("Entrée demande climatisation");
+        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin"),MAP("Pression collecteur (MAP)"),TEMPERATURE("Sondes de température"),BATTERY("Tension alimentation"),LAMBDA("Signal sonde lambda"),LAMBDA_REGULATION("Régulation lambda (fréquence / rapport cyclique)"),IDLE("Ralenti chaud et position pas à pas"),PN("Entrée sélecteur P/N (boîte automatique)"),AC("Entrée demande climatisation"),CONTACT("Contact et réponse ECM"),MIL("Voyant MIL — observation visuelle");
         public final String label;
         Mode(String label){this.label=label;}
         @Override public String toString(){return label;}
@@ -37,6 +37,7 @@ public final class RoscoSensorObservation {
     private RoscoLambdaObservation lambda;
     private RoscoIdleObservation idle;
     private RoscoInputObservation input;
+    private RoscoContactObservation contact;
     private Range tps=new Range(),rpm=new Range(),signal=new Range();
     private int receipts,paired,positivePair;
     private boolean rising,falling,tpsFault,tpsFaultUnknown;
@@ -53,7 +54,7 @@ public final class RoscoSensorObservation {
         if(selected==Mode.TEMPERATURE)return !latest.frame80.isEmpty();
         if(selected==Mode.BATTERY)return RoscoElectricalObservation.Battery.eligible(latest);
         if(selected==Mode.IDLE)return RoscoIdleObservation.eligible(latest);
-        if(selected==Mode.PN||selected==Mode.AC)return RoscoInputObservation.stopped(latest);
+        if(selected==Mode.PN||selected==Mode.AC||selected==Mode.CONTACT||selected==Mode.MIL)return RoscoInputObservation.stopped(latest);
         if(selected==Mode.LAMBDA||selected==Mode.LAMBDA_REGULATION){Integer speed=value(latest,"rpm");return speed!=null&&speed>0;}
         Integer speed=value(latest,"rpm"),rotation=value(latest,"crank_signal"),pot=value(latest,"throttle_pot_raw");
         if(selected==Mode.MAP){
@@ -71,6 +72,7 @@ public final class RoscoSensorObservation {
         if(selected==Mode.IDLE&&!RoscoIdleObservation.validReferences(ref,transientRef))return false;
         idle=selected==Mode.IDLE?new RoscoIdleObservation(ref,transientRef):null;
         input=selected==Mode.PN||selected==Mode.AC?new RoscoInputObservation(selected==Mode.AC,now):null;
+        contact=selected==Mode.CONTACT||selected==Mode.MIL?new RoscoContactObservation():null;
         map=selected==Mode.MAP?new RoscoMapObservation(ref,transientRef):null;
         temperature=selected==Mode.TEMPERATURE?new RoscoElectricalObservation.Temperature():null;
         battery=selected==Mode.BATTERY?new RoscoElectricalObservation.Battery():null;
@@ -88,7 +90,10 @@ public final class RoscoSensorObservation {
         if(mode==null||at<=startedAt||at<=last)return;
         if(at-(last<0?startedAt:last)>3000){interrupt("rupture de fraîcheur");return;}
         Integer speed=value(sample,"rpm"),rot=value(sample,"crank_signal_raw");
-        if(mode==Mode.PN||mode==Mode.AC){
+        if(mode==Mode.CONTACT||mode==Mode.MIL){
+            if(at-startedAt>30000){interrupt("durée maximale d’acquisition atteinte");return;}
+            if(!contact.add(sample,at)){interrupt("moteur non arrêté ou régime absent");return;}
+        }else if(mode==Mode.PN||mode==Mode.AC){
             if(!input.add(sample,at)){interrupt(input.error());return;}
         }else if(mode==Mode.IDLE){
             if(at-startedAt>15000){interrupt("durée maximale d’acquisition atteinte");return;}
@@ -121,6 +126,7 @@ public final class RoscoSensorObservation {
     }
     private boolean fresh(long now){return last>=0&&now>=last&&now-last<=3000;}
     private String details(){
+        if(mode==Mode.CONTACT||mode==Mode.MIL)return contact.details();
         if(mode==Mode.PN||mode==Mode.AC)return input.details();
         if(mode==Mode.IDLE)return idle.details();
         if(mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION)return lambda.details();
@@ -133,7 +139,7 @@ public final class RoscoSensorObservation {
         return "Régime "+rpm.describe("tr/min")+" ; signal "+signal.describe("brut")+" ; paires "+paired+" ; paires positives "+positivePair;
     }
     public synchronized boolean ready(long now){
-        return mode!=null&&fresh(now)&&(mode==Mode.PN||mode==Mode.AC?input.done():mode==Mode.IDLE?idle.ready(now):mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION?lambda.ready(now):mode==Mode.TEMPERATURE?temperature.ready(now):mode==Mode.BATTERY?battery.ready(now):mode==Mode.MAP?map.canFinish(now):mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
+        return mode!=null&&fresh(now)&&(mode==Mode.CONTACT||mode==Mode.MIL?contact.ready(now):mode==Mode.PN||mode==Mode.AC?input.done():mode==Mode.IDLE?idle.ready(now):mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION?lambda.ready(now):mode==Mode.TEMPERATURE?temperature.ready(now):mode==Mode.BATTERY?battery.ready(now):mode==Mode.MAP?map.canFinish(now):mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
     }
     public synchronized boolean canAdvance(long now){
         if(mode==Mode.PN||mode==Mode.AC)return latestAt>=0&&now>=latestAt&&now-latestAt<=1500&&RoscoInputObservation.stopped(latest)&&input.canMeasure(now);
@@ -146,8 +152,14 @@ public final class RoscoSensorObservation {
         if(!map.advance(now))return false;
         status=mode.label+" : acquisition transitoire démarrée · "+details();return true;
     }
+    public synchronized boolean finishLamp(long now,int visual){
+        if(mode!=Mode.MIL||!ready(now)||visual<0||visual>=RoscoContactObservation.LAMP_STATES.length)return false;
+        complete(mode.label+" : "+contact.result(now,visual));return true;
+    }
+    public synchronized boolean note(String detail){if(closed)return false;notes.add(detail);return true;}
     public synchronized String finish(long now){
         if(mode==null)return status;
+        if(mode==Mode.CONTACT||mode==Mode.MIL)return complete(mode.label+" : "+contact.result(now,mode==Mode.MIL?0:-1));
         if(mode==Mode.PN||mode==Mode.AC)return complete(mode.label+" : "+input.result());
         if(mode==Mode.IDLE)return complete(mode.label+" : "+idle.result(now));
         if(mode==Mode.LAMBDA||mode==Mode.LAMBDA_REGULATION)return complete(mode.label+" : "+lambda.result(now));

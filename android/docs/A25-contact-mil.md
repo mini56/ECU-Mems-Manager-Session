@@ -1,0 +1,5 @@
+# A25 – Contact ECM et témoins MEMS 1.x
+Sources : mems222_sensor_observation.h lignes 267–286 et 380–426 ; diagnosticpanel.cpp runLegacyContact ; RECHERCHES/REGISTRE.md lots 58, 60 (preuves DDBC5922/DAVP0001).
+- Contact : lecture stationnaire 7D/01 brut, 80/1B brut et 7D/0B correction brute ; trois nouvelles réceptions sur ≥500 ms, fenêtre 3 s, délai maximal 30 s. Valeurs et absences séparées. Mode MIL : état déclaré visuellement, sans déduction de polarité. Ce n'est pas le cycle complet DDBC4702 ni un autotest/contrôle EEPROM.
+- Deux choix de témoin équipé (MIL et température extérieure), même paire prouvée 30/20, échange temporisé d'une seconde puis libération F4, sur le propriétaire série. Pas de répétition automatique, moteur arrêté et confirmation opérateur ; réponses ≠ fonctionnement physique. Confirmation visuelle séparée après un cycle complet, enregistrée au journal de session si renseignée avant fermeture.
+- Aucune nouvelle commande lors de l'observation passive ; aucun changement DLL/Windows, aucun marquage de firmware requis. Tests source ajoutés, non exécutés. Aucun run, compilation ou validation matérielle.

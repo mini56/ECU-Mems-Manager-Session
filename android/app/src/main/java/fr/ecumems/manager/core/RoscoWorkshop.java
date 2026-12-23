@@ -21,6 +21,8 @@ public final class RoscoWorkshop {
         FAN1("Ventilateur 1",0x1d,0x0d),
         FAN2("Ventilateur 2",0x1e,0x0e),
         FAN3("Ventilateur 3",0x6f,0x67),
+        MIL_LAMP("Témoin moteur MIL — cycle visuel",0x30,0x20),
+        AMBIENT_LAMP("Témoin température extérieure — cycle visuel",0x30,0x20),
         GAUGE_MIN("Jauge de température — minimum",0x00,0xf4),
         GAUGE_MAX("Jauge de température — maximum",0x10,0xf4),
         TACHOMETER("Compte-tours",0x6b,0xf4),
@@ -34,6 +36,7 @@ public final class RoscoWorkshop {
         SAVE_ADAPTATIONS("Sauvegarder les adaptations",0x81,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
+        public boolean lamp(){return this==MIL_LAMP||this==AMBIENT_LAMP;}
         public boolean adjustment(){return this==RESET_ADAPTATIONS||this==SAVE_ADAPTATIONS;}
         public boolean pulse(){return this==INJECTOR_LEGACY||this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23||this==IGNITION_COIL;}
         public boolean groupInjection(){return this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23;}
