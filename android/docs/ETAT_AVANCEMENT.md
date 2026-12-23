@@ -1,4 +1,4 @@
-# Avancement Android — après A71 (23/12/2026)
+# Avancement Android — après A79 (24/12/2026)
 
 Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 67 % de couverture de cette grille avec un pourcentage de validation réelle.
 
@@ -54,8 +54,8 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
   - [x] Fenêtres RAM injection/allumage, stratégies/indicateurs internes, lambda/ralenti/purge (A60–A62) : 15 fenêtres au total réparties en trois groupes de cinq ; les neuf identités documentées sont utilisées uniquement pour interpréter les adresses. L'identité inconnue reste autorisée au dialogue standard.
   - [x] Test C1 et résultats de charge constructeur/RAM associés au même test, issus de nouvelles réponses ; sans certification de fraîcheur du contenu ni d'étincelle (A63).
   - [x] Renouvellement B2 court et maintien de fraction de course avec règles nominales de temporisation, observations et libération ; parcours actifs DDBR5201/5203 (A65–A70). Code raccordé, preuves physiques et comportement du timer à valider sur matériel.
-  - [ ] Séquences C1/C2 répétées et observations spécialisées non encore transposées.
-  - [ ] Bilan véhicule guidé, branches électriques supplémentaires et contrôle ligne à ligne de la parité PC.
+  - [x] Séquences C1/C2 guidées (A72–A73), ordre de voies documenté, confirmation et répétition manuelles, distinction charge/observation externe ; lecture C8 et deux indicateurs de démarrage documentés (A74). Toute ambiguïté (notamment résultat non résolu) impose arrêt ou reconnexion selon le cas.
+  - [ ] Bilan véhicule guidé, branches électriques supplémentaires et contrôle ligne à ligne de la parité PC : A75–A78 raccordent déjà DDBR3901 (quatre étapes), DDBR3600 (orientation par circuit), fiche de mesures LASTPOST et choix des références DDBR3902 par motorisation et kilométrage. Les autres cheminements constructeur et l'audit ligne à ligne restent ouverts. **5/6 sous-jalons codés.**
   Ces sous-jalons ne constituent pas une parité intégrale. Le dernier jalon MEMS 2J reste ouvert.
 
 ## MEMS 3 (3/8)
