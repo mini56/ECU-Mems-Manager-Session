@@ -1,0 +1,2 @@
+# A35 — MEMS 2J : acquisition complémentaire
+Portage de decodeMeasurement (mems2jprotocol.h) pour 61 00, 06, 0A, 0B, 10 et les groupes 0C/0D, 0F/11/13/14, 15/16/20, 12/21/25/35/3A. Les requêtes complémentaires sont liées à la catégorie sélectionnée ; les échanges sont séquentiels. Aucun filtre de firmware. Les champs inconnus ou absents restent non projetés, distinction des demandes de sortie et états physiques, aucune attribution de banque lambda non démontrée ni confusion angle calculé/avance PMH. Écran et aide actualisés. Tests ajoutés, non exécutés.

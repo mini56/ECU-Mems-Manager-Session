@@ -106,7 +106,8 @@ public final class KwpSession implements Closeable {
         ready=true;
         return identity;
     }
-    public KwpSample readSample()throws IOException{
+    public KwpSample readSample()throws IOException{return readSample(Mems2jMeasurements.Group.BASIC);}
+    public KwpSample readSample(Mems2jMeasurements.Group group)throws IOException{
         if(!ready)throw new IOException("ECU non connecté");
         KwpSample result=new KwpSample(mems3);
         int responses=0;
@@ -122,6 +123,7 @@ public final class KwpSession implements Closeable {
             if(!result.values().containsKey("map_kpa")&&readBlock(result,0x07))responses++;
             if(!result.values().containsKey("throttle_deg")&&readBlock(result,0x08))responses++;
             if(!result.values().containsKey("rpm")&&readBlock(result,0x09))responses++;
+            if(group!=null)for(int id:group.requests())if(readBlock(result,id))responses++;
         }
         if(responses==0)throw new IOException("Aucune réponse ECU pendant le cycle");
         return result;

@@ -30,7 +30,8 @@ public final class KwpSample {
         if(payload==null||payload.length<1||Hex.u(payload[0])==0x7f)return;
         if(request.length<2||payload.length<2||Hex.u(payload[0])!=0x61||payload[1]!=request[1])return;
         int id=Hex.u(request[1]);
-        double bias=mems3?-273.0:-273.2;
+        if(!mems3){Mems2jMeasurements.decode(id,payload,values);return;}
+        double bias=-273.0;
         switch(id){
             case 0x00:
                 word("coolant_c",payload,2,0.1,bias);

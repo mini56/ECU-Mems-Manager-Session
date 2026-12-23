@@ -32,6 +32,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ArrayList<UsbSerialPort> ports=new ArrayList<>();
     private final LinkedHashMap<String,TextView> live=new LinkedHashMap<>();
+    private final LinkedHashMap<String,TextView> live2j=new LinkedHashMap<>();
     private final TextView[] dtc=new TextView[6];
     private UsbManager manager;
     private Spinner adapter, family;
@@ -39,7 +40,8 @@ public final class MainActivity extends Activity {
     private TextView clearStatus;
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
-    private LinearLayout workshopPanel;
+    private LinearLayout workshopPanel,mems2jPanel;
+    private final AtomicReference<Mems2jMeasurements.Group> mems2jGroup=new AtomicReference<>(Mems2jMeasurements.Group.BASIC);
     private Spinner sensorSelector;
     private Button sensorStart,sensorAdvance,sensorFinish,sensorCancel;
     private TextView sensorStatus;
@@ -192,6 +194,7 @@ public final class MainActivity extends Activity {
         addValue(roscoDetails,"tps_ref3","Référence papillon 3","");
         addValue(roscoDetails,"tps_ref4","Référence papillon 4","");
         margin(root,roscoDetails,-2);
+        addMems2jDetails(root);
         expanded.setOnCheckedChangeListener((button,checked)->roscoDetails.setVisibility(checked?View.VISIBLE:View.GONE));
         dtcTitle=label("Groupes DTC — interprétation",20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
@@ -281,6 +284,83 @@ public final class MainActivity extends Activity {
             }
         }).setNegativeButton("Fermer",null).show();
     }
+    private void addMems2jDetails(LinearLayout root){
+        mems2jPanel=column();mems2jPanel.setVisibility(View.GONE);
+        margin(mems2jPanel,label("Mesures complémentaires MEMS 2J",17,WHITE),-2);
+        Spinner select=new Spinner(this);select.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Mems2jMeasurements.Group.values()));margin(mems2jPanel,select,-2);
+        LinearLayout common=column();
+        addValue2j(common,"coolant_acquired_c","Liquide acquis","°C");
+        addValue2j(common,"oil_acquired_c","Huile acquise","°C");
+        addValue2j(common,"intake_acquired_c","Air acquis","°C");
+        addValue2j(common,"ambient_acquired_c","Ambiante acquise","°C");
+        addValue2j(common,"fuel_acquired_c","Carburant acquis","°C");
+        addValue2j(common,"map_acquired_kpa","MAP acquis","kPa");
+        addValue2j(common,"battery_acquired_v","Batterie acquise","V");
+        addValue2j(common,"lambda_acquired_v","Lambda acquise","V");
+        addValue2j(common,"lambda_other_correction_percent","Autre correction lambda (non attribuée)","%");
+        addValue2j(common,"lambda2_acquired_v","Seconde acquisition lambda","V");
+        for(int i=1;i<=3;i++)addValue2j(common,"coil"+i+"_ms","Charge bobine "+i,"ms");
+        for(int i=1;i<=6;i++)addValue2j(common,"ignition_calculated"+i+"_deg","Angle calculé "+i+" (non avance PMH)","°");
+        margin(mems2jPanel,common,-2);
+        LinearLayout injection=column(),inputs=column(),outputs=column(),adaptations=column();
+        addValue2j(injection,"injection_interval_deg","Intervalle injection","°");
+        for(int i=1;i<=6;i++)addValue2j(injection,"injection_calculated"+i+"_ms","Durée calculée "+i,"ms");
+        addValue2j(injection,"injection_deadtime_ms","Temps mort injecteur","ms");addValue2j(injection,"vehicle_speed_kmh","Vitesse reçue","km/h");
+        addValue2j(inputs,"throttle_closed","Papillon fermé","0/1");
+        addValue2j(inputs,"ignition_on","Contact établi","0/1");
+        addValue2j(inputs,"fan_request_input","Entrée ventilateur","0/1");
+        addValue2j(inputs,"ac_requested","Demande climatisation","0/1");
+        addValue2j(inputs,"drive_neutral_input","Entrée boîte","0/1");
+        addValue2j(inputs,"security_input_high","Entrée sécurité haute (non autorisation)","0/1");
+        addValue2j(inputs,"kick_down_request","Demande kickdown","0/1");
+        addValue2j(inputs,"primary_sync","Synchro primaire","0/1");
+        addValue2j(inputs,"secondary_sync","Synchro secondaire","0/1");
+        addValue2j(inputs,"sync_loss_logged","Perte synchro mémorisée","0/1");
+        addValue2j(inputs,"cam_position","Position AAC","");
+        addValue2j(inputs,"crank_position_deg","Position vilebrequin","°");
+        addValue2j(inputs,"closed_loop","Boucle lambda","0/1");
+        addValue2j(inputs,"lambda_feedback_bit1","Bit seconde régulation (non attribué)","0/1");
+        addValue2j(inputs,"idle_control_closed_loop","Boucle ralenti","0/1");
+        addValue2j(inputs,"engine_cranking","Démarrage","0/1");
+        addValue2j(inputs,"engine_started","Moteur démarré","0/1");
+        addValue2j(inputs,"engine_stopped","Moteur arrêté (état ECU)","0/1");
+        addValue2j(inputs,"fuel_overrun_cutoff","Coupure à la décélération","0/1");
+        addValue2j(inputs,"fuel_high_speed_cutoff","Coupure haut régime","0/1");
+        addValue2j(outputs,"output_request_extended_powerdown","Demande Maintien alimentation","0/1");
+        addValue2j(outputs,"output_request_fuel_pump","Demande Pompe carburant","0/1");
+        addValue2j(outputs,"output_request_mil","Demande MIL","0/1");
+        addValue2j(outputs,"output_request_ac","Demande Climatisation","0/1");
+        addValue2j(outputs,"output_request_radiator_fan","Demande Ventilateur radiateur","0/1");
+        addValue2j(outputs,"output_request_auxiliary_fan","Demande Ventilateur auxiliaire","0/1");
+        addValue2j(outputs,"output_request_oxygen_heater1","Demande Chauffage lambda","0/1");
+        addValue2j(outputs,"output_request_vis1","Demande VIS/VVT 1","0/1");
+        addValue2j(outputs,"output_request_vis2","Demande VIS/VVT 2","0/1");
+        addValue2j(outputs,"output_request_engine_bay_fan","Demande Ventilateur compartiment","0/1");
+        addValue2j(outputs,"output_request_cruise_disable","Demande Inhibition régulateur","0/1");
+        addValue2j(outputs,"purge_requested_percent","Purge demandée","%");addValue2j(outputs,"features_raw","Configuration brute (32 bits)","");
+        addValue2j(adaptations,"rpm_error","Erreur régime","tr/min");
+        addValue2j(adaptations,"vvc_requested_period_deg","Période VVC demandée","°");
+        addValue2j(adaptations,"vvc_measured_period_deg","Période VVC mesurée","°");
+        addValue2j(adaptations,"vvc_start_angle_deg","Angle VVC début","°");
+        addValue2j(adaptations,"vvc_end_angle_deg","Angle VVC fin","°");
+        addValue2j(adaptations,"purge_diag_v","Diagnostic purge","V");
+        addValue2j(adaptations,"vis1_diag_v","Diagnostic VIS1","V");
+        addValue2j(adaptations,"ignition_correction_deg","Correction allumage","°");
+        addValue2j(adaptations,"idle_target_correction_rpm","Correction cible ralenti","tr/min");
+        addValue2j(adaptations,"injection_adaptation_us","Adaptation injection 1","µs");
+        addValue2j(adaptations,"injection_adaptation2_us","Adaptation injection 2","µs");
+        LinearLayout[] groups={common,injection,inputs,outputs,adaptations};
+        for(int i=1;i<groups.length;i++){groups[i].setVisibility(View.GONE);margin(mems2jPanel,groups[i],-2);}
+        select.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
+                if(position<0||position>=groups.length)return;
+                mems2jGroup.set(Mems2jMeasurements.Group.values()[position]);
+                for(int i=0;i<groups.length;i++)groups[i].setVisibility(i==position?View.VISIBLE:View.GONE);
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent){}
+        });
+        margin(root,mems2jPanel,-2);
+    }
     private void addAuxBlock(LinearLayout root,int index,String name){
         LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(0xff222a36);
         margin(panel,label(name,19,WHITE),-2);
@@ -297,10 +377,12 @@ public final class MainActivity extends Activity {
         auxDisconnect[index].setOnClickListener(v->stopSession("Arrêt demandé"));
         margin(root,panel,-2);
     }
-    private void addValue(LinearLayout root,String key,String caption,String unit){
+    private void addValue2j(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live2j);}
+    private void addValue(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live);}
+    private void addValue(LinearLayout root,String key,String caption,String unit,Map<String,TextView> target){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(0xff222a36);
         row.addView(label(caption,15,WHITE),new LinearLayout.LayoutParams(0,-2,1));
-        TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);live.put(key,value);margin(root,row,-2);
+        TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
         busy=busy||exporting||pendingExport!=null;
@@ -325,6 +407,7 @@ public final class MainActivity extends Activity {
         if(currentButton!=null)currentButton.setEnabled(false);
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
+        for(TextView t:live2j.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
         raw.setText("--");kwpFaults.setText("--");
     }
@@ -372,6 +455,7 @@ public final class MainActivity extends Activity {
         RoscoSensorObservation observation=new RoscoSensorObservation();sensorObservation=observation;
         sensorStatus.setText(observation.status());
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
+        mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -485,7 +569,7 @@ public final class MainActivity extends Activity {
                         String id=ecu.connect();
                         connected(cancelled,selectedFamily,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
                         while(!cancelled.get()){
-                            KwpSample sample=ecu.readSample();journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());
+                            KwpSample sample=ecu.readSample(is3?Mems2jMeasurements.Group.BASIC:mems2jGroup.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             Thread.sleep(250);
                         }
@@ -528,14 +612,16 @@ public final class MainActivity extends Activity {
         post(()->{if(!cancelled.get()){if(selectedFamily<4)identity.setText("Identification ECU : "+id);else auxData[selectedFamily-4].setText(id);setFamilyStatus(selectedFamily,"Connecté",GREEN,name);}});
     }
     private void post(Runnable action){runOnUiThread(()->{if(!destroyed)action.run();});}
-    private void showValues(Map<String,Double> values){
-        for(Map.Entry<String,TextView> pair:live.entrySet()){
+    private void showValues(Map<String,Double> values){showValues(values,live);}
+    private void showValues(Map<String,Double> values,Map<String,TextView> target){
+        for(Map.Entry<String,TextView> pair:target.entrySet()){
             TextView t=pair.getValue();Double value=values.get(pair.getKey());
             t.setText(value==null?"-- "+t.getTag():String.format(Locale.FRANCE,Math.abs(value-Math.rint(value))<1e-8?"%.0f %s":"%.1f %s",value,t.getTag()));
         }
     }
     private void showKwpSample(KwpSample sample){
         showValues(sample.values());
+        if(activeFamily==2)showValues(sample.values(),live2j);
         raw.setText(sample.evidence());
         kwpFaults.setText(sample.faults());
     }
