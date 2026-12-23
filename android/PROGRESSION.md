@@ -115,3 +115,11 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 
 ## Lots A17 à A37
 Les lots intermédiaires sont sauvegardés dans l'historique de port/android et documentés dans android/docs. Derniers lots : A29 cycle de contact, A30 exercice correction réversible, A31 récurrence température, A32 FA, A33 aide Android, A34 courant actionneurs, A35 mesures 2J, A36 effacement historiques CB, A37 identification ROM 2J. Bilan chiffré dans [ETAT_AVANCEMENT.md](docs/ETAT_AVANCEMENT.md) : 35 jalons codés sur 60 (58 % indicatifs, non validés). Pas de run sans accord.
+
+## Lots A39 à A43
+- A39 : C9 remise à zéro adaptations et historiques 2J, acquittement/relectures.
+- A40 : six réglages correction, sauvegarde et remise à zéro des corrections seules.
+- A41 : tests C1/C2 avec topologie confirmée et fin de session 20.
+- A42 : tension DDBR3907, résultat ECM DDBR4406, demande de checksum ROM et lecture du résultat mémorisé bobine.
+- A43 : sorties discrètes et purge proportionnelle, arrêt manuel et libération, état logique optionnel par adresse qualifiée.
+Aide FR mise à jour, tests sources ajoutés mais non exécutés. 37/60 jalons (62% indicatifs), dont 8/12 pour 2J. IAC 2J, MAP/TPS/vilebrequin et parité des tests constructeur restent à réaliser. Aucun run ni modification PC/DLL.

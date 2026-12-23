@@ -1,17 +1,17 @@
-# Avancement Android — après A37 (23/12/2026)
+# Avancement Android — après A43 (23/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 58 % de couverture de cette grille avec 58 % de validation.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 62 % de couverture de cette grille avec 62 % de validation.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
 | Base commune / USB | 7 | 8 | 88 % |
 | ROSCO direct 1.3/1.6 et MEMS 1.9 | 11 | 12 | 92 % |
-| MEMS 2J | 6 | 12 | 50 % |
+| MEMS 2J | 8 | 12 | 67 % |
 | MEMS 3 | 3 | 8 | 38 % |
 | Lucas 5AS | 2 | 6 | 33 % |
 | SRS RC5 / EC5 | 3 | 6 | 50 % |
 | Interface, aide, présentation | 3 | 8 | 38 % |
-| **Total** | **35** | **60** | **58 %** |
+| **Total** | **37** | **60** | **62 %** |
 
 ## Base commune / USB (7/8)
 - [x] Projet Android natif et dépendances
@@ -37,17 +37,17 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Cycle contact, correction réversible, récurrence température, assistant relevés courant
 - [ ] Inventaire de parité détaillé restant : toutes variantes et fonctions PC non encore portées, notamment réglages individuels et essais propriétaires non transposés ; intégrer ces fonctions avant certification
 
-## MEMS 2J (6/12)
+## MEMS 2J (8/12)
 - [x] Connexion K-Line et session normale
 - [x] Identification ROM facultative (A37)
 - [x] Mesures de base
 - [x] Groupes de mesures complémentaires (A35)
 - [x] Interprétation DTC présents/détectés/historiques
 - [x] Effacement des historiques CB et relecture (A36)
-- [ ] Réinitialisation/gestion des adaptations, relectures associées
-- [ ] Tests actifs des sorties et libérations vérifiées propres au 2J
-- [ ] IAC et purge proportionnelle, arrêt et retour au mode normal
-- [ ] Fonctions atelier capteurs et essais constructeur
+- [x] Réinitialisation/gestion des adaptations, relectures associées (A39–A40)
+- [x] Tests actifs de sorties, C1/C2 et libérations selon preuves disponibles (A41/A43 — état physique non certifié)
+- [ ] IAC et retour au mode normal : purge proportionnelle et arrêt/libération déjà raccordés A43
+- [ ] Fonctions atelier capteurs et essais constructeur : batterie, résultat ECM/ROM et résultat bobine raccordés A42 ; MAP/TPS/vilebrequin à compléter
 - [ ] Lecture d'état et observations spécifiques, gestion des équipements réels
 - [ ] Données avancées et audit de parité complet (incluant cartographies qualifiées)
 
