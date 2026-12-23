@@ -668,7 +668,7 @@ public final class MainActivity extends Activity {
                                         }update2jControls();if(test.action.pulseSequence()||test.action==Mems2jWorkshop.Action.INITIAL_CHECK)offerPulsePrompt(test,testRequest,cancelled);
                                     }
                                 }));String message=result.description();journal.accept(message);
-                                post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,"Connecté",GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);});
+                                post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,"Connecté",GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);if(result.guidance!=null&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerLastPost(testRequest,cancelled,result.guidance);});
                                 if(result.uncertain())throw new IOException("Test atelier 2J non confirmé ; reconnexion manuelle requise");
                                 if(result.mustClose()){reason="Fin de session 2J demandée · reconnexion manuelle";break;}
                             }
@@ -749,6 +749,10 @@ public final class MainActivity extends Activity {
         Mems2jWorkshop.Action action=(Mems2jWorkshop.Action)workshop2jSelector.getSelectedItem();
         if(action==null)return;
         AtomicReference<Mems2jWorkshop.Request> request=workshop2jRequested;AtomicBoolean token=stop;
+        if(action==Mems2jWorkshop.Action.LASTPOST_REPORT){
+            String[] circuits=Arrays.copyOf(Mems2jFaultGuidance.CIRCUITS,Mems2jFaultGuidance.CIRCUITS.length+1);circuits[circuits.length-1]="Autre circuit selon schéma";
+            new android.app.AlertDialog.Builder(this).setTitle("Circuit des mesures externes").setItems(circuits,(d,i)->{if(current2jContext(request,token))askLastPost(request,token,circuits[i]);}).setNegativeButton("Annuler",null).show();return;
+        }
         if(action==Mems2jWorkshop.Action.FAULT_GUIDANCE){
             new android.app.AlertDialog.Builder(this).setTitle("Circuit à orienter — DDBR3600").setItems(Mems2jFaultGuidance.CIRCUITS,(d,index)->{
                 if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,index));
@@ -825,6 +829,45 @@ public final class MainActivity extends Activity {
                 if(workshop2jButton.isEnabled()&&request==workshop2jRequested&&token==stop&&!token.get())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,topology,j+1));
             }).setNegativeButton("Annuler",null).show();
         }).setNegativeButton("Annuler",null).show();
+    }
+    private void askLastPost(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,String circuit){
+        LinearLayout form=column();form.setPadding(dp(18),dp(8),dp(18),dp(8));
+        Spinner[] choice=new Spinner[4];EditText[] value=new EditText[4];
+        margin(form,label("Consigner uniquement des contrôles déjà réalisés en sécurité selon le schéma du véhicule. Ne pas modifier le câblage pendant la connexion. Les mesures de résistance nécessitent un circuit isolé et sans tension. Rien ne sera envoyé à l’ECU.",14,WHITE),-2);
+        for(int i=0;i<4;i++){
+            int index=i;boolean numeric=i==1||i==3;
+            margin(form,label(Mems2jExternalChecks.LABELS[i],15,WHITE),-2);
+            choice[i]=new Spinner(this);String[] options=Arrays.copyOf(Mems2jExternalChecks.STATUS,numeric?4:3);
+            choice[i].setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,options));margin(form,choice[i],-2);
+            if(numeric){
+                value[i]=new EditText(this);value[i].setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|(i==1?android.text.InputType.TYPE_NUMBER_FLAG_SIGNED:0));
+                value[i].setHint(i==1?"Minimum relevé (V)":"Minimum relevé (kΩ)");value[i].setVisibility(View.GONE);margin(form,value[i],-2);
+                choice[i].setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+                    @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){value[index].setVisibility(position==3?View.VISIBLE:View.GONE);}
+                    @Override public void onNothingSelected(AdapterView<?> parent){value[index].setVisibility(View.GONE);}
+                });
+            }
+        }
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("LASTPOST — "+circuit).setView(scroll)
+            .setPositiveButton("Consigner",null).setNegativeButton("Annuler",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!current2jContext(request,token)){dialog.dismiss();return;}
+            Mems2jExternalChecks.Entry[] entries=new Mems2jExternalChecks.Entry[4];
+            for(int i=0;i<4;i++){
+                try{entries[i]=Mems2jExternalChecks.entry(i,choice[i].getSelectedItemPosition(),value[i]==null?"":value[i].getText().toString());}
+                catch(IllegalArgumentException ex){if(value[i]!=null)value[i].setError(ex.getMessage());else workshop2jStatus.setText(ex.getMessage());return;}
+            }
+            Mems2jWorkshop.Request report=new Mems2jWorkshop.Request(new Mems2jExternalChecks.Report(circuit,entries));
+            workshop2jCancel.set(false);workshop2jFinish.set(false);workshop2jFinishReady=false;workshop2jRunning=report.action;workshop2jRunningRequest=report;workshop2jWaiting=true;workshop2jReady=false;
+            update2jControls();workshop2jStatus.setText("Consignation LASTPOST (aucune commande ECU)");request.set(report);dialog.dismiss();
+        }));dialog.show();
+    }
+    private void offerLastPost(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jFaultGuidance.Observation guidance){
+        if(guidance==null||!guidance.offerLastPost()||!current2jContext(request,token))return;
+        String circuit=Mems2jFaultGuidance.CIRCUITS[guidance.circuit];
+        new android.app.AlertDialog.Builder(this).setTitle("Orientation électrique — "+circuit).setMessage(guidance.description()+"\n\nConsigner des mesures externes déjà réalisées conformément au schéma ? Aucun contrôle électrique automatique.")
+            .setPositiveButton("Consigner",(d,n)->{if(current2jContext(request,token))askLastPost(request,token,circuit);}).setNegativeButton("Terminer",null).show();
     }
     private void offerInitialFollowUp(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Result result){
         if(!current2jContext(request,token))return;

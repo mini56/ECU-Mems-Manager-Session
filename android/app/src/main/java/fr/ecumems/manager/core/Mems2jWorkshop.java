@@ -10,7 +10,7 @@ public final class Mems2jWorkshop {
     public enum Action {
         IGNITION("Test bobine d’allumage (C1)",0xc1),INJECTION("Test injecteur (C2)",0xc2),
         COIL_SEQUENCE("Parcours bobines DDBR5913 (C1)",0xc1),INJECTOR_SEQUENCE("Parcours injecteurs DDBR4101 (C2)",0xc2),
-        INITIAL_CHECK("Bilan initial du véhicule DDBR3901",0),FAULT_GUIDANCE("Orientation des défauts capteurs DDBR3600",0x19),
+        INITIAL_CHECK("Bilan initial du véhicule DDBR3901",0),FAULT_GUIDANCE("Orientation des défauts capteurs DDBR3600",0x19),LASTPOST_REPORT("Consigner contrôles électriques LASTPOST",0),
         RELEASE("Désactiver tous les actionneurs (fin de session)",0x20),
         BATTERY("Contrôle de tension DDBR3907",0x10),SELF_TEST_READ("Lire le résultat mémorisé ECM DDBR4406",0xc8),
         ROM_TEST("Demander le contrôle checksum ROM C8",0xc8),COIL_RESULT("Lire le résultat mémorisé bobine DDBR5913",0xc1),
@@ -28,18 +28,21 @@ public final class Mems2jWorkshop {
         public boolean iacMove(){return this==IAC_MOVE||this==IAC_ABSOLUTE||this==IAC_QUARTER||this==IAC_MAINTAIN||this==IAC_RENEW_RELATIVE||this==IAC_RENEW_ABSOLUTE;}
         public boolean instrument(){return this==TACH_CYCLE||this==TEMP_GAUGE;}
         public boolean timed(){return id>=0xa1&&id<=0xaa||id==0xb1||instrument()||this==CURRENT_TEST;}
-        public boolean readOnly(){return this==FAULT_GUIDANCE||this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP||this==TPS||this==CRANK||this==IAC_OBSERVE||thermal()||stateObservation()||this==LAMBDA||this==CURRENT_REPORT;
+        public boolean readOnly(){return this==LASTPOST_REPORT||this==FAULT_GUIDANCE||this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP||this==TPS||this==CRANK||this==IAC_OBSERVE||thermal()||stateObservation()||this==LAMBDA||this==CURRENT_REPORT;
         } public boolean operatorFinish(){return this==TPS||this==CRANK||this==AC_SWITCH||this==LAMBDA||restartLink();}
         public boolean restartLink(){return this==LINK_RESTART||this==IGNITION_SWITCH||this==IGNITION_CYCLE;}
         @Override public String toString(){return label;}
     }
     public static final class Request {
         public final Action action;public final int topology,channel,baselineMa,activeMa;
+        public final Mems2jExternalChecks.Report externalChecks;
         public final Mems2jLinkRestart.Gate restartGate=new Mems2jLinkRestart.Gate();
         public final Mems2jPulseSequence.Gate pulseGate=new Mems2jPulseSequence.Gate();
         public Request(Action action,int topology,int channel){this(action,topology,channel,-1,-1);}
-        public Request(Action action,int topology,int channel,int baselineMa,int activeMa){this.action=action;this.topology=topology;this.channel=channel;this.baselineMa=baselineMa;this.activeMa=activeMa;}
-        public boolean valid(){if(action==null)return false;if(action==Action.FAULT_GUIDANCE)return Mems2jFaultGuidance.valid(channel);if(action==Action.INITIAL_CHECK)return topology==0&&channel==0;if(action.pulseSequence())return Mems2jPulseSequence.channels(action==Action.COIL_SEQUENCE,topology,channel).length>0;if(action==Action.CURRENT_TEST||action==Action.CURRENT_REPORT)return Mems2jCurrent.valid(topology,channel,baselineMa,activeMa,action==Action.CURRENT_REPORT);if(action==Action.IDLE_B5)return channel==0;if(action==Action.IDLE_STEPPER)return Mems2jIdleActive.stepLimit(channel);if(action==Action.IAC_MOVE||action==Action.IAC_RENEW_RELATIVE)return channel!=0&&Math.abs((long)channel)<=10;if(action==Action.IAC_ABSOLUTE||action==Action.IAC_RENEW_ABSOLUTE)return channel>=0&&channel<=32767;if(action==Action.IAC_QUARTER||action==Action.IAC_MAINTAIN)return channel>=0&&channel<=4;if(action==Action.LAMBDA)return topology==4||topology==6;if(action.thermal())return channel>=0&&channel<Mems2jThermal.PROFILES.length;if(action==Action.MAP)return channel>=0&&channel<Mems2jSensors.MAP_PROFILES.length;if(action.instrument())return Mems2jTimedOutput.cycleInterval(action.id,channel);if(action.timed())return channel>=0&&channel<=(action==Action.PURGE?10000:1);return (!action.pulse()||
+        public Request(Action action,int topology,int channel,int baselineMa,int activeMa){this(action,topology,channel,baselineMa,activeMa,null);}
+        public Request(Mems2jExternalChecks.Report report){this(Action.LASTPOST_REPORT,0,0,-1,-1,report);}
+        private Request(Action action,int topology,int channel,int baselineMa,int activeMa,Mems2jExternalChecks.Report report){this.action=action;this.topology=topology;this.channel=channel;this.baselineMa=baselineMa;this.activeMa=activeMa;this.externalChecks=report;}
+        public boolean valid(){if(action==null)return false;if(action==Action.LASTPOST_REPORT)return externalChecks!=null;if(action==Action.FAULT_GUIDANCE)return Mems2jFaultGuidance.valid(channel);if(action==Action.INITIAL_CHECK)return topology==0&&channel==0;if(action.pulseSequence())return Mems2jPulseSequence.channels(action==Action.COIL_SEQUENCE,topology,channel).length>0;if(action==Action.CURRENT_TEST||action==Action.CURRENT_REPORT)return Mems2jCurrent.valid(topology,channel,baselineMa,activeMa,action==Action.CURRENT_REPORT);if(action==Action.IDLE_B5)return channel==0;if(action==Action.IDLE_STEPPER)return Mems2jIdleActive.stepLimit(channel);if(action==Action.IAC_MOVE||action==Action.IAC_RENEW_RELATIVE)return channel!=0&&Math.abs((long)channel)<=10;if(action==Action.IAC_ABSOLUTE||action==Action.IAC_RENEW_ABSOLUTE)return channel>=0&&channel<=32767;if(action==Action.IAC_QUARTER||action==Action.IAC_MAINTAIN)return channel>=0&&channel<=4;if(action==Action.LAMBDA)return topology==4||topology==6;if(action.thermal())return channel>=0&&channel<Mems2jThermal.PROFILES.length;if(action==Action.MAP)return channel>=0&&channel<Mems2jSensors.MAP_PROFILES.length;if(action.instrument())return Mems2jTimedOutput.cycleInterval(action.id,channel);if(action.timed())return channel>=0&&channel<=(action==Action.PURGE?10000:1);return (!action.pulse()||
             ((topology==4||topology==6)&&channel>=1&&channel<=(action==Action.IGNITION?topology/2:topology)));}
         byte[] command(){if(!valid())throw new IllegalArgumentException("Topologie");return action==Action.RELEASE?Hex.bytes(0x20):Hex.bytes(0x31,action.id,channel);}
         byte[] expected(){return action==Action.RELEASE?Hex.bytes(0x60):Hex.bytes(0x71,action.id);}
@@ -68,7 +71,7 @@ public final class Mems2jWorkshop {
             return result+" · Âge du résultat non établi";
         }
         public String description(){
-            if(request.action.pulseSequence()||request.action==Action.INITIAL_CHECK||request.action==Action.FAULT_GUIDANCE)return request.action.label+" : "+detail;
+            if(request.action.pulseSequence()||request.action==Action.INITIAL_CHECK||request.action==Action.FAULT_GUIDANCE||request.action==Action.LASTPOST_REPORT)return request.action.label+" : "+detail;
             if(request.action.restartLink())return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
             if(request.action==Action.CURRENT_REPORT)return request.action.label+" : "+detail;
             if(request.action==Action.CURRENT_TEST&&timedResult!=null)return request.action.label+" · "+Mems2jCurrent.PROFILES[request.topology]+" · "+Mems2jCurrent.OUTPUTS[Mems2jCurrent.index(request.channel)]+" · I0 "+Mems2jCurrent.amps(request.baselineMa)+" A : "+timedResult.description();
@@ -97,6 +100,7 @@ public final class Mems2jWorkshop {
         if(!request.valid()||request.action==Action.INITIAL_CHECK||request.action.pulseSequence()||request.action.timed()||request.action==Action.IAC_OBSERVE||request.action.iacMove()||request.action.idleActive()||request.action.restartLink()){r.detail="Topologie/voie non confirmée ou transport spécialisé requis";return r;}
         try{
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
+            if(request.action==Action.LASTPOST_REPORT){r.detail=request.externalChecks.description();return r;}
             if(request.action==Action.FAULT_GUIDANCE){Mems2jFaultGuidance.run(r,tx,stop);return r;}
             if(request.action==Action.CURRENT_REPORT){r.detail=Mems2jCurrent.description(request.topology,request.channel,request.baselineMa,request.activeMa);return r;}
             if(request.action==Action.LAMBDA){Mems2jLambda.run(r,tx,stop,finish,clock,pause,progress);return r;}
