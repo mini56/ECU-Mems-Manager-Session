@@ -1,4 +1,4 @@
-# Avancement Android — après A64 (23/12/2026)
+# Avancement Android — après A71 (23/12/2026)
 
 Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 67 % de couverture de cette grille avec un pourcentage de validation réelle.
 
@@ -46,14 +46,14 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Effacement des historiques CB et relecture (A36)
 - [x] Réinitialisation/gestion des adaptations, relectures associées (A39–A40)
 - [x] Tests actifs de sorties, C1/C2 et libérations selon preuves disponibles (A41/A43 — état physique non certifié)
-- [x] IAC et retour au mode normal : observation/calibration A48, déplacement relatif court B2, libération longue et relecture logique A49, purge A43. Cibles absolues et fractions de course disponibles en essai court A51. Renouvellement qualifié, maintien prolongé et parcours actif de ralenti/B5 PC restent à porter.
-- [x] Fonctions atelier capteurs et essais constructeur : batterie, ECM/ROM, résultat bobine A42 ; MAP DDBR5101 A45, TPS DDBR5704 A46, vilebrequin DDBR5305 A47. A52 mise en température et ralenti passif, A54 lambda, A55 cycles B7/BA, A56 courant externe avec relevés opérateur. Les parcours actifs et branches électriques/mécaniques supplémentaires de TestBook restent dans l’audit de parité.
+- [x] IAC et retour au mode normal : observation/calibration A48, déplacement relatif court B2, libération longue et relecture logique A49, purge A43. Cibles absolues et fractions de course disponibles en essai court A51. A65–A70 : modes supplémentaires de renouvellement B2 court (1 s, un renouvellement) et fraction de course maintenue (3 s, huit au plus), marge du compteur natif, état exclusif, progression et remontée du compteur contrôlés. Retour naturel frais ou libération et relecture logique. Les essais courts sans renouvellement restent disponibles.
+- [x] Fonctions atelier capteurs et essais constructeur : batterie, ECM/ROM, résultat bobine A42 ; MAP DDBR5101 A45, TPS DDBR5704 A46, vilebrequin DDBR5305 A47. A52 mise en température et ralenti passif, A54 lambda, A55 cycles B7/BA, A56 courant externe avec relevés opérateur. A67–A68 : parcours actifs DDBR5203 (B5) et DDBR5201 (B2), préconditions et masque frais, limites de temps et de course, libération, retour du ralenti. Les branches électriques/mécaniques supplémentaires de TestBook restent dans l’audit de parité.
 - [x] Lecture d'état et observations spécifiques, gestion des équipements réels : moteur arrêté/tournant, demande relais, FANSWI6, DRIVESW6, climatisation ON/OFF, synthèse DTC A53 ; profils et topologie confirmés A52/A54/A56. A58–A59 : cycles DDBR3904/2905 et DDBR4702/3908, réouverture effective du même USB et nouvelle session. Les autres observations spécialisées restent à compléter.
 - [ ] Données avancées et audit de parité complet. Sous-jalons suivis séparément (ne modifient pas le dénominateur de 60) :
   - [x] Cycles de coupure et reconnexion USB réellement raccordés (A58–A59).
   - [x] Fenêtres RAM injection/allumage, stratégies/indicateurs internes, lambda/ralenti/purge (A60–A62) : 15 fenêtres au total réparties en trois groupes de cinq ; les neuf identités documentées sont utilisées uniquement pour interpréter les adresses. L'identité inconnue reste autorisée au dialogue standard.
   - [x] Test C1 et résultats de charge constructeur/RAM associés au même test, issus de nouvelles réponses ; sans certification de fraîcheur du contenu ni d'étincelle (A63).
-  - [ ] Renouvellement B2 et maintien prolongé avec preuves de temporisation ; parcours actif DDBR5201/5203 et B5.
+  - [x] Renouvellement B2 court et maintien de fraction de course avec règles nominales de temporisation, observations et libération ; parcours actifs DDBR5201/5203 (A65–A70). Code raccordé, preuves physiques et comportement du timer à valider sur matériel.
   - [ ] Séquences C1/C2 répétées et observations spécialisées non encore transposées.
   - [ ] Bilan véhicule guidé, branches électriques supplémentaires et contrôle ligne à ligne de la parité PC.
   Ces sous-jalons ne constituent pas une parité intégrale. Le dernier jalon MEMS 2J reste ouvert.
