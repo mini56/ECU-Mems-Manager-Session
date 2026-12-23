@@ -1,0 +1,60 @@
+package fr.ecumems.manager.core;
+
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.Arrays;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** Bounded, cancellable byte stream; retain surplus bytes across USB reads. */
+public final class Wire {
+    private final SerialLink link;
+    private final BooleanSupplier cancelled;
+    private final Consumer<String> trace;
+    private final byte[] buffer = new byte[256];
+    private int start, end;
+    public Wire(SerialLink link, BooleanSupplier cancelled, Consumer<String> trace) {
+        this.link = link; this.cancelled = cancelled; this.trace = trace;
+    }
+    public static long now() { return System.nanoTime()/1_000_000L; }
+    public void check() throws IOException {
+        if(cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) throw new IOException("Connexion interrompue");
+    }
+    public void waitUntil(long deadline) throws IOException {
+        while(true) {
+            check();
+            long remaining=deadline-now();
+            if(remaining<=0)return;
+            try { Thread.sleep(Math.min(remaining, 20)); }
+            catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException("Connexion interrompue",e);}
+        }
+    }
+    public void pause(int ms) throws IOException { waitUntil(now()+ms); }
+    public void send(byte[] data) throws IOException {
+        check(); trace.accept("TX "+Hex.of(data)); link.write(data,400);
+    }
+    public int next(long deadline) throws IOException {
+        check();
+        if(now()>=deadline)throw new SocketTimeoutException("Délai de réponse ECU dépassé");
+        while(start==end) {
+            check();
+            long remaining=deadline-now();
+            if(remaining<=0)throw new SocketTimeoutException("Délai de réponse ECU dépassé");
+            int n=link.read(buffer,(int)Math.min(remaining,60));
+            if(n<0||n>buffer.length)throw new IOException("Lecture série invalide");
+            start=0;end=n;
+            if(n>0)trace.accept("RX "+Hex.of(Arrays.copyOf(buffer,n)));
+        }
+        return Hex.u(buffer[start++]);
+    }
+    public byte[] exact(int count,int timeout) throws IOException {
+        if(count<0||count>4096)throw new IllegalArgumentException("Invalid length");
+        byte[] out=new byte[count];long deadline=now()+timeout;
+        for(int i=0;i<count;i++)out[i]=(byte)next(deadline);
+        return out;
+    }
+    public void expect(int expected,long deadline,String label) throws IOException {
+        int received=next(deadline);
+        if(received!=expected)throw new IOException(label+" : reçu "+Hex.of(Hex.bytes(received))+", attendu "+Hex.of(Hex.bytes(expected)));
+    }
+}

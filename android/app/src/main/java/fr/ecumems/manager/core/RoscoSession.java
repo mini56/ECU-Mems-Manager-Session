@@ -1,0 +1,115 @@
+package fr.ecumems.manager.core;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** 9600 8N1 ROSCO with optional ISO9141 5-baud wake-up, based on the desktop protocol.
+ * No firmware allowlist. A port open is not an ECU connection.
+ * All access must be serialized by the caller, including close.
+ */
+public final class RoscoSession implements Closeable {
+    private final SerialLink link;
+    private final Wire wire;
+    private final Consumer<String> trace;
+    private final boolean mems19;
+    private boolean localEcho, connected, closed;
+    private byte[] identity;
+
+    public RoscoSession(SerialLink link, boolean mems19, BooleanSupplier cancelled, Consumer<String> trace) {
+        this.link=link; this.mems19=mems19; this.trace=trace;
+        this.wire=new Wire(link,cancelled,trace);
+    }
+    public static boolean slowBitHigh(int i) {
+        if(i==0)return false;
+        if(i==9)return true;
+        if(i<1||i>8)throw new IllegalArgumentException("bit");
+        return ((0x16>>(i-1))&1)!=0;
+    }
+    public static int quietMs(long elapsedSinceClose) {
+        return elapsedSinceClose<0||elapsedSinceClose>=5200?2000:Math.max(2000,5200-(int)elapsedSinceClose);
+    }
+    public static int complement(int key) { return (~key)&255; }
+    public byte[] connect(long elapsedSinceClose) throws IOException {
+        if(closed||connected)throw new IllegalStateException("Session déjà utilisée");
+        link.configure(9600,SerialLink.Parity.NONE);
+        if(mems19)wake(quietMs(elapsedSinceClose));
+        else wire.pause(200);
+        command(0xCA);
+        command(0x75);
+        command(0xF4);
+        wire.expect(0,Wire.now()+800,"Acquittement F4");
+        command(0xD0);
+        identity=wire.exact(4,1200);
+        connected=true;
+        trace.accept("IDENTITE "+Hex.of(identity));
+        return identity.clone();
+    }
+    private void wake(int quiet) throws IOException {
+        link.setBreak(false);
+        wire.pause(quiet);
+        trace.accept("TX-5BAUD 16");
+        long start=Wire.now();
+        try {
+            for(int i=0;i<10;i++) {
+                wire.check();
+                link.setBreak(!slowBitHigh(i));
+                wire.waitUntil(start+(i+1)*200L);
+            }
+        } finally { link.setBreak(false); }
+        long deadline=Wire.now()+2000;
+        while(wire.next(deadline)!=0x55) { /* search the sync byte in observed traffic */ }
+        int key1=wire.next(deadline),key2=wire.next(deadline);
+        trace.accept("ISO9141 KEYS "+Hex.of(Hex.bytes(0x55,key1,key2)));
+        int ack=complement(key2);
+        wire.pause(50);
+        wire.send(Hex.bytes(ack));
+        deadline=Wire.now()+1600;
+        boolean echoed=false;
+        while(true) {
+            int value=wire.next(deadline);
+            // If ack itself equals E9, an isolated E9 is ambiguous. Require
+            // an independent ECU confirmation rather than connect on TX echo.
+            if(value==ack&&!echoed) { echoed=true; continue; }
+            if(value==0xE9) {localEcho=echoed;break;}
+        }
+        trace.accept("ISO9141 OK ECHO="+localEcho);
+    }
+    private void command(int value) throws IOException {
+        wire.send(Hex.bytes(value));
+        long deadline=Wire.now()+1000;
+        if(localEcho)wire.expect(value,deadline,"Écho du câble");
+        wire.expect(value,deadline,"Écho ECU");
+    }
+    private byte[] frame(int command) throws IOException {
+        if(!connected)throw new IOException("ECU non connecté");
+        command(command);
+        int n=wire.next(Wire.now()+1000);
+        if(n==0)throw new IOException("Longueur ROSCO nulle");
+        byte[] result=new byte[n];result[0]=(byte)n;
+        byte[] body=wire.exact(n-1,1200);
+        System.arraycopy(body,0,result,1,body.length);
+        return result;
+    }
+    public RoscoSample readSample() throws IOException {
+        byte[] a=frame(0x80);
+        try {
+            return new RoscoSample(a,frame(0x7D),mems19,System.currentTimeMillis());
+        } catch(IOException e) {
+            // A failed second exchange may leave the wire out of sync.
+            // Retain the fully received packet; caller must close the link.
+            throw new PartialReadException(new RoscoSample(a,null,mems19,System.currentTimeMillis()),e);
+        }
+    }
+    public static final class PartialReadException extends IOException {
+        public final RoscoSample sample;
+        PartialReadException(RoscoSample sample, IOException cause){super(cause.getMessage(),cause);this.sample=sample;}
+    }
+    @Override public void close() throws IOException {
+        if(closed)return;
+        closed=true;connected=false;
+        // Never send an actuation or write command implicitly on closing.
+        try { if(mems19)link.setBreak(false); } finally {link.close();}
+    }
+}
