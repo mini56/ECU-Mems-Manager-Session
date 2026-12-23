@@ -20,9 +20,14 @@ public final class RoscoWorkshop {
         BOOST("Électrovanne de suralimentation",0x1b,0x0b),
         FAN1("Ventilateur 1",0x1d,0x0d),
         FAN2("Ventilateur 2",0x1e,0x0e),
-        FAN3("Ventilateur 3",0x6f,0x67);
+        FAN3("Ventilateur 3",0x6f,0x67),
+        GAUGE_MIN("Jauge de température — minimum",0x00,0xf4),
+        GAUGE_MAX("Jauge de température — maximum",0x10,0xf4),
+        TACHOMETER("Compte-tours",0x6b,0xf4);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
+        public boolean instrument(){return this==GAUGE_MIN||this==GAUGE_MAX||this==TACHOMETER;}
+        public boolean supportedBy(boolean mems19){return this==TACHOMETER?mems19:(this==GAUGE_MIN||this==GAUGE_MAX)?!mems19:true;}
         @Override public String toString(){return label;}
     }
     public static final long OUTPUT_DURATION_MS=1000;
@@ -51,7 +56,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.instrument())throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}
@@ -74,6 +79,62 @@ public final class RoscoWorkshop {
                 try{r.released=transport.release();}
                 catch(IOException|RuntimeException e){r.released=false;}
             }
+            r.interrupted|=stopped.getAsBoolean();
+        }
+        return r;
+    }
+    /** Exact instrument interlock from Mems218::instrumentSafeSample. */
+    public static final long INSTRUMENT_DURATION_MS=1500;
+    public static boolean instrumentSafe(byte[] a,byte[] b,long elapsedMs,boolean mems19,boolean qualifiedNa){
+        if(!Safety.from80(a,elapsedMs).stationary||b==null||b.length<=1||Hex.u(b[0])!=b.length)return false;
+        int ignition=Hex.u(b[1]);boolean haveOff=a.length>27;
+        boolean offZero=haveOff&&Hex.u(a[27])==0;
+        if(ignition!=1&&!(mems19&&ignition==64&&offZero))return false;
+        return !qualifiedNa||offZero;
+    }
+    interface InstrumentTransport {
+        boolean safe(long budgetMs)throws IOException;
+        int start(Action action)throws IOException;
+        boolean release()throws IOException;
+        void pause(int millis)throws IOException;
+    }
+    public static final class InstrumentResult {
+        public final Action action;
+        public boolean attempted,accepted,released,interrupted,communicationLost;
+        public int startReply=-1,safetyReads;
+        public String detail="";
+        InstrumentResult(Action action){this.action=action;}
+        public boolean complete(){return attempted&&accepted&&released&&!interrupted&&!communicationLost;}
+        public boolean uncertain(){return communicationLost||(attempted&&(!accepted||!released));}
+        public String description(){
+            return action.label+" : "+(!attempted?"test non exécuté":complete()?"commande et libération acquittées":interrupted?"test interrompu":"test non concluant")+
+                (attempted?(released?" · Retour au mode normal acquitté":" · Retour au mode normal NON CONFIRMÉ"):"")+
+                (detail.isEmpty()?"":" · "+detail)+(attempted?" · Contrôler visuellement l’instrument.":"")+
+                (uncertain()?" · Arrêt du diagnostic.":"");
+        }
+    }
+    static InstrumentResult instrument(Action action,boolean mems19,InstrumentTransport transport,BooleanSupplier stopped,LongSupplier clock){
+        if(action==null||!action.instrument())throw new IllegalArgumentException("Instrument");
+        InstrumentResult r=new InstrumentResult(action);
+        try{
+            if(!action.supportedBy(mems19)){r.detail="Commande d’instrument incompatible avec le transport";return r;}
+            if(stopped.getAsBoolean()){r.interrupted=true;return r;}
+            boolean safe=transport.safe(MAX_SAMPLE_MS);r.safetyReads++;
+            if(!safe||stopped.getAsBoolean()){r.interrupted=true;r.detail="Contact, moteur arrêté et mesures fraîches requis";return r;}
+            long end=clock.getAsLong()+INSTRUMENT_DURATION_MS;
+            r.attempted=true;r.startReply=transport.start(action);r.accepted=r.startReply==0;
+            while(r.accepted&&!stopped.getAsBoolean()&&clock.getAsLong()<end){
+                // Only worker-owned safety snapshots, not the general polling loop.
+                transport.pause((int)Math.min(50,Math.max(1,end-clock.getAsLong())));
+                if(stopped.getAsBoolean()||clock.getAsLong()>=end)break;
+                long budget=Math.min(MAX_SAMPLE_MS,end-clock.getAsLong());
+                if(budget<=0)break;
+                safe=transport.safe(budget);r.safetyReads++;
+                if(!safe){r.interrupted=true;r.detail="Interverrouillage moteur/contact perdu";break;}
+            }
+        }catch(IOException|RuntimeException e){r.communicationLost=true;r.detail="Échange interrompu : "+e.getMessage();}
+        finally{
+            if(r.attempted)try{r.released=transport.release();}catch(IOException|RuntimeException e){r.released=false;}
             r.interrupted|=stopped.getAsBoolean();
         }
         return r;

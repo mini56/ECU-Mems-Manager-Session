@@ -42,6 +42,11 @@ public final class Wire {
     public void send(byte[] data) throws IOException {
         check(); link.write(data,400); trace.accept("TX "+Hex.of(data));
     }
+    void sendWithin(byte[] data,long deadline)throws IOException{
+        check();long left=deadline-now();
+        if(left<=0)throw new SocketTimeoutException("Fenêtre de sécurité expirée");
+        link.write(data,(int)Math.min(400,left));trace.accept("TX "+Hex.of(data));
+    }
     public int next(long deadline) throws IOException {
         check();
         if(now()>=deadline)throw new SocketTimeoutException("Délai de réponse ECU dépassé");

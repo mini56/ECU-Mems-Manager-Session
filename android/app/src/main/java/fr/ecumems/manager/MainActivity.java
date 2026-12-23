@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
         outputSelector=new Spinner(this);
         outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER).toArray(RoscoWorkshop.Action[]::new);
         outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));margin(workshopPanel,outputSelector,-2);
-        outputButton=button("Tester la sortie (1 s)");outputButton.setEnabled(false);margin(workshopPanel,outputButton,-2);
+        outputButton=button("Démarrer le test sélectionné");outputButton.setEnabled(false);margin(workshopPanel,outputButton,-2);
         outputButton.setOnClickListener(v->{int i=outputSelector.getSelectedItemPosition();if(i>=0&&i<outputActions.length)askWorkshop(outputActions[i]);});
         workshopStopButton=button("Arrêter le test");workshopStopButton.setEnabled(false);margin(workshopPanel,workshopStopButton,-2);
         workshopStatus=label("Moteur arrêté requis",14,GREY);margin(workshopPanel,workshopStatus,-2);
@@ -302,6 +302,8 @@ public final class MainActivity extends Activity {
             clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);
             clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
             workshopPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
+            if(rosco){outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER&&action.supportedBy(selectedFamily==0)).toArray(RoscoWorkshop.Action[]::new);
+                outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));}
         }
         worker.execute(()->{
             String reason="Déconnexion";
@@ -343,6 +345,9 @@ public final class MainActivity extends Activity {
                                     String message;boolean uncertain;
                                     if(action==RoscoWorkshop.Action.STEPPER){
                                         RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
+                                        message=result.description();uncertain=result.uncertain();
+                                    }else if(action.instrument()){
+                                        RoscoWorkshop.InstrumentResult result=ecu.testInstrument(action,()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();
                                     }else{
                                         RoscoWorkshop.OutputResult result=ecu.testOutput(action,()->cancelled.get()||stepperCancel.get());
@@ -443,7 +448,7 @@ public final class MainActivity extends Activity {
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
         AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
         AtomicBoolean cancel=workshopCancel,sessionStop=stop;
-        String precautions=stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
+        String precautions=stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
         new android.app.AlertDialog.Builder(this).setTitle("Test : "+action.label)
             .setMessage(precautions)
             .setNegativeButton("Annuler",null)

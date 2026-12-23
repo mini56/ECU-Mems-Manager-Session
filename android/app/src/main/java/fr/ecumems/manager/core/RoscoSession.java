@@ -94,6 +94,17 @@ public final class RoscoSession implements Closeable {
         System.arraycopy(body,0,result,1,body.length);
         return result;
     }
+    private byte[] frameWithin(int cmd,long deadline)throws IOException{
+        if(!connected)throw new IOException("ECU non connecté");
+        wire.sendWithin(Hex.bytes(cmd),deadline);
+        if(localEcho)wire.expect(cmd,deadline,"Écho du câble");
+        wire.expect(cmd,deadline,"Écho ECU");
+        int count=wire.next(deadline);
+        if(count==0)throw new IOException("Longueur ROSCO nulle");
+        byte[] raw=new byte[count];raw[0]=(byte)count;
+        for(int i=1;i<count;i++)raw[i]=(byte)wire.next(deadline);
+        return raw;
+    }
     public String firmwareName(){return firmwareName;}
     private void readOptionalFirmware()throws IOException{
         identityAttempted=true;
@@ -144,6 +155,18 @@ public final class RoscoSession implements Closeable {
             trace.accept(confirmed?"ATELIER F4 LIBERATION CONFIRMEE":"ATELIER F4 LIBERATION NON CONFIRMEE");
             return confirmed;
         });
+    }
+    public RoscoWorkshop.InstrumentResult testInstrument(RoscoWorkshop.Action action,BooleanSupplier stopped){
+        return RoscoWorkshop.instrument(action,mems19,new RoscoWorkshop.InstrumentTransport(){
+            @Override public boolean safe(long budgetMs)throws IOException{
+                long start=Wire.now(),deadline=start+budgetMs;byte[] a=frameWithin(0x80,deadline),b=frameWithin(0x7d,deadline);
+                boolean na=RoscoProfile.select(mems19,firmwareName,identity)!=null;
+                return RoscoWorkshop.instrumentSafe(a,b,Wire.now()-start,mems19,na);
+            }
+            @Override public int start(RoscoWorkshop.Action selected)throws IOException{return workshopByte(selected.on);}
+            @Override public boolean release()throws IOException{return releaseWorkshop();}
+            @Override public void pause(int millis)throws IOException{wire.pause(millis);}
+        },stopped,Wire::now);
     }
     public RoscoWorkshop.OutputResult testOutput(RoscoWorkshop.Action action,BooleanSupplier stopped){
         return RoscoWorkshop.output(action,new RoscoWorkshop.OutputTransport(){
