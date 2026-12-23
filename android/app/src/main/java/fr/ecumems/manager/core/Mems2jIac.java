@@ -1,6 +1,8 @@
 package fr.ecumems.manager.core;
 import java.io.IOException;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
+import java.util.Arrays;
 /** Stopped-engine IAC observation. ROM layouts qualify address interpretation
  * only; 21/12 remains available regardless of identification. */
 public final class Mems2jIac {
@@ -38,6 +40,10 @@ public final class Mems2jIac {
         byte[] read(byte[] command,byte[] expected,int timeout)throws IOException;
         byte[] ram(int address,int count,boolean cleanup)throws IOException;
         boolean unresolved();
+        void prepare()throws IOException;
+        byte[] active(byte[] command,byte[] expected,long deadline)throws IOException;
+        byte[] release(byte[] command,byte[] expected)throws IOException;
+        boolean releaseAmbiguous();
     }
     static byte[] ram(Transport tx,int address,int count,BooleanSupplier stop)throws IOException{
         if(stop.getAsBoolean())throw new IOException("Observation interrompue");
@@ -100,10 +106,70 @@ public final class Mems2jIac {
         if(stop.getAsBoolean())return;
         o.finalPosition=position(tx);o.lastPosition=true;o.stoppedAfter=stopped(tx);
     }
+    static int target(Observation o,int delta){
+        if(!o.eligible()||delta==0||Math.abs((long)delta)>10)return -1;
+        int target=o.initial+delta;return target>=0&&target<=o.course?target:-1;
+    }
+    static byte[] force(int target,int course){
+        if(course<=0||course>32767||target<0||target>course)throw new IllegalArgumentException("Course IAC");
+        return Hex.bytes(0x30,0xb2,0xff,target>>>8,target&255);
+    }
+    static byte[] longRelease(){return Hex.bytes(0x30,0xb2,0,0,0);}
+    static void move(Mems2jWorkshop.Result r,Transport tx,String rom,BooleanSupplier stop,LongSupplier clock){
+        Observation o=new Observation();Layout l=layout(rom);int wanted=-1,observed=-1;boolean positionReceived=false,releaseAck=false,normal=false;
+        try{
+            if(stop.getAsBoolean())return;
+            if(!Mems2jWorkshop.sessionGranted(tx.read(Hex.bytes(0x21,0x18),Hex.bytes(0x61,0x18),400))){r.detail="Niveau de session 3 non confirmé";return;}
+            observe(o,tx,l,stop);
+            wanted=target(o,r.request.channel);
+            if(wanted<0||l==null){r.detail="Course, état stable ou cible calibrée non confirmés ; aucun déplacement demandé";return;}
+            if(stop.getAsBoolean())return;
+            State check=state(tx,l,stop);
+            if(check==null||!check.normal()||check.mask!=0||check.moving||position(tx)!=o.initial||!stopped(tx)){
+                r.detail="État initial modifié ; aucune commande";return;
+            }
+            tx.prepare();if(stop.getAsBoolean())return;
+            long deadline=clock.getAsLong()+1000;
+            r.attempted=true;byte[] expected=Hex.bytes(0x70,0xb2);
+            r.ack=tx.active(force(wanted,o.course),expected,Math.min(deadline,clock.getAsLong()+500));
+            r.acknowledged=Arrays.equals(r.ack,expected);r.refused=Mems2jLearnedSettings.refused(r.ack,0x30);
+            if(!r.acknowledged||stop.getAsBoolean())return;
+            // Do not renew B2. During this brief hold use only addressed 61
+            // replies; 23 has no echoed address and is avoided until release.
+            while(!stop.getAsBoolean()&&clock.getAsLong()+100<deadline){
+                byte[] rpm=tx.active(Hex.bytes(0x21,0x09),Hex.bytes(0x61,0x09),Math.min(deadline,clock.getAsLong()+250));
+                if(!Mems2jWorkshop.engineStopped(rpm)||stop.getAsBoolean()||clock.getAsLong()+100>=deadline)break;
+                byte[] pos=tx.active(Hex.bytes(0x21,0x12),Hex.bytes(0x61,0x12),Math.min(deadline,clock.getAsLong()+250));
+                if(pos==null||pos.length<4||!KwpCodec.prefix(pos,Hex.bytes(0x61,0x12)))break;
+                int next=(short)KwpCodec.word(pos,2);
+                // No claim of target if the estimated position strays or reverses.
+                int prior=positionReceived?observed:o.initial;
+                if(wanted>o.initial?(next<prior||next>wanted):(next>prior||next<wanted))break;
+                observed=next;positionReceived=true;if(next==wanted)break;
+            }
+        }catch(IOException|RuntimeException e){r.detail="Échange IAC interrompu : "+e.getMessage();r.failed=!stop.getAsBoolean();}
+        finally{
+            if(r.attempted&&!r.refused){
+                try{releaseAck=Arrays.equals(tx.release(longRelease(),Hex.bytes(0x70,0xb2)),Hex.bytes(0x70,0xb2))&&!tx.releaseAmbiguous();}
+                catch(IOException|RuntimeException e){r.detail+=" · Libération non reçue";}
+                if(!tx.unresolved()&&l!=null)try{
+                    State end=decodeState(l,tx.ram(l.flags,l.maskAddress+4-l.flags,true));normal=end!=null&&end.normal()&&end.mask==0;
+                }catch(IOException|RuntimeException e){r.detail+=" · Relecture logique finale absente";}
+                // Two B2 acknowledgements have identical payload; missing start
+                // ACK cannot be converted into a confirmed release.
+                r.failed|=!r.acknowledged||!releaseAck||!normal||tx.unresolved();
+            }
+            r.failed|=tx.unresolved();r.interrupted=stop.getAsBoolean();
+            r.detail+=(r.detail.isEmpty()?"":" · ")+(!r.attempted?"B2 non envoyé":r.refused?"B2 refusé":r.acknowledged?"B2 acquitté":"Départ non confirmé")+
+                (wanted<0?"":" · cible "+wanted/2.0+" pas")+(positionReceived?" · position estimée observée "+observed/2.0+" pas":" · déplacement non observé")+
+                (r.attempted&&!r.refused?" · libération "+(releaseAck?"acquittée":"NON CONFIRMÉE")+" · retour logique "+(normal?"observé":"NON CONFIRMÉ"):"")+
+                " · Aucun renouvellement et aucune preuve de mouvement physique.";
+        }
+    }
     static void observeResult(Mems2jWorkshop.Result r,Transport tx,String rom,BooleanSupplier stop){
         Observation o=new Observation();
         try{observe(o,tx,layout(rom),stop);}
-        catch(IOException|RuntimeException e){r.detail=e.getMessage();r.failed=!stop.getAsBoolean();}
+        catch(IOException|RuntimeException e){r.detail=String.valueOf(e.getMessage());r.failed=!stop.getAsBoolean();}
         finally{r.interrupted=stop.getAsBoolean();r.failed|=tx.unresolved();r.detail=(r.detail.isEmpty()?"":r.detail+" · ")+o.summary();}
     }
 }

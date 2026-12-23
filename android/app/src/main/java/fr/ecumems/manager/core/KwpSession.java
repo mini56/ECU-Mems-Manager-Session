@@ -25,6 +25,9 @@ public final class KwpSession implements Closeable {
     private static boolean partialPrefix(byte[] buf,byte[] sent){return buf.length<sent.length&&KwpCodec.prefix(sent,buf);}
     private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout) throws IOException{return receive(sent,cmd,expected,timeout,false);}
     private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout,boolean explicitPending) throws IOException{
+        return receive(sent,cmd,expected,timeout,explicitPending,false);
+    }
+    private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout,boolean explicitPending,boolean hard)throws IOException{
         long deadline=Wire.now()+timeout;
         boolean pending=false;long pendingCeiling=-1;
         byte[] buffer=new byte[0];
@@ -50,6 +53,7 @@ public final class KwpSession implements Closeable {
                 if(KwpCodec.prefix(payload,expected))return payload;
                 if(payload.length>=3&&Hex.u(payload[0])==0x7f&&payload[1]==cmd[0]){
                     if(Hex.u(payload[2])==0x78){
+                        if(hard){pending=true;continue;}
                         if(explicitPending){
                             long now=Wire.now();if(pendingCeiling<0)pendingCeiling=now+65535;
                             int window=payload.length>=5?KwpCodec.word(payload,3):10000;
@@ -163,9 +167,11 @@ public final class KwpSession implements Closeable {
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
-        if(request.action==Mems2jWorkshop.Action.IAC_OBSERVE&&request.valid()){
+        if((request.action==Mems2jWorkshop.Action.IAC_OBSERVE||request.action==Mems2jWorkshop.Action.IAC_MOVE)&&request.valid()){
             Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
-            Mems2jIac.observeResult(result,iacTransport(),identity2j==null?"":identity2j.consistent,stop);return result;
+            String rom=identity2j==null?"":identity2j.consistent;
+            if(request.action==Mems2jWorkshop.Action.IAC_MOVE)Mems2jIac.move(result,iacTransport(),rom,stop,Wire::now);
+            else Mems2jIac.observeResult(result,iacTransport(),rom,stop);return result;
         }
         if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
         Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
@@ -199,9 +205,17 @@ public final class KwpSession implements Closeable {
         },stop,Wire::now);
         return result;
     }
+    private byte[] iacBounded(byte[] cmd,byte[] expected,long deadline)throws IOException{
+        if(deadline<=Wire.now())return null;
+        byte[] sent=KwpCodec.encode(cmd,false);wire.sendWithin(sent,deadline);
+        long left=deadline-Wire.now();if(left<=0)return null;
+        byte[] response=receive(sent,cmd,expected,(int)left,false,true);
+        long remaining=deadline-Wire.now();if(remaining>0)wire.pause((int)Math.min(50,remaining));
+        return response;
+    }
     private Mems2jIac.Transport iacTransport(){
         return new Mems2jIac.Transport(){
-            private boolean unresolved;
+            private boolean unresolved,ambiguous;
             @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
             @Override public byte[] ram(int address,int count,boolean cleanup)throws IOException{
                 if(unresolved)throw new IOException("Lecture 23 antérieure non résolue");
@@ -214,6 +228,16 @@ public final class KwpSession implements Closeable {
                 return cleanup?wire.withCleanup(task):task.run();
             }
             @Override public boolean unresolved(){return unresolved;}
+            @Override public void prepare()throws IOException{if(unresolved)throw new IOException("Lecture RAM non résolue");explicit2jReady();}
+            @Override public byte[] active(byte[] cmd,byte[] expected,long deadline)throws IOException{return iacBounded(cmd,expected,deadline);}
+            @Override public byte[] release(byte[] cmd,byte[] expected)throws IOException{
+                return wire.withCleanup(()->{
+                    Wire.Burst tail=wire.capture(40,120,512);ambiguous=!tail.quiet||tail.overflow||tail.bytes.length!=0;
+                    if(tail.bytes.length>0)trace.accept("AVANT LIBERATION IAC "+Hex.of(tail.bytes));
+                    return iacBounded(cmd,expected,Wire.now()+500);
+                });
+            }
+            @Override public boolean releaseAmbiguous(){return ambiguous;}
         };
     }
     public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
