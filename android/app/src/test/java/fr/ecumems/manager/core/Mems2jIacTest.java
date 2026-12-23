@@ -58,6 +58,43 @@ public class Mems2jIacTest {
         assertEquals(-1,Mems2jIac.target(o,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_ABSOLUTE,0,102)));
         assertEquals(-1,Mems2jIac.target(o,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_ABSOLUTE,0,20)));
     }
+    private static final class MaintainedFake implements Mems2jIac.Transport{
+        final Fake baseline=new Fake();final Mems2jIac.Layout l=baseline.l;
+        long now;int forceCalls,releaseCalls,target;boolean noReload,ambiguous;
+        public byte[] read(byte[] cmd,byte[] expected,int timeout){return baseline.read(cmd,expected,timeout);}
+        public byte[] ram(int address,int count,boolean cleanup){return baseline.ram(address,count,cleanup);}
+        public boolean unresolved(){return false;}
+        public void prepare(){}
+        public boolean prepareBounded(long deadline){now+=20;return now<deadline;}
+        public byte[] ramBounded(int address,int count,long deadline){
+            now+=20;byte[] p=new byte[count+1];p[0]=0x63;
+            if(address==l.flags){
+                p[1+l.forceOffset]=(byte)l.forceMask;p[1+l.maskAddress-l.flags+1]=4;
+            }else if(address==l.counter)p[2]=(byte)(forceCalls==1?50:noReload?5:90);
+            return p;
+        }
+        public byte[] active(byte[] cmd,byte[] expected,long deadline){
+            now+=20;
+            if(Hex.u(cmd[0])==0x30){forceCalls++;target=KwpCodec.word(cmd,3);return ambiguous&&forceCalls>1?null:Hex.bytes(0x70,0xb2);}
+            return Hex.bytes(0x61,Hex.u(cmd[1]),0,Hex.u(cmd[1])==0x12?target:0);
+        }
+        public byte[] release(byte[] cmd,byte[] expected){releaseCalls++;assertArrayEquals(Mems2jIac.longRelease(),cmd);return expected;}
+        public boolean releaseAmbiguous(){return false;}
+    }
+    @Test public void maintainedModeNeverExtendsDeadlineOrRenewalLimit(){
+        MaintainedFake f=new MaintainedFake();
+        Mems2jWorkshop.Result r=new Mems2jWorkshop.Result(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_MAINTAIN,0,2));
+        Mems2jIac.move(r,f,"ADJMP002",()->false,()->f.now);
+        assertEquals(9,f.forceCalls);assertEquals(1,f.releaseCalls);assertTrue(f.now<=3000);assertFalse(r.uncertain());assertTrue(r.detail.contains("Renouvellements 8/8"));
+    }
+    @Test public void absentReloadEndsMaintenanceAndAmbiguousAckRequiresRecovery(){
+        for(boolean ambiguous:new boolean[]{false,true}){
+            MaintainedFake f=new MaintainedFake();f.noReload=true;f.ambiguous=ambiguous;
+            Mems2jWorkshop.Result r=new Mems2jWorkshop.Result(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_MAINTAIN,0,2));
+            Mems2jIac.move(r,f,"ADJMP002",()->false,()->f.now);
+            assertEquals(2,f.forceCalls);assertEquals(1,f.releaseCalls);assertEquals(ambiguous,r.uncertain());
+        }
+    }
     @Test public void unknownMapDoesNotInventAddresses(){assertNull(Mems2jIac.layout("UNKNOWN"));}
     @Test public void controlStateUsesIndependentBits(){
         Mems2jIac.Layout l=Mems2jIac.layout("KSJ3P010");

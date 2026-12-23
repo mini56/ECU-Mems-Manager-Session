@@ -286,6 +286,21 @@ public final class KwpSession implements Closeable {
                 };
                 return cleanup?wire.withCleanup(task):task.run();
             }
+            @Override public boolean prepareBounded(long deadline)throws IOException{
+                if(unresolved)throw new IOException("Lecture RAM antérieure non résolue");
+                if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
+                long left=deadline-Wire.now();if(left<55)return false;
+                Wire.Burst idle=wire.capture(40,(int)Math.min(100,left),512);
+                if(!idle.quiet||idle.overflow||idle.bytes.length!=0)throw new IOException("Trafic résiduel avant maintien B2");
+                return Wire.now()<deadline;
+            }
+            @Override public byte[] ramBounded(int address,int count,long deadline)throws IOException{
+                if(!prepareBounded(deadline))return null;
+                byte[] cmd=Mems2jIac.ramRequest(address,count);unresolved=true;
+                byte[] response=iacBounded(cmd,Hex.bytes(0x63),Math.min(deadline,Wire.now()+400));
+                if(response!=null&&(response.length==count+1&&Hex.u(response[0])==0x63||Mems2jLearnedSettings.refused(response,0x23)))unresolved=false;
+                return response;
+            }
             @Override public boolean unresolved(){return unresolved;}
             @Override public void prepare()throws IOException{if(unresolved)throw new IOException("Lecture RAM non résolue");explicit2jReady();}
             @Override public byte[] active(byte[] cmd,byte[] expected,long deadline)throws IOException{return iacBounded(cmd,expected,deadline);}
