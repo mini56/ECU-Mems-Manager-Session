@@ -1,0 +1,5 @@
+# A29 – DDBC4702 cycle de contact et observation correction
+Sources : registre lots 58, 71–72 ; mems222_sensor_observation.h LegacyContactCycle et legacyContactTrimComparison ; diagnosticpanel.cpp runLegacyContactCycle.
+Cycle guidé : trois mesures moteur arrêté sur 500 ms minimum → perte effective du dialogue (non assimilée à extinction physique) → confirmation d'extinction par l'opérateur → remise contact II et bouton de reconnexion sur le même port USB et famille → concordance D0 → trois nouvelles mesures. Comparaison brute 7D/0B stable/variable/modifiée/inchangée ou non comparable, aucun test EEPROM. D0 n'est pas un numéro unique ; conserver physiquement le même ECU.
+Adaptation Android : deux sessions ordinaires distinctes, une tentative de reconnexion explicitement déclenchée ; pas de reconnexion en boucle. Journal commun par identifiant de cycle dans les journaux des deux sessions. Délai hôte 60 s, observations périmées/annulation/retrait USB/incohérence arrêtent le cycle. Aucun contrôle actif ni autre test concurrent.
+Tests source ajoutés, non exécutés ; pas de run, compilation, essai matériel ou modification Windows/DLL.

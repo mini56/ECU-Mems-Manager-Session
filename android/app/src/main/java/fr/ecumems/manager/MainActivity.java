@@ -44,6 +44,10 @@ public final class MainActivity extends Activity {
     private Button sensorStart,sensorAdvance,sensorFinish,sensorCancel;
     private TextView sensorStatus;
     private RoscoSensorObservation sensorObservation;
+    private final RoscoContactCycle contactCycle=new RoscoContactCycle();
+    private Button cycleStart,cycleNext,cycleCancel;
+    private TextView cycleStatus;
+    private volatile java.io.File cycleLog;
     private Button stepperButton,outputButton,workshopStopButton,releaseAllButton;
     private Spinner outputSelector;
     private RoscoWorkshop.Action[] outputActions;
@@ -80,6 +84,7 @@ public final class MainActivity extends Activity {
     private final BroadcastReceiver detachReceiver=new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent intent){
             UsbDevice d=device(intent);
+            if(d!=null&&contactCycle.sameDevice(d.getDeviceId())){contactCycle.cancel("Adaptateur USB retiré");refreshContactCycle();}
             if(d!=null&&d.getDeviceId()==activeDevice)stopSession("Adaptateur USB retiré");
             if(!active&&pending==null)refreshAdapters();
         }
@@ -224,6 +229,14 @@ public final class MainActivity extends Activity {
         sensorAdvance.setOnClickListener(v->{if(sensorObservation!=null&&sensorAdvance.isEnabled()){sensorObservation.advance(Wire.now());refreshSensor();}});
         sensorFinish.setOnClickListener(v->finishSensor());
         sensorCancel.setOnClickListener(v->{if(sensorObservation!=null){sensorObservation.interrupt("annulation opérateur");refreshSensor();}});
+        margin(workshopPanel,label("Cycle de contact DDBC4702",17,WHITE),-2);
+        cycleStart=button("Démarrer le cycle de contact");cycleStart.setEnabled(false);margin(workshopPanel,cycleStart,-2);
+        cycleNext=button("Confirmer l’extinction physique");cycleNext.setEnabled(false);margin(workshopPanel,cycleNext,-2);
+        cycleCancel=button("Annuler le cycle");cycleCancel.setEnabled(false);margin(workshopPanel,cycleCancel,-2);
+        cycleStatus=label(contactCycle.status(),14,GREY);margin(workshopPanel,cycleStatus,-2);
+        cycleStart.setOnClickListener(v->askContactCycle());
+        cycleNext.setOnClickListener(v->advanceContactCycle());
+        cycleCancel.setOnClickListener(v->{contactCycle.cancel("Annulation opérateur");refreshContactCycle();updateRoscoActions();});
         margin(root,workshopPanel,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
@@ -300,10 +313,12 @@ public final class MainActivity extends Activity {
         adapter.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
         controls(false);
     }
+    private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
         if(active||pending!=null||exporting||pendingExport!=null||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
+        if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
         clearFamily(selectedFamily);activeFamily=selectedFamily;
         if(selectedFamily<=1){clearStatus.setText("--");workshopStatus.setText("Moteur arrêté requis");}
         activeDevice=d.getDeviceId();controls(true);setFamilyStatus(selectedFamily,"Connexion",ORANGE,"Ouverture USB et dialogue ECU");
@@ -334,25 +349,28 @@ public final class MainActivity extends Activity {
                 outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));}
         }
         worker.execute(()->{
-            String reason="Déconnexion";
+            String reason="Déconnexion";boolean dialogueLoss=false;
             String familyName=new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3","LUCAS_5AS","SRS_RC5"}[selectedFamily];
             SessionJournal journal=new SessionJournal(new java.io.File(getFilesDir(),"sessions"),familyName);
+            if(rosco){cycleLog=new java.io.File(journal.directory(),"communication.log");for(String note:contactCycle.drainNotes())journal.accept(note);}
             try(UsbSerialLink link=UsbSerialLink.open(manager,selected)){
                 if(rosco){
                     boolean is19=selectedFamily==0;
                     try(RoscoSession ecu=new RoscoSession(link,is19,cancelled::get,journal)){
                         long since=lastClosed<0?-1:Wire.now()-lastClosed;
                         byte[] id=ecu.connect(since);
+                        contactCycle.connected(selectedFamily,selected.getDriver().getDevice().getDeviceId(),usbKey(selected),Hex.of(id),Wire.now());
                         connected(cancelled,selectedFamily,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
                         while(!cancelled.get()){
                             try{
                                 RoscoSample sample=ecu.readSample();String firmware=ecu.firmwareName();
-                                observation.record(sample,Wire.now());
+                                long receiptTime=Wire.now();observation.record(sample,receiptTime);contactCycle.receipt(sample,receiptTime);
+                                for(String note:contactCycle.drainNotes())journal.accept(note);
                                 for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                                 journal.sample(familyName,sample.receivedAtMs,sample.values());
                                 post(()->{if(!cancelled.get()){
                                     if(!firmware.isEmpty())identity.setText("Identification ECU : "+Hex.of(id)+" · "+firmware);
-                                    showSample(sample);refreshSensor();
+                                    showSample(sample);refreshSensor();refreshContactCycle();
                                 }});
                                 if(!cancelled.get()&&request.getAndSet(false)){
                                     observation.invalidate();
@@ -450,13 +468,15 @@ public final class MainActivity extends Activity {
                     }
                 }
             }catch(InterruptedException e){Thread.currentThread().interrupt();reason="Arrêt demandé";}
-            catch(IOException|RuntimeException e){reason=cancelled.get()?"Arrêt demandé":"Échange interrompu : "+e.getMessage();}
+            catch(IOException e){dialogueLoss=!cancelled.get();reason=cancelled.get()?"Arrêt demandé":"Échange interrompu : "+e.getMessage();}
+            catch(RuntimeException e){reason=cancelled.get()?"Arrêt demandé":"Échange interrompu : "+e.getMessage();}
             finally{
                 lastClosed=Wire.now();
+                if(rosco){contactCycle.closed(dialogueLoss,lastClosed);for(String note:contactCycle.drainNotes())journal.accept(note);}
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();});
+                post(()->{active=false;activeDevice=-1;if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -490,7 +510,8 @@ public final class MainActivity extends Activity {
     private void updateRoscoActions(){
         boolean liveSession=active&&activeFamily>=0&&activeFamily<=1&&stop!=null&&!stop.get();
         boolean observing=sensorObservation!=null&&sensorObservation.active();
-        boolean free=liveSession&&!clearWaiting&&!workshopWaiting&&!observing;
+        boolean free=liveSession&&!clearWaiting&&!workshopWaiting&&!observing&&!contactCycle.active();
+        if(cycleStart!=null)cycleStart.setEnabled(free&&contactCycle.canStart(Wire.now()));
         clearRosco.setEnabled(free&&roscoDtcReady);
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
@@ -511,6 +532,46 @@ public final class MainActivity extends Activity {
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
             sensorCancel.setEnabled(liveSession&&observing);
         }
+    }
+    private void refreshContactCycle(){
+        if(cycleStatus==null)return;
+        cycleStatus.setText(contactCycle.status());
+        RoscoContactCycle.Phase phase=contactCycle.phase();
+        boolean off=phase==RoscoContactCycle.Phase.AWAIT_OFF,reconnect=phase==RoscoContactCycle.Phase.AWAIT_RECONNECT;
+        cycleNext.setText(reconnect?"Contact II remis — reconnecter":"Confirmer l’extinction physique");
+        cycleNext.setEnabled(!active&&pending==null&&(off||reconnect));cycleCancel.setEnabled(contactCycle.active());
+        if(!active&&pending==null){
+            final java.io.File log=cycleLog;final java.util.List<String> notes=contactCycle.drainNotes();
+            if(log!=null&&!notes.isEmpty()&&!destroyed)worker.execute(()->{
+                try(java.io.Writer out=new java.io.OutputStreamWriter(new java.io.FileOutputStream(log,true),java.nio.charset.StandardCharsets.UTF_8)){
+                    for(String note:notes)out.write(System.currentTimeMillis()+" "+note+"\n");
+                }catch(IOException e){post(()->cycleStatus.setText(contactCycle.status()+" · Erreur journal du cycle"));}
+            });
+        }
+    }
+    private final Runnable cycleTimer=new Runnable(){@Override public void run(){
+        if(destroyed)return;contactCycle.expire(Wire.now());refreshContactCycle();updateRoscoActions();
+        if(contactCycle.active())cycleStatus.postDelayed(this,500);
+    }};
+    private void askContactCycle(){
+        AtomicBoolean token=stop;
+        if(!cycleStart.isEnabled()||token==null)return;
+        new android.app.AlertDialog.Builder(this).setTitle("Cycle de contact DDBC4702")
+            .setMessage("Moteur arrêté, véhicule immobilisé. Conserver le même calculateur et adaptateur. Attendre la fin de la mesure initiale avant de couper le contact. Le programme ne déclenche aucun autotest mémoire.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Acquérir avant coupure",(d,i)->{
+                if(stop!=token||token.get()||!cycleStart.isEnabled())return;
+                if(contactCycle.start(Wire.now())){refreshContactCycle();updateRoscoActions();cycleStatus.removeCallbacks(cycleTimer);cycleStatus.post(cycleTimer);}
+            }).show();
+    }
+    private void advanceContactCycle(){
+        if(!cycleNext.isEnabled()||active||pending!=null)return;
+        if(contactCycle.phase()==RoscoContactCycle.Phase.AWAIT_OFF){contactCycle.confirmOff(Wire.now());refreshContactCycle();return;}
+        if(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||contactCycle.expire(Wire.now())){refreshContactCycle();return;}
+        int f=contactCycle.family();
+        for(int i=0;i<ports.size();i++)if(contactCycle.matches(f,usbKey(ports.get(i)))){
+            adapter.setSelection(i,false);family.setSelection(f,false);requestConnection(f);cycleNext.setEnabled(false);return;
+        }
+        contactCycle.cancel("Même port USB introuvable");refreshContactCycle();updateRoscoActions();
     }
     private void refreshSensor(){
         if(sensorObservation!=null)sensorStatus.setText(sensorObservation.status());
@@ -689,11 +750,13 @@ public final class MainActivity extends Activity {
         });
     }
     private void stopSession(String reason){
+        contactCycle.cancel(reason);refreshContactCycle();
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}
         if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
     @Override protected void onStop(){super.onStop();stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){
+        contactCycle.cancel("Application fermée");if(cycleStatus!=null)cycleStatus.removeCallbacks(cycleTimer);
         destroyed=true;if(stop!=null)stop.set(true);pending=null;
         if(receiversRegistered){unregisterReceiver(permissionReceiver);unregisterReceiver(detachReceiver);}
         // Let the serial owner finish its bounded release and close even if the UI is destroyed.

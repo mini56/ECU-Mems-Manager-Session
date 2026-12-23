@@ -22,6 +22,13 @@ public final class RoscoContactObservation {
         return true;
     }
     public boolean ready(long now){return receipts>=3&&last-first>=500&&now>=last&&now-last<=3000;}
+    /** Compare raw corrections only across two distinct, complete receipt windows. */
+    String compareTrim(RoscoContactObservation after,boolean identityMatched){
+        if(!identityMatched||after==null||receipts<3||after.receipts<3||last-first<500||after.last-after.first<500||after.first<=last
+            ||trimMissing!=0||after.trimMissing!=0||trim.count!=receipts||after.trim.count!=after.receipts)return "Non comparable";
+        if(trim.changed()||after.trim.changed())return "Variable";
+        return trim.low==after.trim.low?"Inchangée":"Modifiée";
+    }
     public String details(){
         return "Contact 7D/01 : "+primary.describe("brut")+" ; absentes "+primaryMissing
             +"\nContact 80/1B : "+secondary.describe("brut")+" ; absentes "+secondaryMissing
