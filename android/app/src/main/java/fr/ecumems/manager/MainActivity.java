@@ -36,6 +36,10 @@ public final class MainActivity extends Activity {
     private Button refresh,connect,disconnect;
     private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
     private View bar;
+    private final TextView[] auxStatus=new TextView[2],auxDetail=new TextView[2],auxData=new TextView[2];
+    private final View[] auxBar=new View[2];
+    private final Button[] auxConnect=new Button[2],auxDisconnect=new Button[2];
+    private int activeFamily=-1;
     private UsbSerialPort pending;
     private int pendingFamily;
     private boolean active,receiversRegistered,destroyed;
@@ -50,7 +54,7 @@ public final class MainActivity extends Activity {
             UsbSerialPort selected=pending;int selectedFamily=pendingFamily;pending=null;
             if(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED,false)&&manager.hasPermission(device))
                 begin(selected,selectedFamily);
-            else {activeDevice=-1;setStatus("Déconnecté",GREY,"Autorisation USB refusée");controls(false);}
+            else {activeDevice=-1;setFamilyStatus(selectedFamily,"Déconnecté",GREY,"Autorisation USB refusée");activeFamily=-1;controls(false);}
         }
     };
     private final BroadcastReceiver detachReceiver=new BroadcastReceiver(){
@@ -110,7 +114,7 @@ public final class MainActivity extends Activity {
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
         connect=button("Connecter");disconnect=button("Déconnecter");
         buttons.addView(connect,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(disconnect,new LinearLayout.LayoutParams(0,-2,1));
-        margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection());disconnect.setOnClickListener(v->stopSession("Arrêt demandé"));
+        margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));disconnect.setOnClickListener(v->stopSession("Arrêt demandé"));
         identity=label("Identification ECU : --",15,WHITE);margin(root,identity,-2);
         margin(root,label("Mesures moteur",20,WHITE),-2);
         addValue(root,"rpm","Régime","tr/min");
@@ -129,7 +133,26 @@ public final class MainActivity extends Activity {
         kwpFaults=label("--",15,GREY);kwpFaults.setVisibility(View.GONE);margin(root,kwpFaults,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
+        margin(root,label("Autres calculateurs",21,WHITE),-2);
+        addAuxBlock(root,0,"Lucas 5AS");
+        addAuxBlock(root,1,"SRS RC5 / EC5");
         controls(false);
+    }
+    private void addAuxBlock(LinearLayout root,int index,String name){
+        LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(0xff222a36);
+        margin(panel,label(name,19,WHITE),-2);
+        auxStatus[index]=label("Déconnecté",16,GREY);margin(panel,auxStatus[index],-2);
+        auxBar[index]=new View(this);auxBar[index].setBackgroundColor(GREY);margin(panel,auxBar[index],5);
+        auxDetail[index]=label("USB OTG",14,GREY);margin(panel,auxDetail[index],-2);
+        LinearLayout buttons=new LinearLayout(this);
+        auxConnect[index]=button("Connecter");auxDisconnect[index]=button("Déconnecter");
+        buttons.addView(auxConnect[index],new LinearLayout.LayoutParams(0,-2,1));
+        buttons.addView(auxDisconnect[index],new LinearLayout.LayoutParams(0,-2,1));
+        margin(panel,buttons,-2);
+        auxData[index]=label("--",14,WHITE);margin(panel,auxData[index],-2);
+        auxConnect[index].setOnClickListener(v->requestConnection(index+4));
+        auxDisconnect[index].setOnClickListener(v->stopSession("Arrêt demandé"));
+        margin(root,panel,-2);
     }
     private void addValue(LinearLayout root,String key,String caption,String unit){
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(0xff222a36);
@@ -138,9 +161,18 @@ public final class MainActivity extends Activity {
     }
     private void controls(boolean busy){
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
-        connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy);
+        connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
+        for(int i=0;i<2;i++){
+            auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
+            auxDisconnect[i].setEnabled(busy&&activeFamily==i+4);
+        }
     }
     private void setStatus(String s,int color,String message){status.setText(s);status.setTextColor(color);bar.setBackgroundColor(color);detail.setText(message);}
+    private void setFamilyStatus(int index,String s,int color,String message){
+        if(index<4){setStatus(s,color,message);return;}
+        int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
+    }
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
@@ -165,13 +197,12 @@ public final class MainActivity extends Activity {
         adapter.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
         controls(false);
     }
-    private void requestConnection(){
+    private void requestConnection(int selectedFamily){
         if(active||pending!=null||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
-        int selectedFamily=family.getSelectedItemPosition();
-        clearValues();
-        activeDevice=d.getDeviceId();controls(true);setStatus("Connexion",ORANGE,"Ouverture USB et dialogue ECU");
+        clearFamily(selectedFamily);activeFamily=selectedFamily;
+        activeDevice=d.getDeviceId();controls(true);setFamilyStatus(selectedFamily,"Connexion",ORANGE,"Ouverture USB et dialogue ECU");
         if(manager.hasPermission(d)){begin(selected,selectedFamily);return;}
         pending=selected;pendingFamily=selectedFamily;
         PendingIntent permission=PendingIntent.getBroadcast(this,1,new Intent(USB_PERMISSION).setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -182,12 +213,14 @@ public final class MainActivity extends Activity {
         if(active||destroyed)return;
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
         boolean rosco=selectedFamily<=1;
-        dtcTitle.setText(rosco?"Groupes DTC — octets reçus":"Défauts ECU — réception");
-        for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
-        kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
+        if(selectedFamily<4){
+            dtcTitle.setText(rosco?"Groupes DTC — octets reçus":"Défauts ECU — réception");
+            for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
+            kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
+        }
         worker.execute(()->{
             String reason="Déconnexion";
-            String familyName=new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3"}[selectedFamily];
+            String familyName=new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3","LUCAS_5AS","SRS_RC5"}[selectedFamily];
             SessionJournal journal=new SessionJournal(new java.io.File(getFilesDir(),"sessions"),familyName);
             try(UsbSerialLink link=UsbSerialLink.open(manager,selected)){
                 if(rosco){
@@ -195,7 +228,7 @@ public final class MainActivity extends Activity {
                     try(RoscoSession ecu=new RoscoSession(link,is19,cancelled::get,journal)){
                         long since=lastClosed<0?-1:Wire.now()-lastClosed;
                         byte[] id=ecu.connect(since);
-                        connected(cancelled,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
+                        connected(cancelled,selectedFamily,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
                         while(!cancelled.get()){
                             try{RoscoSample sample=ecu.readSample();journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});}
                             catch(RoscoSession.PartialReadException e){
@@ -204,15 +237,35 @@ public final class MainActivity extends Activity {
                             Thread.sleep(250);
                         }
                     }
-                }else{
+                }else if(selectedFamily<4){
                     boolean is3=selectedFamily==3;
                     try(KwpSession ecu=new KwpSession(link,is3,cancelled::get,journal)){
                         String id=ecu.connect();
-                        connected(cancelled,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
+                        connected(cancelled,selectedFamily,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
                         while(!cancelled.get()){
                             KwpSample sample=ecu.readSample();journal.sample(familyName,sample.receivedAtMs,sample.values());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             Thread.sleep(250);
+                        }
+                    }
+                }else if(selectedFamily==4){
+                    try(Lucas5AsSession ecu=new Lucas5AsSession(link,cancelled::get,journal)){
+                        String first=ecu.connect();
+                        connected(cancelled,4,first,"Lucas 5AS / USB");
+                        while(!cancelled.get()){
+                            Thread.sleep(800);
+                            String data=ecu.readStatus();journal.accept(data);
+                            post(()->{if(!cancelled.get())auxData[0].setText(data);});
+                        }
+                    }
+                }else{
+                    try(Rc5Session ecu=new Rc5Session(link,cancelled::get,journal)){
+                        String id=ecu.connect();
+                        connected(cancelled,5,id,"SRS RC5/EC5 / USB");
+                        while(!cancelled.get()){
+                            String data=ecu.readFaults();journal.accept(data);
+                            post(()->{if(!cancelled.get())auxData[1].setText(id+"\n\n"+data);});
+                            Thread.sleep(800);
                         }
                     }
                 }
@@ -222,12 +275,12 @@ public final class MainActivity extends Activity {
                 lastClosed=Wire.now();
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;clearValues();setStatus("Déconnecté",GREY,result);refreshAdapters();});
+                post(()->{active=false;activeDevice=-1;clearFamily(selectedFamily);setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();});
             }
         });
     }
-    private void connected(AtomicBoolean cancelled,String id,String name){
-        post(()->{if(!cancelled.get()){identity.setText("Identification ECU : "+id);setStatus("Connecté",GREEN,name);}});
+    private void connected(AtomicBoolean cancelled,int selectedFamily,String id,String name){
+        post(()->{if(!cancelled.get()){if(selectedFamily<4)identity.setText("Identification ECU : "+id);else auxData[selectedFamily-4].setText(id);setFamilyStatus(selectedFamily,"Connecté",GREEN,name);}});
     }
     private void post(Runnable action){runOnUiThread(()->{if(!destroyed)action.run();});}
     private void showValues(Map<String,Double> values){
@@ -250,8 +303,8 @@ public final class MainActivity extends Activity {
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
     }
     private void stopSession(String reason){
-        if(pending!=null){pending=null;activeDevice=-1;clearValues();setStatus("Déconnecté",GREY,reason);refreshAdapters();return;}
-        if(active&&stop!=null){stop.set(true);setStatus("Déconnexion",GREY,reason);disconnect.setEnabled(false);}
+        if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}
+        if(active&&stop!=null){stop.set(true);setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
     @Override protected void onStop(){super.onStop();stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){

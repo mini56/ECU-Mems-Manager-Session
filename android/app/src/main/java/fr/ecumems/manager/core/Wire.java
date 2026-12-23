@@ -47,6 +47,18 @@ public final class Wire {
         }
         return Hex.u(buffer[start++]);
     }
+    /** Discard old bytes only at an explicitly new request boundary. */
+    public void discardInput() throws IOException {
+        check();start=end=0;
+        long deadline=now()+60;
+        while(now()<deadline){
+            int n=link.read(buffer,(int)Math.min(20,Math.max(1,deadline-now())));
+            if(n<0||n>buffer.length)throw new IOException("Lecture série invalide");
+            if(n==0)break;
+            trace.accept("RX ANCIEN "+Hex.of(Arrays.copyOf(buffer,n)));
+        }
+        start=end=0;
+    }
     public byte[] exact(int count,int timeout) throws IOException {
         if(count<0||count>4096)throw new IllegalArgumentException("Invalid length");
         byte[] out=new byte[count];long deadline=now()+timeout;

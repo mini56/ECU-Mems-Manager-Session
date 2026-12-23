@@ -1,0 +1,95 @@
+package fr.ecumems.manager.core;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** Independent Lucas 5AS normal diagnostic status reader. */
+public final class Lucas5AsSession implements Closeable {
+    private final SerialLink link;
+    private final Wire wire;
+    private boolean ready,closed;
+    public Lucas5AsSession(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
+        this.link=link;wire=new Wire(link,cancelled,trace);
+    }
+    public static boolean slowBitHigh(int i){
+        if(i==0)return false;if(i==9)return true;
+        if(i<1||i>8)throw new IllegalArgumentException("bit");
+        return ((0x1c>>(i-1))&1)!=0;
+    }
+    /** The length includes itself. Strip only explicitly documented lead-in. */
+    public static byte[] extractStatus(byte[] rx,boolean ended){
+        int i=0;while(i<rx.length&&Hex.u(rx[i])==0)i++;
+        if(i<rx.length&&Hex.u(rx[i])==0x83){
+            int next=i+1;
+            while(next<rx.length&&(Hex.u(rx[next])==0||Hex.u(rx[next])==0x83))next++;
+            boolean longCandidate=rx.length-i>=131||(next<rx.length&&Hex.u(rx[next])>=128);
+            if(longCandidate){
+                if(!ended)return null;
+                int match=-1;
+                for(int j=i;j<rx.length;j++){
+                    int n=Hex.u(rx[j]);
+                    if(n>=2&&rx.length-j==n){if(match>=0)return null;match=j;}
+                    if(n!=0&&n!=0x83)break;
+                }
+                return match<0?null:Arrays.copyOfRange(rx,match,rx.length);
+            }
+        }
+        while(i<rx.length&&(Hex.u(rx[i])==0||Hex.u(rx[i])==0x83))i++;
+        if(i>=rx.length)return null;
+        int n=Hex.u(rx[i]);
+        if(n<2||rx.length-i<n)return null;
+        return Arrays.copyOfRange(rx,i,i+n);
+    }
+    public static String describe(byte[] packet){
+        if(packet.length<2||Hex.u(packet[0])!=packet.length)throw new IllegalArgumentException("Invalid 5AS status");
+        StringBuilder out=new StringBuilder();
+        if(packet.length>35){
+            int end=35;while(end<Math.min(49,packet.length)&&Hex.u(packet[end])>=32&&Hex.u(packet[end])<=126)end++;
+            if(end>35)out.append("Modèle : ").append(new String(packet,35,end-35,StandardCharsets.US_ASCII)).append('\n');
+        }
+        if(packet.length>22)out.append("Série (ordre reçu) : ").append(Hex.of(Arrays.copyOfRange(packet,20,23))).append('\n');
+        int[] offsets={1,6,9,11};String[] labels={"Capot — niveau bit 7","Contact — niveau bit 7","Portes — niveau bit 7","Coffre possible — niveau bit 7"};
+        for(int j=0;j<offsets.length;j++)if(offsets[j]<packet.length)
+            out.append(labels[j]).append(" : ").append((Hex.u(packet[offsets[j]])&128)!=0?"haut":"bas").append('\n');
+        for(int i=16;i<=19&&i<packet.length;i++)out.append("Télécommande ").append(i-15).append(" — compteur brut : ").append(Hex.u(packet[i])).append('\n');
+        out.append("83 : ").append(Hex.of(packet));
+        return out.toString();
+    }
+    public String connect()throws IOException{
+        if(closed||ready)throw new IllegalStateException("Session 5AS déjà utilisée");
+        link.configure(9600,SerialLink.Parity.NONE);link.setBreak(false);wire.pause(300);
+        long start=Wire.now();
+        try{for(int i=0;i<10;i++){wire.check();link.setBreak(!slowBitHigh(i));wire.waitUntil(start+(i+1)*200L);}}
+        finally{link.setBreak(false);}
+        byte[] wake=Hex.bytes(0x55,0x83,0x76);int pos=0;long deadline=Wire.now()+2200;
+        while(pos<wake.length){int b=wire.next(deadline);pos=b==Hex.u(wake[pos])?pos+1:b==Hex.u(wake[0])?1:0;}
+        byte[] initial=status();
+        ready=true;return describe(initial);
+    }
+    private byte[] status()throws IOException{
+        wire.discardInput();wire.send(Hex.bytes(0x83));
+        long deadline=Wire.now()+2000;byte[] rx=new byte[0];
+        while(true){
+            try{
+                int value=wire.next(deadline);
+                if(rx.length>=257)throw new IOException("Trame 5AS trop longue");
+                rx=Arrays.copyOf(rx,rx.length+1);rx[rx.length-1]=(byte)value;
+                byte[] packet=extractStatus(rx,false);if(packet!=null)return packet;
+            }catch(SocketTimeoutException e){
+                byte[] packet=extractStatus(rx,true);
+                if(packet!=null)return packet;
+                throw e;
+            }
+        }
+    }
+    public String readStatus()throws IOException{if(!ready)throw new IOException("5AS non connecté");return describe(status());}
+    @Override public void close()throws IOException{
+        if(closed)return;closed=true;ready=false;
+        try{link.setBreak(false);}finally{link.close();}
+    }
+}

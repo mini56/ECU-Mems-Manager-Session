@@ -46,3 +46,10 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 - Aucun accès réseau, fichiers privés de l'application, export utilisateur encore à raccorder.
 - Relecture des trois premiers lots : API driver vérifiée dans UsbSerialPort v3.9.0, signatures et ressources contrôlées par inspection. Aucun test exécuté, aucun build.
 - Prochain lot : sessions indépendantes Lucas 5AS et SRS RC5.
+
+## 23/12/2026 — Lot A05 (Lucas 5AS et SRS RC5 / EC5)
+- Deux blocs de diagnostic auxiliaire avec barres d'état indépendantes ; sélection du seul adaptateur USB et propriété exclusive du transport. Aucun trafic moteur simultané.
+- Lucas 5AS : 9600 8N1, adresse 1C à 5 bauds, réponse 55 83 76, lecture 83 avec qualification de longueur et d'écho. État de connexion uniquement après réception de l'état. Niveau électrique, modèle et compteurs disponibles conservés ; aucune invention de polarité.
+- RC5 / EC5 : 2400 8N1, réveil et ping validé par réponse C2 00 3D, lecture EE identifiant/configuration/code-barres, 33 défauts, 3C complément (association par nombre de records concordant). Les codes inconnus et réceptions partielles sont conservés.
+- Sources de référence : lucas5asreader.h, lucas5asprotocol.h et rc5protocol.h. Tests de framing ajoutés mais non exécutés.
+- Les interventions atelier, apprentissage/association et opérations d'effacement ne sont pas encore portées. A06 reste ouverte. Aucune modification du programme bureau ou de sa DLL. Aucun run ni build.
