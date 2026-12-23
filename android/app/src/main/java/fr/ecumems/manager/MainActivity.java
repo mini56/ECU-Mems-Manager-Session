@@ -172,7 +172,7 @@ public final class MainActivity extends Activity {
         int selectedFamily=family.getSelectedItemPosition();
         clearValues();
         activeDevice=d.getDeviceId();controls(true);setStatus("Connexion",ORANGE,"Ouverture USB et dialogue ECU");
-        if(manager.hasPermission(d)){begin(selected,is19);return;}
+        if(manager.hasPermission(d)){begin(selected,selectedFamily);return;}
         pending=selected;pendingFamily=selectedFamily;
         PendingIntent permission=PendingIntent.getBroadcast(this,1,new Intent(USB_PERMISSION).setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         try{manager.requestPermission(d,permission);}
@@ -187,28 +187,30 @@ public final class MainActivity extends Activity {
         kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
         worker.execute(()->{
             String reason="Déconnexion";
+            String familyName=new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3"}[selectedFamily];
+            SessionJournal journal=new SessionJournal(new java.io.File(getFilesDir(),"sessions"),familyName);
             try(UsbSerialLink link=UsbSerialLink.open(manager,selected)){
                 if(rosco){
                     boolean is19=selectedFamily==0;
-                    try(RoscoSession ecu=new RoscoSession(link,is19,cancelled::get,s->{})){
+                    try(RoscoSession ecu=new RoscoSession(link,is19,cancelled::get,journal)){
                         long since=lastClosed<0?-1:Wire.now()-lastClosed;
                         byte[] id=ecu.connect(since);
                         connected(cancelled,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
                         while(!cancelled.get()){
-                            try{RoscoSample sample=ecu.readSample();post(()->{if(!cancelled.get())showSample(sample);});}
+                            try{RoscoSample sample=ecu.readSample();journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});}
                             catch(RoscoSession.PartialReadException e){
-                                RoscoSample sample=e.sample;post(()->{if(!cancelled.get())showSample(sample);});throw e;
+                                RoscoSample sample=e.sample;journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});throw e;
                             }
                             Thread.sleep(250);
                         }
                     }
                 }else{
                     boolean is3=selectedFamily==3;
-                    try(KwpSession ecu=new KwpSession(link,is3,cancelled::get,s->{})){
+                    try(KwpSession ecu=new KwpSession(link,is3,cancelled::get,journal)){
                         String id=ecu.connect();
                         connected(cancelled,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
                         while(!cancelled.get()){
-                            KwpSample sample=ecu.readSample();
+                            KwpSample sample=ecu.readSample();journal.sample(familyName,sample.receivedAtMs,sample.values());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             Thread.sleep(250);
                         }
@@ -218,7 +220,8 @@ public final class MainActivity extends Activity {
             catch(IOException|RuntimeException e){reason=cancelled.get()?"Arrêt demandé":"Échange interrompu : "+e.getMessage();}
             finally{
                 lastClosed=Wire.now();
-                final String result=reason;
+                journal.accept(reason);journal.close();
+                final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
                 post(()->{active=false;activeDevice=-1;clearValues();setStatus("Déconnecté",GREY,result);refreshAdapters();});
             }
         });

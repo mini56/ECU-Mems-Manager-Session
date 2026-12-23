@@ -39,3 +39,10 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 - Le diagnostic 2J/3 est raccordé à l'écran avec unités déjà établies ; code et statut SRS/DTC non déduits d'octets inconnus. Le décodage intégral et tous les tests atelier restent à porter. Seules les familles explicitement choisies sont interrogées.
 - Sources : mems2jprotocol.h, mems3protocol.h et tests correspondants. Tests de codec et projections partielles ajoutés, pas exécutés.
 - Limites : fast-init Android/USB et tolérance des variantes à valider physiquement, stratégie de reconnexion et acquisition exhaustive à compléter. A04/A05 restent ouvertes ; aucun build ni run ni APK.
+
+## 23/12/2026 — Lot A04 (journalisation et revue ciblée)
+- Correction du paramètre de sélection de famille dans le chemin USB déjà autorisé ; le chemin avec permission différée utilise le même index.
+- Enregistrement local hors ligne par répertoire de session : traces communication.log et mesures.csv. Les champs absents ne sont pas transformés en zéro ; panne de stockage signalée séparément de la communication.
+- Aucun accès réseau, fichiers privés de l'application, export utilisateur encore à raccorder.
+- Relecture des trois premiers lots : API driver vérifiée dans UsbSerialPort v3.9.0, signatures et ressources contrôlées par inspection. Aucun test exécuté, aucun build.
+- Prochain lot : sessions indépendantes Lucas 5AS et SRS RC5.
