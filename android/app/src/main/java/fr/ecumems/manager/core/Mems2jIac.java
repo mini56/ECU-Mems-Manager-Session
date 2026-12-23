@@ -2,6 +2,7 @@ package fr.ecumems.manager.core;
 import java.io.IOException;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Consumer;
 import java.util.Arrays;
 /** Stopped-engine IAC observation. ROM layouts qualify address interpretation
  * only; 21/12 remains available regardless of identification. */
@@ -114,9 +115,9 @@ public final class Mems2jIac {
     }
     static int target(Observation o,Mems2jWorkshop.Request request){
         if(!o.eligible()||!request.valid())return -1;
-        if(request.action==Mems2jWorkshop.Action.IAC_MOVE)return target(o,request.channel);
+        if(request.action==Mems2jWorkshop.Action.IAC_MOVE||request.action==Mems2jWorkshop.Action.IAC_RENEW_RELATIVE)return target(o,request.channel);
         int target;
-        if(request.action==Mems2jWorkshop.Action.IAC_ABSOLUTE)target=request.channel;
+        if(request.action==Mems2jWorkshop.Action.IAC_ABSOLUTE||request.action==Mems2jWorkshop.Action.IAC_RENEW_ABSOLUTE)target=request.channel;
         else if(request.action==Mems2jWorkshop.Action.IAC_QUARTER||request.action==Mems2jWorkshop.Action.IAC_MAINTAIN)target=(o.course*request.channel+2)/4;
         else return -1;
         return target>=0&&target<=o.course&&target!=o.initial?target:-1;
@@ -127,7 +128,7 @@ public final class Mems2jIac {
     }
     static byte[] longRelease(){return Hex.bytes(0x30,0xb2,0,0,0);}
     static final class MaintenanceEvidence{
-        int attempts,reloads,observed=-1;boolean positionReceived,ambiguous;
+        int attempts,reloads,observed=-1,limit=8;boolean positionReceived,ambiguous;
         long firstTarget=-1,lastTarget=-1;
         String reason="maintien non démarré";StringBuilder history=new StringBuilder();
         void sample(int position,int target,long elapsed){
@@ -135,7 +136,7 @@ public final class Mems2jIac {
             if(position==target){if(firstTarget<0)firstTarget=elapsed;lastTarget=elapsed;}
         }
         String summary(){
-            return " · Renouvellements "+attempts+"/"+Mems2jIacMaintenance.MAX_RENEWALS+
+            return " · Renouvellements "+attempts+"/"+limit+
                 ", remontées compteur "+reloads+" · "+reason+(firstTarget<0?"":" · cible estimée observée à "+firstTarget+"…"+lastTarget+" ms")+
                 (history.length()==0?"":" · "+history);
         }
@@ -152,12 +153,16 @@ public final class Mems2jIac {
         if(p==null||p.length<4||!KwpCodec.prefix(p,Hex.bytes(0x61,id)))throw new IOException("Réponse 61/"+Integer.toHexString(id)+" non qualifiée");
         return p;
     }
-    private static void maintain(MaintenanceEvidence e,Observation o,int target,Layout l,Transport tx,BooleanSupplier stop,LongSupplier clock,long start,long deadline)throws IOException{
+    private static boolean mayRenew(MaintenanceEvidence e,Observation o,int target,int previous,int observed,State state,boolean stopped,boolean cancelled,long elapsed,long budget){
+        return e.limit==1?Mems2jIacMaintenance.firstAllowed(o.initial,o.course,target,observed,state,stopped,true,cancelled,e.attempts,elapsed,budget):Mems2jIacMaintenance.allowed(o.initial,o.course,target,previous,observed,state,stopped,true,cancelled,e.attempts,elapsed,budget);
+    }
+    private static void maintain(MaintenanceEvidence e,Observation o,int target,Layout l,Transport tx,BooleanSupplier stop,LongSupplier clock,long start,long deadline,Consumer<String> progress)throws IOException{
         int previous=o.initial,counter=0;long lastTx=start,readStart=0,readEnd=0;
         State state=decodeState(l,boundedRam(tx,l.flags,l.maskAddress+4-l.flags,deadline,stop,clock));
         if(state==null||!state.exclusive()){e.reason="Forçage exclusif non confirmé";return;}
         int observed=(short)KwpCodec.word(boundedRead(tx,0x12,deadline,stop,clock),2);
         e.sample(observed,target,clock.getAsLong()-start);
+        progress.accept("B2 · position estimée "+observed/2.0+" / "+target/2.0+" pas");
         boolean stopped=Mems2jWorkshop.engineStopped(boundedRead(tx,0x09,deadline,stop,clock));
         if(!stopped){e.reason="Régime nul non confirmé";return;}
         readStart=clock.getAsLong();
@@ -165,14 +170,14 @@ public final class Mems2jIac {
         readEnd=clock.getAsLong();
         while(!stop.getAsBoolean()){
             long now=clock.getAsLong(),budget=Mems2jIacMaintenance.remaining(o.timeout,counter,lastTx,readStart,now);
-            if(!Mems2jIacMaintenance.allowed(o.initial,o.course,target,previous,observed,state,stopped,true,stop.getAsBoolean(),e.attempts,now-start,budget)){
+            if(!mayRenew(e,o,target,previous,observed,state,stopped,stop.getAsBoolean(),now-start,budget)){
                 e.reason="Marge, état ou limite de maintien atteints";break;
             }
             // Preflight consumes the original timer budget; never extend it on ACK.
             long expiry=Math.min(deadline,now+budget-10);
             if(!tx.prepareBounded(expiry)){e.reason="Préparation bornée indisponible";break;}
             now=clock.getAsLong();budget=Mems2jIacMaintenance.remaining(o.timeout,counter,lastTx,readStart,now);
-            if(!Mems2jIacMaintenance.allowed(o.initial,o.course,target,previous,observed,state,stopped,true,stop.getAsBoolean(),e.attempts,now-start,budget)){
+            if(!mayRenew(e,o,target,previous,observed,state,stopped,stop.getAsBoolean(),now-start,budget)){
                 e.reason="Marge consommée avant renouvellement";break;
             }
             expiry=Math.min(expiry,now+budget-10);
@@ -191,10 +196,10 @@ public final class Mems2jIac {
             if(!Mems2jIacMaintenance.reloaded(o.timeout,before,priorEnd,txAt,after)){
                 e.reason="Remontée compteur non démontrée";break;
             }
-            e.reloads++;e.history.append("relecture ").append(after).append("; ");
+            e.reloads++;progress.accept("B2 · renouvellement "+e.attempts+"/"+e.limit+" · remontée compteur observée");e.history.append("relecture ").append(after).append("; ");
             lastTx=txAt;counter=after;readStart=afterStart;readEnd=afterEnd;
             long nextBudget=Mems2jIacMaintenance.remaining(o.timeout,counter,lastTx,readStart,clock.getAsLong());
-            if(stop.getAsBoolean()||nextBudget<=Mems2jIacMaintenance.MARGIN_MS||e.attempts>=Mems2jIacMaintenance.MAX_RENEWALS){e.reason="Limite de maintien atteinte";break;}
+            if(stop.getAsBoolean()||nextBudget<=Mems2jIacMaintenance.MARGIN_MS||e.attempts>=e.limit){e.reason="Limite de maintien atteinte";break;}
             long nextExpiry=Math.min(deadline,clock.getAsLong()+nextBudget);
             stopped=Mems2jWorkshop.engineStopped(boundedRead(tx,0x09,nextExpiry,stop,clock));
             if(!stopped){e.reason="Régime nul perdu";break;}
@@ -204,9 +209,12 @@ public final class Mems2jIac {
             e.sample(observed,target,clock.getAsLong()-start);
         }
     }
-    static void move(Mems2jWorkshop.Result r,Transport tx,String rom,BooleanSupplier stop,LongSupplier clock){
+    static void move(Mems2jWorkshop.Result r,Transport tx,String rom,BooleanSupplier stop,LongSupplier clock){move(r,tx,rom,stop,clock,x->{});}
+    static void move(Mems2jWorkshop.Result r,Transport tx,String rom,BooleanSupplier stop,LongSupplier clock,Consumer<String> progress){
         Observation o=new Observation();Layout l=layout(rom);int wanted=-1,observed=-1;boolean positionReceived=false,releaseAck=false,normal=false;
-        boolean maintained=r.request.action==Mems2jWorkshop.Action.IAC_MAINTAIN;MaintenanceEvidence evidence=new MaintenanceEvidence();
+        boolean maintained=r.request.action==Mems2jWorkshop.Action.IAC_MAINTAIN;
+        boolean renewable=maintained||r.request.action==Mems2jWorkshop.Action.IAC_RENEW_RELATIVE||r.request.action==Mems2jWorkshop.Action.IAC_RENEW_ABSOLUTE;
+        MaintenanceEvidence evidence=new MaintenanceEvidence();evidence.limit=maintained?Mems2jIacMaintenance.MAX_RENEWALS:1;
         try{
             if(stop.getAsBoolean())return;
             if(!Mems2jWorkshop.sessionGranted(tx.read(Hex.bytes(0x21,0x18),Hex.bytes(0x61,0x18),400))){r.detail="Niveau de session 3 non confirmé";return;}
@@ -224,8 +232,8 @@ public final class Mems2jIac {
             r.ack=tx.active(force(wanted,o.course),expected,Math.min(deadline,clock.getAsLong()+500));
             r.acknowledged=Arrays.equals(r.ack,expected);r.refused=Mems2jLearnedSettings.refused(r.ack,0x30);
             if(!r.acknowledged||stop.getAsBoolean())return;
-            if(maintained){
-                maintain(evidence,o,wanted,l,tx,stop,clock,start,deadline);
+            if(renewable){
+                maintain(evidence,o,wanted,l,tx,stop,clock,start,deadline,progress);
                 return;
             }
             // Do not renew B2. During this brief hold use only addressed 61
@@ -244,7 +252,7 @@ public final class Mems2jIac {
         }catch(IOException|RuntimeException e){r.detail="Échange IAC interrompu : "+e.getMessage();r.failed=!stop.getAsBoolean();}
         finally{
             if(r.attempted&&!r.refused){
-                try{releaseAck=Arrays.equals(tx.release(longRelease(),Hex.bytes(0x70,0xb2)),Hex.bytes(0x70,0xb2))&&!tx.releaseAmbiguous();}
+                try{releaseAck=Arrays.equals(tx.release(longRelease(),Hex.bytes(0x70,0xb2)),Hex.bytes(0x70,0xb2))&&!tx.releaseAmbiguous()&&!evidence.ambiguous;}
                 catch(IOException|RuntimeException e){r.detail+=" · Libération non reçue";}
                 if(!tx.unresolved()&&l!=null)try{
                     State end=decodeState(l,tx.ram(l.flags,l.maskAddress+4-l.flags,true));normal=end!=null&&end.normal()&&end.mask==0;
@@ -254,11 +262,11 @@ public final class Mems2jIac {
                 r.failed|=!r.acknowledged||!releaseAck||!normal||tx.unresolved();
             }
             r.failed|=tx.unresolved()||evidence.ambiguous;r.interrupted=stop.getAsBoolean();
-            if(maintained){positionReceived=evidence.positionReceived;observed=evidence.observed;}
+            if(renewable){positionReceived=evidence.positionReceived;observed=evidence.observed;}
             r.detail+=(r.detail.isEmpty()?"":" · ")+(!r.attempted?"B2 non envoyé":r.refused?"B2 refusé":r.acknowledged?"B2 acquitté":"Départ non confirmé")+
                 (wanted<0?"":" · cible "+wanted/2.0+" pas")+(positionReceived?" · position estimée observée "+observed/2.0+" pas"+(observed==wanted?" · cible estimée atteinte":" · cible estimée non atteinte"):" · déplacement non observé")+
                 (r.attempted&&!r.refused?" · libération "+(releaseAck?"acquittée":"NON CONFIRMÉE")+" · retour logique "+(normal?"observé":"NON CONFIRMÉ"):"")+
-                (maintained?evidence.summary()+" · Fenêtre de maintien hôte maximale 3 s, sans réarmement du délai.":" · Aucun renouvellement")+" · Aucune preuve de mouvement physique.";
+                (renewable?evidence.summary()+" · Fenêtre hôte maximale "+(maintained?"3 s":"1 s")+", sans réarmement du délai.":" · Aucun renouvellement")+" · Aucune preuve de mouvement physique.";
         }
     }
     static void observeResult(Mems2jWorkshop.Result r,Transport tx,String rom,BooleanSupplier stop){

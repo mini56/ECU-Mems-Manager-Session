@@ -218,7 +218,7 @@ public final class KwpSession implements Closeable {
         if((request.action==Mems2jWorkshop.Action.IAC_OBSERVE||request.action.iacMove())&&request.valid()){
             Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
             String rom=identity2j==null?"":identity2j.consistent;
-            if(request.action.iacMove())Mems2jIac.move(result,iacTransport(),rom,stop,Wire::now);
+            if(request.action.iacMove())Mems2jIac.move(result,iacTransport(),rom,stop,Wire::now,progress);
             else Mems2jIac.observeResult(result,iacTransport(),rom,stop);return result;
         }
         if(!request.action.timed()||!request.valid()){

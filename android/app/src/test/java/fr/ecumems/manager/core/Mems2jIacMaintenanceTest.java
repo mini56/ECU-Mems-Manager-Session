@@ -14,6 +14,14 @@ public class Mems2jIacMaintenanceTest {
         assertFalse(Mems2jIacMaintenance.reloaded(100,50,1000,999,99));
         assertFalse(Mems2jIacMaintenance.reloaded(100,50,1000,1030,101));
     }
+    @Test public void shortRenewalRequiresFreshProgressBeforeTarget(){
+        Mems2jIac.State s=new Mems2jIac.State();s.mask=1L<<18;s.forcing=true;s.moving=true;
+        assertTrue(Mems2jIacMaintenance.firstAllowed(20,100,50,30,s,true,true,false,0,500,200));
+        assertFalse(Mems2jIacMaintenance.firstAllowed(20,100,50,50,s,true,true,false,0,500,200));
+        assertFalse(Mems2jIacMaintenance.firstAllowed(20,100,50,30,s,true,true,false,1,500,200));
+        assertFalse(Mems2jIacMaintenance.firstAllowed(20,100,50,30,s,true,true,false,0,900,200));
+        s.moving=false;assertFalse(Mems2jIacMaintenance.firstAllowed(20,100,50,30,s,true,true,false,0,500,200));
+    }
     @Test public void movementOrTargetAndExclusiveMaskNecessary(){
         Mems2jIac.State state=new Mems2jIac.State();state.mask=1L<<18;state.forcing=true;state.moving=true;
         assertTrue(Mems2jIacMaintenance.allowed(20,100,50,20,30,state,true,true,false,0,500,200));
