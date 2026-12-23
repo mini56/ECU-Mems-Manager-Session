@@ -493,6 +493,7 @@ public final class MainActivity extends Activity {
             sensorStart.setEnabled(free&&sensorObservation!=null&&mode!=null&&sensorObservation.canStart(mode,Wire.now()));
             sensorAdvance.setVisibility(mode==RoscoSensorObservation.Mode.MAP?View.VISIBLE:View.GONE);
             sensorAdvance.setEnabled(liveSession&&observing&&sensorObservation.canAdvance(Wire.now()));
+            sensorFinish.setText(mode==RoscoSensorObservation.Mode.TEMPERATURE||mode==RoscoSensorObservation.Mode.BATTERY?"Terminer et enregistrer":"Cycle ou tentative effectué(e)");
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
             sensorCancel.setEnabled(liveSession&&observing);
         }
@@ -524,7 +525,11 @@ public final class MainActivity extends Activity {
         }else confirmSensor(observation,token,mode,0,0);
     }
     private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
-        String instruction=mode==RoscoSensorObservation.Mode.MAP?
+        String instruction=mode==RoscoSensorObservation.Mode.TEMPERATURE?
+            "Contact mis, véhicule immobilisé. Observer les quatre voies de température lorsqu’elles sont reçues, ainsi que les historiques interprétables. Le contrôle ne commande rien et n’efface aucun défaut.":
+            mode==RoscoSensorObservation.Mode.BATTERY?
+            "Contact mis, moteur arrêté. Vérifier la tension mesurée par le calculateur sur au moins trois lectures espacées couvrant 500 ms. Comparaison indicative à 11–16 V. Ne pas utiliser ce résultat seul pour diagnostiquer la batterie.":
+            mode==RoscoSensorObservation.Mode.MAP?
             "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur au ralenti, pédale relâchée. Attendre les lectures de ralenti, puis déclencher la mesure transitoire. Appliquer uniquement la procédure autorisée pour le véhicule et revenir au ralenti. Ne jamais dépasser le régime autorisé ; le logiciel relève le passage éventuel au-dessus de 3500 tr/min, sans commander le moteur. En cas de doute sur la référence ou ses tranches, sélectionner Référence non établie. Les cartes homologues restent indicatives.":
             mode==RoscoSensorObservation.Mode.TPS?
             "Contact mis, moteur arrêté et véhicule immobilisé. Pédale relâchée au départ. Démarrer l’observation, attendre une mesure puis effectuer un aller-retour complet et lent de la pédale. Confirmer le cycle effectué.":

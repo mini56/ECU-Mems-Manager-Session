@@ -28,6 +28,7 @@ public final class RoscoSample {
         temp("intake_c", a, 5);
         single("map_kpa", a, 7, 1);
         single("battery_v", a, 8, 0.1);
+        single("battery_raw", a, 8, 1);
         single("idle_steps", a, 18, 1);
         word("coil_us", a, 23, 2);
         // Ordinary transport establishes the historical scale without a firmware catalogue.
