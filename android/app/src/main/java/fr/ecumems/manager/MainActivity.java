@@ -491,7 +491,9 @@ public final class MainActivity extends Activity {
             sensorSelector.setEnabled(free);
             RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();
             sensorStart.setEnabled(free&&sensorObservation!=null&&mode!=null&&sensorObservation.canStart(mode,Wire.now()));
-            sensorAdvance.setVisibility(mode==RoscoSensorObservation.Mode.MAP?View.VISIBLE:View.GONE);
+            boolean stagedInput=mode==RoscoSensorObservation.Mode.PN||mode==RoscoSensorObservation.Mode.AC;
+            sensorAdvance.setVisibility(mode==RoscoSensorObservation.Mode.MAP||(stagedInput&&observing)?View.VISIBLE:View.GONE);
+            sensorAdvance.setText(stagedInput&&observing?sensorObservation.advanceLabel():"Démarrer la mesure transitoire MAP");
             sensorAdvance.setEnabled(liveSession&&observing&&sensorObservation.canAdvance(Wire.now()));
             sensorFinish.setText(mode==RoscoSensorObservation.Mode.TEMPERATURE||mode==RoscoSensorObservation.Mode.BATTERY||mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?"Terminer et enregistrer":"Cycle ou tentative effectué(e)");
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
@@ -536,7 +538,11 @@ public final class MainActivity extends Activity {
         }else confirmSensor(observation,token,mode,0,0);
     }
     private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
-        String instruction=mode==RoscoSensorObservation.Mode.IDLE?
+        String instruction=mode==RoscoSensorObservation.Mode.PN?
+            "Boîte automatique uniquement. Véhicule immobilisé conformément à la procédure atelier, frein de stationnement et frein de service maintenus, contact mis, moteur arrêté. Confirmer successivement les positions P, D, P sans forcer ni contourner le verrouillage du sélecteur. Revenir en P après le test ou son interruption. Le programme ne commande pas la boîte.":
+            mode==RoscoSensorObservation.Mode.AC?
+            "Véhicule équipé de climatisation, immobilisé, contact mis, moteur arrêté. Confirmer successivement les positions arrêt, marche, arrêt du seul commutateur. Remettre à l’arrêt après le test ou son interruption. Le programme ne commande pas le compresseur.":
+            mode==RoscoSensorObservation.Mode.IDLE?
             "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur déjà chaud au ralenti, pédale relâchée. Acquisition automatique d’au moins cinq secondes, sans commander le moteur pas à pas. Les références du CD sont indicatives ; aucun réglage automatique.":
             mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?
             "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur en marche, conditions normales de fonctionnement. Observer les valeurs réellement reçues sur au moins cinq secondes. Le contrôle ne commande ni le moteur ni le chauffage de sonde. Une boucle ouverte ou une donnée non reçue peut rendre le résultat non concluant.":
