@@ -1,6 +1,7 @@
 package fr.ecumems.manager.core;
 
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.net.SocketTimeoutException;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
@@ -46,6 +47,29 @@ public final class Wire {
             if(n>0)trace.accept("RX "+Hex.of(Arrays.copyOf(buffer,n)));
         }
         return Hex.u(buffer[start++]);
+    }
+    /** Capture an optional unframed reply, bounded by silence and total time.
+     * Silence is a normal result; only transport/cancellation errors throw.
+     */
+    public static final class Burst {
+        public final byte[] bytes;
+        public final boolean quiet,overflow;
+        Burst(byte[] bytes,boolean quiet,boolean overflow){this.bytes=bytes;this.quiet=quiet;this.overflow=overflow;}
+    }
+    public Burst capture(int quietMs,int hardMs,int maxBytes)throws IOException{
+        if(quietMs<=0||hardMs<quietMs||maxBytes<=0)throw new IllegalArgumentException("Invalid capture window");
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        long hard=now()+hardMs,idle=now()+quietMs;
+        boolean overflow=false;
+        while(true){
+            try{
+                int value=next(Math.min(hard,idle));
+                if(out.size()<maxBytes)out.write(value);else overflow=true;
+                idle=now()+quietMs;
+            }catch(SocketTimeoutException e){
+                return new Burst(out.toByteArray(),now()>=idle,overflow);
+            }
+        }
     }
     /** Discard old bytes only at an explicitly new request boundary. */
     public void discardInput() throws IOException {

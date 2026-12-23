@@ -276,7 +276,7 @@ public final class MainActivity extends Activity {
                         byte[] id=ecu.connect(since);
                         connected(cancelled,selectedFamily,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
                         while(!cancelled.get()){
-                            try{RoscoSample sample=ecu.readSample();journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});}
+                            try{RoscoSample sample=ecu.readSample();String firmware=ecu.firmwareName();journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get()){if(!firmware.isEmpty())identity.setText("Identification ECU : "+Hex.of(id)+" · "+firmware);showSample(sample);}});}
                             catch(RoscoSession.PartialReadException e){
                                 RoscoSample sample=e.sample;journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});throw e;
                             }

@@ -16,6 +16,8 @@ public final class RoscoSession implements Closeable {
     private final boolean mems19;
     private boolean localEcho, connected, closed;
     private byte[] identity;
+    private boolean haveSample,identityAttempted;
+    private String firmwareName="";
 
     public RoscoSession(SerialLink link, boolean mems19, BooleanSupplier cancelled, Consumer<String> trace) {
         this.link=link; this.mems19=mems19; this.trace=trace;
@@ -92,10 +94,31 @@ public final class RoscoSession implements Closeable {
         System.arraycopy(body,0,result,1,body.length);
         return result;
     }
+    public String firmwareName(){return firmwareName;}
+    private void readOptionalFirmware()throws IOException{
+        identityAttempted=true;
+        wire.send(Hex.bytes(0xd1));
+        Wire.Burst reply=wire.capture(350,750,2048);
+        if(!reply.quiet){
+            // A continuous or delayed response has no safe next-TX boundary.
+            // Drain the tail with a second bounded observation. Do not treat
+            // a truncated capture as an identification, even if it matches D0.
+            Wire.Burst tail=wire.capture(350,750,2048);
+            trace.accept("D1 NON QUALIFIE : limite de réception");
+            if(!tail.quiet)throw new IOException("Ligne ROSCO occupée après D1");
+            return;
+        }
+        if(!reply.overflow)firmwareName=RoscoIdentity.firmware(identity,reply.bytes,localEcho);
+        trace.accept(firmwareName.isEmpty()?"D1 non disponible ou non confirmé":"D1 FIRMW="+firmwareName);
+    }
     public RoscoSample readSample() throws IOException {
+        if(haveSample&&!identityAttempted)readOptionalFirmware();
         byte[] a=frame(0x80);
         try {
-            return new RoscoSample(a,frame(0x7D),mems19,System.currentTimeMillis());
+            byte[] b=frame(0x7D);
+            RoscoSample sample=new RoscoSample(a,b,mems19,System.currentTimeMillis());
+            haveSample=true;
+            return sample;
         } catch(IOException e) {
             // A failed second exchange may leave the wire out of sync.
             // Retain the fully received packet; caller must close the link.
