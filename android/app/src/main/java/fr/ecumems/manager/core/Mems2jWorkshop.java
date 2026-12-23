@@ -52,6 +52,7 @@ public final class Mems2jWorkshop {
         public Mems2jTimedOutput.Result timedResult;
         public int minMv=Integer.MAX_VALUE,maxMv=Integer.MIN_VALUE,samples,rawSelfTest=-1,coilOpaque=-1,coilChargeRaw,coilChargeUs;
         public long observationMs;
+        public String startupDetail="";
         public Integer coilRamChargeRaw;public String coilResultState="",coilRamState="";
         Result(Request request){this.request=request;}
         public boolean mustClose(){return request.action==Action.RELEASE&&attempted&&!refused;}
@@ -72,8 +73,8 @@ public final class Mems2jWorkshop {
             if(timedResult!=null)return request.action.label+" · "+(request.action.instrument()?request.channel/1000+" s/phase":request.action==Action.PURGE?request.channel/100.0+" %":request.channel==1?"marche":"arrêt")+" : "+timedResult.description();
             if(request.action==Action.BATTERY)return request.action.label+" : "+(samples==3&&observationMs>=500&&!failed&&!interrupted?(minMv>=11000?"Minimum 11 V respecté":"Tension sous 11 V"):"Observation non concluante")+(samples==0?"":" · "+samples+" lecture(s), "+minMv/1000.0+" à "+maxMv/1000.0+" V / "+observationMs+" ms")+(detail.isEmpty()?"":" · "+detail)+" · Tension lue par l’ECU, pas une mesure indépendante de batterie.";
             if(request.action==Action.SELF_TEST_READ||request.action==Action.ROM_TEST){
-                String value=rawSelfTest<0?"Résultat non reçu":String.format(java.util.Locale.ROOT,"Octet %02X · ROM %s · ADC %s · bits non attribués %02X",rawSelfTest,(rawSelfTest&1)!=0?"signalé":"non signalé",(rawSelfTest&4)!=0?"signalé":"non signalé",rawSelfTest&0xfa);
-                return request.action.label+" : "+(request.action==Action.ROM_TEST?(acknowledged?"C8 acquitté · ":"Départ non confirmé · "):"")+value+(detail.isEmpty()?"":" · "+detail)+" · Résultat potentiellement historique ; un zéro ne certifie pas la réussite ni la fraîcheur de l’autotest.";
+                String value=rawSelfTest<0?"Résultat non reçu":Mems2jSelfTest.code(rawSelfTest)+" · "+String.format(java.util.Locale.ROOT,"Octet %02X · ROM %s · ADC %s · bits non attribués %02X",rawSelfTest,(rawSelfTest&1)!=0?"signalé":"non signalé",(rawSelfTest&4)!=0?"signalé":"non signalé",rawSelfTest&0xfa);
+                return request.action.label+" : "+(request.action==Action.ROM_TEST?(acknowledged?"C8 acquitté · ":"Départ non confirmé · "):"")+value+(detail.isEmpty()?"":" · "+detail)+(startupDetail.isEmpty()?"":" · "+startupDetail)+" · Résultat potentiellement historique ; un zéro ne certifie pas la réussite ni la fraîcheur de l’autotest.";
             }
             if(request.action==Action.COIL_RESULT)return request.action.label+" : "+(coilOpaque<0?"Résultat non reçu":"Octet opaque "+coilOpaque+" · charge brute signée "+coilChargeRaw+" · calcul TestBook "+coilChargeUs+" µs")+(detail.isEmpty()?"":" · "+detail)+" · Âge inconnu, aucune mesure électrique certifiée.";
             return request.action.label+(!request.action.pulse()?"":" · "+request.topology+" cylindres, voie "+request.channel)+" : "+
@@ -128,7 +129,7 @@ public final class Mems2jWorkshop {
                 int service=request.action==Action.COIL_RESULT?0xc1:0xc8;
                 byte[] result=tx.request(Hex.bytes(0x33,service),Hex.bytes(0x73,service),400,false);
                 if(result==null){r.failed=true;r.detail="Absence de résultat";return r;}
-                if(!KwpCodec.prefix(result,Hex.bytes(0x73,service))||result.length!=(service==0xc1?5:3)){r.detail="Résultat refusé ou non qualifié";return r;}
+                if(!KwpCodec.prefix(result,Hex.bytes(0x73,service))||result.length!=(service==0xc1?5:3)){r.failed=!Mems2jLearnedSettings.refused(result,0x33);r.detail="Résultat refusé ou non qualifié";return r;}
                 if(service==0xc1){r.coilOpaque=Hex.u(result[2]);r.coilChargeRaw=(short)KwpCodec.word(result,3);r.coilChargeUs=(short)(2*r.coilChargeRaw);}
                 else r.rawSelfTest=Hex.u(result[2]);
                 return r;

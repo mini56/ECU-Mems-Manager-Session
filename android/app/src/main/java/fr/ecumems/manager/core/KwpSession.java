@@ -19,6 +19,8 @@ public final class KwpSession implements Closeable {
     private BooleanSupplier restartStop=()->false;
     private boolean ready,closed,identityAttempted;
     private Mems2jIdentity.Result identity2j;
+    private Mems2jSelfTest.Snapshot startupSnapshot;
+    private long startupSequence;
     private final java.util.Set<String> refusedRamWindows=new java.util.HashSet<>();
     public KwpSession(SerialLink link,boolean mems3,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;this.mems3=mems3;this.trace=trace;this.cancelled=cancelled;this.wire=new Wire(link,()->cancelled.getAsBoolean()||restartStop.getAsBoolean(),trace);
@@ -160,11 +162,17 @@ public final class KwpSession implements Closeable {
         java.util.List<Mems2jRamMeasurements.Window> windows=Mems2jRamMeasurements.windows(rom,group);
         if(windows.isEmpty()){sample.ramStatus(group,"Disposition mémoire non corroborée : aucune demande 23. Le dialogue normal reste disponible.");return;}
         Mems2jIac.Transport ram=iacTransport();int received=0,refused=0;
+        if(group==Mems2jMeasurements.Group.RAM_STRATEGIES)startupSnapshot=null;
         for(Mems2jRamMeasurements.Window w:windows){
             String key=Hex.of(w.request());
             if(refusedRamWindows.contains(key)){refused++;continue;}
             byte[] reply=ram.ram(w.address,w.count,false);
-            if(sample.ramReceipt(w,reply)){received++;continue;}
+            if(sample.ramReceipt(w,reply)){
+                received++;if(group==Mems2jMeasurements.Group.RAM_STRATEGIES){
+                    Mems2jSelfTest.Snapshot candidate=Mems2jSelfTest.snapshot(rom,++startupSequence,Wire.now(),w.decode(reply));
+                    if(candidate!=null)startupSnapshot=candidate;
+                }continue;
+            }
             if(Mems2jLearnedSettings.refused(reply,0x23)){refusedRamWindows.add(key);refused++;continue;}
             // 63 has no address. Never repeat or issue another 23 when
             // this reply cannot be assigned; close before any further exchange.
@@ -202,7 +210,7 @@ public final class KwpSession implements Closeable {
                 @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
                 @Override public void suspend()throws IOException{
                     if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
-                    ready=false;identityAttempted=false;identity2j=null;refusedRamWindows.clear();
+                    ready=false;identityAttempted=false;identity2j=null;startupSnapshot=null;startupSequence=0;refusedRamWindows.clear();
                     link.setBreak(false);link.suspendForRestart();trace.accept("2J PORT USB SUSPENDU");
                 }
                 @Override public void resume(BooleanSupplier local)throws IOException{
@@ -231,7 +239,27 @@ public final class KwpSession implements Closeable {
             else Mems2jIac.observeResult(result,iacTransport(),rom,stop);return result;
         }
         if(!request.action.timed()||!request.valid()){
+            String rom=identity2j==null?"":identity2j.consistent;
+            Mems2jSelfTest.Snapshot before=request.action==Mems2jWorkshop.Action.ROM_TEST&&startupSnapshot!=null&&startupSnapshot.fresh(rom,Wire.now())?startupSnapshot:null;
             Mems2jWorkshop.Result result=Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
+            if(request.action==Mems2jWorkshop.Action.ROM_TEST&&result.acknowledged&&result.rawSelfTest>=0&&!result.uncertain()&&!stop.getAsBoolean()){
+                Mems2jSelfTest.Snapshot after=null;
+                Mems2jRamMeasurements.Window window=Mems2jSelfTest.window(rom);
+                if(window!=null&&!refusedRamWindows.contains(Hex.of(window.request()))){
+                    try{
+                        byte[] reply=iacTransport().ram(window.address,window.count,false);
+                        trace.accept("C8 RAM "+Hex.of(window.request())+" → "+(reply==null?"absent":Hex.of(reply)));
+                        if(Mems2jLearnedSettings.refused(reply,0x23))refusedRamWindows.add(Hex.of(window.request()));
+                        else{
+                            after=Mems2jSelfTest.snapshot(rom,++startupSequence,Wire.now(),window.decode(reply));
+                            if(after==null)result.failed=true;
+                        }
+                    }catch(IOException e){result.failed=true;trace.accept("C8 RAM non résolue : "+e.getMessage());}
+                }
+                startupSnapshot=after;
+                result.startupDetail=Mems2jSelfTest.describe(before,after);
+                result.interrupted|=stop.getAsBoolean();
+            }
             if(request.action==Mems2jWorkshop.Action.IGNITION&&result.acknowledged&&!result.uncertain()&&!stop.getAsBoolean()){
                 int address=Mems2jRamMeasurements.coilResultAddress(identity2j==null?"":identity2j.consistent);
                 if(address<0)result.coilRamState="disposition non corroborée";
