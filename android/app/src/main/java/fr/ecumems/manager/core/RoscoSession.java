@@ -113,6 +113,23 @@ public final class RoscoSession implements Closeable {
     }
     public RoscoSample readSample() throws IOException {
         if(haveSample&&!identityAttempted)readOptionalFirmware();
+        return readPair();
+    }
+    /** Explicit normal-session CC, same transport as the diagnostic read.
+     * The additional byte confirms receipt only; it is not proof of clearing.
+     * A failed exchange is not repeated and must be treated as uncertain.
+     */
+    public int clearFaults()throws IOException{
+        if(!connected||!haveSample||closed)throw new IOException("Session diagnostic non établie");
+        trace.accept("CLEAR CC demandé");
+        command(0xCC);
+        int receipt=wire.next(Wire.now()+1000);
+        trace.accept("CLEAR CC REPLY "+Hex.of(Hex.bytes(receipt)));
+        return receipt;
+    }
+    /** Distinct ordinary readback, without optional D1 or another CC. */
+    public RoscoSample readAfterClear()throws IOException{return readPair();}
+    private RoscoSample readPair() throws IOException {
         byte[] a=frame(0x80);
         try {
             byte[] b=frame(0x7D);

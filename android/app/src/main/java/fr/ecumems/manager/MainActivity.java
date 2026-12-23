@@ -34,7 +34,10 @@ public final class MainActivity extends Activity {
     private final TextView[] dtc=new TextView[6];
     private UsbManager manager;
     private Spinner adapter, family;
-    private Button refresh,connect,disconnect,exportSession;
+    private Button refresh,connect,disconnect,exportSession,clearRosco;
+    private TextView clearStatus;
+    private AtomicBoolean clearRequested;
+    private boolean clearWaiting;
     private TextView exportStatus;
     private String pendingExport;
     private boolean exporting;
@@ -173,6 +176,9 @@ public final class MainActivity extends Activity {
         dtcTitle=label("Groupes DTC — interprétation",20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
         kwpFaults=label("--",15,GREY);kwpFaults.setVisibility(View.GONE);margin(root,kwpFaults,-2);
+        clearRosco=button("Effacer les défauts MEMS 1.x");clearRosco.setEnabled(false);margin(root,clearRosco,-2);
+        clearStatus=label("--",14,GREY);margin(root,clearStatus,-2);
+        clearRosco.setOnClickListener(v->askRoscoClear());
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
         margin(root,label("Autres calculateurs",21,WHITE),-2);
@@ -222,6 +228,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
+        clearRosco.setEnabled(false);clearWaiting=false;
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
@@ -250,6 +257,7 @@ public final class MainActivity extends Activity {
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         clearFamily(selectedFamily);activeFamily=selectedFamily;
+        if(selectedFamily<=1)clearStatus.setText("--");
         activeDevice=d.getDeviceId();controls(true);setFamilyStatus(selectedFamily,"Connexion",ORANGE,"Ouverture USB et dialogue ECU");
         if(manager.hasPermission(d)){begin(selected,selectedFamily);return;}
         pending=selected;pendingFamily=selectedFamily;
@@ -261,10 +269,13 @@ public final class MainActivity extends Activity {
         if(active||destroyed)return;
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
         boolean rosco=selectedFamily<=1;
+        AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
             kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
+            clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);
+            clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
         }
         worker.execute(()->{
             String reason="Déconnexion";
@@ -278,7 +289,30 @@ public final class MainActivity extends Activity {
                         byte[] id=ecu.connect(since);
                         connected(cancelled,selectedFamily,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
                         while(!cancelled.get()){
-                            try{RoscoSample sample=ecu.readSample();String firmware=ecu.firmwareName();journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get()){if(!firmware.isEmpty())identity.setText("Identification ECU : "+Hex.of(id)+" · "+firmware);showSample(sample);}});}
+                            try{
+                                RoscoSample sample=ecu.readSample();String firmware=ecu.firmwareName();
+                                journal.sample(familyName,sample.receivedAtMs,sample.values());
+                                post(()->{if(!cancelled.get()){
+                                    if(!firmware.isEmpty())identity.setText("Identification ECU : "+Hex.of(id)+" · "+firmware);
+                                    showSample(sample);if(!clearWaiting)clearRosco.setEnabled(!sample.dtcBytes().isEmpty());
+                                }});
+                                if(!cancelled.get()&&request.getAndSet(false)){
+                                    boolean acknowledged=false;
+                                    try{
+                                        ecu.clearFaults();acknowledged=true;
+                                        RoscoSample after=ecu.readAfterClear();
+                                        journal.sample(familyName,after.receivedAtMs,after.values());
+                                        String result=RoscoClearReport.compare(sample,after).description();
+                                        journal.accept(result);
+                                        post(()->{if(!cancelled.get()){showSample(after);clearStatus.setText(result);clearWaiting=false;clearRosco.setEnabled(!after.dtcBytes().isEmpty());}});
+                                    }catch(IOException e){
+                                        String detail=acknowledged?"Réponse CC reçue ; relecture interrompue, effacement non confirmé":"Émission/réponse CC non confirmée ; aucune répétition";
+                                        journal.accept(detail);
+                                        post(()->{clearStatus.setText(detail);clearWaiting=false;clearRosco.setEnabled(false);});
+                                        throw e;
+                                    }
+                                }
+                            }
                             catch(RoscoSession.PartialReadException e){
                                 RoscoSample sample=e.sample;journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});throw e;
                             }
@@ -323,7 +357,7 @@ public final class MainActivity extends Activity {
                 lastClosed=Wire.now();
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;clearFamily(selectedFamily);setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();});
+                post(()->{active=false;activeDevice=-1;if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");clearFamily(selectedFamily);setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();});
             }
         });
     }
@@ -341,6 +375,18 @@ public final class MainActivity extends Activity {
         showValues(sample.values());
         raw.setText(sample.evidence());
         kwpFaults.setText(sample.faults());
+    }
+    private void askRoscoClear(){
+        if(!active||activeFamily<0||activeFamily>1||clearWaiting||clearRequested==null||stop==null||stop.get())return;
+        AtomicBoolean request=clearRequested,cancelled=stop;
+        new android.app.AlertDialog.Builder(this).setTitle("Effacer les défauts ?")
+            .setMessage("Les historiques peuvent être perdus. La commande sera envoyée une seule fois, puis les défauts seront relus.")
+            .setNegativeButton("Annuler",null)
+            .setPositiveButton("Effacer",(dialog,which)->{
+                if(!active||clearRequested!=request||stop!=cancelled||cancelled.get()||clearWaiting||!clearRosco.isEnabled())return;
+                clearWaiting=true;clearRosco.setEnabled(false);clearStatus.setText("Effacement demandé · relecture en attente");
+                request.set(true);
+            }).show();
     }
     private void showSample(RoscoSample sample){
         showValues(sample.values());
@@ -390,7 +436,7 @@ public final class MainActivity extends Activity {
     }
     private void stopSession(String reason){
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}
-        if(active&&stop!=null){stop.set(true);setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
+        if(active&&stop!=null){clearRosco.setEnabled(false);stop.set(true);setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
     @Override protected void onStop(){super.onStop();stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){
