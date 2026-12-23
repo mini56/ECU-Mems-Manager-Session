@@ -194,6 +194,26 @@ public final class RoscoSession implements Closeable {
             }
         },stopped,Wire::now);
     }
+    /** A single reversible correction exercise. No write on closure. */
+    public RoscoTrimExercise.Result trimExercise(BooleanSupplier stopped,BooleanSupplier sessionActive){
+        return RoscoTrimExercise.run(new RoscoTrimExercise.Transport(){
+            @Override public RoscoTrimExercise.Sample read(long deadline)throws IOException{
+                long start=Wire.now();
+                byte[] a=frameWithin(0x80,Math.min(deadline,start+RoscoWorkshop.MAX_SAMPLE_MS));
+                long elapsed=Wire.now()-start;
+                byte[] b=frameWithin(0x7d,Math.min(deadline,Wire.now()+RoscoWorkshop.MAX_SAMPLE_MS));
+                // The stationary evidence must still be fresh at the end of both frames.
+                return RoscoTrimExercise.Sample.fromFrames(a,b,Math.max(elapsed,Wire.now()-start));
+            }
+            @Override public int command(int cmd,long deadline)throws IOException{
+                long until=Math.min(deadline,Wire.now()+1000);
+                wire.sendWithin(Hex.bytes(cmd),until);
+                if(localEcho)wire.expect(cmd,until,"Écho du câble");
+                wire.expect(cmd,until,"Écho ECU");
+                int response=wire.next(until);trace.accept("DAVP0002 "+Hex.of(Hex.bytes(cmd,response)));return response;
+            }
+        },stopped,()->connected&&!closed&&sessionActive.getAsBoolean(),Wire::now);
+    }
     public boolean releaseAllActuators()throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
         return releaseWorkshop();

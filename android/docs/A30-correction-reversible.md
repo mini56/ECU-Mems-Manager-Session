@@ -1,0 +1,6 @@
+# A30 – DAVP0002 contrôle réversible correction injection
+Source : registre lot 73 ; mems222_sensor_observation.h lignes 294–298 ; memsinterface.cpp 1522–1599.
+- Moteur arrêté vérifié sur 80 (régime et signal rotation nuls), 7D/0B réellement reçu. Confirmation matérielle explicite. Direction 79 si correction brute 0, sinon 7A. Une seule modification et relecture ; si variation lue et session/moteur toujours sûrs, une seule commande inverse et nouvelle relecture pour confirmer exactement la valeur initiale.
+- Annulation locale après émission n'interdit pas la restauration vérifiée sur même session sûre ; perte USB, moteur non arrêté ou réponse manquante interdisent l'inverse à l'aveugle. Pas de nouvel envoi en cas de non-variation. Résultat incomplet ou valeur finale non confirmée signalés, session arrêtée si état incertain. Aucun F4, 81, CC ou sauvegarde automatique. Ce n'est pas le test interne EEPROM.
+- Délais hôte : 6 s, vérification de fenêtre disponible pour restauration, lecture 80/7D bornée et condition de fraîcheur 400 ms de l'évidence 80 ; réponse de commande 1 s. Ces bornes sont conservatrices, pas la tactique TestBook originale.
+- Cas synthétiques ajoutés (deux sens, annulation, absence variation, erreur, perte session), non exécutés. Aucun run, compilation, essai matériel ni modification Windows/DLL.
