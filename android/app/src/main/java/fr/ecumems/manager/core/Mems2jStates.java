@@ -22,7 +22,7 @@ public final class Mems2jStates {
         switch(r.request.action){
             case FAULT_SUMMARY:{
                 byte[] p=Mems2jThermal.read(tx,stop,0x19,28);
-                r.detail=KwpDtc.mems2j(p).text+" · Synthèse des défauts reçus à cet instant, sans effacement.";return;
+                r.faultComplete=Mems2jFaultClear.complete(p);r.detail=KwpDtc.mems2j(p).text+" · Synthèse des défauts reçus à cet instant, sans effacement.";return;
             }
             case MAIN_RELAY:{
                 int raw=KwpCodec.word(Mems2jThermal.read(tx,stop,0x15,4),2);
@@ -48,7 +48,7 @@ public final class Mems2jStates {
                     else{
                         if(last>=0&&now-last>3000){samples=0;first=-1;}
                         if(samples==0)first=now;last=now;samples++;
-                        if(samples>=2&&last-first>=500){r.detail="Moteur non démarré et régime nul confirmés par "+samples+" réceptions ECU sur "+(last-first)+" ms";return;}
+                        if(samples>=2&&last-first>=500){r.engineStopped=true;r.samples=samples;r.observationMs=last-first;r.detail="Moteur non démarré et régime nul confirmés par "+samples+" réceptions ECU sur "+(last-first)+" ms";return;}
                     }
                     progress.accept("Régime "+rpm+" tr/min · "+samples+" échantillons qualifiés");pause.pause(100);
                 }

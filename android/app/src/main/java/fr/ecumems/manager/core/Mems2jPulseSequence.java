@@ -72,7 +72,7 @@ public final class Mems2jPulseSequence {
     }
     interface Single {Mems2jWorkshop.Result execute(Mems2jWorkshop.Request request);}
     interface Monitor {boolean safe()throws IOException;}
-    private static Choice ask(Gate gate,Stage stage,int channel,boolean last,String detail,Monitor monitor,
+    static Choice ask(Gate gate,Stage stage,int channel,boolean last,String detail,Monitor monitor,
                               BooleanSupplier stop,LongSupplier clock,Mems2jWorkshop.Pause pause,Consumer<String> progress)throws IOException{
         if(stop.getAsBoolean())return Choice.CANCEL;
         Prompt prompt=gate.open(stage,channel,last,detail);

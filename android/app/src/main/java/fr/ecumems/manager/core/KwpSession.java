@@ -195,14 +195,16 @@ public final class KwpSession implements Closeable {
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
-        if(request.action.pulseSequence()){
-            return Mems2jPulseSequence.run(request,one->workshop(one,localStop,()->false,x->{}),()->{
+        if(request.action.pulseSequence()||request.action==Mems2jWorkshop.Action.INITIAL_CHECK){
+            Mems2jPulseSequence.Single single=one->workshop(one,localStop,()->false,progress);
+            Mems2jPulseSequence.Monitor monitor=()->{
                 if(stop.getAsBoolean())return false;
                 byte[] level=explicit2jExchange(Hex.bytes(0x21,0x18),Hex.bytes(0x61,0x18),400,false);
-                if(!Mems2jWorkshop.sessionGranted(level))return false;
-                if(stop.getAsBoolean())return false;
+                if(!Mems2jWorkshop.sessionGranted(level)||stop.getAsBoolean())return false;
                 return Mems2jWorkshop.engineStopped(explicit2jExchange(Hex.bytes(0x21,0x09),Hex.bytes(0x61,0x09),400,false));
-            },stop,Wire::now,wire::pause,progress,trace);
+            };
+            if(request.action==Mems2jWorkshop.Action.INITIAL_CHECK)return Mems2jInitialCheck.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
+            return Mems2jPulseSequence.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
         }
         if(request.action.restartLink()&&request.valid()){
             Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
