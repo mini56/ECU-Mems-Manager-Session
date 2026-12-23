@@ -2,6 +2,10 @@ package fr.ecumems.manager.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.io.IOException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 /** TestBook DDBR5913/DDBR4101: exact order, per-pulse confirmation,
  * and distinct reported/physical observations. No autonomous repetition. */
@@ -65,5 +69,78 @@ public final class Mems2jPulseSequence {
         void addCoil(int channel,int charge){coils++;entries.add("Bobine logique "+channel+" : "+chargeDescription(charge));}
         void addInject(int channel,boolean audible){if(audible)heard++;else unheard++;entries.add("Injecteur logique "+channel+" : "+(audible?"clic déclaré entendu":"clic non confirmé"));}
         String text(){return entries.isEmpty()?"Aucune observation complète":String.join("\n",entries);}
+    }
+    interface Single {Mems2jWorkshop.Result execute(Mems2jWorkshop.Request request);}
+    interface Monitor {boolean safe()throws IOException;}
+    private static Choice ask(Gate gate,Stage stage,int channel,boolean last,String detail,Monitor monitor,
+                              BooleanSupplier stop,LongSupplier clock,Mems2jWorkshop.Pause pause,Consumer<String> progress)throws IOException{
+        if(stop.getAsBoolean())return Choice.CANCEL;
+        Prompt prompt=gate.open(stage,channel,last,detail);
+        progress.accept(detail);
+        long deadline=clock.getAsLong()+60000,nextRead=clock.getAsLong()+1000;
+        while(!stop.getAsBoolean()&&clock.getAsLong()<deadline){
+            Choice c=gate.take(prompt.id);if(c!=null)return c;
+            if(clock.getAsLong()>=nextRead){
+                if(!monitor.safe())throw new IOException("Conditions ou session perdues pendant la confirmation");
+                nextRead=clock.getAsLong()+1000;
+            }
+            pause.pause(50);
+        }
+        return Choice.CANCEL;
+    }
+    static Mems2jWorkshop.Result run(Mems2jWorkshop.Request request,Single single,Monitor monitor,BooleanSupplier stop,
+                                     LongSupplier clock,Mems2jWorkshop.Pause pause,Consumer<String> progress,Consumer<String> trace){
+        Mems2jWorkshop.Result r=new Mems2jWorkshop.Result(request);Gate gate=request.pulseGate;Evidence e=new Evidence();
+        boolean coil=request.action==Mems2jWorkshop.Action.COIL_SEQUENCE,complete=false;
+        int[] order=channels(coil,request.topology,request.channel);
+        String reason="Parcours non terminé";
+        try{
+            if(!request.valid()||order.length==0){reason="Topologie/voies non confirmées";return r;}
+            boolean repeat;
+            do{
+                repeat=false;
+                for(int pos=0;pos<order.length;pos++){
+                    int channel=order[pos];boolean last=pos==order.length-1,repeatChannel;
+                    do{
+                        repeatChannel=false;
+                        Choice confirm=ask(gate,Stage.CONFIRM,channel,last,"Attente de confirmation — "+(coil?"bobine":"injecteur")+" logique "+channel,monitor,stop,clock,pause,progress);
+                        if(confirm!=Choice.CONFIRM||stop.getAsBoolean()){r.interrupted=true;reason="Arrêt avant une nouvelle impulsion";return r;}
+                        Mems2jWorkshop.Request one=new Mems2jWorkshop.Request(coil?Mems2jWorkshop.Action.IGNITION:Mems2jWorkshop.Action.INJECTION,request.topology,channel);
+                        Mems2jWorkshop.Result current=single.execute(one);
+                        trace.accept((coil?"DDBR5913":"DDBR4101")+" voie "+channel+" : "+current.description());
+                        r.attempted|=current.attempted;r.acknowledged|=current.acknowledged;
+                        if(current.attempted)e.impulses++;
+                        if(current.uncertain()||current.interrupted){r.failed|=current.uncertain();r.interrupted|=current.interrupted;reason="Échange non résolu ou interrompu, aucune nouvelle impulsion";return r;}
+                        if(!current.acknowledged){reason=current.refused?"Demande refusée par ECU":"Session ou régime nul non confirmé";return r;}
+                        if(coil){
+                            if(current.coilOpaque<0){reason="Résultat constructeur de charge non reçu";return r;}
+                            e.addCoil(channel,current.coilChargeUs);
+                            trace.accept(e.entries.get(e.entries.size()-1));
+                        }else{
+                            Choice audible=ask(gate,Stage.AUDIBLE,channel,last,"Voie "+channel+" acquittée : clic réellement entendu ?",monitor,stop,clock,pause,progress);
+                            if(audible!=Choice.HEARD&&audible!=Choice.NOT_HEARD){r.interrupted=true;reason="Observation de clic inconnue";trace.accept("DDBR4101 voie "+channel+" : clic inconnu");return r;}
+                            e.addInject(channel,audible==Choice.HEARD);trace.accept(e.entries.get(e.entries.size()-1));
+                            Choice next=ask(gate,Stage.INJECTOR_NEXT,channel,last,e.entries.get(e.entries.size()-1),monitor,stop,clock,pause,progress);
+                            if(next==Choice.CANCEL){r.interrupted=true;reason="Arrêt après observation";return r;}
+                            repeatChannel=next==Choice.REPEAT;
+                        }
+                    }while(repeatChannel&&!stop.getAsBoolean());
+                    if(stop.getAsBoolean()){r.interrupted=true;return r;}
+                }
+                if(coil){
+                    Choice again=ask(gate,Stage.COIL_REPEAT,0,true,e.text(),monitor,stop,clock,pause,progress);
+                    if(again==Choice.CANCEL){r.interrupted=true;reason="Arrêt après résultats reçus";return r;}
+                    repeat=again==Choice.REPEAT;
+                }
+            }while(repeat&&!stop.getAsBoolean());
+            complete=!stop.getAsBoolean();reason=complete?"Parcours terminé":"Parcours interrompu";
+        }catch(IOException|RuntimeException ex){r.failed=!stop.getAsBoolean();reason="Parcours interrompu : "+ex.getMessage();}
+        finally{
+            gate.close();r.interrupted|=stop.getAsBoolean();
+            r.detail=reason+" · "+e.impulses+" demande(s) individuelle(s)\n"+e.text()+
+                (coil?"\nComparaison des valeurs reçues uniquement ; âge inconnu.":"\nClics rapportés : "+e.heard+" entendu(s), "+e.unheard+" non confirmé(s) ; l'acquittement n'atteste pas l'injection.")+
+                (complete?"":"\nRésultats partiels, aucune conclusion globale.");
+        }
+        return r;
     }
 }
