@@ -163,6 +163,10 @@ public final class KwpSession implements Closeable {
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
+        if(request.action==Mems2jWorkshop.Action.IAC_OBSERVE&&request.valid()){
+            Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
+            Mems2jIac.observeResult(result,iacTransport(),identity2j==null?"":identity2j.consistent,stop);return result;
+        }
         if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
         Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
         int address=Mems2jTimedOutput.maskAddress(identity2j==null?"":identity2j.consistent);
@@ -194,6 +198,23 @@ public final class KwpSession implements Closeable {
             @Override public void pause(int ms)throws IOException{wire.pause(ms);}
         },stop,Wire::now);
         return result;
+    }
+    private Mems2jIac.Transport iacTransport(){
+        return new Mems2jIac.Transport(){
+            private boolean unresolved;
+            @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
+            @Override public byte[] ram(int address,int count,boolean cleanup)throws IOException{
+                if(unresolved)throw new IOException("Lecture 23 antérieure non résolue");
+                Wire.Cleanup<byte[]> task=()->{
+                    explicit2jReady();byte[] cmd=Mems2jIac.ramRequest(address,count);unresolved=true;
+                    byte[] response=exchange(cmd,Hex.bytes(0x63),400);
+                    if(response!=null&&(response.length==count+1&&Hex.u(response[0])==0x63||Mems2jLearnedSettings.refused(response,0x23)))unresolved=false;
+                    return response;
+                };
+                return cleanup?wire.withCleanup(task):task.run();
+            }
+            @Override public boolean unresolved(){return unresolved;}
+        };
     }
     public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
         return Mems2jLearnedSettings.run(action,this::explicit2jExchange,cancelled);
