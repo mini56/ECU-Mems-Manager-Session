@@ -56,6 +56,53 @@ public final class Mems2jSensors {
             r.detail=throttleVerdict(s,!stop.getAsBoolean()&&finish.getAsBoolean(),clock.getAsLong());
         }finally{r.detail+=(r.detail.isEmpty()?"":" · ")+s.summary("°")+" · Ouverture observée "+s.openingMax/100.0+"° ; pas un contrôle mécanique indépendant.";}
     }
+    static final class Crank {
+        int count,rotating,synchronizedCount,unsynchronized,zeroCranking,maxRpm,constructorSamples,minimum4051=1,first4052=-1,previousLog=-1;
+        boolean startedObserved,previousSync,lostSync,logged,loggedTransition;
+        void add(int engine,int rpm,int sync){
+            boolean cranking=(engine&8)!=0,started=(engine&16)!=0,primary=(sync&1)==0;int log=(sync&4)!=0?1:0;
+            if(!cranking&&!started){previousSync=false;previousLog=log;return;}
+            count++;maxRpm=Math.max(maxRpm,rpm);
+            if(cranking&&constructorSamples<4){constructorSamples++;minimum4051=Math.min(minimum4051,(sync&2)!=0?1:0);}
+            if(started){startedObserved=true;if(first4052<0)first4052=log;}
+            if(log==1){logged=true;if(previousLog==0)loggedTransition=true;}previousLog=log;
+            if(rpm==0){if(cranking)zeroCranking++;previousSync=false;return;}
+            rotating++;if(primary)synchronizedCount++;else{unsynchronized++;if(previousSync)lostSync=true;}previousSync=primary;
+        }
+        String constructor(boolean confirmed){
+            if(!confirmed||count==0)return "Branche constructeur non concluante";
+            if(startedObserved)return first4052<0?"Branche constructeur non concluante":first4052==1?"CRANKPASSED":"INTFAULT";
+            if(constructorSamples<4)return "Branche constructeur non concluante";
+            return minimum4051==1?"CRANKPASSED":"CRANKFAILED";
+        }
+        String observation(boolean confirmed){
+            if(!confirmed||count==0)return "Observation non concluante";
+            if(lostSync||loggedTransition)return "Perte de synchronisation observée ou nouveau signalement";
+            if(rotating==0)return zeroCranking>=2?"Rotation confirmée, régime nul répété : vérifier capteur et cible":"Observation non concluante";
+            if(synchronizedCount==0)return unsynchronized>=2?"Régime détecté, absence répétée de synchronisation primaire":"Régime détecté, synchronisation insuffisamment observée";
+            return "Régime et synchronisation primaire observés ; panne intermittente non exclue";
+        }
+        String summary(){return "n="+count+" · régime max "+maxRpm+" tr/min · sync+ "+synchronizedCount+" · sync− "+unsynchronized+" · 0 tr/min au démarrage "+zeroCranking+" · log 61/11 "+(logged?1:0)+" · 4051 min "+(constructorSamples==0?"—":minimum4051)+" ("+constructorSamples+"/4) · 4052 "+(first4052<0?"—":first4052);}
+    }
+    static void crank(Mems2jWorkshop.Result r,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,BooleanSupplier finish,LongSupplier clock,Mems2jWorkshop.Pause pause,Consumer<String> progress)throws IOException{
+        Crank s=new Crank();long begin=clock.getAsLong(),last=-1;
+        try{
+            while(!stop.getAsBoolean()&&!finish.getAsBoolean()&&clock.getAsLong()-begin<30000){
+                // Consecutive receipts: status 14, speed 09, synchronization 11.
+                int engine=Hex.u(read(tx,0x14,3)[2]);
+                int rpm=KwpCodec.word(read(tx,0x09,4),2);
+                int sync=Hex.u(read(tx,0x11,3)[2]);
+                if(stop.getAsBoolean())return;
+                long now=clock.getAsLong();if(last>=0&&now-last>3000)throw new IOException("Discontinuité des mesures");last=now;
+                s.add(engine,rpm,sync);
+                progress.accept("Vilebrequin · "+rpm+" tr/min · "+s.summary()+" · Effectuer le démarrage puis confirmer la rotation réelle.");
+                if(finish.getAsBoolean())break;
+                pause.pause(20);
+            }
+            boolean confirmed=!stop.getAsBoolean()&&finish.getAsBoolean()&&last>=0&&clock.getAsLong()-last<=3000;
+            r.detail=s.observation(confirmed)+" · "+s.constructor(confirmed);
+        }finally{r.detail+=(r.detail.isEmpty()?"":" · ")+s.summary()+" · Aucun ordre de démarreur ni preuve de bon état physique.";}
+    }
     static void map(Mems2jWorkshop.Result r,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,LongSupplier clock,Mems2jWorkshop.Pause pause)throws IOException{
         Series s=new Series();long begin=clock.getAsLong();
         try{
