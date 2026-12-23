@@ -127,6 +127,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(scroll);
         TextView title=label("ECU MEMS Manager",26,WHITE);title.setTypeface(null,android.graphics.Typeface.BOLD);margin(root,title,-2);
+        Button help=button("Aide Android");margin(root,help,-2);help.setOnClickListener(v->showHelpIndex());
         status=label("Déconnecté",16,GREY);margin(root,status,-2);
         bar=new View(this);bar.setBackgroundColor(GREY);margin(root,bar,5);
         detail=label("USB OTG",14,GREY);margin(root,detail,-2);
@@ -202,6 +203,8 @@ public final class MainActivity extends Activity {
         outputSelector=new Spinner(this);
         outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER&&action!=RoscoWorkshop.Action.RELEASE_ALL).toArray(RoscoWorkshop.Action[]::new);
         outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));margin(workshopPanel,outputSelector,-2);
+        Button commandHelp=button("Aide commande sélectionnée");margin(workshopPanel,commandHelp,-2);
+        commandHelp.setOnClickListener(v->{RoscoWorkshop.Action action=(RoscoWorkshop.Action)outputSelector.getSelectedItem();if(action!=null)showHelpText(action.label,AndroidHelp.action(action));});
         outputButton=button("Exécuter la commande sélectionnée");outputButton.setEnabled(false);margin(workshopPanel,outputButton,-2);
         outputButton.setOnClickListener(v->{int i=outputSelector.getSelectedItemPosition();if(i>=0&&i<outputActions.length)askWorkshop(outputActions[i]);});
         outputSelector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
@@ -216,6 +219,8 @@ public final class MainActivity extends Activity {
         workshopStopButton.setOnClickListener(v->{if(workshopCancel!=null){workshopCancel.set(true);workshopStopButton.setEnabled(false);workshopStatus.setText("Arrêt demandé · fin sécurisée de la commande en attente");}});
         margin(workshopPanel,label("Contrôles des capteurs (lecture seule)",17,WHITE),-2);
         sensorSelector=new Spinner(this);sensorSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,RoscoSensorObservation.Mode.values()));margin(workshopPanel,sensorSelector,-2);
+        Button sensorHelp=button("Aide observation sélectionnée");margin(workshopPanel,sensorHelp,-2);
+        sensorHelp.setOnClickListener(v->{RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();if(mode!=null)showHelpText(mode.label,AndroidHelp.observation(mode));});
         sensorStart=button("Démarrer l’observation");sensorStart.setEnabled(false);margin(workshopPanel,sensorStart,-2);
         sensorAdvance=button("Démarrer la mesure transitoire MAP");sensorAdvance.setEnabled(false);sensorAdvance.setVisibility(View.GONE);margin(workshopPanel,sensorAdvance,-2);
         sensorFinish=button("Cycle ou tentative effectué(e)");sensorFinish.setEnabled(false);margin(workshopPanel,sensorFinish,-2);
@@ -248,6 +253,29 @@ public final class MainActivity extends Activity {
         exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
         controls(false);
+    }
+    private void showHelpText(String title,String content){
+        new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content)
+            .setPositiveButton("Fermer",null).show();
+    }
+    private void showHelpIndex(){
+        AndroidHelp.Topic[] topics=AndroidHelp.Topic.values();
+        String[] names=new String[topics.length+2];
+        for(int i=0;i<topics.length;i++)names[i]=topics[i].label;
+        names[topics.length]="Fiches de toutes les commandes MEMS 1.x";
+        names[topics.length+1]="Fiches de tous les contrôles capteurs";
+        new android.app.AlertDialog.Builder(this).setTitle("Aide Android — hors ligne").setItems(names,(d,i)->{
+            if(i<topics.length)showHelpText(topics[i].label,AndroidHelp.topic(topics[i]));
+            else if(i==topics.length){
+                RoscoWorkshop.Action[] actions=RoscoWorkshop.Action.values();String[] labels=new String[actions.length];
+                for(int j=0;j<actions.length;j++)labels[j]=actions[j].label;
+                new android.app.AlertDialog.Builder(this).setTitle("Commandes atelier").setItems(labels,(a,j)->showHelpText(actions[j].label,AndroidHelp.action(actions[j]))).setNegativeButton("Retour",(a,j)->showHelpIndex()).show();
+            }else{
+                RoscoSensorObservation.Mode[] modes=RoscoSensorObservation.Mode.values();String[] labels=new String[modes.length];
+                for(int j=0;j<modes.length;j++)labels[j]=modes[j].label;
+                new android.app.AlertDialog.Builder(this).setTitle("Contrôles capteurs").setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton("Retour",(a,j)->showHelpIndex()).show();
+            }
+        }).setNegativeButton("Fermer",null).show();
     }
     private void addAuxBlock(LinearLayout root,int index,String name){
         LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(0xff222a36);
