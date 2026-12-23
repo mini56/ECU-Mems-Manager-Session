@@ -214,6 +214,27 @@ public final class RoscoSession implements Closeable {
             }
         },stopped,()->connected&&!closed&&sessionActive.getAsBoolean(),Wire::now);
     }
+    public RoscoTemperatureRecurrence.Result temperatureRecurrence(BooleanSupplier stopped){
+        return RoscoTemperatureRecurrence.run(new RoscoTemperatureRecurrence.Transport(){
+            @Override public byte[] read(boolean baseline,long deadline)throws IOException{
+                long start=Wire.now();long until=Math.min(deadline,start+RoscoWorkshop.MAX_SAMPLE_MS);
+                byte[] a=frameWithin(0x80,until);
+                if(baseline){
+                    byte[] b=frameWithin(0x7d,until);
+                    trace.accept("DAVP0011 BEFORE 80 "+Hex.of(a)+" / 7D "+Hex.of(b));
+                }else trace.accept("DAVP0011 AFTER 80 "+Hex.of(a));
+                return a;
+            }
+            @Override public int clear(long deadline)throws IOException{
+                long until=Math.min(deadline,Wire.now()+1000);
+                wire.sendWithin(Hex.bytes(0xcc),until);
+                if(localEcho)wire.expect(0xcc,until,"Écho du câble");
+                wire.expect(0xcc,until,"Écho ECU");
+                int response=wire.next(until);trace.accept("DAVP0011 CC "+Hex.of(Hex.bytes(response)));return response;
+            }
+            @Override public void pause(int millis)throws IOException{wire.pause(millis);}
+        },stopped,Wire::now);
+    }
     public boolean releaseAllActuators()throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
         return releaseWorkshop();
