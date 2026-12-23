@@ -25,21 +25,11 @@ public final class KwpSample {
     public void receipt(byte[] request,byte[] payload){
         if(evidence.length()>0)evidence.append('\n');
         evidence.append(Hex.of(request)).append(" → ").append(payload==null?"absent":Hex.of(payload));
+        if(request.length>0&&mems3&&Hex.u(request[0])==0x18){faults=KwpDtc.mems3(payload).text;return;}
+        if(request.length>=2&&!mems3&&Hex.u(request[0])==0x21&&Hex.u(request[1])==0x19){faults=KwpDtc.mems2j(payload).text;return;}
         if(payload==null||payload.length<1||Hex.u(payload[0])==0x7f)return;
-        if(mems3&&Hex.u(request[0])==0x18&&Hex.u(payload[0])==0x58){
-            StringBuilder result=new StringBuilder();
-            for(int i=2;i+2<payload.length;i+=3){
-                if(result.length()>0)result.append('\n');
-                result.append(Hex.of(new byte[]{payload[i],payload[i+1]}))
-                    .append(" · état ").append(Hex.of(new byte[]{payload[i+2]})); // retain raw code/status
-            }
-            if(payload.length<2||(payload.length-2)%3!=0)result.append("\nRéponse partielle");
-            else if(result.length()==0)result.append("Aucun enregistrement DTC reçu");
-            faults=result.toString();return;
-        }
         if(request.length<2||payload.length<2||Hex.u(payload[0])!=0x61||payload[1]!=request[1])return;
         int id=Hex.u(request[1]);
-        if(!mems3&&id==0x19){faults="61 19 : "+Hex.of(payload);return;}
         double bias=mems3?-273.0:-273.2;
         switch(id){
             case 0x00:

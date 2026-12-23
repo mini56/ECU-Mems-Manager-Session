@@ -64,3 +64,8 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 - Sélecteur des sessions locales terminées, export ZIP comprenant communication.log et mesures.csv via le sélecteur de fichiers Android (Storage Access Framework), sans permission de stockage générale ni réseau.
 - Export hors du thread d'affichage, connexion ECU et export mutuellement exclusifs. Rejet des dossiers invalides et des sessions incomplètes ; retour explicite en cas d'échec. Pas d'effacement des sessions d'origine.
 - Tests unitaires de contenu ZIP et de chemins invalides ajoutés, non exécutés. Aucun build ni run. Le rapport lisible, courbes et fonctions atelier restent à réaliser.
+
+## 23/12/2026 — Lot A08 (interprétation des défauts 2J / 3)
+- MEMS 2J : portage des 81 correspondances octet/masque de mems2jprotocol.h (faultBitLabels, faultBitRole), avec défauts présents, détections et historiques distincts ; octet 28 facultatif, trames courtes acceptées et signalées partielles. Les bits inconnus restent signalés sans inventer leur sens. Aucune condition d'identité firmware.
+- MEMS 3 : 21 identifiants documentés de mems3protocol.h et états présents/historiques/test incomplet. Les codes ou états inconnus restent lisibles. Aucun DTC supposé en cas de refus, absence, troncature.
+- Projection dans la zone défauts déjà existante et journal de communication ; trames brutes conservées. Quatre tests ajoutés (non exécutés). Aucun build ni run. Aucun changement de programme PC ou de DLL.

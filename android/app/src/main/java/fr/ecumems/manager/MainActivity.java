@@ -257,7 +257,7 @@ public final class MainActivity extends Activity {
                         String id=ecu.connect();
                         connected(cancelled,selectedFamily,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
                         while(!cancelled.get()){
-                            KwpSample sample=ecu.readSample();journal.sample(familyName,sample.receivedAtMs,sample.values());
+                            KwpSample sample=ecu.readSample();journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             Thread.sleep(250);
                         }
