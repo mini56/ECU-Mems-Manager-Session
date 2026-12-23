@@ -39,9 +39,11 @@ public final class RoscoWorkshop {
         HOT_DECREMENT("HOTDBPOS — diminuer",0x8a,0),
         HOT_AUTOMATIC("HOTDBPOS — réglage automatique",0,0),
         TRIM_EXERCISE("Correction injection — contrôle réversible",0,0),
-        TEMP_RECURRENCE("Températures — récurrence des défauts DTC0 (CC)",0,0);
+        TEMP_RECURRENCE("Températures — récurrence des défauts DTC0 (CC)",0,0),
+        RESTART_ECU("Réinitialiser le calculateur (FA)",0,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
+        public boolean restartEcu(){return this==RESTART_ECU;}
         public boolean temperatureRecurrence(){return this==TEMP_RECURRENCE;}
         public boolean trimExercise(){return this==TRIM_EXERCISE;}
         public boolean hotMaintenance(){return this==HOT_COMPARE||this==HOT_INCREMENT||this==HOT_DECREMENT||this==HOT_AUTOMATIC;}
@@ -81,7 +83,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.trimExercise()||action.temperatureRecurrence()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}

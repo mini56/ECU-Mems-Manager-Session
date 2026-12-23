@@ -214,6 +214,20 @@ public final class RoscoSession implements Closeable {
             }
         },stopped,()->connected&&!closed&&sessionActive.getAsBoolean(),Wire::now);
     }
+    public RoscoRestart.Result restartEcu(BooleanSupplier stopped){
+        return RoscoRestart.run(new RoscoRestart.Transport(){
+            @Override public RoscoWorkshop.Safety read()throws IOException{
+                long start=Wire.now();byte[] raw=frameWithin(0x80,start+RoscoWorkshop.MAX_SAMPLE_MS);
+                return RoscoWorkshop.Safety.from80(raw,Wire.now()-start);
+            }
+            @Override public int restart(long deadline)throws IOException{
+                wire.sendWithin(Hex.bytes(0xfa),deadline);
+                if(localEcho)wire.expect(0xfa,deadline,"Écho du câble");
+                wire.expect(0xfa,deadline,"Écho ECU");int response=wire.next(deadline);
+                trace.accept("RESETFA "+Hex.of(Hex.bytes(response)));return response;
+            }
+        },stopped,Wire::now);
+    }
     public RoscoTemperatureRecurrence.Result temperatureRecurrence(BooleanSupplier stopped){
         return RoscoTemperatureRecurrence.run(new RoscoTemperatureRecurrence.Transport(){
             @Override public byte[] read(boolean baseline,long deadline)throws IOException{
