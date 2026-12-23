@@ -31,7 +31,7 @@ public final class Wire {
     }
     public void pause(int ms) throws IOException { waitUntil(now()+ms); }
     public void send(byte[] data) throws IOException {
-        check(); trace.accept("TX "+Hex.of(data)); link.write(data,400);
+        check(); link.write(data,400); trace.accept("TX "+Hex.of(data));
     }
     public int next(long deadline) throws IOException {
         check();

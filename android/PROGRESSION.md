@@ -30,3 +30,12 @@ Les cases ne valent que pour le périmètre écrit ; aucun test matériel ni com
 - Contrôles de code ajoutés pour bits slow-init, complément, repos et décodages partiels. Pas de compilation ni exécution des tests.
 - Références : mems19protocol.h, memsinterface_dispatch.cpp, DLL protocole.c (lecture seule), Android USB Host, API UsbSerialPort v3.9.0. Aucun changement de DLL.
 - Restent notamment : validation réelle du BREAK FTDI/CH340, journal des sessions, détection/qualification des variantes ROSCO, décodage DTC complet et autres familles. Aucun APK produit.
+
+## 23/12/2026 — Lot A03 (premier raccordement 2J / 3)
+- Sélecteur de familles moteur : ROSCO direct 1.3/1.6, 1.9, 2J et 3. USB seul.
+- 2J : 10400 8N1, repos puis FAST INIT 25/25, réponse C1 D5 8F, session 10 A0 et dialogue diagnostic correspondant au code de référence. Encodeur/decodeur longueur et somme modulo 256.
+- MEMS 3 : 9600 8E1, en-tête B8 13 F7 à l'émission, XOR, identification 1A9A, session authentifiée selon le chemin de diagnostic existant.
+- Lecture des principaux blocs ordinaires et des défauts, conservation des refus, trames et champs partiels. Distinction timeout/refus/pending ; aucun autre envoi si attente prolongée expirée. Aucun filtre de firmware.
+- Le diagnostic 2J/3 est raccordé à l'écran avec unités déjà établies ; code et statut SRS/DTC non déduits d'octets inconnus. Le décodage intégral et tous les tests atelier restent à porter. Seules les familles explicitement choisies sont interrogées.
+- Sources : mems2jprotocol.h, mems3protocol.h et tests correspondants. Tests de codec et projections partielles ajoutés, pas exécutés.
+- Limites : fast-init Android/USB et tolérance des variantes à valider physiquement, stratégie de reconnexion et acquisition exhaustive à compléter. A04/A05 restent ouvertes ; aucun build ni run ni APK.

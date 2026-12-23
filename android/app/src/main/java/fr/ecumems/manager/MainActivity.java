@@ -34,10 +34,11 @@ public final class MainActivity extends Activity {
     private UsbManager manager;
     private Spinner adapter, family;
     private Button refresh,connect,disconnect;
-    private TextView status,identity,detail,raw;
+    private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
     private View bar;
     private UsbSerialPort pending;
-    private boolean pending19,active,receiversRegistered,destroyed;
+    private int pendingFamily;
+    private boolean active,receiversRegistered,destroyed;
     private int activeDevice=-1;
     private AtomicBoolean stop;
     private long lastClosed=-1; // accessed only on worker
@@ -46,9 +47,9 @@ public final class MainActivity extends Activity {
             if(!USB_PERMISSION.equals(intent.getAction())||pending==null)return;
             UsbDevice device=device(intent);
             if(device==null||device.getDeviceId()!=pending.getDriver().getDevice().getDeviceId())return;
-            UsbSerialPort selected=pending;boolean is19=pending19;pending=null;
+            UsbSerialPort selected=pending;int selectedFamily=pendingFamily;pending=null;
             if(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED,false)&&manager.hasPermission(device))
-                begin(selected,is19);
+                begin(selected,selectedFamily);
             else {activeDevice=-1;setStatus("Déconnecté",GREY,"Autorisation USB refusée");controls(false);}
         }
     };
@@ -104,7 +105,7 @@ public final class MainActivity extends Activity {
         refresh=button("Actualiser les ports USB");margin(root,refresh,-2);refresh.setOnClickListener(v->refreshAdapters());
         margin(root,label("Calculateur",14,WHITE),-2);
         family=new Spinner(this);
-        family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct"}));
+        family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct","MEMS 2J — K-Line","MEMS 3 — K-Line"}));
         margin(root,family,-2);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
         connect=button("Connecter");disconnect=button("Déconnecter");
@@ -118,11 +119,14 @@ public final class MainActivity extends Activity {
         addValue(root,"map_kpa","Pression collecteur","kPa");
         addValue(root,"battery_v","Tension batterie","V");
         addValue(root,"throttle_deg","Papillon","°");
-        addValue(root,"lambda_mv","Sonde lambda","mV");
+        addValue(root,"throttle_mv","Tension papillon","mV");
+        addValue(root,"lambda_mv","Tension lambda (diagnostic)","mV");
+        addValue(root,"lambda_feedback_percent","Correction lambda","%");
         addValue(root,"idle_steps","Moteur pas à pas","pas");
         addValue(root,"coil_us","Temps charge bobine","µs");
-        margin(root,label("Groupes DTC — octets reçus",20,WHITE),-2);
+        dtcTitle=label("Groupes DTC — octets reçus",20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
+        kwpFaults=label("--",15,GREY);kwpFaults.setVisibility(View.GONE);margin(root,kwpFaults,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
         controls(false);
@@ -141,7 +145,7 @@ public final class MainActivity extends Activity {
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++)dtc[i].setText("DTC "+i+" : --");
-        raw.setText("--");
+        raw.setText("--");kwpFaults.setText("--");
     }
     private void refreshAdapters(){
         if(active||pending!=null)return;
@@ -165,33 +169,50 @@ public final class MainActivity extends Activity {
         if(active||pending!=null||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
-        boolean is19=family.getSelectedItemPosition()==0;
+        int selectedFamily=family.getSelectedItemPosition();
         clearValues();
         activeDevice=d.getDeviceId();controls(true);setStatus("Connexion",ORANGE,"Ouverture USB et dialogue ECU");
         if(manager.hasPermission(d)){begin(selected,is19);return;}
-        pending=selected;pending19=is19;
+        pending=selected;pendingFamily=selectedFamily;
         PendingIntent permission=PendingIntent.getBroadcast(this,1,new Intent(USB_PERMISSION).setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         try{manager.requestPermission(d,permission);}
         catch(RuntimeException e){pending=null;activeDevice=-1;setStatus("Déconnecté",GREY,"Impossible de demander l'autorisation USB");controls(false);}
     }
-    private void begin(UsbSerialPort selected,boolean is19){
+    private void begin(UsbSerialPort selected,int selectedFamily){
         if(active||destroyed)return;
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
+        boolean rosco=selectedFamily<=1;
+        dtcTitle.setText(rosco?"Groupes DTC — octets reçus":"Défauts ECU — réception");
+        for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
+        kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
         worker.execute(()->{
             String reason="Déconnexion";
-            try(UsbSerialLink link=UsbSerialLink.open(manager,selected);
-                RoscoSession ecu=new RoscoSession(link,is19,cancelled::get,s->{})){
-                long since=lastClosed<0?-1:Wire.now()-lastClosed;
-                byte[] id=ecu.connect(since);
-                post(()->{
-                    if(!cancelled.get()){identity.setText("Identification ECU : "+Hex.of(id));setStatus("Connecté",GREEN,is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");}
-                });
-                while(!cancelled.get()){
-                    try{RoscoSample sample=ecu.readSample();post(()->{if(!cancelled.get())showSample(sample);});}
-                    catch(RoscoSession.PartialReadException e){
-                        RoscoSample sample=e.sample;post(()->{if(!cancelled.get())showSample(sample);});throw e;
+            try(UsbSerialLink link=UsbSerialLink.open(manager,selected)){
+                if(rosco){
+                    boolean is19=selectedFamily==0;
+                    try(RoscoSession ecu=new RoscoSession(link,is19,cancelled::get,s->{})){
+                        long since=lastClosed<0?-1:Wire.now()-lastClosed;
+                        byte[] id=ecu.connect(since);
+                        connected(cancelled,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
+                        while(!cancelled.get()){
+                            try{RoscoSample sample=ecu.readSample();post(()->{if(!cancelled.get())showSample(sample);});}
+                            catch(RoscoSession.PartialReadException e){
+                                RoscoSample sample=e.sample;post(()->{if(!cancelled.get())showSample(sample);});throw e;
+                            }
+                            Thread.sleep(250);
+                        }
                     }
-                    Thread.sleep(250);
+                }else{
+                    boolean is3=selectedFamily==3;
+                    try(KwpSession ecu=new KwpSession(link,is3,cancelled::get,s->{})){
+                        String id=ecu.connect();
+                        connected(cancelled,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
+                        while(!cancelled.get()){
+                            KwpSample sample=ecu.readSample();
+                            post(()->{if(!cancelled.get())showKwpSample(sample);});
+                            Thread.sleep(250);
+                        }
+                    }
                 }
             }catch(InterruptedException e){Thread.currentThread().interrupt();reason="Arrêt demandé";}
             catch(IOException|RuntimeException e){reason=cancelled.get()?"Arrêt demandé":"Échange interrompu : "+e.getMessage();}
@@ -202,12 +223,23 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private void connected(AtomicBoolean cancelled,String id,String name){
+        post(()->{if(!cancelled.get()){identity.setText("Identification ECU : "+id);setStatus("Connecté",GREEN,name);}});
+    }
     private void post(Runnable action){runOnUiThread(()->{if(!destroyed)action.run();});}
-    private void showSample(RoscoSample sample){
+    private void showValues(Map<String,Double> values){
         for(Map.Entry<String,TextView> pair:live.entrySet()){
-            TextView t=pair.getValue();Double value=sample.values().get(pair.getKey());
+            TextView t=pair.getValue();Double value=values.get(pair.getKey());
             t.setText(value==null?"-- "+t.getTag():String.format(Locale.FRANCE,Math.abs(value-Math.rint(value))<1e-8?"%.0f %s":"%.1f %s",value,t.getTag()));
         }
+    }
+    private void showKwpSample(KwpSample sample){
+        showValues(sample.values());
+        raw.setText(sample.evidence());
+        kwpFaults.setText(sample.faults());
+    }
+    private void showSample(RoscoSample sample){
+        showValues(sample.values());
         for(int i=0;i<6;i++){
             Integer b=sample.dtcBytes().get(i);
             dtc[i].setText("DTC "+i+" : "+(b==null?"--":String.format(Locale.ROOT,"%02X (brut)",b)));

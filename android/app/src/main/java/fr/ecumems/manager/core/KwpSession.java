@@ -1,0 +1,139 @@
+package fr.ecumems.manager.core;
+
+import java.io.Closeable;
+import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.util.Arrays;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** Initial mobile read path for the existing 2J and 3 protocols.
+ * Bounded, serial transactions; a missing optional reply is not a firmware restriction.
+ */
+public final class KwpSession implements Closeable {
+    private final SerialLink link;
+    private final Wire wire;
+    private final Consumer<String> trace;
+    private final boolean mems3;
+    private boolean ready,closed;
+    public KwpSession(SerialLink link,boolean mems3,BooleanSupplier cancelled,Consumer<String> trace){
+        this.link=link;this.mems3=mems3;this.trace=trace;this.wire=new Wire(link,cancelled,trace);
+    }
+    private static byte[] tail(byte[] src,int n){return Arrays.copyOfRange(src,n,src.length);}
+    private static boolean partialPrefix(byte[] buf,byte[] sent){return buf.length<sent.length&&KwpCodec.prefix(sent,buf);}
+    private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout) throws IOException{
+        long deadline=Wire.now()+timeout;
+        boolean pending=false;
+        byte[] buffer=new byte[0];
+        while(true){
+            while(buffer.length>0){
+                if(KwpCodec.prefix(buffer,sent)){buffer=tail(buffer,sent.length);continue;}
+                if(partialPrefix(buffer,sent))break;
+                if(mems3&&Arrays.equals(cmd,Hex.bytes(0x1a,0x9a))){
+                    byte[] raw=Hex.bytes(0x1a,0x9a);
+                    if(KwpCodec.prefix(buffer,raw)){buffer=tail(buffer,raw.length);continue;}
+                    if(partialPrefix(buffer,raw))break;
+                }
+                int header=mems3?4:1;
+                if(buffer.length<header)break;
+                int n=Hex.u(buffer[header-1]);
+                if(n==0){buffer=tail(buffer,1);continue;}
+                int size=header+n+1;
+                if(buffer.length<size)break;
+                byte[] candidate=Arrays.copyOf(buffer,size);
+                byte[] payload=KwpCodec.decode(candidate,mems3);
+                if(payload==null){buffer=tail(buffer,1);continue;}
+                buffer=tail(buffer,size);
+                if(KwpCodec.prefix(payload,expected))return payload;
+                if(payload.length>=3&&Hex.u(payload[0])==0x7f&&payload[1]==cmd[0]){
+                    if(Hex.u(payload[2])==0x78){
+                        if(!pending){pending=true;deadline+=timeout;}
+                        continue;
+                    }
+                    return payload;
+                }
+            }
+            try{
+                int value=wire.next(deadline);
+                if(buffer.length>=260)throw new IOException("Trame KWP trop longue");
+                buffer=Arrays.copyOf(buffer,buffer.length+1);buffer[buffer.length-1]=(byte)value;
+            }catch(SocketTimeoutException e){
+                if(pending)throw new IOException("ECU en attente : délai étendu dépassé",e);
+                return null;
+            }
+        }
+    }
+    private byte[] exchange(byte[] cmd,byte[] expected,int timeout)throws IOException{
+        byte[] sent=KwpCodec.encode(cmd,mems3);
+        wire.send(sent);
+        byte[] result=receive(sent,cmd,expected,timeout);
+        wire.pause(50);
+        return result;
+    }
+    private byte[] require(byte[] cmd,byte[] expected,int timeout)throws IOException{
+        byte[] result=exchange(cmd,expected,timeout);
+        if(result==null||!KwpCodec.prefix(result,expected))throw new IOException("Initialisation non confirmée pour "+Hex.of(cmd));
+        return result;
+    }
+    public String connect()throws IOException{
+        if(closed||ready)throw new IllegalStateException("Session déjà utilisée");
+        link.configure(mems3?9600:10400,mems3?SerialLink.Parity.EVEN:SerialLink.Parity.NONE);
+        String identity;
+        if(mems3){
+            byte[] id=require(Hex.bytes(0x1a,0x9a),Hex.bytes(0x5a,0x9a),1100);
+            identity=Hex.of(id);
+        }else{
+            link.setBreak(false);wire.pause(2000);
+            trace.accept("FAST INIT 25/25");
+            link.setBreak(true);
+            try{wire.pause(25);}finally{link.setBreak(false);}
+            wire.pause(25);
+            byte[] wake=Hex.bytes(0x81,0x13,0xF7,0x81,0x0C);
+            wire.send(wake);
+            byte[] reply=receive(wake,Hex.bytes(0x81),Hex.bytes(0xc1,0xd5,0x8f),1200);
+            if(reply==null||!KwpCodec.prefix(reply,Hex.bytes(0xc1,0xd5,0x8f)))throw new IOException("Réveil MEMS 2J non confirmé");
+            wire.pause(100);
+            identity="Session confirmée ; identification détaillée à porter";
+        }
+        require(Hex.bytes(0x10,0xa0),Hex.bytes(0x50),900);
+        byte[] seedReply=require(Hex.bytes(0x27,0x01),Hex.bytes(0x67,0x01),900);
+        if(seedReply.length<4)throw new IOException("Réponse session incomplète");
+        int seed=KwpCodec.word(seedReply,2);
+        if(!mems3||seed!=0){
+            int key=KwpCodec.key(seed);
+            require(Hex.bytes(0x27,0x02,key>>>8,key&255),Hex.bytes(0x67,0x02),900);
+        }
+        ready=true;
+        return identity;
+    }
+    public KwpSample readSample()throws IOException{
+        if(!ready)throw new IOException("ECU non connecté");
+        KwpSample result=new KwpSample(mems3);
+        int responses=0;
+        int[] ids=mems3?new int[]{0x00,0x06,0x0a,0x0b,0x21}:new int[]{0x00,0x06,0x0a,0x0b,0x10,0x19};
+        for(int id:ids)if(readBlock(result,id))responses++;
+        if(mems3){
+            byte[] cmd=Hex.bytes(0x18,0,0,0);
+            byte[] p=exchange(cmd,Hex.bytes(0x58),450);
+            result.receipt(cmd,p);if(p!=null)responses++;
+        }else{
+            if(!result.values().containsKey("coolant_c")&&readBlock(result,0x01))responses++;
+            if(!result.values().containsKey("intake_c")&&readBlock(result,0x03))responses++;
+            if(!result.values().containsKey("map_kpa")&&readBlock(result,0x07))responses++;
+            if(!result.values().containsKey("throttle_deg")&&readBlock(result,0x08))responses++;
+            if(!result.values().containsKey("rpm")&&readBlock(result,0x09))responses++;
+        }
+        if(responses==0)throw new IOException("Aucune réponse ECU pendant le cycle");
+        return result;
+    }
+    private boolean readBlock(KwpSample sample,int id)throws IOException{
+        byte[] command=Hex.bytes(0x21,id);
+        byte[] p=exchange(command,Hex.bytes(0x61,id),450);
+        sample.receipt(command,p);
+        return p!=null;
+    }
+    @Override public void close()throws IOException{
+        if(closed)return;closed=true;ready=false;
+        try{if(!mems3)link.setBreak(false);}finally{link.close();}
+    }
+}
