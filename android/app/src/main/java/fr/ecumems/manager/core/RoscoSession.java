@@ -116,13 +116,13 @@ public final class RoscoSession implements Closeable {
         byte[] a=frame(0x80);
         try {
             byte[] b=frame(0x7D);
-            RoscoSample sample=new RoscoSample(a,b,mems19,System.currentTimeMillis());
+            RoscoSample sample=new RoscoSample(a,b,mems19,System.currentTimeMillis(),firmwareName,identity);
             haveSample=true;
             return sample;
         } catch(IOException e) {
             // A failed second exchange may leave the wire out of sync.
             // Retain the fully received packet; caller must close the link.
-            throw new PartialReadException(new RoscoSample(a,null,mems19,System.currentTimeMillis()),e);
+            throw new PartialReadException(new RoscoSample(a,null,mems19,System.currentTimeMillis(),firmwareName,identity),e);
         }
     }
     public static final class PartialReadException extends IOException {

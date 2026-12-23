@@ -10,9 +10,16 @@ public final class RoscoSample {
     private final Map<Integer, Integer> dtcBytes = new LinkedHashMap<>();
     public final String frame80, frame7d;
     public final long receivedAtMs;
+    public final String firmwareName;
+    public final RoscoProfile profile;
 
     public RoscoSample(byte[] a, byte[] b, boolean mems19, long receivedAtMs) {
+        this(a,b,mems19,receivedAtMs,"",null);
+    }
+    public RoscoSample(byte[] a,byte[] b,boolean mems19,long receivedAtMs,String firmwareName,byte[] identity) {
         check(a); check(b);
+        this.firmwareName=firmwareName==null?"":firmwareName;
+        this.profile=RoscoProfile.select(mems19,this.firmwareName,identity);
         this.frame80 = Hex.of(a);
         this.frame7d = Hex.of(b);
         this.receivedAtMs = receivedAtMs;
@@ -84,6 +91,14 @@ public final class RoscoSample {
         single("fan_request_raw",b,32,1);
         fault(0, a, 13); fault(1, a, 14); fault(2, b, 5);
         fault(3, b, 14); fault(4, b, 17); fault(5, b, 22);
+        for(int group:dtcBytes.keySet()){
+            RoscoDtc.Group result=dtcGroup(group);
+            values.put("dtc"+group+"_fault_mask",(double)result.faultBits);
+            values.put("dtc"+group+"_state_mask",(double)result.stateBits);
+            values.put("dtc"+group+"_unknown_mask",(double)result.unknownBits);
+            values.put("dtc"+group+"_qualified",result.verified?1.0:0.0);
+            values.put("dtc"+group+"_not_used",result.notUsed?1.0:0.0);
+        }
     }
     private static void check(byte[] f) {
         if (f != null && (f.length == 0 || f.length > 255 || Hex.u(f[0]) != f.length))
@@ -128,5 +143,6 @@ public final class RoscoSample {
     private void word(String k, byte[] f, int i, double scale) { if(has(f,i+1)) values.put(k, ((Hex.u(f[i])<<8)|Hex.u(f[i+1]))*scale); }
     private void fault(int group, byte[] f, int i) { if(has(f,i)){dtcBytes.put(group,Hex.u(f[i]));values.put("dtc"+group+"_raw",(double)Hex.u(f[i]));} }
     public Map<String, Double> values() { return Collections.unmodifiableMap(values); }
+    public RoscoDtc.Group dtcGroup(int group){return RoscoDtc.decode(group,dtcBytes.get(group),profile,firmwareName);}
     public Map<Integer, Integer> dtcBytes() { return Collections.unmodifiableMap(dtcBytes); }
 }

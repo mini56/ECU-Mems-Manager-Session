@@ -14,7 +14,7 @@ public class RoscoDtcTest {
     @Test public void zeroAndMissingAreDistinct(){
         assertTrue(RoscoDtc.decode(0,0).verified);
         assertTrue(RoscoDtc.decode(0,null).missing);
-        assertFalse(RoscoDtc.decode(2,0).verified);
+        assertTrue(RoscoDtc.decode(2,0).verified); // actual zero octet has no asserted bit (memsextendeddtc.h)
     }
     @Test public void noFirmwareSpecificGuess(){
         RoscoDtc.Group g=RoscoDtc.decode(4,0xff);

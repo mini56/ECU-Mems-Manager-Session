@@ -343,10 +343,9 @@ public final class MainActivity extends Activity {
     private void showSample(RoscoSample sample){
         showValues(sample.values());
         for(int i=0;i<6;i++){
-            Integer b=sample.dtcBytes().get(i);
-            RoscoDtc.Group result=RoscoDtc.decode(i,b);
+            RoscoDtc.Group result=sample.dtcGroup(i);
             dtc[i].setText("DTC "+i+" : "+result.description());
-            dtc[i].setTextColor(result.missing?GREY:result.faultBits!=0?RED:result.verified?GREEN:ORANGE);
+            dtc[i].setTextColor(result.missing||result.notUsed?GREY:result.faultBits!=0?RED:result.verified?GREEN:ORANGE);
         }
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
     }
