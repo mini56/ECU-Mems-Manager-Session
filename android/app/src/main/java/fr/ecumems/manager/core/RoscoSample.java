@@ -23,9 +23,47 @@ public final class RoscoSample {
         single("battery_v", a, 8, 0.1);
         single("idle_steps", a, 18, 1);
         word("coil_us", a, 23, 2);
-        // Keep ambiguous fields as raw values unless a generation-specific
-        // conversion is established. 1.9 uses the ordinary 0.5 deg factor.
-        if (mems19) single("throttle_deg", b, 2, 0.5);
+        // Ordinary transport establishes the historical scale without a firmware catalogue.
+        single("throttle_deg", b, 2, mems19?0.5:0.6);
+        temp("ambient_c",a,4);temp("fuel_temp_c",a,6);
+        single("throttle_mv",a,9,20);
+        scaled("ignition_advance_deg",a,22,0.5,-24);
+        single("idle_base_steps",b,15,1);
+        scaled("idle_signed_rpm",b,19,25,-3200);
+        word("idle_deviation_rpm",a,19,1);
+        single("air_fuel_ratio",b,4,0.1);
+        percentage("lambda_duty_percent",b,8);
+        percentage("canister_duty_percent",b,13);
+        if(has(b,10))values.put("closed_loop",Hex.u(b[10])!=0?1.0:0.0);
+        if(has(b,9)&&Hex.u(b[9])<=1)values.put("lambda_fault",Hex.u(b[9])==0?1.0:0.0);
+        if(has(a,25))values.put("crank_signal",Hex.u(a[25])!=0?1.0:0.0);
+        if(has(a,10)&&(Hex.u(a[10])<=1||(mems19&&oneBit(Hex.u(a[10])))))
+            values.put("throttle_closed",Hex.u(a[10])==0?1.0:0.0);
+        if(mems19){
+            scaled("injection_correction_us",b,11,8,-1024);
+            scaled("lambda_feedback_percent",b,12,1,-100);
+            single("idle_hot_steps",a,16,1);
+            single("learn_voltage_v",a,17,0.1);
+            if(has(b,21))values.put("idle_error_rpm",(double)(unsignedWord(b,20)-32768));
+            single("learn_count",b,31,1);
+            for(int i=0;i<4;i++)word("tps_ref"+(i+1),b,23+2*i,1.0/256);
+            if(has(a,15)&&has(b,19)){
+                int magnitude=Math.abs(Hex.u(b[19])-128);
+                if(((magnitude*4)&255)==Hex.u(a[15]))values.put("idle_amplitude_rpm",magnitude*25.0);
+            }
+            if(has(a,11)&&oneBit(Hex.u(a[11])))values.put("pn_input",Hex.u(a[11])!=0?1.0:0.0);
+            if(has(a,12)&&Hex.u(a[12])<=1)values.put("ac_active",Hex.u(a[12])==0?1.0:0.0);
+            boolean onKnown=has(b,1)&&oneBit(Hex.u(b[1])),offKnown=has(a,27)&&Hex.u(a[27])<=1;
+            boolean on=onKnown&&Hex.u(b[1])!=0,off=offKnown&&Hex.u(a[27])!=0;
+            if(!(onKnown&&offKnown&&on==off)){
+                if(onKnown)values.put("ignition_on",on?1.0:0.0);
+                if(offKnown)values.put("ignition_off",off?1.0:0.0);
+            }
+            ignitionAdjustment19(a,b);
+        }else{
+            scaled("ignition_adjustment_deg",b,18,0.5,-24);
+            if(has(b,1)&&Hex.u(b[1])<=1)values.put("ignition_on",Hex.u(b[1])!=0?1.0:0.0);
+        }
         single("throttle_raw", b, 2, 1);
         single("lambda_mv", b, 6, 5);
         single("coolant_raw", a, 3, 1);
@@ -37,6 +75,13 @@ public final class RoscoSample {
         single("loop_status_raw", b, 10, 1);
         single("injection_correction_raw", b, 11, 1);
         single("lambda_correction_raw", b, 12, 1);
+        // Raw-only flags and optional fields remain available in the CSV.
+        single("input_80_0B_raw",a,11,1);single("input_80_0C_raw",a,12,1);
+        single("input_80_1B_raw",a,27,1);single("lambda_status_raw",b,9,1);
+        single("lambda_frequency_raw",b,7,1);single("hot_idle_raw",a,16,1);
+        single("idle_correction_raw",b,19,1);single("learn_count_raw",b,31,1);
+        single("dtc_indirect_raw",b,16,1);single("ignition_adjustment_raw",b,18,1);
+        single("fan_request_raw",b,32,1);
         fault(0, a, 13); fault(1, a, 14); fault(2, b, 5);
         fault(3, b, 14); fault(4, b, 17); fault(5, b, 22);
     }
@@ -49,8 +94,39 @@ public final class RoscoSample {
         if (has(f, i)) { int raw = Hex.u(f[i]); if (raw > 0 && raw < 250) values.put(k, (double)(raw - 55)); }
     }
     private void single(String k, byte[] f, int i, double scale) { if (has(f,i)) values.put(k, Hex.u(f[i])*scale); }
+    private void scaled(String k,byte[] f,int i,double factor,double bias){
+        if(has(f,i))values.put(k,Hex.u(f[i])*factor+bias);
+    }
+    private void percentage(String k,byte[] f,int i){
+        if(has(f,i)&&Hex.u(f[i])<=100)single(k,f,i,1);
+    }
+    private static boolean oneBit(int n){return (n&(n-1))==0;}
+    private static int unsignedWord(byte[] f,int i){return (Hex.u(f[i])<<8)|Hex.u(f[i+1]);}
+    // Invert the MEMS 1.9 wire quantizer. Do not invent a unique angle
+    // when several half-degree values fit the two transmitted octets.
+    private void ignitionAdjustment19(byte[] a,byte[] b){
+        if(!has(b,18))return;
+        int raw=Hex.u(b[18]),minimum=0,maximum=128;
+        if(has(a,21)&&Hex.u(a[21])<=102){
+            int magnitude=Hex.u(a[21]);
+            minimum=(magnitude*256+203)/204;
+            maximum=Math.min(128,((magnitude+1)*256+203)/204-1);
+        }
+        int low=129,high=-129;
+        for(int ram=0;ram<=255;ram++){
+            if(((-ram*191/256-113)&255)!=raw)continue;
+            int n=128-ram;
+            if(Math.abs(n)<minimum||Math.abs(n)>maximum)continue;
+            low=Math.min(low,n);high=Math.max(high,n);
+        }
+        if(low<=high){
+            values.put("ignition_adjustment_min_deg",low*0.5);
+            values.put("ignition_adjustment_max_deg",high*0.5);
+            if(low==high)values.put("ignition_adjustment_deg",low*0.5);
+        }
+    }
     private void word(String k, byte[] f, int i, double scale) { if(has(f,i+1)) values.put(k, ((Hex.u(f[i])<<8)|Hex.u(f[i+1]))*scale); }
-    private void fault(int group, byte[] f, int i) { if(has(f,i)) dtcBytes.put(group, Hex.u(f[i])); }
+    private void fault(int group, byte[] f, int i) { if(has(f,i)){dtcBytes.put(group,Hex.u(f[i]));values.put("dtc"+group+"_raw",(double)Hex.u(f[i]));} }
     public Map<String, Double> values() { return Collections.unmodifiableMap(values); }
     public Map<Integer, Integer> dtcBytes() { return Collections.unmodifiableMap(dtcBytes); }
 }
