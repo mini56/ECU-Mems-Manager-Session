@@ -45,7 +45,10 @@ public final class MainActivity extends Activity {
     private boolean settings2jWaiting,settings2jReady,settings2jAffectsFaults;
     private LinearLayout workshop2jPanel;
     private Spinner workshop2jSelector;
-    private Button workshop2jButton,workshop2jStopButton;
+    private Button workshop2jButton,workshop2jStopButton,workshop2jFinishButton;
+    private AtomicBoolean workshop2jFinish;
+    private boolean workshop2jFinishReady;
+    private Mems2jWorkshop.Action workshop2jRunning;
     private AtomicBoolean workshop2jCancel;
     private TextView workshop2jStatus;
     private AtomicReference<Mems2jWorkshop.Request> workshop2jRequested;
@@ -232,7 +235,10 @@ public final class MainActivity extends Activity {
         workshop2jStatus=label("--",14,GREY);margin(workshop2jPanel,workshop2jStatus,-2);
         workshop2jButton.setOnClickListener(v->askMems2jWorkshop());
         workshop2jStopButton=button("Arrêter le test 2J");workshop2jStopButton.setEnabled(false);margin(workshop2jPanel,workshop2jStopButton,-2);
-        workshop2jStopButton.setOnClickListener(v->{if(workshop2jCancel!=null){workshop2jCancel.set(true);workshop2jStopButton.setEnabled(false);workshop2jStatus.setText("Arrêt demandé · libération en attente si nécessaire");}});margin(root,workshop2jPanel,-2);
+        workshop2jStopButton.setOnClickListener(v->{if(workshop2jCancel!=null){workshop2jCancel.set(true);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jStatus.setText("Arrêt demandé · libération en attente si nécessaire");}}); 
+        workshop2jFinishButton=button("Cycle terminé");workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);margin(workshop2jPanel,workshop2jFinishButton,-2);
+        workshop2jFinishButton.setOnClickListener(v->{if(workshop2jFinish!=null&&workshop2jFinishReady&&workshop2jWaiting&&workshop2jCancel!=null&&!workshop2jCancel.get()){workshop2jFinish.set(true);workshop2jFinishButton.setEnabled(false);workshop2jStatus.setText("Fin de cycle confirmée · analyse");}});
+        margin(root,workshop2jPanel,-2);
         workshopPanel=column();margin(workshopPanel,label("Tests atelier MEMS 1.x",20,WHITE),-2);
         stepperButton=button("Test moteur pas à pas");stepperButton.setEnabled(false);margin(workshopPanel,stepperButton,-2);
         outputSelector=new Spinner(this);
@@ -436,7 +442,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
-        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
+        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);workshop2jRunning=null;workshop2jFinishReady=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -488,6 +494,7 @@ public final class MainActivity extends Activity {
         AtomicReference<Mems2jLearnedSettings.Action> settingsRequest=new AtomicReference<>();settings2jRequested=settingsRequest;
         AtomicReference<Mems2jWorkshop.Request> testRequest=new AtomicReference<>();workshop2jRequested=testRequest;
         AtomicBoolean testCancel=new AtomicBoolean(false);workshop2jCancel=testCancel;
+        AtomicBoolean testFinish=new AtomicBoolean(false);workshop2jFinish=testFinish;
         AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
         AtomicBoolean stepperCancel=new AtomicBoolean(false);
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
@@ -634,8 +641,12 @@ public final class MainActivity extends Activity {
                             }
                             Mems2jWorkshop.Request test=testRequest.getAndSet(null);
                             if(!is3&&!cancelled.get()&&test!=null){
-                                Mems2jWorkshop.Result result=ecu.workshop(test,testCancel::get);String message=result.description();journal.accept(message);
-                                post(()->{workshop2jStatus.setText(message);workshop2jWaiting=false;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();});
+                                Mems2jWorkshop.Result result=ecu.workshop(test,testCancel::get,testFinish::get,live->post(()->{
+                                    if(workshop2jRequested==testRequest&&workshop2jWaiting&&!testCancel.get()&&!testFinish.get()&&!cancelled.get()){
+                                        workshop2jFinishReady=true;workshop2jStatus.setText(live);update2jControls();
+                                    }
+                                }));String message=result.description();journal.accept(message);
+                                post(()->{workshop2jStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();});
                                 if(result.uncertain())throw new IOException("Test atelier 2J non confirmé ; reconnexion manuelle requise");
                                 if(result.mustClose()){reason="Fin de session 2J demandée · reconnexion manuelle";break;}
                             }
@@ -697,6 +708,8 @@ public final class MainActivity extends Activity {
     private void update2jControls(){
         boolean free=active&&activeFamily==2&&stop!=null&&!stop.get()&&!clear2jWaiting&&!settings2jWaiting&&!workshop2jWaiting;
         clear2j.setEnabled(free&&clear2jReady);settings2jButton.setEnabled(free&&settings2jReady);settings2jSelector.setEnabled(free);workshop2jButton.setEnabled(free&&workshop2jReady);workshop2jSelector.setEnabled(free);workshop2jStopButton.setEnabled(active&&activeFamily==2&&workshop2jWaiting&&workshop2jCancel!=null&&!workshop2jCancel.get());
+        boolean finishing=active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.operatorFinish();
+        workshop2jFinishButton.setVisibility(finishing?View.VISIBLE:View.GONE);workshop2jFinishButton.setEnabled(finishing&&workshop2jFinishReady&&workshop2jFinish!=null&&!workshop2jFinish.get()&&!workshop2jCancel.get());
     }
     private void show2jAdaptations(byte[] payload){
         Map<String,Double> values=new LinkedHashMap<>();
@@ -739,10 +752,10 @@ public final class MainActivity extends Activity {
         boolean release=test.action==Mems2jWorkshop.Action.RELEASE;
         CheckBox verified=new CheckBox(this);verified.setText(release?"Je confirme la demande de fin de session et le contrôle physique des sorties.":test.action.pulse()||test.action.timed()?"Je confirme le montage, la sortie réellement équipée et les précautions physiques.":"Je confirme les conditions de l’observation sélectionnée.");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(test.action.label)
-            .setMessage(release?"Une demande 20 termine le dialogue diagnostic. Ne démontre pas une coupure d’alimentation ni un arrêt électrique. Reconnexion manuelle après la tentative.":test.action.timed()?"Moteur arrêté, véhicule immobilisé, organe équipé et zone de travail dégagée. Niveau 3 et régime nul relus. Forçage borné à une seconde côté logiciel puis demande de libération, avec arrêt manuel. La réponse ne garantit pas la durée ni l’arrêt physique ; ne pas débrancher le câble pendant le test.":test.action==Mems2jWorkshop.Action.MAP?"Véhicule immobilisé, frein serré, point mort/P, zone ventilée. Moteur au ralenti, papillon fermé, climatisation et consommateurs coupés pendant au moins 10 secondes. Le profil doit correspondre au véhicule réel. Acquisition exclusive, aucune commande active.":test.action==Mems2jWorkshop.Action.BATTERY?"Contact mis, véhicule immobilisé. Trois lectures de tension sur au moins 500 ms, référence minimale 11 V. Aucune commande active.":test.action==Mems2jWorkshop.Action.ROM_TEST?"Moteur arrêté, véhicule immobilisé. Une demande de checksum ROM C8 suivie d’une lecture du résultat mémorisé ; aucun zéro ne certifie un autotest récent ou le bon état complet de l’ECU.":test.action.readOnly()?"Lire le résultat mémorisé, sans déclencher le test. Ne pas interpréter le résultat comme récent.":"Moteur arrêté, véhicule immobilisé. Respecter les procédures atelier de sécurité carburant et haute tension ; sélectionner la voie logique réellement confirmée. Une seule demande, niveau de session 3 et régime nul vérifiés avant envoi. Un acquittement ne prouve pas une étincelle ou une injection physique.")
+            .setMessage(release?"Une demande 20 termine le dialogue diagnostic. Ne démontre pas une coupure d’alimentation ni un arrêt électrique. Reconnexion manuelle après la tentative.":test.action.timed()?"Moteur arrêté, véhicule immobilisé, organe équipé et zone de travail dégagée. Niveau 3 et régime nul relus. Forçage borné à une seconde côté logiciel puis demande de libération, avec arrêt manuel. La réponse ne garantit pas la durée ni l’arrêt physique ; ne pas débrancher le câble pendant le test.":test.action==Mems2jWorkshop.Action.TPS?"Contact mis, moteur arrêté, véhicule immobilisé. Après la première mesure, enfoncer lentement la pédale à fond puis la relâcher. Appuyer sur Cycle terminé après le cycle réel complet, ou Arrêter pour annuler. 30 s maximum. Aucune commande active.":test.action==Mems2jWorkshop.Action.MAP?"Véhicule immobilisé, frein serré, point mort/P, zone ventilée. Moteur au ralenti, papillon fermé, climatisation et consommateurs coupés pendant au moins 10 secondes. Le profil doit correspondre au véhicule réel. Acquisition exclusive, aucune commande active.":test.action==Mems2jWorkshop.Action.BATTERY?"Contact mis, véhicule immobilisé. Trois lectures de tension sur au moins 500 ms, référence minimale 11 V. Aucune commande active.":test.action==Mems2jWorkshop.Action.ROM_TEST?"Moteur arrêté, véhicule immobilisé. Une demande de checksum ROM C8 suivie d’une lecture du résultat mémorisé ; aucun zéro ne certifie un autotest récent ou le bon état complet de l’ECU.":test.action.readOnly()?"Lire le résultat mémorisé, sans déclencher le test. Ne pas interpréter le résultat comme récent.":"Moteur arrêté, véhicule immobilisé. Respecter les procédures atelier de sécurité carburant et haute tension ; sélectionner la voie logique réellement confirmée. Une seule demande, niveau de session 3 et régime nul vérifiés avant envoi. Un acquittement ne prouve pas une étincelle ou une injection physique.")
             .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Confirmer",(d,i)->{
                 if(!verified.isChecked()||!workshop2jButton.isEnabled()||request!=workshop2jRequested||token!=stop||token.get()||!test.valid())return;
-                workshop2jCancel.set(false);workshop2jWaiting=true;workshop2jReady=false;update2jControls();workshop2jStatus.setText("Demande "+test.action.label);request.set(test);
+                workshop2jCancel.set(false);workshop2jFinish.set(false);workshop2jFinishReady=false;workshop2jRunning=test.action;workshop2jWaiting=true;workshop2jReady=false;update2jControls();workshop2jStatus.setText("Demande "+test.action.label);request.set(test);
             }).create();
         dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }

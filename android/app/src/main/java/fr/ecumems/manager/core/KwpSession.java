@@ -159,8 +159,11 @@ public final class KwpSession implements Closeable {
         return response;
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop){
+        return workshop(request,localStop,()->false,x->{});
+    }
+    public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
-        if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause);
+        if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
         Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
         int address=Mems2jTimedOutput.maskAddress(identity2j==null?"":identity2j.consistent);
         result.timedResult=Mems2jTimedOutput.run(request.action.id,request.channel,new Mems2jTimedOutput.Transport(){

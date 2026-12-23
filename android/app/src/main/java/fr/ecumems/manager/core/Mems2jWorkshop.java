@@ -3,6 +3,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Consumer;
 /** Exclusive, qualified normal-session atelier requests, not firmware gates. */
 public final class Mems2jWorkshop {
     private Mems2jWorkshop(){}
@@ -14,12 +15,13 @@ public final class Mems2jWorkshop {
         PUMP("Pompe carburant",0xa1),MIL("Témoin moteur MIL",0xa2),AC("Relais climatisation",0xa3),
         FAN("Ventilateur radiateur",0xa4),AUX_FAN("Ventilateur auxiliaire",0xa5),HEATER("Chauffage lambda",0xa6),
         VIS1("VIS/VVT 1",0xa7),VIS2("VIS/VVT 2",0xa8),BAY_FAN("Ventilateur compartiment moteur",0xa9),CRUISE_DISABLE("Inhibition régulateur",0xaa),
-        PURGE("Purge canister proportionnelle",0xb1),MAP("Contrôle MAP DDBR5101",0x07);
+        PURGE("Purge canister proportionnelle",0xb1),MAP("Contrôle MAP DDBR5101",0x07),TPS("Balayage papillon DDBR5704",0x08);
         public final String label;final int id;
         Action(String label,int id){this.label=label;this.id=id;}
         public boolean pulse(){return this==IGNITION||this==INJECTION;}
         public boolean timed(){return id>=0xa1&&id<=0xaa||id==0xb1;}
-        public boolean readOnly(){return this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP;}
+        public boolean readOnly(){return this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP||this==TPS;
+        } public boolean operatorFinish(){return this==TPS;}
         @Override public String toString(){return label;}
     }
     public static final class Request {
@@ -43,7 +45,7 @@ public final class Mems2jWorkshop {
         public boolean mustClose(){return request.action==Action.RELEASE&&attempted&&!refused;}
         public boolean uncertain(){if(timedResult!=null)return timedResult.uncertain();return failed||(attempted&&!refused&&(!acknowledged||interrupted));}
         public String description(){
-            if(request.action==Action.MAP)return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
+            if(request.action==Action.MAP||request.action==Action.TPS)return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
             if(timedResult!=null)return request.action.label+" · "+(request.action==Action.PURGE?request.channel/100.0+" %":request.channel==1?"marche":"arrêt")+" : "+timedResult.description();
             if(request.action==Action.BATTERY)return request.action.label+" : "+(samples==3&&observationMs>=500&&!failed&&!interrupted?(minMv>=11000?"Minimum 11 V respecté":"Tension sous 11 V"):"Observation non concluante")+(samples==0?"":" · "+samples+" lecture(s), "+minMv/1000.0+" à "+maxMv/1000.0+" V / "+observationMs+" ms")+(detail.isEmpty()?"":" · "+detail)+" · Tension lue par l’ECU, pas une mesure indépendante de batterie.";
             if(request.action==Action.SELF_TEST_READ||request.action==Action.ROM_TEST){
@@ -61,11 +63,15 @@ public final class Mems2jWorkshop {
         return run(request,tx,stop,Wire::now,ms->{try{Thread.sleep(ms);}catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException(e);}});
     }
     static Result run(Request request,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,LongSupplier clock,Pause pause){
+        return run(request,tx,stop,clock,pause,()->false,x->{});
+    }
+    static Result run(Request request,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,LongSupplier clock,Pause pause,BooleanSupplier finish,Consumer<String> progress){
         Result r=new Result(request);
         if(!request.valid()||request.action.timed()){r.detail="Topologie/voie non confirmée ou transport spécialisé requis";return r;}
         try{
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
             if(request.action==Action.MAP){Mems2jSensors.map(r,tx,stop,clock,pause);return r;}
+            if(request.action==Action.TPS){Mems2jSensors.throttle(r,tx,stop,finish,clock,pause,progress);return r;}
             if(request.action==Action.BATTERY){
                 long first=-1;
                 for(int i=0;i<3;i++){
