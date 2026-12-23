@@ -123,3 +123,12 @@ Les lots intermédiaires sont sauvegardés dans l'historique de port/android et 
 - A42 : tension DDBR3907, résultat ECM DDBR4406, demande de checksum ROM et lecture du résultat mémorisé bobine.
 - A43 : sorties discrètes et purge proportionnelle, arrêt manuel et libération, état logique optionnel par adresse qualifiée.
 Aide FR mise à jour, tests sources ajoutés mais non exécutés. 37/60 jalons (62% indicatifs), dont 8/12 pour 2J. IAC 2J, MAP/TPS/vilebrequin et parité des tests constructeur restent à réaliser. Aucun run ni modification PC/DLL.
+
+
+## Lots A45 à A49 — tests atelier 2J
+- A45 : DDBR5101, sept profils véhicule et tranches de distance en miles, série exclusive 61/0F, 61/19, 61/09, 61/07 pendant au moins 10 s ; moyenne/kPa, conditions et défaut MAP vérifiés. Correction DDBR3907 : second mot de 61/10 (tension acquise), test source adapté.
+- A46 : DDBR5704, acquisition 61/19 → 61/09 → 61/08, moteur arrêté, défaut TPS absent, mesure directe pendant un cycle de pédale ; bouton de fin distinct de l'annulation, critère constructeur 85° sur la montée observée avec descente, délai maximal 30 s.
+- A47 : DDBR5305 : 61/14 → 61/09 → 61/11, rotation confirmée par l'opérateur, branche brute 4051 (quatre échantillons) / 4052 (premier échantillon moteur démarré) distincte de l'observation de la synchronisation primaire. Aucune commande démarreur.
+- A48 : observation du pas-à-pas 61/12 en demi-pas, même sans ROM identifiée ; neuf dispositions corroborées pour les lectures mémoire et pointeur de calibration active, bornes, timer, positions et état normal. Lecture 23 strictement exclusive, aucune nouvelle requête 23 après réponse non résolue.
+- A49 : premier déplacement relatif B2 ±1/2,5/5 pas, arrêt moteur/niveau 3, contrôle de la course, pointeur stable, aucun autre forçage, position et timer initiaux cohérents. Une commande seulement, fenêtre hôte 1 s maximum, sans renouvellement ; observation de position, libération longue 30 B2 00 00 00 et relecture logique finale obligatoire. Pas de certification physique. Pas de cibles absolues ni de maintien/renouvellement ou de parcours de ralenti complet à ce stade.
+Aide intégrée FR synchronisée pour les cinq lots ; tests sources ajoutés, non exécutés. Bilan A50 : 39/60 (65 % indicatifs) dont 10/12 MEMS 2J (83 %). Pas de compilation/run, pas de changement PC/DLL, aucun réseau Wi-Fi/Bluetooth.
