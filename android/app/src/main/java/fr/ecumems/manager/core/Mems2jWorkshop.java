@@ -15,7 +15,7 @@ public final class Mems2jWorkshop {
         PUMP("Pompe carburant",0xa1),MIL("Témoin moteur MIL",0xa2),AC("Relais climatisation",0xa3),
         FAN("Ventilateur radiateur",0xa4),AUX_FAN("Ventilateur auxiliaire",0xa5),HEATER("Chauffage lambda",0xa6),
         VIS1("VIS/VVT 1",0xa7),VIS2("VIS/VVT 2",0xa8),BAY_FAN("Ventilateur compartiment moteur",0xa9),CRUISE_DISABLE("Inhibition régulateur",0xaa),
-        PURGE("Purge canister proportionnelle",0xb1),MAP("Contrôle MAP DDBR5101",0x07),TPS("Balayage papillon DDBR5704",0x08),CRANK("Contrôle vilebrequin DDBR5305",0x11),IAC_OBSERVE("Observer moteur pas à pas 2J",0x12),IAC_MOVE("Déplacer moteur pas à pas 2J (B2)",0xb2),IAC_ABSOLUTE("Cible absolue pas à pas (B2, essai court)",0xb2),IAC_QUARTER("Fraction de course pas à pas (B2, essai court)",0xb2),WARMUP("Mise en température moteur DDBR4301",0x01),IDLE_OBSERVE("Contrôle du ralenti sans actionnement DDBR5201",0x21),STOPPED_CHECK("Contrôle moteur arrêté DDBR3905",0x14),CAM_CHECK("Moteur tournant et synchronisation DDBR3906",0x11),FAULT_SUMMARY("Synthèse des défauts DDBR3900",0x19),MAIN_RELAY("Relais principal : demande ECU DDBR7910",0x15),FAN_REQUEST("Demande grande vitesse ventilateur FANSWI6",0x0f),DRIVE_SWITCH("Contacteur boîte automatique DRIVESW6",0x0f),AC_SWITCH("Commutateur de climatisation DDBR5702",0x0f),LAMBDA("Test sonde(s) lambda DDBR5405",0x0a),TACH_CYCLE("Cycle compte-tours B7",0xb7),TEMP_GAUGE("Cycle jauge température BA",0xba),CURRENT_TEST("Mesure courant externe DDBR6901",0),CURRENT_REPORT("Consigner le courant mesuré DDBR6901",0);
+        PURGE("Purge canister proportionnelle",0xb1),MAP("Contrôle MAP DDBR5101",0x07),TPS("Balayage papillon DDBR5704",0x08),CRANK("Contrôle vilebrequin DDBR5305",0x11),IAC_OBSERVE("Observer moteur pas à pas 2J",0x12),IAC_MOVE("Déplacer moteur pas à pas 2J (B2)",0xb2),IAC_ABSOLUTE("Cible absolue pas à pas (B2, essai court)",0xb2),IAC_QUARTER("Fraction de course pas à pas (B2, essai court)",0xb2),WARMUP("Mise en température moteur DDBR4301",0x01),IDLE_OBSERVE("Contrôle du ralenti sans actionnement DDBR5201",0x21),STOPPED_CHECK("Contrôle moteur arrêté DDBR3905",0x14),CAM_CHECK("Moteur tournant et synchronisation DDBR3906",0x11),FAULT_SUMMARY("Synthèse des défauts DDBR3900",0x19),MAIN_RELAY("Relais principal : demande ECU DDBR7910",0x15),FAN_REQUEST("Demande grande vitesse ventilateur FANSWI6",0x0f),DRIVE_SWITCH("Contacteur boîte automatique DRIVESW6",0x0f),AC_SWITCH("Commutateur de climatisation DDBR5702",0x0f),LAMBDA("Test sonde(s) lambda DDBR5405",0x0a),TACH_CYCLE("Cycle compte-tours B7",0xb7),TEMP_GAUGE("Cycle jauge température BA",0xba),CURRENT_TEST("Mesure courant externe DDBR6901",0),CURRENT_REPORT("Consigner le courant mesuré DDBR6901",0),LINK_RESTART("Réinitialiser la liaison DDBR3904/2905",0);
         public final String label;final int id;
         Action(String label,int id){this.label=label;this.id=id;}
         public boolean pulse(){return this==IGNITION||this==INJECTION;}
@@ -25,11 +25,13 @@ public final class Mems2jWorkshop {
         public boolean instrument(){return this==TACH_CYCLE||this==TEMP_GAUGE;}
         public boolean timed(){return id>=0xa1&&id<=0xaa||id==0xb1||instrument()||this==CURRENT_TEST;}
         public boolean readOnly(){return this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP||this==TPS||this==CRANK||this==IAC_OBSERVE||thermal()||stateObservation()||this==LAMBDA||this==CURRENT_REPORT;
-        } public boolean operatorFinish(){return this==TPS||this==CRANK||this==AC_SWITCH||this==LAMBDA;}
+        } public boolean operatorFinish(){return this==TPS||this==CRANK||this==AC_SWITCH||this==LAMBDA||restartLink();}
+        public boolean restartLink(){return this==LINK_RESTART;}
         @Override public String toString(){return label;}
     }
     public static final class Request {
         public final Action action;public final int topology,channel,baselineMa,activeMa;
+        public final Mems2jLinkRestart.Gate restartGate=new Mems2jLinkRestart.Gate();
         public Request(Action action,int topology,int channel){this(action,topology,channel,-1,-1);}
         public Request(Action action,int topology,int channel,int baselineMa,int activeMa){this.action=action;this.topology=topology;this.channel=channel;this.baselineMa=baselineMa;this.activeMa=activeMa;}
         public boolean valid(){if(action==null)return false;if(action==Action.CURRENT_TEST||action==Action.CURRENT_REPORT)return Mems2jCurrent.valid(topology,channel,baselineMa,activeMa,action==Action.CURRENT_REPORT);if(action==Action.IAC_MOVE)return channel!=0&&Math.abs((long)channel)<=10;if(action==Action.IAC_ABSOLUTE)return channel>=0&&channel<=32767;if(action==Action.IAC_QUARTER)return channel>=0&&channel<=4;if(action==Action.LAMBDA)return topology==4||topology==6;if(action.thermal())return channel>=0&&channel<Mems2jThermal.PROFILES.length;if(action==Action.MAP)return channel>=0&&channel<Mems2jSensors.MAP_PROFILES.length;if(action.instrument())return Mems2jTimedOutput.cycleInterval(action.id,channel);if(action.timed())return channel>=0&&channel<=(action==Action.PURGE?10000:1);return (!action.pulse()||
@@ -51,6 +53,7 @@ public final class Mems2jWorkshop {
         public boolean uncertain(){if(timedResult!=null)return timedResult.uncertain();return failed||(attempted&&!refused&&(!acknowledged||interrupted));}
         public boolean readyForMeasuredCurrent(){return request.action==Action.CURRENT_TEST&&timedResult!=null&&timedResult.acknowledged&&timedResult.releaseAck&&!timedResult.uncertain()&&!timedResult.interrupted&&(timedResult.beforeRelease==Mems2jTimedOutput.State.ON||timedResult.beforeRelease==Mems2jTimedOutput.State.UNKNOWN);}
         public String description(){
+            if(request.action.restartLink())return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
             if(request.action==Action.CURRENT_REPORT)return request.action.label+" : "+detail;
             if(request.action==Action.CURRENT_TEST&&timedResult!=null)return request.action.label+" · "+Mems2jCurrent.PROFILES[request.topology]+" · "+Mems2jCurrent.OUTPUTS[Mems2jCurrent.index(request.channel)]+" · I0 "+Mems2jCurrent.amps(request.baselineMa)+" A : "+timedResult.description();
             if(request.action==Action.MAP||request.action==Action.TPS||request.action==Action.CRANK||request.action==Action.IAC_OBSERVE||request.action.iacMove()||request.action.thermal()||request.action.stateObservation()||request.action==Action.LAMBDA)return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
@@ -75,7 +78,7 @@ public final class Mems2jWorkshop {
     }
     static Result run(Request request,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,LongSupplier clock,Pause pause,BooleanSupplier finish,Consumer<String> progress){
         Result r=new Result(request);
-        if(!request.valid()||request.action.timed()||request.action==Action.IAC_OBSERVE||request.action.iacMove()){r.detail="Topologie/voie non confirmée ou transport spécialisé requis";return r;}
+        if(!request.valid()||request.action.timed()||request.action==Action.IAC_OBSERVE||request.action.iacMove()||request.action.restartLink()){r.detail="Topologie/voie non confirmée ou transport spécialisé requis";return r;}
         try{
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
             if(request.action==Action.CURRENT_REPORT){r.detail=Mems2jCurrent.description(request.topology,request.channel,request.baselineMa,request.activeMa);return r;}

@@ -16,10 +16,11 @@ public final class KwpSession implements Closeable {
     private final Consumer<String> trace;
     private final boolean mems3;
     private final BooleanSupplier cancelled;
+    private BooleanSupplier restartStop=()->false;
     private boolean ready,closed,identityAttempted;
     private Mems2jIdentity.Result identity2j;
     public KwpSession(SerialLink link,boolean mems3,BooleanSupplier cancelled,Consumer<String> trace){
-        this.link=link;this.mems3=mems3;this.trace=trace;this.cancelled=cancelled;this.wire=new Wire(link,cancelled,trace);
+        this.link=link;this.mems3=mems3;this.trace=trace;this.cancelled=cancelled;this.wire=new Wire(link,()->cancelled.getAsBoolean()||restartStop.getAsBoolean(),trace);
     }
     private static byte[] tail(byte[] src,int n){return Arrays.copyOfRange(src,n,src.length);}
     private static boolean partialPrefix(byte[] buf,byte[] sent){return buf.length<sent.length&&KwpCodec.prefix(sent,buf);}
@@ -167,6 +168,25 @@ public final class KwpSession implements Closeable {
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
+        if(request.action.restartLink()&&request.valid()){
+            Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
+            Mems2jLinkRestart.run(result,new Mems2jLinkRestart.Transport(){
+                @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
+                @Override public void suspend()throws IOException{
+                    explicit2jReady();ready=false;identityAttempted=false;identity2j=null;
+                    link.setBreak(false);link.suspendForRestart();trace.accept("2J PORT USB SUSPENDU");
+                }
+                @Override public void resume(BooleanSupplier local)throws IOException{
+                    restartStop=local;
+                    try{
+                        if(local.getAsBoolean())throw new IOException("Reprise annulée");
+                        link.resumeAfterRestart();wire.discardInput();trace.accept("2J PORT USB ROUVERT");
+                        connect();if(local.getAsBoolean())throw new IOException("Reprise annulée");
+                    }finally{restartStop=()->false;}
+                }
+                @Override public void pause(int ms)throws IOException{wire.pause(ms);}
+            },stop,Wire::now,progress);return result;
+        }
         if((request.action==Mems2jWorkshop.Action.IAC_OBSERVE||request.action.iacMove())&&request.valid()){
             Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
             String rom=identity2j==null?"":identity2j.consistent;
