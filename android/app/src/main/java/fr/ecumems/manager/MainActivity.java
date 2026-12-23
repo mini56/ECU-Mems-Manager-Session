@@ -498,7 +498,7 @@ public final class MainActivity extends Activity {
             sensorAdvance.setVisibility(mode==RoscoSensorObservation.Mode.MAP||(stagedInput&&observing)?View.VISIBLE:View.GONE);
             sensorAdvance.setText(stagedInput&&observing?sensorObservation.advanceLabel():"Démarrer la mesure transitoire MAP");
             sensorAdvance.setEnabled(liveSession&&observing&&sensorObservation.canAdvance(Wire.now()));
-            sensorFinish.setText(mode==RoscoSensorObservation.Mode.MIL?"Déclarer l’état du MIL":mode==RoscoSensorObservation.Mode.CONTACT?"Terminer et enregistrer":mode==RoscoSensorObservation.Mode.TEMPERATURE||mode==RoscoSensorObservation.Mode.BATTERY||mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?"Terminer et enregistrer":"Cycle ou tentative effectué(e)");
+            sensorFinish.setText(mode==RoscoSensorObservation.Mode.MIL?"Déclarer l’état du MIL":mode==RoscoSensorObservation.Mode.CONTACT||mode==RoscoSensorObservation.Mode.WARMUP?"Terminer et enregistrer":mode==RoscoSensorObservation.Mode.TEMPERATURE||mode==RoscoSensorObservation.Mode.BATTERY||mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?"Terminer et enregistrer":"Cycle ou tentative effectué(e)");
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
             sensorCancel.setEnabled(liveSession&&observing);
         }
@@ -560,10 +560,17 @@ public final class MainActivity extends Activity {
                         .setSingleChoiceItems(RoscoIdleObservation.BANDS,0,(dd,j)->band[0]=j)
                         .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(dd,j)->confirmSensor(observation,token,mode,ref[0],band[0])).show();
                 }).show();
+        }else if(mode==RoscoSensorObservation.Mode.WARMUP){
+            final int[] ref={0};
+            new android.app.AlertDialog.Builder(this).setTitle("Montée en température : carte confirmée")
+                .setSingleChoiceItems(RoscoWarmupObservation.REFERENCES,0,(d,i)->ref[0]=i)
+                .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(d,i)->confirmSensor(observation,token,mode,ref[0],0)).show();
         }else confirmSensor(observation,token,mode,0,0);
     }
     private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
-        String instruction=mode==RoscoSensorObservation.Mode.CONTACT||mode==RoscoSensorObservation.Mode.MIL?
+        String instruction=mode==RoscoSensorObservation.Mode.WARMUP?
+            "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur déjà en marche, laisser au ralenti sans accélérer pour atteindre une cible. Surveiller la température réelle et les alertes du véhicule ; arrêter en cas d’anomalie. La fin automatique concerne uniquement l’acquisition, jamais le moteur. Cible 88 indicative si la référence est confirmée.":
+            mode==RoscoSensorObservation.Mode.CONTACT||mode==RoscoSensorObservation.Mode.MIL?
             "Contact mis, moteur arrêté, véhicule immobilisé. Ne pas démarrer ni couper le contact pendant cette observation. Le programme contrôle la réception ECM, sans autotest interne. Pour le MIL, déclarer uniquement l’état visuel réellement constaté.":
             mode==RoscoSensorObservation.Mode.PN?
             "Boîte automatique uniquement. Véhicule immobilisé conformément à la procédure atelier, frein de stationnement et frein de service maintenus, contact mis, moteur arrêté. Confirmer successivement les positions P, D, P sans forcer ni contourner le verrouillage du sélecteur. Revenir en P après le test ou son interruption. Le programme ne commande pas la boîte.":
