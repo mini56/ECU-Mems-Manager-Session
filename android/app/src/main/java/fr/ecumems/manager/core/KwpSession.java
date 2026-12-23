@@ -148,15 +148,50 @@ public final class KwpSession implements Closeable {
         }
         return result;
     }
-    private byte[] explicit2jExchange(byte[] cmd,byte[] expected,int timeout,boolean pending)throws IOException{
+    private void explicit2jReady()throws IOException{
         if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
         Wire.Burst idle=wire.capture(50,150,512);
         if(!idle.quiet||idle.overflow||idle.bytes.length!=0)throw new IOException("Trafic résiduel avant commande atelier ; reconnexion nécessaire");
-        byte[] response=exchange(cmd,expected,timeout,pending);
+    }
+    private byte[] explicit2jExchange(byte[] cmd,byte[] expected,int timeout,boolean pending)throws IOException{
+        explicit2jReady();byte[] response=exchange(cmd,expected,timeout,pending);
         trace.accept("ATELIER 2J "+Hex.of(cmd)+" → "+(response==null?"absent":Hex.of(response)));
         return response;
     }
-    public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request){return Mems2jWorkshop.run(request,this::explicit2jExchange,cancelled,Wire::now,wire::pause);}
+    public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop){
+        BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
+        if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause);
+        Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
+        int address=Mems2jTimedOutput.maskAddress(identity2j==null?"":identity2j.consistent);
+        result.timedResult=Mems2jTimedOutput.run(request.action.id,request.channel,new Mems2jTimedOutput.Transport(){
+            private boolean unresolved;
+            @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
+            @Override public void prepare()throws IOException{explicit2jReady();}
+            @Override public byte[] start(byte[] cmd,byte[] expected)throws IOException{return exchange(cmd,expected,400);}
+            @Override public byte[] release(byte[] cmd,byte[] expected)throws IOException{
+                return wire.withCleanup(()->{
+                    Wire.Burst tail=wire.capture(40,120,512);
+                    if(tail.bytes.length>0)trace.accept("AVANT LIBERATION 2J "+Hex.of(tail.bytes));
+                    // Even if a late frame exists, attempt the one explicit release.
+                    return exchange(cmd,expected,400);
+                });
+            }
+            @Override public Mems2jTimedOutput.State logical(int id,boolean cleanup)throws IOException{
+                if(address<0||unresolved)return Mems2jTimedOutput.State.UNKNOWN;
+                Wire.Cleanup<Mems2jTimedOutput.State> task=()->{
+                    explicit2jReady();
+                    unresolved=true; // 63 has no address: never reissue if response missing.
+                    byte[] response=exchange(Hex.bytes(0x23,0,address>>>8,address&255,8),Hex.bytes(0x63),400);
+                    if(response!=null&&(response.length==9&&Hex.u(response[0])==0x63||Mems2jLearnedSettings.refused(response,0x23)))unresolved=false;
+                    return Mems2jTimedOutput.state(id,response);
+                };
+                return cleanup?wire.withCleanup(task):task.run();
+            }
+            @Override public boolean unresolved(){return unresolved;}
+            @Override public void pause(int ms)throws IOException{wire.pause(ms);}
+        },stop,Wire::now);
+        return result;
+    }
     public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
         return Mems2jLearnedSettings.run(action,this::explicit2jExchange,cancelled);
     }
