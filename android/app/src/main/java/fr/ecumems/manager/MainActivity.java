@@ -48,7 +48,8 @@ public final class MainActivity extends Activity {
     private Button cycleStart,cycleNext,cycleCancel;
     private TextView cycleStatus;
     private volatile java.io.File cycleLog;
-    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton;
+    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton,currentButton;
+    private TextView currentStatus;
     private Spinner outputSelector;
     private RoscoWorkshop.Action[] outputActions;
     private TextView workshopStatus;
@@ -242,6 +243,9 @@ public final class MainActivity extends Activity {
         cycleStart.setOnClickListener(v->askContactCycle());
         cycleNext.setOnClickListener(v->advanceContactCycle());
         cycleCancel.setOnClickListener(v->{contactCycle.cancel("Annulation opérateur");refreshContactCycle();updateRoscoActions();});
+        currentButton=button("Courant des actionneurs (pince externe)");currentButton.setEnabled(false);margin(workshopPanel,currentButton,-2);
+        currentStatus=label("DDBC6901 — mesures relevées manuellement",14,GREY);margin(workshopPanel,currentStatus,-2);
+        currentButton.setOnClickListener(v->askCurrentOutput());
         margin(root,workshopPanel,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
@@ -318,6 +322,7 @@ public final class MainActivity extends Activity {
         clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
+        if(currentButton!=null)currentButton.setEnabled(false);
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
@@ -366,6 +371,7 @@ public final class MainActivity extends Activity {
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
         RoscoSensorObservation observation=new RoscoSensorObservation();sensorObservation=observation;
         sensorStatus.setText(observation.status());
+        currentStatus.setText("DDBC6901 — mesures relevées manuellement");
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -550,6 +556,7 @@ public final class MainActivity extends Activity {
         boolean observing=sensorObservation!=null&&sensorObservation.active();
         boolean free=liveSession&&!clearWaiting&&!workshopWaiting&&!observing&&!contactCycle.active();
         if(cycleStart!=null)cycleStart.setEnabled(free&&contactCycle.canStart(Wire.now()));
+        if(currentButton!=null)currentButton.setEnabled(free&&roscoSampleReady);
         clearRosco.setEnabled(free&&roscoDtcReady);
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
@@ -636,6 +643,49 @@ public final class MainActivity extends Activity {
                 String note=action.label+" : déclaration opérateur — "+RoscoContactObservation.LAMP_CYCLE_STATES[selected[0]]+" ; aucune polarité ni certification électrique.";
                 if(observation.note(note))workshopStatus.setText(workshopStatus.getText()+"\n"+note);
             }).show();
+    }
+    private boolean currentSession(RoscoSensorObservation observation,AtomicBoolean token){
+        return observation!=null&&sensorObservation==observation&&stop==token&&token!=null&&!token.get()&&currentButton.isEnabled();
+    }
+    private void askCurrentOutput(){
+        RoscoSensorObservation observation=sensorObservation;AtomicBoolean token=stop;
+        if(!currentSession(observation,token))return;
+        RoscoCurrentMeasurement.Output[] outputs=RoscoCurrentMeasurement.Output.values();
+        String[] names=new String[outputs.length];for(int i=0;i<outputs.length;i++)names[i]=outputs[i].label;
+        new android.app.AlertDialog.Builder(this).setTitle("Sortie réellement équipée — DDBC6901")
+            .setItems(names,(d,i)->{
+                if(!currentSession(observation,token))return;
+                RoscoCurrentMeasurement.Output selected=outputs[i];
+                RoscoCurrentMeasurement.Reference[] refs=Arrays.stream(RoscoCurrentMeasurement.Reference.values()).filter(r->RoscoCurrentMeasurement.applicable(selected,r)).toArray(RoscoCurrentMeasurement.Reference[]::new);
+                String[] labels=new String[refs.length];for(int j=0;j<refs.length;j++)labels[j]=refs[j].label;
+                new android.app.AlertDialog.Builder(this).setTitle("Référence réellement applicable")
+                    .setItems(labels,(a,j)->{if(currentSession(observation,token))enterCurrent(observation,token,selected,refs[j]);})
+                    .setNegativeButton("Annuler",null).show();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void enterCurrent(RoscoSensorObservation observation,AtomicBoolean token,RoscoCurrentMeasurement.Output output,RoscoCurrentMeasurement.Reference reference){
+        LinearLayout form=column();form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        TextView instruction=new TextView(this);instruction.setText("Utiliser uniquement des mesures déjà relevées selon la procédure du véhicule : pince CC mise à zéro sur le câble négatif batterie, flèche vers la borne, autres consommateurs coupés. Courant stabilisé avant et pendant le fonctionnement confirmé, retour physique à l’arrêt vérifié. Cet assistant ne commande aucune sortie.");margin(form,instruction,-2);
+        EditText before=new EditText(this),activeCurrent=new EditText(this);
+        for(EditText field:new EditText[]{before,activeCurrent})field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        before.setHint("I0 avant (A)");activeCurrent.setHint("I1 pendant (A)");margin(form,before,-2);margin(form,activeCurrent,-2);
+        CheckBox verified=new CheckBox(this);verified.setText("Je confirme les mesures réelles et, le cas échéant, la référence et le montage sélectionnés.");margin(form,verified,-2);
+        ScrollView scroll=new ScrollView(this);scroll.addView(form);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(output.label+" — "+reference.label).setView(scroll)
+            .setNegativeButton("Annuler",null).setPositiveButton("Enregistrer",null).create();
+        dialog.setOnShowListener(d->{
+            Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);
+            verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));
+            positive.setOnClickListener(v->{
+                if(!verified.isChecked()||!currentSession(observation,token)){dialog.dismiss();return;}
+                int i0,i1;
+                try{i0=RoscoCurrentMeasurement.parse(before.getText().toString());}catch(IllegalArgumentException ex){before.setError(ex.getMessage());return;}
+                try{i1=RoscoCurrentMeasurement.parse(activeCurrent.getText().toString());}catch(IllegalArgumentException ex){activeCurrent.setError(ex.getMessage());return;}
+                RoscoCurrentMeasurement.Result result=RoscoCurrentMeasurement.compare(output,reference,i0,i1);
+                if(observation.note(result.description()))currentStatus.setText(result.description());
+                dialog.dismiss();
+            });
+        });dialog.show();
     }
     private void askSensor(){
         RoscoSensorObservation observation=sensorObservation;
