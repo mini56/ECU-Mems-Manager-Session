@@ -145,6 +145,24 @@ public final class RoscoSession implements Closeable {
             return confirmed;
         });
     }
+    public RoscoWorkshop.OutputResult testOutput(RoscoWorkshop.Action action,BooleanSupplier stopped){
+        return RoscoWorkshop.output(action,new RoscoWorkshop.OutputTransport(){
+            @Override public RoscoWorkshop.Safety sample()throws IOException{
+                long start=Wire.now();byte[] raw=frame(0x80);
+                return RoscoWorkshop.Safety.from80(raw,Wire.now()-start);
+            }
+            @Override public int on(RoscoWorkshop.Action selected)throws IOException{return workshopByte(selected.on);}
+            @Override public int off(RoscoWorkshop.Action selected)throws IOException{
+                return wire.withCleanup(()->{
+                    Wire.Burst tail=wire.capture(60,350,512);
+                    int answer=workshopByte(selected.off);
+                    return tail.quiet&&!tail.overflow?answer:-1;
+                });
+            }
+            @Override public boolean release()throws IOException{return releaseWorkshop();}
+            @Override public void pause(int millis)throws IOException{wire.pause(millis);}
+        },stopped,Wire::now);
+    }
     public RoscoWorkshop.StepperResult testStepper(BooleanSupplier stopped){
         return RoscoWorkshop.stepper(new RoscoWorkshop.StepperTransport(){
             @Override public int position()throws IOException{return workshopByte(0xfb);}

@@ -7,6 +7,77 @@ import java.util.function.LongSupplier;
 /** Bounded, stationary host test from Mems222::runLegacyStepperCycle. */
 public final class RoscoWorkshop {
     private RoscoWorkshop(){}
+    /** Existing ROSCO actuator on/off pairs, from librosco-x64/rosco.h.
+     * Each selection owns one timed transaction; there is no firmware gate.
+     */
+    public enum Action {
+        STEPPER("Moteur pas à pas",0,0),
+        FUEL_PUMP("Pompe à carburant",0x11,0x01),
+        PTC("Relais PTC",0x12,0x02),
+        AC("Relais climatisation",0x13,0x03),
+        PURGE("Électrovanne de purge",0x18,0x08),
+        LAMBDA_HEATER("Chauffage lambda",0x19,0x09),
+        BOOST("Électrovanne de suralimentation",0x1b,0x0b),
+        FAN1("Ventilateur 1",0x1d,0x0d),
+        FAN2("Ventilateur 2",0x1e,0x0e),
+        FAN3("Ventilateur 3",0x6f,0x67);
+        public final String label;final int on,off;
+        Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
+        @Override public String toString(){return label;}
+    }
+    public static final long OUTPUT_DURATION_MS=1000;
+    interface OutputTransport {
+        Safety sample()throws IOException;
+        int on(Action action)throws IOException;
+        int off(Action action)throws IOException;
+        boolean release()throws IOException;
+        void pause(int millis)throws IOException;
+    }
+    public static final class OutputResult {
+        public final Action action;
+        public boolean attempted,onReceived,offReceived,released,interrupted,communicationLost;
+        public int onReply=-1,offReply=-1;
+        public String detail="";
+        OutputResult(Action action){this.action=action;}
+        public boolean complete(){return attempted&&onReceived&&offReceived&&released&&!interrupted&&!communicationLost;}
+        public boolean uncertain(){return communicationLost||(attempted&&(!offReceived||!released));}
+        public String description(){
+            return action.label+" : "+(!attempted?"test non exécuté":complete()?"échanges ON/OFF et libération reçus":interrupted?"test interrompu":"test non concluant")+
+                (attempted?(released?" · Libération confirmée":" · Libération NON CONFIRMÉE"):"")+
+                (attempted&&!offReceived?" · Arrêt individuel non confirmé":"")+
+                (detail.isEmpty()?"":" · "+detail)+
+                (attempted?" · Contrôler le fonctionnement physique de l’organe.":"")+
+                (uncertain()?" · Arrêt du diagnostic, contrôle physique nécessaire.":"");
+        }
+    }
+    static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
+        if(action==null||action==Action.STEPPER)throw new IllegalArgumentException("Timed output");
+        OutputResult r=new OutputResult(action);
+        try{
+            if(stopped.getAsBoolean()){r.interrupted=true;return r;}
+            Safety sample=transport.sample();
+            if(stopped.getAsBoolean()||sample==null||!sample.stationary){
+                r.interrupted=true;r.detail="Moteur arrêté et mesure 80 récente requis";return r;
+            }
+            // Bound duration from command emission, not a delayed response.
+            long deadline=clock.getAsLong()+OUTPUT_DURATION_MS;
+            r.attempted=true;r.onReply=transport.on(action);r.onReceived=r.onReply>=0;
+            while(r.onReceived&&!stopped.getAsBoolean()&&clock.getAsLong()<deadline)
+                transport.pause((int)Math.min(25,Math.max(1,deadline-clock.getAsLong())));
+            r.interrupted=stopped.getAsBoolean();
+        }catch(IOException|RuntimeException e){r.communicationLost=true;r.detail="Échange interrompu : "+e.getMessage();}
+        finally{
+            if(r.attempted){
+                try{r.offReply=transport.off(action);r.offReceived=r.offReply>=0;}
+                catch(IOException|RuntimeException e){r.offReceived=false;}
+                // Always execute global release even after a missing OFF reply.
+                try{r.released=transport.release();}
+                catch(IOException|RuntimeException e){r.released=false;}
+            }
+            r.interrupted|=stopped.getAsBoolean();
+        }
+        return r;
+    }
     public static final int MAX_POSITION=0xB4,TRAVEL=3;
     public static final long STEPPER_DEADLINE_MS=30000,MAX_SAMPLE_MS=400;
     public static final class Safety {

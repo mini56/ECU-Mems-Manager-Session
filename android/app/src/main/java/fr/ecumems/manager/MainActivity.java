@@ -23,6 +23,7 @@ import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
     private static final int EXPORT_SESSION=401;
@@ -39,10 +40,13 @@ public final class MainActivity extends Activity {
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
     private LinearLayout workshopPanel;
-    private Button stepperButton,workshopStopButton;
+    private Button stepperButton,outputButton,workshopStopButton;
+    private Spinner outputSelector;
+    private RoscoWorkshop.Action[] outputActions;
     private TextView workshopStatus;
-    private AtomicBoolean workshopRequested,workshopCancel;
-    private boolean workshopWaiting,workshopReady,roscoDtcReady;
+    private AtomicReference<RoscoWorkshop.Action> workshopRequested;
+    private AtomicBoolean workshopCancel;
+    private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady;
     private TextView exportStatus;
     private String pendingExport;
     private boolean exporting;
@@ -186,9 +190,14 @@ public final class MainActivity extends Activity {
         clearRosco.setOnClickListener(v->askRoscoClear());
         workshopPanel=column();margin(workshopPanel,label("Tests atelier MEMS 1.x",20,WHITE),-2);
         stepperButton=button("Test moteur pas à pas");stepperButton.setEnabled(false);margin(workshopPanel,stepperButton,-2);
+        outputSelector=new Spinner(this);
+        outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER).toArray(RoscoWorkshop.Action[]::new);
+        outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));margin(workshopPanel,outputSelector,-2);
+        outputButton=button("Tester la sortie (1 s)");outputButton.setEnabled(false);margin(workshopPanel,outputButton,-2);
+        outputButton.setOnClickListener(v->{int i=outputSelector.getSelectedItemPosition();if(i>=0&&i<outputActions.length)askWorkshop(outputActions[i]);});
         workshopStopButton=button("Arrêter le test");workshopStopButton.setEnabled(false);margin(workshopPanel,workshopStopButton,-2);
         workshopStatus=label("Moteur arrêté requis",14,GREY);margin(workshopPanel,workshopStatus,-2);
-        stepperButton.setOnClickListener(v->askStepper());
+        stepperButton.setOnClickListener(v->askWorkshop(RoscoWorkshop.Action.STEPPER));
         workshopStopButton.setOnClickListener(v->{if(workshopCancel!=null){workshopCancel.set(true);workshopStopButton.setEnabled(false);workshopStatus.setText("Arrêt demandé · libération en attente");}});
         margin(root,workshopPanel,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
@@ -240,8 +249,8 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
-        clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;roscoDtcReady=false;
-        stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
+        clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;
+        outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
@@ -283,8 +292,9 @@ public final class MainActivity extends Activity {
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
         boolean rosco=selectedFamily<=1;
         AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
-        AtomicBoolean stepperRequest=new AtomicBoolean(false),stepperCancel=new AtomicBoolean(false);
-        workshopRequested=stepperRequest;workshopCancel=stepperCancel;
+        AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
+        AtomicBoolean stepperCancel=new AtomicBoolean(false);
+        workshopRequested=workshopRequest;workshopCancel=stepperCancel;
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -328,11 +338,19 @@ public final class MainActivity extends Activity {
                                         throw e;
                                     }
                                 }
-                                if(!cancelled.get()&&stepperRequest.getAndSet(false)){
-                                    RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
-                                    String message=result.description();journal.accept("IAC "+message);
-                                    post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;roscoDtcReady=false;updateRoscoActions();});
-                                    if(result.uncertain())throw new IOException("Test IAC non confirmé : "+message);
+                                RoscoWorkshop.Action action=workshopRequest.getAndSet(null);
+                                if(!cancelled.get()&&action!=null){
+                                    String message;boolean uncertain;
+                                    if(action==RoscoWorkshop.Action.STEPPER){
+                                        RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
+                                        message=result.description();uncertain=result.uncertain();
+                                    }else{
+                                        RoscoWorkshop.OutputResult result=ecu.testOutput(action,()->cancelled.get()||stepperCancel.get());
+                                        message=result.description();uncertain=result.uncertain();
+                                    }
+                                    journal.accept("ATELIER "+message);
+                                    post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;updateRoscoActions();});
+                                    if(uncertain)throw new IOException("Test atelier non confirmé : "+message);
                                 }
                             }
                             catch(RoscoSession.PartialReadException e){
@@ -415,17 +433,23 @@ public final class MainActivity extends Activity {
         boolean free=liveSession&&!clearWaiting&&!workshopWaiting;
         clearRosco.setEnabled(free&&roscoDtcReady);
         stepperButton.setEnabled(free&&workshopReady);
+        outputSelector.setEnabled(free);
+        outputButton.setEnabled(free&&workshopStationary);
         workshopStopButton.setEnabled(liveSession&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
     }
-    private void askStepper(){
-        if(!stepperButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
-        AtomicBoolean requested=workshopRequested,cancel=workshopCancel,sessionStop=stop;
-        new android.app.AlertDialog.Builder(this).setTitle("Test moteur pas à pas")
-            .setMessage("Moteur arrêté, zone du papillon dégagée. Le test effectue trois pas au maximum dans chaque sens, puis vérifie la position et libère la commande.")
+    private void askWorkshop(RoscoWorkshop.Action action){
+        boolean stepper=action==RoscoWorkshop.Action.STEPPER;
+        Button selectedButton=stepper?stepperButton:outputButton;
+        if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
+        AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
+        AtomicBoolean cancel=workshopCancel,sessionStop=stop;
+        String precautions=stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
+        new android.app.AlertDialog.Builder(this).setTitle("Test : "+action.label)
+            .setMessage(precautions)
             .setNegativeButton("Annuler",null)
             .setPositiveButton("Démarrer",(dialog,which)->{
-                if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!stepperButton.isEnabled())return;
-                cancel.set(false);workshopWaiting=true;workshopStatus.setText("Test demandé");updateRoscoActions();requested.set(true);
+                if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
+                cancel.set(false);workshopWaiting=true;workshopStatus.setText("Test demandé : "+action.label);updateRoscoActions();requested.set(action);
             }).show();
     }
     private void showSample(RoscoSample sample){
@@ -438,7 +462,8 @@ public final class MainActivity extends Activity {
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
         roscoDtcReady=!sample.dtcBytes().isEmpty();
         Double rpm=sample.values().get("rpm"),crank=sample.values().get("crank_signal"),tps=sample.values().get("throttle_pot_raw");
-        workshopReady=rpm!=null&&rpm==0.0&&crank!=null&&crank==0.0&&tps!=null&&tps<255;
+        workshopStationary=rpm!=null&&rpm==0.0&&crank!=null&&crank==0.0;
+        workshopReady=workshopStationary&&tps!=null&&tps<255;
         updateRoscoActions();
     }
     private java.io.File sessionsRoot(){return new java.io.File(getFilesDir(),"sessions");}
