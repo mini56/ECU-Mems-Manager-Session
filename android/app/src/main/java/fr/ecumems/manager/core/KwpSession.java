@@ -207,10 +207,12 @@ public final class KwpSession implements Closeable {
                 @Override public void pause(int ms)throws IOException{wire.pause(ms);}
             },stop,Wire::now,progress);return result;
         }
-        if(request.action==Mems2jWorkshop.Action.IDLE_B5&&request.valid()){
+        if(request.action.idleActive()&&request.valid()){
             Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
             String rom=identity2j==null?"":identity2j.consistent;
-            Mems2jIdleActive.runB5(result,iacTransport(),rom,stop,Wire::now,ms->wire.withCleanup(()->{wire.pause(ms);return null;}),progress);
+            Mems2jWorkshop.Pause pause=ms->wire.withCleanup(()->{wire.pause(ms);return null;});
+            if(request.action==Mems2jWorkshop.Action.IDLE_STEPPER)Mems2jIdleActive.runStepper(result,iacTransport(),rom,stop,Wire::now,pause,progress);
+            else Mems2jIdleActive.runB5(result,iacTransport(),rom,stop,Wire::now,pause,progress);
             return result;
         }
         if((request.action==Mems2jWorkshop.Action.IAC_OBSERVE||request.action.iacMove())&&request.valid()){
