@@ -42,7 +42,7 @@ public final class MainActivity extends Activity {
     private Spinner settings2jSelector;
     private Button settings2jButton;
     private AtomicReference<Mems2jLearnedSettings.Action> settings2jRequested;
-    private boolean settings2jWaiting,settings2jReady;
+    private boolean settings2jWaiting,settings2jReady,settings2jAffectsFaults;
     private AtomicBoolean clear2jRequested;
     private boolean clear2jWaiting,clear2jReady;
     private TextView clearStatus;
@@ -611,7 +611,7 @@ public final class MainActivity extends Activity {
                                 String message=result.description();journal.accept(message);
                                 post(()->{
                                     settings2jStatus.setText(message);settings2jWaiting=false;settings2jReady=false;clear2jReady=false;update2jControls();
-                                    if(result.attempted)kwpFaults.setText(result.afterFaults==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.afterFaults).text);
+                                    if(setting.affectsFaults()&&result.attempted)kwpFaults.setText(result.afterFaults==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.afterFaults).text);
                                     show2jAdaptations(result.afterAdaptations);
                                 });
                                 if(result.uncertain())throw new IOException("Échange adaptations 2J non confirmé ; reconnexion manuelle requise");
@@ -668,7 +668,7 @@ public final class MainActivity extends Activity {
         showValues(sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         raw.setText(sample.evidence());
-        if(activeFamily!=2||(!clear2jWaiting&&!settings2jWaiting))kwpFaults.setText(sample.faults());
+        if(activeFamily!=2||(!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)))kwpFaults.setText(sample.faults());
         if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());settings2jReady=!sample.values().isEmpty();update2jControls();if(settings2jWaiting)show2jAdaptations(null);}
     }
     private void update2jControls(){
@@ -689,11 +689,11 @@ public final class MainActivity extends Activity {
         if(action==null)return;
         AtomicReference<Mems2jLearnedSettings.Action> request=settings2jRequested;AtomicBoolean sessionStop=stop;
         new android.app.AlertDialog.Builder(this).setTitle(action.label)
-            .setMessage("Immobiliser le véhicule selon la procédure atelier et maintenir une alimentation stable. La commande C9 réinitialise les adaptations et les historiques ; les anciennes valeurs ne peuvent pas être restaurées par ce test. Une seule demande, puis relecture 61/19 et 61/3A. Aucun redémarrage physique ou effacement durable n’est déduit.")
+            .setMessage(action.precautions())
             .setNegativeButton("Annuler",null).setPositiveButton("Confirmer",(d,i)->{
                 if(!settings2jButton.isEnabled()||settings2jRequested!=request||stop!=sessionStop||sessionStop.get())return;
-                settings2jWaiting=true;settings2jReady=false;update2jControls();show2jAdaptations(null);
-                kwpFaults.setText("Relecture DTC en attente");settings2jStatus.setText("Demande "+action.label+" · confirmation en attente");request.set(action);
+                settings2jWaiting=true;settings2jAffectsFaults=action.affectsFaults();settings2jReady=false;update2jControls();show2jAdaptations(null);
+                if(settings2jAffectsFaults)kwpFaults.setText("Relecture DTC en attente");settings2jStatus.setText("Demande "+action.label+" · confirmation en attente");request.set(action);
             }).show();
     }
     private void askMems2jClear(){
