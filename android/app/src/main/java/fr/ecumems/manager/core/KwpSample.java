@@ -11,11 +11,14 @@ public final class KwpSample {
     private final boolean mems3;
     private String faults="--";
     private byte[] faultPayload;
+    private String identityReport="";
     public final long receivedAtMs=System.currentTimeMillis();
     public KwpSample(boolean mems3){this.mems3=mems3;}
     public Map<String,Double> values(){return Collections.unmodifiableMap(values);}
     public String evidence(){return evidence.toString();}
     public String faults(){return faults;}
+    public String identityReport(){return identityReport;}
+    void apply2jIdentity(Mems2jIdentity.Result identity){if(mems3||identity==null)return;identityReport=identity.description();Mems2jIdentity.lambda(identity,values);}
     public byte[] faultPayload(){return faultPayload==null?null:faultPayload.clone();}
     private void word(String key,byte[] p,int offset,double factor,double bias){
         if(p.length>=offset+2){

@@ -305,6 +305,9 @@ public final class MainActivity extends Activity {
         addValue2j(common,"lambda_acquired_v","Lambda acquise","V");
         addValue2j(common,"lambda_other_correction_percent","Autre correction lambda (non attribuée)","%");
         addValue2j(common,"lambda2_acquired_v","Seconde acquisition lambda","V");
+        addValue2j(common,"lambda_bank2_feedback_percent","Correction banc 2 (qualifiée)","%");
+        addValue2j(common,"lambda_bank2_voltage_v","Tension banc 2 (qualifiée)","V");
+        addValue2j(common,"lambda_bank1_average_percent","Correction moyenne banc 1 (qualifiée)","%");
         for(int i=1;i<=3;i++)addValue2j(common,"coil"+i+"_ms","Charge bobine "+i,"ms");
         for(int i=1;i<=6;i++)addValue2j(common,"ignition_calculated"+i+"_deg","Angle calculé "+i+" (non avance PMH)","°");
         margin(mems2jPanel,common,-2);
@@ -326,6 +329,7 @@ public final class MainActivity extends Activity {
         addValue2j(inputs,"crank_position_deg","Position vilebrequin","°");
         addValue2j(inputs,"closed_loop","Boucle lambda","0/1");
         addValue2j(inputs,"lambda_feedback_bit1","Bit seconde régulation (non attribué)","0/1");
+        addValue2j(inputs,"lambda_bank2_closed_loop","Boucle banc 2 (qualifiée)","0/1");
         addValue2j(inputs,"idle_control_closed_loop","Boucle ralenti","0/1");
         addValue2j(inputs,"engine_cranking","Démarrage","0/1");
         addValue2j(inputs,"engine_started","Moteur démarré","0/1");
@@ -639,7 +643,7 @@ public final class MainActivity extends Activity {
     }
     private void showKwpSample(KwpSample sample){
         showValues(sample.values());
-        if(activeFamily==2)showValues(sample.values(),live2j);
+        if(activeFamily==2){showValues(sample.values(),live2j);if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         raw.setText(sample.evidence());
         if(activeFamily!=2||!clear2jWaiting)kwpFaults.setText(sample.faults());
         if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());clear2j.setEnabled(active&&stop!=null&&!stop.get()&&!clear2jWaiting&&clear2jReady);}

@@ -16,7 +16,8 @@ public final class KwpSession implements Closeable {
     private final Consumer<String> trace;
     private final boolean mems3;
     private final BooleanSupplier cancelled;
-    private boolean ready,closed;
+    private boolean ready,closed,identityAttempted;
+    private Mems2jIdentity.Result identity2j;
     public KwpSession(SerialLink link,boolean mems3,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;this.mems3=mems3;this.trace=trace;this.cancelled=cancelled;this.wire=new Wire(link,cancelled,trace);
     }
@@ -133,6 +134,18 @@ public final class KwpSession implements Closeable {
             if(group!=null)for(int id:group.requests())if(readBlock(result,id))responses++;
         }
         if(responses==0)throw new IOException("Aucune réponse ECU pendant le cycle");
+        if(!mems3){
+            if(!identityAttempted){
+                identityAttempted=true;byte[][] p=new byte[3][];int[] idsIdentity={0x0e,0x32,0x33};
+                for(int i=0;i<idsIdentity.length;i++){
+                    int id=idsIdentity[i];byte[] command=Hex.bytes(0x21,id);
+                    p[i]=exchange(command,Hex.bytes(0x61,id),450);result.receipt(command,p[i]);
+                    trace.accept("IDENTITE 2J "+Hex.of(command)+" → "+(p[i]==null?"absent":Hex.of(p[i])));
+                }
+                identity2j=Mems2jIdentity.compare(p[0],p[1],p[2]);trace.accept(identity2j.description());
+            }
+            result.apply2jIdentity(identity2j);
+        }
         return result;
     }
     public Mems2jFaultClear.Result clearMems2jFaults(byte[] before)throws IOException{
