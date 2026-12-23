@@ -215,6 +215,8 @@ public final class Mems2jRamMeasurements {
             f("purge_off_time_ms","Durée PWM purge inactive calculée","ms",on+2,2,1)));
         windows.add(new Window(learned,3,f("idle_learned_base_steps","Position de base apprise au ralenti","pas",learned,2,0.5)));
     }
+    private static final int[] COIL_RESULT={0x037c,0x0386,0x0424,0x041c,0x03da,0x0386,0x0386,0x0398,0x0394};
+    static int coilResultAddress(String rom){int i=index(rom);return i<0?-1:COIL_RESULT[i];}
     static int index(String rom){for(int i=0;i<ROMS.length;i++)if(ROMS[i].equals(rom))return i;return -1;}
     static List<Window> windows(String rom,Mems2jMeasurements.Group group){
         ArrayList<Window> windows=new ArrayList<>();int index=index(rom);

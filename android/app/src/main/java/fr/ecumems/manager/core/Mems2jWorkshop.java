@@ -48,10 +48,17 @@ public final class Mems2jWorkshop {
         public Mems2jTimedOutput.Result timedResult;
         public int minMv=Integer.MAX_VALUE,maxMv=Integer.MIN_VALUE,samples,rawSelfTest=-1,coilOpaque=-1,coilChargeRaw,coilChargeUs;
         public long observationMs;
+        public Integer coilRamChargeRaw;public String coilResultState="",coilRamState="";
         Result(Request request){this.request=request;}
         public boolean mustClose(){return request.action==Action.RELEASE&&attempted&&!refused;}
         public boolean uncertain(){if(timedResult!=null)return timedResult.uncertain();return failed||(attempted&&!refused&&(!acknowledged||interrupted));}
         public boolean readyForMeasuredCurrent(){return request.action==Action.CURRENT_TEST&&timedResult!=null&&timedResult.acknowledged&&timedResult.releaseAck&&!timedResult.uncertain()&&!timedResult.interrupted&&(timedResult.beforeRelease==Mems2jTimedOutput.State.ON||timedResult.beforeRelease==Mems2jTimedOutput.State.UNKNOWN);}
+        private String coilEvidence(){
+            String result=coilOpaque<0?" · Résultat constructeur : "+(coilResultState.isEmpty()?"non lu":coilResultState):" · Résultat constructeur : octet opaque "+coilOpaque+", charge brute "+coilChargeRaw+", calcul TestBook "+coilChargeUs+" µs";
+            if(coilRamChargeRaw!=null)result+=" · Charge RAM brute "+coilRamChargeRaw+(coilOpaque>=0?(coilRamChargeRaw==coilChargeRaw?" (concordante)":" (discordante)"):"");
+            else if(!coilRamState.isEmpty())result+=" · RAM : "+coilRamState;
+            return result+" · Âge du résultat non établi";
+        }
         public String description(){
             if(request.action.restartLink())return request.action.label+" : "+detail+(interrupted?" · Interrompu":"");
             if(request.action==Action.CURRENT_REPORT)return request.action.label+" : "+detail;
@@ -66,7 +73,7 @@ public final class Mems2jWorkshop {
             if(request.action==Action.COIL_RESULT)return request.action.label+" : "+(coilOpaque<0?"Résultat non reçu":"Octet opaque "+coilOpaque+" · charge brute signée "+coilChargeRaw+" · calcul TestBook "+coilChargeUs+" µs")+(detail.isEmpty()?"":" · "+detail)+" · Âge inconnu, aucune mesure électrique certifiée.";
             return request.action.label+(!request.action.pulse()?"":" · "+request.topology+" cylindres, voie "+request.channel)+" : "+
                 (!attempted?"Commande non envoyée":refused?"Refus ECU":acknowledged?(request.action==Action.IGNITION?"Retour de routine acquitté":request.action==Action.INJECTION?"Demande service acquittée":"Fin de session acquittée"):"Échange non confirmé")+
-                (interrupted?" · Interrompu":"")+(detail.isEmpty()?"":" · "+detail)+(mustClose()?" · Reconnexion manuelle requise":"")+" · Aucun fonctionnement électrique ou mécanique certifié.";
+                (interrupted?" · Interrompu":"")+(request.action==Action.IGNITION&&acknowledged?coilEvidence():"")+(detail.isEmpty()?"":" · "+detail)+(mustClose()?" · Reconnexion manuelle requise":"")+" · Aucun fonctionnement électrique ou mécanique certifié.";
         }
     }
     interface Pause {void pause(int ms)throws IOException;}
@@ -133,6 +140,14 @@ public final class Mems2jWorkshop {
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
             r.attempted=true;r.ack=tx.request(request.command(),request.expected(),request.action==Action.RELEASE?1000:2000,false);
             r.acknowledged=Arrays.equals(r.ack,request.expected());r.refused=Mems2jLearnedSettings.refused(r.ack,request.action==Action.RELEASE?0x20:0x31);
+            if(request.action==Action.IGNITION&&r.acknowledged&&!stop.getAsBoolean()){
+                byte[] result=tx.request(Hex.bytes(0x33,0xc1),Hex.bytes(0x73,0xc1),400,false);
+                if(stop.getAsBoolean()){r.interrupted=true;return r;}
+                if(result!=null&&result.length==5&&KwpCodec.prefix(result,Hex.bytes(0x73,0xc1))){
+                    r.coilOpaque=Hex.u(result[2]);r.coilChargeRaw=(short)KwpCodec.word(result,3);r.coilChargeUs=(short)(2*r.coilChargeRaw);r.coilResultState="reçu";
+                }else if(Mems2jLearnedSettings.refused(result,0x33))r.coilResultState="refusé";
+                else {r.coilResultState="non résolu";r.failed=true;}
+            }
         }catch(IOException|RuntimeException e){r.failed=!(request.action.readOnly()&&stop.getAsBoolean());r.detail="Échange interrompu : "+e.getMessage();}
         finally{r.interrupted|=stop.getAsBoolean();}
         return r;

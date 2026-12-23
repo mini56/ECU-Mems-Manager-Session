@@ -213,7 +213,24 @@ public final class KwpSession implements Closeable {
             if(request.action.iacMove())Mems2jIac.move(result,iacTransport(),rom,stop,Wire::now);
             else Mems2jIac.observeResult(result,iacTransport(),rom,stop);return result;
         }
-        if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
+        if(!request.action.timed()||!request.valid()){
+            Mems2jWorkshop.Result result=Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
+            if(request.action==Mems2jWorkshop.Action.IGNITION&&result.acknowledged&&!result.uncertain()&&!stop.getAsBoolean()){
+                int address=Mems2jRamMeasurements.coilResultAddress(identity2j==null?"":identity2j.consistent);
+                if(address<0)result.coilRamState="disposition non corroborée";
+                else {
+                    try{
+                        byte[] reply=iacTransport().ram(address,2,false);
+                        trace.accept("C1 RAM "+Hex.of(Mems2jIac.ramRequest(address,2))+" → "+(reply==null?"absent":Hex.of(reply)));
+                        if(stop.getAsBoolean())result.interrupted=true;
+                        else if(reply!=null&&reply.length==3&&Hex.u(reply[0])==0x63)result.coilRamChargeRaw=(int)(short)KwpCodec.word(reply,1);
+                        else if(Mems2jLearnedSettings.refused(reply,0x23))result.coilRamState="refusée";
+                        else {result.coilRamState="non résolue";result.failed=true;}
+                    }catch(IOException e){result.failed=true;result.coilRamState="échange interrompu : "+e.getMessage();}
+                }
+            }
+            return result;
+        }
         Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
         int address=Mems2jTimedOutput.maskAddress(identity2j==null?"":identity2j.consistent);
         Mems2jTimedOutput.Transport outputTransport=new Mems2jTimedOutput.Transport(){
