@@ -176,6 +176,24 @@ public final class RoscoSession implements Closeable {
             @Override public RoscoSample readback()throws IOException{return readPair();}
         },stopped);
     }
+    /** Separate maintenance transaction: no timed force, F4 or save. */
+    public RoscoHotAdjustment.Result hotAdjustment(RoscoWorkshop.Action action,BooleanSupplier stopped){
+        return RoscoHotAdjustment.run(action,new RoscoHotAdjustment.Transport(){
+            @Override public RoscoHotAdjustment.Sample read(long deadline)throws IOException{
+                if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+                return RoscoHotAdjustment.Sample.fromFrame(frameWithin(0x80,Math.min(deadline,Wire.now()+RoscoWorkshop.MAX_SAMPLE_MS)));
+            }
+            @Override public int command(int cmd,long deadline)throws IOException{
+                long until=Math.min(deadline,Wire.now()+1000);
+                wire.sendWithin(Hex.bytes(cmd),until);
+                if(localEcho)wire.expect(cmd,until,"Écho du câble");
+                wire.expect(cmd,until,"Écho ECU");
+                int response=wire.next(until);
+                trace.accept("HOTDBPOS "+Hex.of(Hex.bytes(cmd,response)));
+                return response;
+            }
+        },stopped,Wire::now);
+    }
     public boolean releaseAllActuators()throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
         return releaseWorkshop();

@@ -1,0 +1,6 @@
+# A27 – HOTDBPOS comparaison et réglages manuels
+Sources : RECHERCHES/REGISTRE.md lots 63, 66, 67, 70 ; mems222_sensor_observation.h lignes 288–350 ; memsinterface.cpp 1601–1747.
+- DDBC5921 : 80/10 HOTDBPOS et 80/12 IAC, comptes 0–254. Lecture seule et écart signé (±3 indicatif), données absentes ou FF exclues, zéro conservé. Aucune commande lors de la comparaison.
+- Sélections manuelles explicites 89 et 8A, une seule émission, relecture fraîche 80 avant/après, aucune sauvegarde, répétition ni F4 (maintenance, pas une sortie forcée). Régime 500–1500, température 70–110, contact ralenti brut zéro, valeur à chaud 1–254, DTC0/01 et DTC1/80 absents : protections hôte reprises du code desktop, non critères constructeur. Fenêtres hôte : trame 400 ms, commande 1000 ms, transaction 3 s. Opérateur confirme la nécessité et les conditions physiques.
+- Journal : avant/après, retour brut, différences des deux positions, réduction de l'écart absolu, retour moins IAC relu. Aucune assimilation du retour à un succès ou une unité constructeur. Échange/relecture incertaine → fermeture de session. Pas de modification programme Windows ni DLL.
+- Contrôles source ajoutés, non exécutés ; pas de compilation, run ou validation matérielle.
