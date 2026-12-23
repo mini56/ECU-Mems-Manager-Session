@@ -176,7 +176,7 @@ public final class KwpSession implements Closeable {
         if(!request.action.timed()||!request.valid())return Mems2jWorkshop.run(request,this::explicit2jExchange,stop,Wire::now,wire::pause,finish,progress);
         Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
         int address=Mems2jTimedOutput.maskAddress(identity2j==null?"":identity2j.consistent);
-        result.timedResult=Mems2jTimedOutput.run(request.action.id,request.channel,new Mems2jTimedOutput.Transport(){
+        Mems2jTimedOutput.Transport outputTransport=new Mems2jTimedOutput.Transport(){
             private boolean unresolved;
             @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
             @Override public void prepare()throws IOException{explicit2jReady();}
@@ -186,7 +186,8 @@ public final class KwpSession implements Closeable {
                     Wire.Burst tail=wire.capture(40,120,512);
                     if(tail.bytes.length>0)trace.accept("AVANT LIBERATION 2J "+Hex.of(tail.bytes));
                     // Even if a late frame exists, attempt the one explicit release.
-                    return exchange(cmd,expected,400);
+                    byte[] response=exchange(cmd,expected,400);
+                    return tail.quiet&&!tail.overflow&&tail.bytes.length==0?response:null;
                 });
             }
             @Override public Mems2jTimedOutput.State logical(int id,boolean cleanup)throws IOException{
@@ -202,7 +203,8 @@ public final class KwpSession implements Closeable {
             }
             @Override public boolean unresolved(){return unresolved;}
             @Override public void pause(int ms)throws IOException{wire.pause(ms);}
-        },stop,Wire::now);
+        };
+        result.timedResult=request.action.instrument()?Mems2jTimedOutput.runCycle(request.action.id,request.channel,outputTransport,stop,Wire::now):Mems2jTimedOutput.run(request.action.id,request.channel,outputTransport,stop,Wire::now);
         return result;
     }
     private byte[] iacBounded(byte[] cmd,byte[] expected,long deadline)throws IOException{
