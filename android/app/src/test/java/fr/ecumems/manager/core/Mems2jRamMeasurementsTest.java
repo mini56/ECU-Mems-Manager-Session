@@ -23,6 +23,22 @@ public class Mems2jRamMeasurementsTest{
         assertEquals(1.0,b.decode(p).get("intake_air_backup_active"),0.0);
         assertFalse(b.decode(p).containsKey("engine_failed_start"));
     }
+    @Test public void lambdaAndIdleWindowsRespectBankAndKnownBits(){
+        for(String rom:Mems2jRamMeasurements.ROMS){
+            List<Mems2jRamMeasurements.Window> w=Mems2jRamMeasurements.windows(rom,Mems2jMeasurements.Group.RAM_IDLE);
+            assertEquals(5,w.size());assertEquals(24,w.get(2).count);
+        }
+        List<Mems2jRamMeasurements.Window> w=Mems2jRamMeasurements.windows("KSJ3P010",Mems2jMeasurements.Group.RAM_IDLE);
+        byte[] p=new byte[15];p[0]=0x63;p[1]=1;p[3]=1;p[4]=1;
+        Map<String,Double> values=w.get(0).decode(p);
+        assertEquals(1.0,values.get("lambda_fault1_present"),0.0);
+        assertEquals(1.0,values.get("lambda_fault1_logged"),0.0);
+        assertFalse(values.containsKey("lambda_fitted1"));assertFalse(values.containsKey("lambda_fault2_present"));
+        w=Mems2jRamMeasurements.windows("KMJ7P003",Mems2jMeasurements.Group.RAM_IDLE);
+        p[1]=2;p[3]=2;assertEquals(1.0,w.get(0).decode(p).get("lambda_fitted2"),0.0);
+        byte[] position=new byte[4];position[0]=0x63;position[2]=3;
+        assertEquals(1.5,w.get(4).decode(position).get("idle_learned_base_steps"),0.0);
+    }
     @Test public void signed32AndCorrectBankLayout(){
         Mems2jRamMeasurements.Window w=Mems2jRamMeasurements.windows("KSJ3P010",Mems2jMeasurements.Group.RAM_POWERTRAIN).get(0);
         assertArrayEquals(Hex.bytes(0x23,0,2,0x98,16),w.request());

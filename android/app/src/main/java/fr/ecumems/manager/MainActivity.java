@@ -401,8 +401,10 @@ public final class MainActivity extends Activity {
         for(Mems2jRamMeasurements.Field f:Mems2jRamMeasurements.fields(Mems2jMeasurements.Group.RAM_POWERTRAIN))addValue2j(ramPower,f.key,f.label,f.unit);
         LinearLayout ramStrategies=column();
         for(Mems2jRamMeasurements.Field f:Mems2jRamMeasurements.fields(Mems2jMeasurements.Group.RAM_STRATEGIES))addValue2j(ramStrategies,f.key,f.label,f.unit);
+        LinearLayout ramIdle=column();
+        for(Mems2jRamMeasurements.Field f:Mems2jRamMeasurements.fields(Mems2jMeasurements.Group.RAM_IDLE))addValue2j(ramIdle,f.key,f.label,f.unit);
         ram2jStatus=label("--",14,GREY);ram2jStatus.setVisibility(View.GONE);margin(mems2jPanel,ram2jStatus,-2);
-        LinearLayout[] groups={common,injection,inputs,outputs,adaptations,ramPower,ramStrategies};
+        LinearLayout[] groups={common,injection,inputs,outputs,adaptations,ramPower,ramStrategies,ramIdle};
         for(int i=1;i<groups.length;i++){groups[i].setVisibility(View.GONE);margin(mems2jPanel,groups[i],-2);}
         select.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){

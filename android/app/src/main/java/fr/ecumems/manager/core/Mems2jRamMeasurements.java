@@ -175,11 +175,52 @@ public final class Mems2jRamMeasurements {
         int stack=kmj?0x48:index==4?0x94:0x40;
         windows.add(new Window(stack,8,raw("cpu32_stack_word0_raw","Pile CPU32 : mot brut 0",stack,4),raw("cpu32_stack_word1_raw","Pile CPU32 : mot brut 1",stack+4,4)));
     }
+    private static final int[][] IDLE={
+        {0x04e4,0x02c0,0x00c6,0x00bc,0x00c0,0x03c6,0x059a},
+        {0x04ee,0x02c0,0x00c6,0x00bc,0x00c0,0x03d0,0x05a2},
+        {0x05ad,0x0368,0x00e2,0x00da,0x00dc,0x046e,0x066e},
+        {0x05b3,0x036c,0x00e2,0x00da,0x00dc,0x0476,0x0676},
+        {0x0548,0x031e,0x0118,0x0110,0x0112,0x0422,0x05fe},
+        {0x04f4,0x02ca,0x00c6,0x00bc,0x00c0,0x03ce,0x05aa},
+        {0x04f4,0x02ca,0x00c6,0x00bc,0x00c0,0x03ce,0x05aa},
+        {0x0507,0x02d8,0x00c6,0x00bc,0x00c0,0x03e0,0x05be},
+        {0x0505,0x02d8,0x00c6,0x00bc,0x00c0,0x03dc,0x05ba}
+    };
+    private static void idle(List<Window> windows,int index){
+        int[] m=IDLE[index];int lambda=m[0],speed=m[1],step=m[2],purge=m[3],on=m[5],learned=m[6];
+        ArrayList<Field> fields=new ArrayList<>();
+        for(int bank=1;bank<=POWER[index][8];bank++){
+            int mask=1<<(bank-1);
+            fields.add(flag("lambda_fault"+bank+"_present","Défaut lambda présent banc "+bank,lambda,mask));
+            fields.add(flag("lambda_fault"+bank+"_logged","Défaut lambda mémorisé banc "+bank,lambda+3,mask));
+            if(index<7)fields.add(flag("lambda_fitted"+bank,"Sonde lambda présente selon configuration banc "+bank,lambda+2,mask));
+        }
+        java.util.Collections.addAll(fields,
+            raw("idle_learning_phase","Phase apprentissage ralenti",lambda+8,1),
+            raw("idle_test_phase","Phase autotest ralenti",lambda+9,1),
+            raw("iac_monitor_phase","Phase moniteur IAC",lambda+13,1));
+        windows.add(new Window(lambda,14,fields.toArray(new Field[0])));
+        windows.add(new Window(speed,6,
+            f("idle_test_speed_difference_rpm","Écart régime test ralenti","tr/min",speed,2,1),
+            f("idle_test_max_difference_rpm","Écart maximal régime test ralenti","tr/min",speed+2,2,1),
+            f("idle_test_error_reference_rpm","Référence interne erreur test ralenti","",speed+4,2,1)));
+        windows.add(new Window(purge,24,
+            f("iac_forced_position_steps","Position IAC forcée mémorisée","pas",step,2,0.5),
+            f("iac_selected_position_steps","Position IAC sélectionnée","pas",step+6,2,0.5),
+            f("iac_commanded_position_steps","Position IAC commandée","pas",step+10,2,0.5),
+            f("purge_applied_percent","Purge canister appliquée (calcul ECU)","%",purge,2,0.01),
+            flag("purge_output_requested","Demande sortie purge",m[4],2)));
+        windows.add(new Window(on,4,
+            f("purge_on_time_ms","Durée PWM purge active calculée","ms",on,2,1),
+            f("purge_off_time_ms","Durée PWM purge inactive calculée","ms",on+2,2,1)));
+        windows.add(new Window(learned,3,f("idle_learned_base_steps","Position de base apprise au ralenti","pas",learned,2,0.5)));
+    }
     static int index(String rom){for(int i=0;i<ROMS.length;i++)if(ROMS[i].equals(rom))return i;return -1;}
     static List<Window> windows(String rom,Mems2jMeasurements.Group group){
         ArrayList<Window> windows=new ArrayList<>();int index=index(rom);
         if(index<0)return windows;
         if(group==Mems2jMeasurements.Group.RAM_STRATEGIES){strategies(windows,index);return windows;}
+        if(group==Mems2jMeasurements.Group.RAM_IDLE){idle(windows,index);return windows;}
         if(group!=Mems2jMeasurements.Group.RAM_POWERTRAIN)return windows;
         int[] m=POWER[index];int corrected=m[0],base=m[1],async=m[2],advance=m[4],count=m[7],banks=m[8];
         ArrayList<Field> fuel=new ArrayList<>();
