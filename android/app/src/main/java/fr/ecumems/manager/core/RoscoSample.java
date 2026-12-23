@@ -44,7 +44,7 @@ public final class RoscoSample {
         percentage("canister_duty_percent",b,13);
         if(has(b,10))values.put("closed_loop",Hex.u(b[10])!=0?1.0:0.0);
         if(has(b,9)&&Hex.u(b[9])<=1)values.put("lambda_fault",Hex.u(b[9])==0?1.0:0.0);
-        if(has(a,25))values.put("crank_signal",Hex.u(a[25])!=0?1.0:0.0);
+        if(has(a,25)){values.put("crank_signal",Hex.u(a[25])!=0?1.0:0.0);values.put("crank_signal_raw",(double)Hex.u(a[25]));}
         if(has(a,10)&&(Hex.u(a[10])<=1||((mems19||profile!=null)&&oneBit(Hex.u(a[10])))))
             values.put("throttle_closed",Hex.u(a[10])==0?1.0:0.0);
         boolean injectionProfile=profile!=null||RoscoFacts.injectionProfile(this.firmwareName,identity);

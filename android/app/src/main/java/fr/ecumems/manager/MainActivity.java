@@ -40,6 +40,10 @@ public final class MainActivity extends Activity {
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
     private LinearLayout workshopPanel;
+    private Spinner sensorSelector;
+    private Button sensorStart,sensorFinish,sensorCancel;
+    private TextView sensorStatus;
+    private RoscoSensorObservation sensorObservation;
     private Button stepperButton,outputButton,workshopStopButton,releaseAllButton;
     private Spinner outputSelector;
     private RoscoWorkshop.Action[] outputActions;
@@ -201,6 +205,19 @@ public final class MainActivity extends Activity {
         workshopStatus=label("Moteur arrêté requis",14,GREY);margin(workshopPanel,workshopStatus,-2);
         stepperButton.setOnClickListener(v->askWorkshop(RoscoWorkshop.Action.STEPPER));
         workshopStopButton.setOnClickListener(v->{if(workshopCancel!=null){workshopCancel.set(true);workshopStopButton.setEnabled(false);workshopStatus.setText("Arrêt demandé · libération en attente");}});
+        margin(workshopPanel,label("Contrôles des capteurs (lecture seule)",17,WHITE),-2);
+        sensorSelector=new Spinner(this);sensorSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,RoscoSensorObservation.Mode.values()));margin(workshopPanel,sensorSelector,-2);
+        sensorStart=button("Démarrer l’observation");sensorStart.setEnabled(false);margin(workshopPanel,sensorStart,-2);
+        sensorFinish=button("Cycle ou tentative effectué(e)");sensorFinish.setEnabled(false);margin(workshopPanel,sensorFinish,-2);
+        sensorCancel=button("Annuler l’observation");sensorCancel.setEnabled(false);margin(workshopPanel,sensorCancel,-2);
+        sensorStatus=label("Sélectionner un test",14,GREY);margin(workshopPanel,sensorStatus,-2);
+        sensorSelector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){updateRoscoActions();}
+            @Override public void onNothingSelected(AdapterView<?> parent){updateRoscoActions();}
+        });
+        sensorStart.setOnClickListener(v->askSensor());
+        sensorFinish.setOnClickListener(v->{if(sensorObservation!=null&&sensorFinish.isEnabled()){sensorObservation.finish(Wire.now());refreshSensor();}});
+        sensorCancel.setOnClickListener(v->{if(sensorObservation!=null){sensorObservation.interrupt("annulation opérateur");refreshSensor();}});
         margin(root,workshopPanel,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
@@ -253,6 +270,7 @@ public final class MainActivity extends Activity {
     private void clearValues(){
         clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
+        sensorStart.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
@@ -297,6 +315,8 @@ public final class MainActivity extends Activity {
         AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
         AtomicBoolean stepperCancel=new AtomicBoolean(false);
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
+        RoscoSensorObservation observation=new RoscoSensorObservation();sensorObservation=observation;
+        sensorStatus.setText(observation.status());
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -321,12 +341,15 @@ public final class MainActivity extends Activity {
                         while(!cancelled.get()){
                             try{
                                 RoscoSample sample=ecu.readSample();String firmware=ecu.firmwareName();
+                                observation.record(sample,Wire.now());
+                                for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                                 journal.sample(familyName,sample.receivedAtMs,sample.values());
                                 post(()->{if(!cancelled.get()){
                                     if(!firmware.isEmpty())identity.setText("Identification ECU : "+Hex.of(id)+" · "+firmware);
-                                    showSample(sample);
+                                    showSample(sample);refreshSensor();
                                 }});
                                 if(!cancelled.get()&&request.getAndSet(false)){
+                                    observation.invalidate();
                                     boolean acknowledged=false;
                                     try{
                                         ecu.clearFaults();acknowledged=true;
@@ -344,6 +367,7 @@ public final class MainActivity extends Activity {
                                 }
                                 RoscoWorkshop.Action action=workshopRequest.getAndSet(null);
                                 if(!cancelled.get()&&action!=null){
+                                    observation.invalidate();
                                     String message;boolean uncertain;
                                     if(action==RoscoWorkshop.Action.STEPPER){
                                         RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
@@ -417,9 +441,10 @@ public final class MainActivity extends Activity {
             catch(IOException|RuntimeException e){reason=cancelled.get()?"Arrêt demandé":"Échange interrompu : "+e.getMessage();}
             finally{
                 lastClosed=Wire.now();
+                observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();});
+                post(()->{active=false;activeDevice=-1;if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();});
             }
         });
     }
@@ -452,13 +477,48 @@ public final class MainActivity extends Activity {
     }
     private void updateRoscoActions(){
         boolean liveSession=active&&activeFamily>=0&&activeFamily<=1&&stop!=null&&!stop.get();
-        boolean free=liveSession&&!clearWaiting&&!workshopWaiting;
+        boolean observing=sensorObservation!=null&&sensorObservation.active();
+        boolean free=liveSession&&!clearWaiting&&!workshopWaiting&&!observing;
         clearRosco.setEnabled(free&&roscoDtcReady);
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
         outputButton.setEnabled(free&&workshopStationary);
         releaseAllButton.setEnabled(free&&roscoSampleReady);
         workshopStopButton.setEnabled(liveSession&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
+        if(sensorSelector!=null){
+            sensorSelector.setEnabled(free);
+            RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();
+            sensorStart.setEnabled(free&&sensorObservation!=null&&mode!=null&&sensorObservation.canStart(mode,Wire.now()));
+            sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
+            sensorCancel.setEnabled(liveSession&&observing);
+        }
+    }
+    private void refreshSensor(){
+        if(sensorObservation!=null)sensorStatus.setText(sensorObservation.status());
+        updateRoscoActions();
+    }
+    private void askSensor(){
+        RoscoSensorObservation observation=sensorObservation;
+        RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();
+        AtomicBoolean token=stop;
+        if(!sensorStart.isEnabled()||observation==null||mode==null||token==null)return;
+        if(mode==RoscoSensorObservation.Mode.TPS){
+            final int[] selected={0};
+            new android.app.AlertDialog.Builder(this).setTitle("TPS : référence du véhicule")
+                .setSingleChoiceItems(RoscoSensorObservation.TPS_REFERENCES,0,(d,i)->selected[0]=i)
+                .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(d,i)->confirmSensor(observation,token,mode,selected[0])).show();
+        }else confirmSensor(observation,token,mode,0);
+    }
+    private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref){
+        String instruction=mode==RoscoSensorObservation.Mode.TPS?
+            "Contact mis, moteur arrêté et véhicule immobilisé. Pédale relâchée au départ. Démarrer l’observation, attendre une mesure puis effectuer un aller-retour complet et lent de la pédale. Confirmer le cycle effectué.":
+            "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Contact mis, moteur arrêté. Démarrer l’observation, effectuer une tentative normale de démarrage et confirmer immédiatement après. Le programme ne commande pas le démarreur.";
+        new android.app.AlertDialog.Builder(this).setTitle(mode.label).setMessage(instruction)
+            .setNegativeButton("Annuler",null).setPositiveButton("Démarrer",(d,i)->{
+                if(sensorObservation!=observation||stop!=token||token.get()||!sensorStart.isEnabled()||sensorSelector.getSelectedItem()!=mode)return;
+                if(!observation.start(mode,ref,Wire.now()))sensorStatus.setText("Mesure initiale absente ou périmée ; attendre une lecture exploitable.");
+                else refreshSensor();updateRoscoActions();
+            }).show();
     }
     private void askWorkshop(RoscoWorkshop.Action action){
         boolean stepper=action==RoscoWorkshop.Action.STEPPER;
@@ -543,7 +603,7 @@ public final class MainActivity extends Activity {
     }
     private void stopSession(String reason){
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}
-        if(active&&stop!=null){stop.set(true);updateRoscoActions();setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
+        if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
     @Override protected void onStop(){super.onStop();stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){

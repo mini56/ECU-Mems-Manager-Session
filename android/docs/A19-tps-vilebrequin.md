@@ -1,0 +1,6 @@
+# A19 – Tests atelier TPS et vilebrequin (ROSCO direct / MEMS 1.9)
+Sources déjà consolidées : RECHERCHES/REGISTRE.md lots 50, 52, 54 ; mems222_sensor_observation.h lignes 62–111 et 697–738 ; diagnosticpanel.cpp runTestBookThrottleSweep et runLegacyCrank.
+- Observations de nouvelles réceptions ordinaires 80/7D, horodatage monotone au worker ; pas d'ordres supplémentaires, pas d'accès firmware conditionnant les observations.
+- TPS 80/09 brut 0–254, RPM nul, acquisition aller-retour, au moins trois réceptions sur 500 ms, confirmation du cycle par l'opérateur. Variation, sens, amplitude et historique 80/0E masque 80 séparés. Référence inconnue par défaut ; cinq branches documentées, seuils 100/130, comparaisons indicatives pour les cartes homologues ; aucune certification mécanique/constructeur.
+- Vilebrequin 80/01–02 et 80/19 (offset décimal 25), baseline arrêtée de moins de 1,5 s ; deux nouvelles réceptions minimum, paires positives distinguées de rotation seule/signal seul/absence observée. Le signal brut est conservé sans remplacer le booléen existant.
+- Intervalle maximal 3 s, doublons et mesures non exploitables écartés ; déconnexion/annulation → incomplet, résultat enregistré dans le journal par le worker. Pas d'autre commande atelier pendant l'observation. Tests synthétiques ajoutés, non exécutés. Pas de compilation/CI/essai matériel.

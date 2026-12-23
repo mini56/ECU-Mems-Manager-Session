@@ -1,0 +1,121 @@
+package fr.ecumems.manager.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Session-scoped, synchronized observations of distinct ordinary ROSCO receipts.
+ * Only the serial worker supplies frames and drains the journal; no writes to ECU.
+ */
+public final class RoscoSensorObservation {
+    public enum Mode {
+        TPS("Potentiomètre papillon (TPS)"),CRANK("Signal vilebrequin");
+        public final String label;
+        Mode(String label){this.label=label;}
+        @Override public String toString(){return label;}
+    }
+    public static final String[] TPS_REFERENCES={
+        "Référence non établie",
+        "DDBC2906 / DDBC3902 — 100",
+        "DDBW3902 — R8GMPI1416 / 1616 / 1616CVT / 1816 — 130",
+        "DDBF3902 — R6TBI11_8 / 14_8 / 14_8CVT / 14_16 — 100 (indicatif)",
+        "DDBG3902 — R6MPC14_16 / R6MPB14_16 — 100 (indicatif)",
+        "DDBK3902 — SYNCHRO_T2PS — 100 (indicatif)"
+    };
+    public static final class Range {
+        int count,first,last,low,high;
+        void add(int v){if(count==0)first=low=high=v;else{low=Math.min(low,v);high=Math.max(high,v);}last=v;count++;}
+        public boolean changed(){return count>=2&&high>low;}
+        public String describe(String unit){return count==0?"--":low+" à "+high+" "+unit+" ("+count+" lectures)";}
+    }
+    private RoscoSample latest;
+    private long latestAt=-1,startedAt=-1,first=-1,last=-1;
+    private Mode mode;
+    private int reference;
+    private Range tps=new Range(),rpm=new Range(),signal=new Range();
+    private int receipts,paired,positivePair;
+    private boolean rising,falling,tpsFault,tpsFaultUnknown;
+    private String status="Sélectionner un test";
+    private final List<String> notes=new ArrayList<>();
+    private boolean closed;
+    static Integer value(RoscoSample s,String key){
+        if(s==null)return null;Double d=s.values().get(key);return d==null?null:d.intValue();
+    }
+    public synchronized boolean active(){return mode!=null;}
+    public synchronized String status(){return status;}
+    public synchronized boolean canStart(Mode selected,long now){
+        if(closed||mode!=null||latest==null||now<latestAt||now-latestAt>1500)return false;
+        Integer speed=value(latest,"rpm"),rotation=value(latest,"crank_signal"),pot=value(latest,"throttle_pot_raw");
+        return speed!=null&&speed==0&&(rotation==null||rotation==0)
+            &&(selected!=Mode.TPS||(pot!=null&&pot>=0&&pot<=254));
+    }
+    public synchronized boolean start(Mode selected,int ref,long now){
+        if(selected==null||!canStart(selected,now))return false;
+        if(selected==Mode.TPS&&(ref<0||ref>=TPS_REFERENCES.length))return false;
+        mode=selected;reference=ref;startedAt=now;first=last=-1;receipts=paired=positivePair=0;
+        tps=new Range();rpm=new Range();signal=new Range();rising=falling=tpsFault=tpsFaultUnknown=false;
+        status=selected.label+" : acquisition démarrée, attendre une lecture.";
+        return true;
+    }
+    /** Invalidate an old baseline after a command or after a new session. */
+    public synchronized void invalidate(){latest=null;latestAt=-1;if(mode!=null)interrupt("autre commande atelier");}
+    public synchronized void record(RoscoSample sample,long at){
+        if(closed||sample==null||at<=latestAt)return;
+        latest=sample;latestAt=at;
+        if(mode==null||at<=startedAt||at<=last)return;
+        if(at-(last<0?startedAt:last)>3000){interrupt("rupture de fraîcheur");return;}
+        Integer speed=value(sample,"rpm"),rot=value(sample,"crank_signal_raw");
+        if(mode==Mode.TPS){
+            Integer pot=value(sample,"throttle_pot_raw");
+            if(speed==null||speed!=0||(rot!=null&&rot!=0)||pot==null||pot<0||pot>254){interrupt("moteur non arrêté ou TPS non exploitable");return;}
+            if(tps.count>0){rising|=pot>tps.last;falling|=pot<tps.last;}
+            tps.add(pot);
+            Integer dtc=sample.dtcBytes().get(1);
+            if(dtc==null)tpsFaultUnknown=true;else tpsFault|=(dtc&0x80)!=0;
+        }else{
+            if(speed==null&&rot==null){interrupt("régime et signal non reçus");return;}
+            if(speed!=null)rpm.add(speed);
+            if(rot!=null)signal.add(rot);
+            if(speed!=null&&rot!=null){paired++;if(speed>0&&rot>0)positivePair++;}
+        }
+        if(receipts++==0)first=at;
+        last=at;status=mode.label+" : "+details();
+    }
+    private boolean fresh(long now){return last>=0&&now>=last&&now-last<=3000;}
+    private String details(){
+        if(mode==Mode.TPS)
+            return "TPS "+tps.describe("brut")+(tps.count>0?" ; amplitude "+(tps.high-tps.low):"")
+                +" ; défaut mémorisé "+(tpsFault?"reçu":tpsFaultUnknown?"inconnu":"non reçu");
+        return "Régime "+rpm.describe("tr/min")+" ; signal "+signal.describe("brut")+" ; paires "+paired+" ; paires positives "+positivePair;
+    }
+    public synchronized boolean ready(long now){
+        return mode!=null&&fresh(now)&&(mode==Mode.TPS?receipts>=3&&last-first>=500:receipts>=2);
+    }
+    public synchronized String finish(long now){
+        if(mode==null)return status;
+        String verdict="Observations insuffisantes";
+        if(ready(now)){
+            if(mode==Mode.TPS){
+                verdict=!tps.changed()?"Pas de variation reçue":rising&&falling?"Progression aller-retour observée":"Aller-retour non confirmé";
+                if(reference>0&&rising&&falling){
+                    int threshold=reference==2?130:100,delta=tps.high-tps.low;
+                    verdict+=" ; amplitude "+(delta<threshold?"inférieure":delta>threshold?"supérieure":"égale")+" à la référence "+threshold;
+                }
+            }else{
+                if(positivePair>0)verdict="Rotation et signal reçus ensemble";
+                else if(rpm.count>0&&rpm.high>0&&(signal.count==0||signal.high==0))verdict="Rotation reçue seule";
+                else if(signal.count>0&&signal.high>0&&(rpm.count==0||rpm.high==0))verdict="Signal reçu seul";
+                else if(paired>=2&&rpm.high==0&&signal.high==0)verdict="Ni rotation ni signal observés";
+            }
+        }
+        String report=mode.label+" : "+verdict+" · "+details()
+            +(mode==Mode.TPS?" · "+TPS_REFERENCES[reference]+" · La course mécanique et les extrema non transmis ne sont pas certifiés.":" · Ce constat ne certifie pas l’état du capteur.");
+        return complete(report);
+    }
+    private String complete(String report){status=report;notes.add(report);mode=null;return report;}
+    public synchronized String interrupt(String reason){
+        if(mode==null)return status;
+        return complete(mode.label+" : test incomplet ("+reason+") · "+details());
+    }
+    public synchronized void close(){interrupt("fin de session");closed=true;latest=null;}
+    public synchronized List<String> drainNotes(){List<String> copy=new ArrayList<>(notes);notes.clear();return copy;}
+}
