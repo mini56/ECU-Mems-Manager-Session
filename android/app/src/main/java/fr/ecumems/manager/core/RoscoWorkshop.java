@@ -36,10 +36,12 @@ public final class RoscoWorkshop {
         SAVE_ADAPTATIONS("Sauvegarder les adaptations",0x81,0),
         HOT_COMPARE("HOTDBPOS — comparaison seule",0,0),
         HOT_INCREMENT("HOTDBPOS — augmenter",0x89,0),
-        HOT_DECREMENT("HOTDBPOS — diminuer",0x8a,0);
+        HOT_DECREMENT("HOTDBPOS — diminuer",0x8a,0),
+        HOT_AUTOMATIC("HOTDBPOS — réglage automatique",0,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
-        public boolean hotMaintenance(){return this==HOT_COMPARE||this==HOT_INCREMENT||this==HOT_DECREMENT;}
+        public boolean hotMaintenance(){return this==HOT_COMPARE||this==HOT_INCREMENT||this==HOT_DECREMENT||this==HOT_AUTOMATIC;}
+        public boolean hotAutomatic(){return this==HOT_AUTOMATIC;}
         public boolean hotReadOnly(){return this==HOT_COMPARE;}
         public boolean lamp(){return this==MIL_LAMP||this==AMBIENT_LAMP;}
         public boolean adjustment(){return this==RESET_ADAPTATIONS||this==SAVE_ADAPTATIONS;}

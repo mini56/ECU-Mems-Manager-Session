@@ -1,0 +1,7 @@
+# A28 – HOTDBPOS automatique MEMS 1.x
+Sources existantes : RECHERCHES/REGISTRE.md lot 70, mems222_sensor_observation.h lignes 351–378, memsinterface.cpp 1657–1704.
+- Choix et confirmation opérateur séparés ; uniquement si réglage nécessaire et conditions fraîches A27 vérifiées. Cible numérique initiale bornée 5–50, direction fixe dérivée de l'écart réel, conflit de directions → aucun ordre. Écart initial ou borné ≤3 → lecture seule (aucun ordre).
+- 89 ou 8A, relecture 80 après chaque commande. Réponse 1–254 égale à HOTDBPOS relu, conditions toujours valides, rapprochement strict, déplacement dans le sens choisi ; dépassement hors tolérance ou divergence interrompt. La correspondance physique du retour reste à vérifier au banc.
+- Maximum 50 commandes et 15 s, réserve hôte 1 400 ms pour un échange de 1 000 ms et relecture 400 ms avant toute nouvelle émission. Annulation, timeout ou absence de relecture → arrêt, pas de réutilisation de preuve du pas précédent. Aucune sauvegarde automatique ni F4 (ajustement, pas une sortie forcée).
+- Journal : cible, commande, réponses et positions par étape, nombre, écarts avant/après. Les bornes, tolérances, contrôle de progression, correspondance de retour et réserves temporelles sont les adaptations/protections hôte, non une certification du cycle TestBook ni du ralenti physique.
+- Tests source ajoutés, non exécutés. Aucun run, compilation, essai matériel ni modification Windows/DLL.
