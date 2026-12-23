@@ -31,9 +31,10 @@ public final class RoscoSample {
         single("idle_steps", a, 18, 1);
         word("coil_us", a, 23, 2);
         // Ordinary transport establishes the historical scale without a firmware catalogue.
-        single("throttle_deg", b, 2, mems19?0.5:0.6);
-        temp("ambient_c",a,4);temp("fuel_temp_c",a,6);
-        single("throttle_mv",a,9,20);
+        single("throttle_deg", b, 2, mems19||profile!=null?0.5:0.6);
+        if(profile==null&&!RoscoFacts.unusedAmbient(this.firmwareName))temp("ambient_c",a,4);
+        if(profile!=null?profile.fuelTemperature:!RoscoFacts.unusedFuel(this.firmwareName))temp("fuel_temp_c",a,6);
+        single("throttle_mv",a,9,profile!=null?5000.0/255:20);
         scaled("ignition_advance_deg",a,22,0.5,-24);
         single("idle_base_steps",b,15,1);
         scaled("idle_signed_rpm",b,19,25,-3200);
@@ -44,11 +45,14 @@ public final class RoscoSample {
         if(has(b,10))values.put("closed_loop",Hex.u(b[10])!=0?1.0:0.0);
         if(has(b,9)&&Hex.u(b[9])<=1)values.put("lambda_fault",Hex.u(b[9])==0?1.0:0.0);
         if(has(a,25))values.put("crank_signal",Hex.u(a[25])!=0?1.0:0.0);
-        if(has(a,10)&&(Hex.u(a[10])<=1||(mems19&&oneBit(Hex.u(a[10])))))
+        if(has(a,10)&&(Hex.u(a[10])<=1||((mems19||profile!=null)&&oneBit(Hex.u(a[10])))))
             values.put("throttle_closed",Hex.u(a[10])==0?1.0:0.0);
-        if(mems19){
+        boolean injectionProfile=profile!=null||RoscoFacts.injectionProfile(this.firmwareName,identity);
+        if(mems19||injectionProfile||RoscoFacts.compatible010(this.firmwareName,identity))
             scaled("injection_correction_us",b,11,8,-1024);
+        if(mems19||(injectionProfile&&(profile==null||!profile.alternateTransmission)))
             scaled("lambda_feedback_percent",b,12,1,-100);
+        if(mems19||profile!=null){
             single("idle_hot_steps",a,16,1);
             single("learn_voltage_v",a,17,0.1);
             if(has(b,21))values.put("idle_error_rpm",(double)(unsignedWord(b,20)-32768));
@@ -56,17 +60,35 @@ public final class RoscoSample {
             for(int i=0;i<4;i++)word("tps_ref"+(i+1),b,23+2*i,1.0/256);
             if(has(a,15)&&has(b,19)){
                 int magnitude=Math.abs(Hex.u(b[19])-128);
-                if(((magnitude*4)&255)==Hex.u(a[15]))values.put("idle_amplitude_rpm",magnitude*25.0);
+                if(mems19&&((magnitude*4)&255)==Hex.u(a[15]))values.put("idle_amplitude_rpm",magnitude*25.0);
             }
-            if(has(a,11)&&oneBit(Hex.u(a[11])))values.put("pn_input",Hex.u(a[11])!=0?1.0:0.0);
+            if(profile!=null&&has(a,15)){
+                double amplitude=Hex.u(a[15])*6.25;values.put("idle_amplitude_rpm",amplitude);
+                if(has(b,19))values.put("idle_amplitude_coherent",amplitude==Math.abs((Hex.u(b[19])-128)*25.0)?1.0:0.0);
+            }
+            if(has(a,11)){
+                int dn=Hex.u(a[11]);
+                if(mems19&&oneBit(dn)){
+                    values.put("pn_input",dn!=0?1.0:0.0);
+                    if(RoscoFacts.pnAcPolarityKnown(this.firmwareName))values.put("pn_active",dn!=0?1.0:0.0);
+                }else if(profile!=null&&(dn==0||dn==profile.pnMask)){
+                    values.put("pn_input",dn!=0?1.0:0.0);
+                    values.put("pn_active",dn==0?1.0:0.0);
+                }
+            }
             if(has(a,12)&&Hex.u(a[12])<=1)values.put("ac_active",Hex.u(a[12])==0?1.0:0.0);
-            boolean onKnown=has(b,1)&&oneBit(Hex.u(b[1])),offKnown=has(a,27)&&Hex.u(a[27])<=1;
+            boolean onKnown=has(b,1)&&(profile==null?oneBit(Hex.u(b[1])):(Hex.u(b[1])==0||Hex.u(b[1])==profile.ignitionMask));
+            boolean offKnown=has(a,27)&&Hex.u(a[27])<=1;
             boolean on=onKnown&&Hex.u(b[1])!=0,off=offKnown&&Hex.u(a[27])!=0;
             if(!(onKnown&&offKnown&&on==off)){
                 if(onKnown)values.put("ignition_on",on?1.0:0.0);
                 if(offKnown)values.put("ignition_off",off?1.0:0.0);
             }
-            ignitionAdjustment19(a,b);
+            if(mems19){
+                ignitionAdjustment19(a,b);
+                if(RoscoFacts.fanRequestKnown(this.firmwareName)&&has(b,32)&&(Hex.u(b[32])==0||Hex.u(b[32])==8))
+                    values.put("fan_request",Hex.u(b[32])!=0?1.0:0.0);
+            }else scaled("ignition_adjustment_deg",b,18,0.5,-24);
         }else{
             scaled("ignition_adjustment_deg",b,18,0.5,-24);
             if(has(b,1)&&Hex.u(b[1])<=1)values.put("ignition_on",Hex.u(b[1])!=0?1.0:0.0);

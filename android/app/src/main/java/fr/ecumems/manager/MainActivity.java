@@ -162,6 +162,8 @@ public final class MainActivity extends Activity {
         addValue(roscoDetails,"ignition_off","Contact coupé","0/1");
         addValue(roscoDetails,"pn_input","Entrée P/N électrique","0/1");
         addValue(roscoDetails,"ac_active","Climatisation active","0/1");
+        addValue(roscoDetails,"pn_active","Position P/N (qualifiée)","0/1");
+        addValue(roscoDetails,"fan_request","Demande ventilateur (calculateur)","0/1");
         addValue(roscoDetails,"tps_ref1","Référence papillon 1","");
         addValue(roscoDetails,"tps_ref2","Référence papillon 2","");
         addValue(roscoDetails,"tps_ref3","Référence papillon 3","");
