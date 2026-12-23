@@ -707,7 +707,7 @@ public final class MainActivity extends Activity {
         Mems2jWorkshop.Action action=(Mems2jWorkshop.Action)workshop2jSelector.getSelectedItem();
         if(action==null)return;
         AtomicReference<Mems2jWorkshop.Request> request=workshop2jRequested;AtomicBoolean token=stop;
-        if(action==Mems2jWorkshop.Action.RELEASE){confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,0));return;}
+        if(!action.pulse()){confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,0));return;}
         new android.app.AlertDialog.Builder(this).setTitle("Topologie réellement équipée").setItems(new String[]{"4 cylindres","6 cylindres"},(d,i)->{
             if(!workshop2jButton.isEnabled()||request!=workshop2jRequested||token!=stop||token.get())return;
             int topology=i==0?4:6,limit=action==Mems2jWorkshop.Action.IGNITION?topology/2:topology;
@@ -719,9 +719,9 @@ public final class MainActivity extends Activity {
     }
     private void confirmMems2jWorkshop(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Request test){
         boolean release=test.action==Mems2jWorkshop.Action.RELEASE;
-        CheckBox verified=new CheckBox(this);verified.setText(release?"Je confirme la demande de fin de session et le contrôle physique des sorties.":"Je confirme le montage, la voie logique et les précautions physiques.");
+        CheckBox verified=new CheckBox(this);verified.setText(release?"Je confirme la demande de fin de session et le contrôle physique des sorties.":test.action.pulse()?"Je confirme le montage, la voie logique et les précautions physiques.":"Je confirme les conditions de l’observation sélectionnée.");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(test.action.label)
-            .setMessage(release?"Une demande 20 termine le dialogue diagnostic. Ne démontre pas une coupure d’alimentation ni un arrêt électrique. Reconnexion manuelle après la tentative.":"Moteur arrêté, véhicule immobilisé. Respecter les procédures atelier de sécurité carburant et haute tension ; sélectionner la voie logique réellement confirmée. Une seule demande, niveau de session 3 et régime nul vérifiés avant envoi. Un acquittement ne prouve pas une étincelle ou une injection physique.")
+            .setMessage(release?"Une demande 20 termine le dialogue diagnostic. Ne démontre pas une coupure d’alimentation ni un arrêt électrique. Reconnexion manuelle après la tentative.":test.action==Mems2jWorkshop.Action.BATTERY?"Contact mis, véhicule immobilisé. Trois lectures de tension sur au moins 500 ms, référence minimale 11 V. Aucune commande active.":test.action==Mems2jWorkshop.Action.ROM_TEST?"Moteur arrêté, véhicule immobilisé. Une demande de checksum ROM C8 suivie d’une lecture du résultat mémorisé ; aucun zéro ne certifie un autotest récent ou le bon état complet de l’ECU.":test.action.readOnly()?"Lire le résultat mémorisé, sans déclencher le test. Ne pas interpréter le résultat comme récent.":"Moteur arrêté, véhicule immobilisé. Respecter les procédures atelier de sécurité carburant et haute tension ; sélectionner la voie logique réellement confirmée. Une seule demande, niveau de session 3 et régime nul vérifiés avant envoi. Un acquittement ne prouve pas une étincelle ou une injection physique.")
             .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Confirmer",(d,i)->{
                 if(!verified.isChecked()||!workshop2jButton.isEnabled()||request!=workshop2jRequested||token!=stop||token.get()||!test.valid())return;
                 workshop2jWaiting=true;workshop2jReady=false;update2jControls();workshop2jStatus.setText("Demande "+test.action.label);request.set(test);

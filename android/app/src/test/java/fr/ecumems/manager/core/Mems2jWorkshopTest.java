@@ -20,6 +20,26 @@ public class Mems2jWorkshopTest {
         },()->false);
         assertEquals(2,sent.size());assertFalse(r.attempted);
     }
+    @Test public void batteryUsesThreeIndependentReadsOver500ms(){
+        long[] time={0};int[] n={0};
+        Mems2jWorkshop.Result r=Mems2jWorkshop.run(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.BATTERY,0,0),(cmd,expected,timeout,pending)->{
+            assertArrayEquals(Hex.bytes(0x21,0x10),cmd);n[0]++;int mv=11000+n[0];return Hex.bytes(0x61,0x10,mv>>>8,mv&255);
+        },()->false,()->time[0],ms->time[0]+=ms);
+        assertEquals(3,n[0]);assertEquals(500,r.observationMs);assertEquals(11001,r.minMv);assertTrue(r.description().contains("Minimum 11 V respecté"));
+    }
+    @Test public void romZeroIsNotFreshnessProof(){
+        List<byte[]> sent=new ArrayList<>();
+        Mems2jWorkshop.Result r=Mems2jWorkshop.run(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.ROM_TEST,0,0),(cmd,expected,timeout,pending)->{
+            sent.add(cmd);return sent.size()==1?Hex.bytes(0x61,0x09,0,0):sent.size()==2?expected:Hex.bytes(0x73,0xc8,0);
+        },()->false);
+        assertEquals(3,sent.size());assertEquals(0,r.rawSelfTest);assertTrue(r.acknowledged);assertTrue(r.description().contains("ne certifie pas la réussite"));
+    }
+    @Test public void storedResultNoStart(){
+        Mems2jWorkshop.Result r=Mems2jWorkshop.run(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.COIL_RESULT,0,0),(cmd,expected,timeout,pending)->{
+            assertArrayEquals(Hex.bytes(0x33,0xc1),cmd);return Hex.bytes(0x73,0xc1,2,0xff,0xff);
+        },()->false);
+        assertFalse(r.attempted);assertEquals(-1,r.coilChargeRaw);assertEquals(-2,r.coilChargeUs);
+    }
     @Test public void globalReleaseClosesWithoutRetries(){
         List<byte[]> sent=new ArrayList<>();
         Mems2jWorkshop.Result r=Mems2jWorkshop.run(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.RELEASE,0,0),(cmd,expected,timeout,pending)->{sent.add(cmd);return expected;},()->false);

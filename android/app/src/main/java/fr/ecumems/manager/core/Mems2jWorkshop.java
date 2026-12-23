@@ -2,20 +2,25 @@ package fr.ecumems.manager.core;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 /** Exclusive, qualified normal-session atelier requests, not firmware gates. */
 public final class Mems2jWorkshop {
     private Mems2jWorkshop(){}
     public enum Action {
         IGNITION("Test bobine d’allumage (C1)",0xc1),INJECTION("Test injecteur (C2)",0xc2),
-        RELEASE("Désactiver tous les actionneurs (fin de session)",0x20);
+        RELEASE("Désactiver tous les actionneurs (fin de session)",0x20),
+        BATTERY("Contrôle de tension DDBR3907",0x10),SELF_TEST_READ("Lire le résultat mémorisé ECM DDBR4406",0xc8),
+        ROM_TEST("Demander le contrôle checksum ROM C8",0xc8),COIL_RESULT("Lire le résultat mémorisé bobine DDBR5913",0xc1);
         public final String label;final int id;
         Action(String label,int id){this.label=label;this.id=id;}
+        public boolean pulse(){return this==IGNITION||this==INJECTION;}
+        public boolean readOnly(){return this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT;}
         @Override public String toString(){return label;}
     }
     public static final class Request {
         public final Action action;public final int topology,channel;
         public Request(Action action,int topology,int channel){this.action=action;this.topology=topology;this.channel=channel;}
-        public boolean valid(){return action!=null&&(action==Action.RELEASE||
+        public boolean valid(){return action!=null&&(!action.pulse()||
             ((topology==4||topology==6)&&channel>=1&&channel<=(action==Action.IGNITION?topology/2:topology)));}
         byte[] command(){if(!valid())throw new IllegalArgumentException("Topologie");return action==Action.RELEASE?Hex.bytes(0x20):Hex.bytes(0x31,action.id,channel);}
         byte[] expected(){return action==Action.RELEASE?Hex.bytes(0x60):Hex.bytes(0x71,action.id);}
@@ -26,21 +31,65 @@ public final class Mems2jWorkshop {
         public final Request request;
         public boolean sessionGranted,engineStopped,attempted,acknowledged,refused,interrupted,failed;
         public byte[] ack;public String detail="";
+        public int minMv=Integer.MAX_VALUE,maxMv=Integer.MIN_VALUE,samples,rawSelfTest=-1,coilOpaque=-1,coilChargeRaw,coilChargeUs;
+        public long observationMs;
         Result(Request request){this.request=request;}
         public boolean mustClose(){return request.action==Action.RELEASE&&attempted&&!refused;}
         public boolean uncertain(){return failed||(attempted&&!refused&&(!acknowledged||interrupted));}
         public String description(){
-            return request.action.label+(request.action==Action.RELEASE?"":" · "+request.topology+" cylindres, voie "+request.channel)+" : "+
+            if(request.action==Action.BATTERY)return request.action.label+" : "+(samples==3&&observationMs>=500&&!failed&&!interrupted?(minMv>=11000?"Minimum 11 V respecté":"Tension sous 11 V"):"Observation non concluante")+(samples==0?"":" · "+samples+" lecture(s), "+minMv/1000.0+" à "+maxMv/1000.0+" V / "+observationMs+" ms")+(detail.isEmpty()?"":" · "+detail)+" · Tension lue par l’ECU, pas une mesure indépendante de batterie.";
+            if(request.action==Action.SELF_TEST_READ||request.action==Action.ROM_TEST){
+                String value=rawSelfTest<0?"Résultat non reçu":String.format(java.util.Locale.ROOT,"Octet %02X · ROM %s · ADC %s · bits non attribués %02X",rawSelfTest,(rawSelfTest&1)!=0?"signalé":"non signalé",(rawSelfTest&4)!=0?"signalé":"non signalé",rawSelfTest&0xfa);
+                return request.action.label+" : "+(request.action==Action.ROM_TEST?(acknowledged?"C8 acquitté · ":"Départ non confirmé · "):"")+value+(detail.isEmpty()?"":" · "+detail)+" · Résultat potentiellement historique ; un zéro ne certifie pas la réussite ni la fraîcheur de l’autotest.";
+            }
+            if(request.action==Action.COIL_RESULT)return request.action.label+" : "+(coilOpaque<0?"Résultat non reçu":"Octet opaque "+coilOpaque+" · charge brute signée "+coilChargeRaw+" · calcul TestBook "+coilChargeUs+" µs")+(detail.isEmpty()?"":" · "+detail)+" · Âge inconnu, aucune mesure électrique certifiée.";
+            return request.action.label+(!request.action.pulse()?"":" · "+request.topology+" cylindres, voie "+request.channel)+" : "+
                 (!attempted?"Commande non envoyée":refused?"Refus ECU":acknowledged?(request.action==Action.IGNITION?"Retour de routine acquitté":request.action==Action.INJECTION?"Demande service acquittée":"Fin de session acquittée"):"Échange non confirmé")+
                 (interrupted?" · Interrompu":"")+(detail.isEmpty()?"":" · "+detail)+(mustClose()?" · Reconnexion manuelle requise":"")+" · Aucun fonctionnement électrique ou mécanique certifié.";
         }
     }
+    interface Pause {void pause(int ms)throws IOException;}
     static Result run(Request request,Mems2jFaultClear.Exchange tx,BooleanSupplier stop){
+        return run(request,tx,stop,Wire::now,ms->{try{Thread.sleep(ms);}catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException(e);}});
+    }
+    static Result run(Request request,Mems2jFaultClear.Exchange tx,BooleanSupplier stop,LongSupplier clock,Pause pause){
         Result r=new Result(request);
         if(!request.valid()){r.detail="Topologie/voie non confirmée";return r;}
         try{
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
-            if(request.action!=Action.RELEASE){
+            if(request.action==Action.BATTERY){
+                long first=-1;
+                for(int i=0;i<3;i++){
+                    if(stop.getAsBoolean()){r.interrupted=true;return r;}
+                    if(i>0)pause(250);
+                    if(stop.getAsBoolean()){r.interrupted=true;return r;}
+                    byte[] data=tx.request(Hex.bytes(0x21,0x10),Hex.bytes(0x61,0x10),400,false);
+                    if(data==null||data.length<4||!KwpCodec.prefix(data,Hex.bytes(0x61,0x10))){r.failed=data==null;r.detail="Tension non reçue";return r;}
+                    int mv=(short)KwpCodec.word(data,2);if(mv<0){r.detail="Tension signée invalide";return r;}
+                    long now=clock.getAsLong();if(first<0)first=now;r.observationMs=now-first;
+                    r.samples++;r.minMv=Math.min(r.minMv,mv);r.maxMv=Math.max(r.maxMv,mv);
+                }
+                return r;
+            }
+            if(request.action==Action.SELF_TEST_READ||request.action==Action.COIL_RESULT||request.action==Action.ROM_TEST){
+                if(request.action==Action.ROM_TEST){
+                    byte[] rpm=tx.request(Hex.bytes(0x21,0x09),Hex.bytes(0x61,0x09),400,false);
+                    r.engineStopped=engineStopped(rpm);if(!r.engineStopped){r.failed=rpm==null;r.detail="Régime nul non confirmé";return r;}
+                    if(stop.getAsBoolean()){r.interrupted=true;return r;}
+                    r.attempted=true;r.ack=tx.request(Hex.bytes(0x31,0xc8),Hex.bytes(0x71,0xc8),1000,false);
+                    r.acknowledged=Arrays.equals(r.ack,Hex.bytes(0x71,0xc8));r.refused=Mems2jLearnedSettings.refused(r.ack,0x31);
+                    if(!r.acknowledged)return r;
+                }
+                if(stop.getAsBoolean()){r.interrupted=true;return r;}
+                int service=request.action==Action.COIL_RESULT?0xc1:0xc8;
+                byte[] result=tx.request(Hex.bytes(0x33,service),Hex.bytes(0x73,service),400,false);
+                if(result==null){r.failed=true;r.detail="Absence de résultat";return r;}
+                if(!KwpCodec.prefix(result,Hex.bytes(0x73,service))||result.length!=(service==0xc1?5:3)){r.detail="Résultat refusé ou non qualifié";return r;}
+                if(service==0xc1){r.coilOpaque=Hex.u(result[2]);r.coilChargeRaw=(short)KwpCodec.word(result,3);r.coilChargeUs=(short)(2*r.coilChargeRaw);}
+                else r.rawSelfTest=Hex.u(result[2]);
+                return r;
+            }
+            if(request.action.pulse()){
                 byte[] level=tx.request(Hex.bytes(0x21,0x18),Hex.bytes(0x61,0x18),400,false);
                 r.sessionGranted=sessionGranted(level);
                 if(!r.sessionGranted){r.failed=level==null;r.detail="Niveau de session 3 non reçu";return r;}
