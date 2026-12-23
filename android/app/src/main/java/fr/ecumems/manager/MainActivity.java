@@ -522,10 +522,23 @@ public final class MainActivity extends Activity {
                         .setSingleChoiceItems(RoscoMapObservation.TRANSIENT_REFERENCES,0,(dd,j)->transientRef[0]=j)
                         .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(dd,j)->confirmSensor(observation,token,mode,idle[0],transientRef[0])).show();
                 }).show();
+        }else if(mode==RoscoSensorObservation.Mode.IDLE){
+            final int[] ref={0};
+            new android.app.AlertDialog.Builder(this).setTitle("Ralenti : référence confirmée du véhicule")
+                .setSingleChoiceItems(RoscoIdleObservation.REFERENCES,0,(d,i)->ref[0]=i)
+                .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(d,i)->{
+                    if(ref[0]==0){confirmSensor(observation,token,mode,0,0);return;}
+                    final int[] band={0};
+                    new android.app.AlertDialog.Builder(this).setTitle("Tranche du CD (en cas de doute, non établie)")
+                        .setSingleChoiceItems(RoscoIdleObservation.BANDS,0,(dd,j)->band[0]=j)
+                        .setNegativeButton("Annuler",null).setPositiveButton("Suivant",(dd,j)->confirmSensor(observation,token,mode,ref[0],band[0])).show();
+                }).show();
         }else confirmSensor(observation,token,mode,0,0);
     }
     private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
-        String instruction=mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?
+        String instruction=mode==RoscoSensorObservation.Mode.IDLE?
+            "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur déjà chaud au ralenti, pédale relâchée. Acquisition automatique d’au moins cinq secondes, sans commander le moteur pas à pas. Les références du CD sont indicatives ; aucun réglage automatique.":
+            mode==RoscoSensorObservation.Mode.LAMBDA||mode==RoscoSensorObservation.Mode.LAMBDA_REGULATION?
             "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur en marche, conditions normales de fonctionnement. Observer les valeurs réellement reçues sur au moins cinq secondes. Le contrôle ne commande ni le moteur ni le chauffage de sonde. Une boucle ouverte ou une donnée non reçue peut rendre le résultat non concluant.":
             mode==RoscoSensorObservation.Mode.TEMPERATURE?
             "Contact mis, véhicule immobilisé. Observer les quatre voies de température lorsqu’elles sont reçues, ainsi que les historiques interprétables. Le contrôle ne commande rien et n’efface aucun défaut.":

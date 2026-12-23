@@ -1,0 +1,6 @@
+# A23 – Ralenti chaud et positions MEMS 1.x
+Source déjà consolidée : RECHERCHES/REGISTRE.md lot 57 et 134–135 ; mems222_sensor_observation.h lignes 199–266 ; diagnosticpanel.cpp runLegacyIdle et legacyIdleRefs.
+- 80/01–02 régime, 80/0A contact ralenti, 80/12 position IAC, 80/10 position à chaud, 7D/0F position de base. 80/03 température, DTC0/01. Min/max, compteurs absences/non qualifiées et différences signées chaud−IAC sur même réception. 255 non qualifié pour les positions ; zéro conservé.
+- Observation 5 s et ≥3 réceptions, délai hôte maximal 15 s, rupture 3 s ; fin automatique de l'observation seulement, pas d'ordre ECU. Régime nul/inconnu, contact ouvert ou session perdue interrompent. Contact absent enregistré sans inventer état.
+- 15 profils de référence et 3 tranches du CD, option inconnue par défaut. IAC min/nom/max bruts SML, nominal 875 sauf DDBK 800, écart RPM indicatif. Qualification de réception seulement si référence connue, toutes voies présentes et ECT sans DTC connu, 88–110 °C. Échelle SML non certifiée ; pas de tolérance ni verdict mécanique, pas de réglage actif.
+- Tests source ajoutés ; ni compilation, ni CI, ni test banc. Aucun changement des tests actifs existants, du programme Windows ou des DLL.
