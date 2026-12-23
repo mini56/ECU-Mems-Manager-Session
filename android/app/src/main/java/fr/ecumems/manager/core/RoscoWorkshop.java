@@ -29,9 +29,12 @@ public final class RoscoWorkshop {
         INJECTORS_14("Injecteurs GMPI — groupe 1-4",0xda,0xf4),
         INJECTORS_23("Injecteurs GMPI — groupe 2-3",0xdb,0xf4),
         IGNITION_COIL("Bobine d’allumage",0xf8,0xf4),
-        RELEASE_ALL("Désactiver tous les actionneurs",0xf4,0xf4);
+        RELEASE_ALL("Désactiver tous les actionneurs",0xf4,0xf4),
+        RESET_ADAPTATIONS("Réinitialiser les adaptations",0x0f,0),
+        SAVE_ADAPTATIONS("Sauvegarder les adaptations",0x81,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
+        public boolean adjustment(){return this==RESET_ADAPTATIONS||this==SAVE_ADAPTATIONS;}
         public boolean pulse(){return this==INJECTOR_LEGACY||this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23||this==IGNITION_COIL;}
         public boolean groupInjection(){return this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23;}
         public boolean instrument(){return this==GAUGE_MIN||this==GAUGE_MAX||this==TACHOMETER;}
@@ -64,7 +67,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.instrument()||action.pulse()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.instrument()||action.pulse()||action.adjustment()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}

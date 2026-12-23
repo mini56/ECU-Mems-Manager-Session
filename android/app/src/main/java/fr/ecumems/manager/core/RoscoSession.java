@@ -156,6 +156,26 @@ public final class RoscoSession implements Closeable {
             return confirmed;
         });
     }
+    /** Single 0F or 81 exchange, 700 ms total, no retry and no F4. */
+    public RoscoAdjustment.Result adjust(RoscoWorkshop.Action action,RoscoSample before,BooleanSupplier stopped){
+        return RoscoAdjustment.run(action,before,new RoscoAdjustment.Transport(){
+            @Override public boolean stationary()throws IOException{
+                long start=Wire.now();byte[] raw=frameWithin(0x80,start+RoscoWorkshop.MAX_SAMPLE_MS);
+                return RoscoWorkshop.Safety.from80(raw,Wire.now()-start).stationary;
+            }
+            @Override public int command(RoscoWorkshop.Action selected)throws IOException{
+                if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+                int cmd=selected.on;long deadline=Wire.now()+700;
+                wire.sendWithin(Hex.bytes(cmd),deadline);
+                if(localEcho)wire.expect(cmd,deadline,"Écho du câble");
+                wire.expect(cmd,deadline,"Écho ECU");
+                int answer=wire.next(deadline);
+                trace.accept("ADAPTATIONS "+Hex.of(Hex.bytes(cmd,answer)));
+                return answer;
+            }
+            @Override public RoscoSample readback()throws IOException{return readPair();}
+        },stopped);
+    }
     public boolean releaseAllActuators()throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
         return releaseWorkshop();

@@ -1,0 +1,6 @@
+# A18 — Adaptations MEMS 1.x
+- Portage des commandes existantes dans memsinterface.cpp : 0F (réinitialiser), 81 (sauvegarder). Une seule transaction de commande, délai global 700 ms, acquittement strict 00. Aucun envoi automatique ni dépendance à un firmware identifié.
+- Sélection volontaire avec confirmation distincte. Lecture récente 80 : moteur arrêté. Les commandes sont sérialisées avec le diagnostic. Ce ne sont ni CC (DTC), ni F4 (libération), ni FA (redémarrage).
+- Après réponse, relecture 80/7D même si le retour n'est pas 00. Journal et statut : réponse, relecture, valeurs décodées communes avant/après. Ne pas déduire d'un 00 que les adaptations ont effectivement toutes été mises à zéro ou écrites en mémoire persistante. Donnée manquante non remplacée par zéro. Timeout : aucune répétition, fermeture de session.
+- Annulation avant émission ; après émission, aucune annulation de l'écriture n'est présumée. L'arrêt de la connexion peut interrompre sa confirmation.
+- Tests unitaires ajoutés, non exécutés : commandes distinctes, réponse non nulle, moteur tournant, annulation et pertes de communication. Aucun run CI, compilation ou test matériel. Desktop/DLL inchangés. USB uniquement.
