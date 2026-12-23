@@ -204,7 +204,7 @@ public final class KwpSession implements Closeable {
             @Override public boolean unresolved(){return unresolved;}
             @Override public void pause(int ms)throws IOException{wire.pause(ms);}
         };
-        result.timedResult=request.action.instrument()?Mems2jTimedOutput.runCycle(request.action.id,request.channel,outputTransport,stop,Wire::now):Mems2jTimedOutput.run(request.action.id,request.channel,outputTransport,stop,Wire::now);
+        result.timedResult=request.action==Mems2jWorkshop.Action.CURRENT_TEST?Mems2jTimedOutput.run(request.channel,1,outputTransport,stop,Wire::now):request.action.instrument()?Mems2jTimedOutput.runCycle(request.action.id,request.channel,outputTransport,stop,Wire::now):Mems2jTimedOutput.run(request.action.id,request.channel,outputTransport,stop,Wire::now);
         return result;
     }
     private byte[] iacBounded(byte[] cmd,byte[] expected,long deadline)throws IOException{
