@@ -60,7 +60,7 @@ public class Mems2jIacTest {
     }
     private static final class MaintainedFake implements Mems2jIac.Transport{
         final Fake baseline=new Fake();final Mems2jIac.Layout l=baseline.l;
-        long now;int forceCalls,releaseCalls,target;boolean noReload,ambiguous,shortMode;
+        long now;int forceCalls,releaseCalls,target;boolean noReload,ambiguous,shortMode,natural;
         public byte[] read(byte[] cmd,byte[] expected,int timeout){return baseline.read(cmd,expected,timeout);}
         public byte[] ram(int address,int count,boolean cleanup){return baseline.ram(address,count,cleanup);}
         public boolean unresolved(){return false;}
@@ -68,7 +68,7 @@ public class Mems2jIacTest {
         public boolean prepareBounded(long deadline){now+=20;return now<deadline;}
         public byte[] ramBounded(int address,int count,long deadline){
             now+=20;byte[] p=new byte[count+1];p[0]=0x63;
-            if(address==l.flags){
+            if(address==l.flags&&!(natural&&forceCalls>1)){
                 p[1+l.forceOffset]=(byte)l.forceMask;p[1+l.maskAddress-l.flags+1]=4;if(shortMode)p[1]=8;
             }else if(address==l.counter)p[2]=(byte)(forceCalls==1?50:noReload?5:90);
             return p;
@@ -88,6 +88,12 @@ public class Mems2jIacTest {
             Mems2jIac.move(r,f,"ADJMP002",()->false,()->f.now);
             assertEquals(progressing?2:1,f.forceCalls);assertEquals(1,f.releaseCalls);assertTrue(f.now<=1000);assertFalse(r.uncertain());
         }
+    }
+    @Test public void freshNormalStateAfterExclusiveForceAvoidsUnnecessaryRelease(){
+        MaintainedFake f=new MaintainedFake();f.natural=true;
+        Mems2jWorkshop.Result r=new Mems2jWorkshop.Result(new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IAC_MAINTAIN,0,2));
+        Mems2jIac.move(r,f,"ADJMP002",()->false,()->f.now);
+        assertEquals(2,f.forceCalls);assertEquals(0,f.releaseCalls);assertFalse(r.uncertain());assertTrue(r.detail.contains("libération naturelle vérifiée"));
     }
     @Test public void maintainedModeNeverExtendsDeadlineOrRenewalLimit(){
         MaintainedFake f=new MaintainedFake();

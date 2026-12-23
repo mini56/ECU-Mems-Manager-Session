@@ -128,7 +128,7 @@ public final class Mems2jIac {
     }
     static byte[] longRelease(){return Hex.bytes(0x30,0xb2,0,0,0);}
     static final class MaintenanceEvidence{
-        int attempts,reloads,observed=-1,limit=8;boolean positionReceived,ambiguous;
+        int attempts,reloads,observed=-1,limit=8;boolean positionReceived,ambiguous,naturalRelease;
         long firstTarget=-1,lastTarget=-1;
         String reason="maintien non démarré";StringBuilder history=new StringBuilder();
         void sample(int position,int target,long elapsed){
@@ -204,7 +204,12 @@ public final class Mems2jIac {
             stopped=Mems2jWorkshop.engineStopped(boundedRead(tx,0x09,nextExpiry,stop,clock));
             if(!stopped){e.reason="Régime nul perdu";break;}
             state=decodeState(l,boundedRam(tx,l.flags,l.maskAddress+4-l.flags,nextExpiry,stop,clock));
-            if(state==null||!state.exclusive()){e.reason="Forçage exclusif perdu";break;}
+            if(state==null||!state.exclusive()){
+                // A fresh normal mask after a previously observed exclusive
+                // force is evidence of natural release. No B2 stop needed.
+                e.naturalRelease=state!=null&&state.normal()&&state.mask==0&&!e.ambiguous;
+                e.reason=e.naturalRelease?"Retour normal spontané observé":"Forçage exclusif perdu";break;
+            }
             previous=observed;observed=(short)KwpCodec.word(boundedRead(tx,0x12,nextExpiry,stop,clock),2);
             e.sample(observed,target,clock.getAsLong()-start);
         }
@@ -251,7 +256,9 @@ public final class Mems2jIac {
             }
         }catch(IOException|RuntimeException e){r.detail="Échange IAC interrompu : "+e.getMessage();r.failed=!stop.getAsBoolean();}
         finally{
-            if(r.attempted&&!r.refused){
+            boolean natural=renewable&&evidence.naturalRelease&&r.acknowledged&&!evidence.ambiguous&&!tx.unresolved();
+            if(natural){normal=true;}
+            else if(r.attempted&&!r.refused){
                 try{releaseAck=Arrays.equals(tx.release(longRelease(),Hex.bytes(0x70,0xb2)),Hex.bytes(0x70,0xb2))&&!tx.releaseAmbiguous()&&!evidence.ambiguous;}
                 catch(IOException|RuntimeException e){r.detail+=" · Libération non reçue";}
                 if(!tx.unresolved()&&l!=null)try{
@@ -265,7 +272,7 @@ public final class Mems2jIac {
             if(renewable){positionReceived=evidence.positionReceived;observed=evidence.observed;}
             r.detail+=(r.detail.isEmpty()?"":" · ")+(!r.attempted?"B2 non envoyé":r.refused?"B2 refusé":r.acknowledged?"B2 acquitté":"Départ non confirmé")+
                 (wanted<0?"":" · cible "+wanted/2.0+" pas")+(positionReceived?" · position estimée observée "+observed/2.0+" pas"+(observed==wanted?" · cible estimée atteinte":" · cible estimée non atteinte"):" · déplacement non observé")+
-                (r.attempted&&!r.refused?" · libération "+(releaseAck?"acquittée":"NON CONFIRMÉE")+" · retour logique "+(normal?"observé":"NON CONFIRMÉ"):"")+
+                (natural?" · libération naturelle vérifiée, aucune demande de libération supplémentaire":r.attempted&&!r.refused?" · libération "+(releaseAck?"acquittée":"NON CONFIRMÉE")+" · retour logique "+(normal?"observé":"NON CONFIRMÉ"):"")+
                 (renewable?evidence.summary()+" · Fenêtre hôte maximale "+(maintained?"3 s":"1 s")+", sans réarmement du délai.":" · Aucun renouvellement")+" · Aucune preuve de mouvement physique.";
         }
     }
