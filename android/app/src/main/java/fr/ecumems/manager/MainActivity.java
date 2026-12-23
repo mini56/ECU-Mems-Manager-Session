@@ -37,7 +37,12 @@ public final class MainActivity extends Activity {
     private UsbManager manager;
     private Spinner adapter, family;
     private Button refresh,connect,disconnect,exportSession,clearRosco,clear2j;
-    private TextView clear2jStatus;
+    private TextView clear2jStatus,settings2jStatus;
+    private LinearLayout settings2jPanel;
+    private Spinner settings2jSelector;
+    private Button settings2jButton;
+    private AtomicReference<Mems2jLearnedSettings.Action> settings2jRequested;
+    private boolean settings2jWaiting,settings2jReady;
     private AtomicBoolean clear2jRequested;
     private boolean clear2jWaiting,clear2jReady;
     private TextView clearStatus;
@@ -208,6 +213,12 @@ public final class MainActivity extends Activity {
         clear2j=button("Effacer les historiques MEMS 2J");clear2j.setEnabled(false);clear2j.setVisibility(View.GONE);margin(root,clear2j,-2);
         clear2jStatus=label("--",14,GREY);clear2jStatus.setVisibility(View.GONE);margin(root,clear2jStatus,-2);
         clear2j.setOnClickListener(v->askMems2jClear());
+        settings2jPanel=column();settings2jPanel.setVisibility(View.GONE);
+        margin(settings2jPanel,label("Adaptations MEMS 2J",17,WHITE),-2);
+        settings2jSelector=new Spinner(this);settings2jSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Mems2jLearnedSettings.Action.values()));margin(settings2jPanel,settings2jSelector,-2);
+        settings2jButton=button("Exécuter l’opération sélectionnée");settings2jButton.setEnabled(false);margin(settings2jPanel,settings2jButton,-2);
+        settings2jStatus=label("--",14,GREY);margin(settings2jPanel,settings2jStatus,-2);
+        settings2jButton.setOnClickListener(v->askMems2jSettings());margin(root,settings2jPanel,-2);
         workshopPanel=column();margin(workshopPanel,label("Tests atelier MEMS 1.x",20,WHITE),-2);
         stepperButton=button("Test moteur pas à pas");stepperButton.setEnabled(false);margin(workshopPanel,stepperButton,-2);
         outputSelector=new Spinner(this);
@@ -411,7 +422,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
-        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
+        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -460,6 +471,7 @@ public final class MainActivity extends Activity {
         boolean rosco=selectedFamily<=1;
         AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
         AtomicBoolean request2j=new AtomicBoolean(false);clear2jRequested=request2j;
+        AtomicReference<Mems2jLearnedSettings.Action> settingsRequest=new AtomicReference<>();settings2jRequested=settingsRequest;
         AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
         AtomicBoolean stepperCancel=new AtomicBoolean(false);
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
@@ -468,7 +480,7 @@ public final class MainActivity extends Activity {
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
         mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
         clear2j.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
-        clear2jStatus.setText("--");
+        clear2jStatus.setText("--");settings2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);settings2jStatus.setText("--");
         if(selectedFamily<4){
             dtcTitle.setText(rosco?"Groupes DTC — interprétation":"Défauts ECU — réception");
             for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -588,10 +600,21 @@ public final class MainActivity extends Activity {
                                 Mems2jFaultClear.Result result=ecu.clearMems2jFaults(sample.faultPayload());
                                 String message=result.description();journal.accept(message);
                                 post(()->{
-                                    clear2jStatus.setText(message);clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);
+                                    clear2jStatus.setText(message);clear2jWaiting=false;clear2jReady=false;settings2jReady=false;update2jControls();
                                     kwpFaults.setText(result.after==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.after).text);
                                 });
                                 if(result.uncertain())throw new IOException("Historique 2J non confirmé ; reconnexion manuelle requise");
+                            }
+                            Mems2jLearnedSettings.Action setting=settingsRequest.getAndSet(null);
+                            if(!is3&&!cancelled.get()&&setting!=null){
+                                Mems2jLearnedSettings.Result result=ecu.learnedSettings(setting);
+                                String message=result.description();journal.accept(message);
+                                post(()->{
+                                    settings2jStatus.setText(message);settings2jWaiting=false;settings2jReady=false;clear2jReady=false;update2jControls();
+                                    if(result.attempted)kwpFaults.setText(result.afterFaults==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.afterFaults).text);
+                                    show2jAdaptations(result.afterAdaptations);
+                                });
+                                if(result.uncertain())throw new IOException("Échange adaptations 2J non confirmé ; reconnexion manuelle requise");
                             }
                             Thread.sleep(250);
                         }
@@ -626,7 +649,7 @@ public final class MainActivity extends Activity {
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -645,17 +668,42 @@ public final class MainActivity extends Activity {
         showValues(sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         raw.setText(sample.evidence());
-        if(activeFamily!=2||!clear2jWaiting)kwpFaults.setText(sample.faults());
-        if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());clear2j.setEnabled(active&&stop!=null&&!stop.get()&&!clear2jWaiting&&clear2jReady);}
+        if(activeFamily!=2||(!clear2jWaiting&&!settings2jWaiting))kwpFaults.setText(sample.faults());
+        if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());settings2jReady=!sample.values().isEmpty();update2jControls();if(settings2jWaiting)show2jAdaptations(null);}
+    }
+    private void update2jControls(){
+        boolean free=active&&activeFamily==2&&stop!=null&&!stop.get()&&!clear2jWaiting&&!settings2jWaiting;
+        clear2j.setEnabled(free&&clear2jReady);settings2jButton.setEnabled(free&&settings2jReady);settings2jSelector.setEnabled(free);
+    }
+    private void show2jAdaptations(byte[] payload){
+        Map<String,Double> values=new LinkedHashMap<>();
+        Mems2jMeasurements.decode(0x3a,payload,values);
+        for(String key:new String[]{"ignition_correction_deg","idle_target_correction_rpm","injection_adaptation_us","injection_adaptation2_us"}){
+            TextView target=live2j.get(key);if(target==null)continue;Double value=values.get(key);
+            target.setText(value==null?"-- "+target.getTag():String.format(Locale.FRANCE,"%.1f %s",value,target.getTag()));
+        }
+    }
+    private void askMems2jSettings(){
+        if(!settings2jButton.isEnabled()||settings2jRequested==null||stop==null||stop.get())return;
+        Mems2jLearnedSettings.Action action=(Mems2jLearnedSettings.Action)settings2jSelector.getSelectedItem();
+        if(action==null)return;
+        AtomicReference<Mems2jLearnedSettings.Action> request=settings2jRequested;AtomicBoolean sessionStop=stop;
+        new android.app.AlertDialog.Builder(this).setTitle(action.label)
+            .setMessage("Immobiliser le véhicule selon la procédure atelier et maintenir une alimentation stable. La commande C9 réinitialise les adaptations et les historiques ; les anciennes valeurs ne peuvent pas être restaurées par ce test. Une seule demande, puis relecture 61/19 et 61/3A. Aucun redémarrage physique ou effacement durable n’est déduit.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Confirmer",(d,i)->{
+                if(!settings2jButton.isEnabled()||settings2jRequested!=request||stop!=sessionStop||sessionStop.get())return;
+                settings2jWaiting=true;settings2jReady=false;update2jControls();show2jAdaptations(null);
+                kwpFaults.setText("Relecture DTC en attente");settings2jStatus.setText("Demande "+action.label+" · confirmation en attente");request.set(action);
+            }).show();
     }
     private void askMems2jClear(){
-        if(!active||activeFamily!=2||clear2jWaiting||!clear2jReady||clear2jRequested==null||stop==null||stop.get())return;
+        if(!active||activeFamily!=2||clear2jWaiting||settings2jWaiting||!clear2jReady||clear2jRequested==null||stop==null||stop.get())return;
         AtomicBoolean request=clear2jRequested,sessionStop=stop;
         new android.app.AlertDialog.Builder(this).setTitle("Effacer les historiques MEMS 2J ?")
             .setMessage("Les historiques ciblés seront perdus. Immobiliser le véhicule selon la procédure atelier. Le logiciel renouvelle la session de diagnostic, envoie CB une seule fois puis relit les groupes historiques. Les défauts présents peuvent persister.")
             .setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,i)->{
                 if(!active||activeFamily!=2||clear2jRequested!=request||stop!=sessionStop||sessionStop.get()||!clear2j.isEnabled())return;
-                clear2jWaiting=true;clear2jReady=false;clear2j.setEnabled(false);kwpFaults.setText("Relecture DTC en attente");
+                clear2jWaiting=true;clear2jReady=false;update2jControls();kwpFaults.setText("Relecture DTC en attente");
                 clear2jStatus.setText("Effacement demandé · ne pas interrompre le dialogue");request.set(true);
             }).show();
     }

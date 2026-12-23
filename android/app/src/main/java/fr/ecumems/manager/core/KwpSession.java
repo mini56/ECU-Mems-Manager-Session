@@ -148,11 +148,22 @@ public final class KwpSession implements Closeable {
         }
         return result;
     }
+    private byte[] explicit2jExchange(byte[] cmd,byte[] expected,int timeout,boolean pending)throws IOException{
+        if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
+        Wire.Burst idle=wire.capture(50,150,512);
+        if(!idle.quiet||idle.overflow||idle.bytes.length!=0)throw new IOException("Trafic résiduel avant commande atelier ; reconnexion nécessaire");
+        byte[] response=exchange(cmd,expected,timeout,pending);
+        trace.accept("ATELIER 2J "+Hex.of(cmd)+" → "+(response==null?"absent":Hex.of(response)));
+        return response;
+    }
+    public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
+        return Mems2jLearnedSettings.run(action,this::explicit2jExchange,cancelled);
+    }
     public Mems2jFaultClear.Result clearMems2jFaults(byte[] before)throws IOException{
         if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
         trace.accept("CB BEFORE 61 19 "+(before==null?"absent":Hex.of(before)));
         return Mems2jFaultClear.run(before,(cmd,expected,timeout,pending)->{
-            byte[] result=exchange(cmd,expected,timeout,pending);
+            byte[] result=explicit2jExchange(cmd,expected,timeout,pending);
             trace.accept("CB "+Hex.of(cmd)+" → "+(result==null?"absent":Hex.of(result)));
             return result;
         },cancelled);
