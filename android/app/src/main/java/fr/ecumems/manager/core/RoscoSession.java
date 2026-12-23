@@ -156,6 +156,21 @@ public final class RoscoSession implements Closeable {
             return confirmed;
         });
     }
+    public boolean releaseAllActuators()throws IOException{
+        if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        return releaseWorkshop();
+    }
+    public RoscoWorkshop.PulseResult testPulse(RoscoWorkshop.Action action,BooleanSupplier stopped){
+        return RoscoWorkshop.pulse(action,new RoscoWorkshop.PulseTransport(){
+            @Override public RoscoWorkshop.Safety sample()throws IOException{
+                long start=Wire.now();byte[] raw=frameWithin(0x80,start+RoscoWorkshop.MAX_SAMPLE_MS);
+                return RoscoWorkshop.Safety.from80(raw,Wire.now()-start);
+            }
+            @Override public int impulse(RoscoWorkshop.Action selected)throws IOException{return workshopByte(selected.on);}
+            @Override public boolean release()throws IOException{return releaseWorkshop();}
+            @Override public void pause(int millis)throws IOException{wire.pause(millis);}
+        },stopped,Wire::now);
+    }
     public RoscoWorkshop.InstrumentResult testInstrument(RoscoWorkshop.Action action,BooleanSupplier stopped){
         return RoscoWorkshop.instrument(action,mems19,new RoscoWorkshop.InstrumentTransport(){
             @Override public boolean safe(long budgetMs)throws IOException{

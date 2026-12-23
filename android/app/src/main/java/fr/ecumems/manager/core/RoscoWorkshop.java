@@ -23,9 +23,17 @@ public final class RoscoWorkshop {
         FAN3("Ventilateur 3",0x6f,0x67),
         GAUGE_MIN("Jauge de température — minimum",0x00,0xf4),
         GAUGE_MAX("Jauge de température — maximum",0x10,0xf4),
-        TACHOMETER("Compte-tours",0x6b,0xf4);
+        TACHOMETER("Compte-tours",0x6b,0xf4),
+        INJECTOR_LEGACY("Injecteur(s) — test historique",0xf7,0xf4),
+        INJECTORS_MPI("Injecteurs MPI — ensemble",0xef,0xf4),
+        INJECTORS_14("Injecteurs GMPI — groupe 1-4",0xda,0xf4),
+        INJECTORS_23("Injecteurs GMPI — groupe 2-3",0xdb,0xf4),
+        IGNITION_COIL("Bobine d’allumage",0xf8,0xf4),
+        RELEASE_ALL("Désactiver tous les actionneurs",0xf4,0xf4);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
+        public boolean pulse(){return this==INJECTOR_LEGACY||this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23||this==IGNITION_COIL;}
+        public boolean groupInjection(){return this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23;}
         public boolean instrument(){return this==GAUGE_MIN||this==GAUGE_MAX||this==TACHOMETER;}
         public boolean supportedBy(boolean mems19){return this==TACHOMETER?mems19:(this==GAUGE_MIN||this==GAUGE_MAX)?!mems19:true;}
         @Override public String toString(){return label;}
@@ -56,7 +64,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.instrument())throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.instrument()||action.pulse()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}
@@ -79,6 +87,57 @@ public final class RoscoWorkshop {
                 try{r.released=transport.release();}
                 catch(IOException|RuntimeException e){r.released=false;}
             }
+            r.interrupted|=stopped.getAsBoolean();
+        }
+        return r;
+    }
+    /** Separate impulse commands: F7/F8 historical tests, EF/DA/DB
+     * DDBC4101. The operator selects the physical topology, not a firmware list.
+     */
+    interface PulseTransport {
+        Safety sample()throws IOException;
+        int impulse(Action action)throws IOException;
+        boolean release()throws IOException;
+        void pause(int millis)throws IOException;
+    }
+    public static final class PulseResult {
+        public final Action action;
+        public boolean attempted,received,accepted,released,interrupted,communicationLost;
+        public int reply=-1;
+        public String detail="";
+        PulseResult(Action action){this.action=action;}
+        public boolean uncertain(){return communicationLost||(attempted&&(!received||!released));}
+        public boolean complete(){return attempted&&received&&accepted&&released&&!interrupted&&!communicationLost;}
+        public String description(){
+            String state=!attempted?"test non exécuté":!received?"Réponse non reçue":!accepted?"Réponse reçue, non acceptée pour ce test":"Réponse reçue, activation physique non confirmée";
+            return action.label+" : "+state+
+                (attempted?(released?" · Libération confirmée":" · Libération NON CONFIRMÉE"):"")+
+                (interrupted?" · Test interrompu":"")+(detail.isEmpty()?"":" · "+detail)+
+                (uncertain()?" · Arrêt du diagnostic, contrôle physique nécessaire.":"");
+        }
+    }
+    static PulseResult pulse(Action action,PulseTransport transport,BooleanSupplier stopped,LongSupplier clock){
+        if(action==null||!action.pulse())throw new IllegalArgumentException("Impulse");
+        PulseResult r=new PulseResult(action);
+        try{
+            if(stopped.getAsBoolean()){r.interrupted=true;return r;}
+            Safety safe=transport.sample();
+            if(safe==null||!safe.stationary||stopped.getAsBoolean()){
+                r.interrupted=true;r.detail="Moteur arrêté et mesure 80 récente requis";return r;
+            }
+            long deadline=clock.getAsLong()+OUTPUT_DURATION_MS;
+            r.attempted=true;r.reply=transport.impulse(action);r.received=r.reply>=0;
+            // DAVP0003 checks 00 for the three MPI/GMPI variants.
+            // F7/F8 supply a reply without a general physical acceptance rule.
+            r.accepted=r.received&&(!action.groupInjection()||r.reply==0);
+            // No repeated pulse. The injector test has a bounded observation
+            // window; a coil command is a one-shot exchange, not a held output.
+            while(action!=Action.IGNITION_COIL&&r.accepted&&!stopped.getAsBoolean()&&clock.getAsLong()<deadline)
+                transport.pause((int)Math.min(25,Math.max(1,deadline-clock.getAsLong())));
+        }catch(IOException|RuntimeException e){r.communicationLost=true;r.detail="Échange interrompu : "+e.getMessage();}
+        finally{
+            // F4 is the single release. Never send a second F4 as a separate OFF.
+            if(r.attempted)try{r.released=transport.release();}catch(IOException|RuntimeException e){r.released=false;}
             r.interrupted|=stopped.getAsBoolean();
         }
         return r;

@@ -40,13 +40,13 @@ public final class MainActivity extends Activity {
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
     private LinearLayout workshopPanel;
-    private Button stepperButton,outputButton,workshopStopButton;
+    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton;
     private Spinner outputSelector;
     private RoscoWorkshop.Action[] outputActions;
     private TextView workshopStatus;
     private AtomicReference<RoscoWorkshop.Action> workshopRequested;
     private AtomicBoolean workshopCancel;
-    private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady;
+    private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady;
     private TextView exportStatus;
     private String pendingExport;
     private boolean exporting;
@@ -191,11 +191,13 @@ public final class MainActivity extends Activity {
         workshopPanel=column();margin(workshopPanel,label("Tests atelier MEMS 1.x",20,WHITE),-2);
         stepperButton=button("Test moteur pas à pas");stepperButton.setEnabled(false);margin(workshopPanel,stepperButton,-2);
         outputSelector=new Spinner(this);
-        outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER).toArray(RoscoWorkshop.Action[]::new);
+        outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER&&action!=RoscoWorkshop.Action.RELEASE_ALL).toArray(RoscoWorkshop.Action[]::new);
         outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));margin(workshopPanel,outputSelector,-2);
         outputButton=button("Démarrer le test sélectionné");outputButton.setEnabled(false);margin(workshopPanel,outputButton,-2);
         outputButton.setOnClickListener(v->{int i=outputSelector.getSelectedItemPosition();if(i>=0&&i<outputActions.length)askWorkshop(outputActions[i]);});
         workshopStopButton=button("Arrêter le test");workshopStopButton.setEnabled(false);margin(workshopPanel,workshopStopButton,-2);
+        releaseAllButton=button("Désactiver tous les actionneurs");releaseAllButton.setEnabled(false);margin(workshopPanel,releaseAllButton,-2);
+        releaseAllButton.setOnClickListener(v->askWorkshop(RoscoWorkshop.Action.RELEASE_ALL));
         workshopStatus=label("Moteur arrêté requis",14,GREY);margin(workshopPanel,workshopStatus,-2);
         stepperButton.setOnClickListener(v->askWorkshop(RoscoWorkshop.Action.STEPPER));
         workshopStopButton.setOnClickListener(v->{if(workshopCancel!=null){workshopCancel.set(true);workshopStopButton.setEnabled(false);workshopStatus.setText("Arrêt demandé · libération en attente");}});
@@ -249,8 +251,8 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
     private void clearValues(){
-        clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;
-        outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
+        clearRosco.setEnabled(false);clearWaiting=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;
+        releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         identity.setText("Identification ECU : --");
         for(TextView t:live.values())t.setText("-- "+t.getTag());
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
@@ -302,7 +304,7 @@ public final class MainActivity extends Activity {
             clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);
             clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
             workshopPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
-            if(rosco){outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER&&action.supportedBy(selectedFamily==0)).toArray(RoscoWorkshop.Action[]::new);
+            if(rosco){outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER&&action!=RoscoWorkshop.Action.RELEASE_ALL&&action.supportedBy(selectedFamily==0)).toArray(RoscoWorkshop.Action[]::new);
                 outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));}
         }
         worker.execute(()->{
@@ -349,12 +351,19 @@ public final class MainActivity extends Activity {
                                     }else if(action.instrument()){
                                         RoscoWorkshop.InstrumentResult result=ecu.testInstrument(action,()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();
+                                    }else if(action.pulse()){
+                                        RoscoWorkshop.PulseResult result=ecu.testPulse(action,()->cancelled.get()||stepperCancel.get());
+                                        message=result.description();uncertain=result.uncertain();
+                                    }else if(action==RoscoWorkshop.Action.RELEASE_ALL){
+                                        boolean released=ecu.releaseAllActuators();
+                                        message=released?"Libération générale F4 : acquittement 00 ; état physique à vérifier":"Libération générale F4 : acquittement non confirmé ; état physique à vérifier";
+                                        uncertain=!released;
                                     }else{
                                         RoscoWorkshop.OutputResult result=ecu.testOutput(action,()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();
                                     }
                                     journal.accept("ATELIER "+message);
-                                    post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;updateRoscoActions();});
+                                    post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;updateRoscoActions();});
                                     if(uncertain)throw new IOException("Test atelier non confirmé : "+message);
                                 }
                             }
@@ -440,22 +449,37 @@ public final class MainActivity extends Activity {
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
         outputButton.setEnabled(free&&workshopStationary);
+        releaseAllButton.setEnabled(free&&roscoSampleReady);
         workshopStopButton.setEnabled(liveSession&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
     }
     private void askWorkshop(RoscoWorkshop.Action action){
         boolean stepper=action==RoscoWorkshop.Action.STEPPER;
-        Button selectedButton=stepper?stepperButton:outputButton;
+        Button selectedButton=stepper?stepperButton:action==RoscoWorkshop.Action.RELEASE_ALL?releaseAllButton:outputButton;
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
         AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
         AtomicBoolean cancel=workshopCancel,sessionStop=stop;
-        String precautions=stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
-        new android.app.AlertDialog.Builder(this).setTitle("Test : "+action.label)
+        String precautions=action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
+        android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("Atelier : "+action.label)
             .setMessage(precautions)
-            .setNegativeButton("Annuler",null)
-            .setPositiveButton("Démarrer",(dialog,which)->{
-                if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
-                cancel.set(false);workshopWaiting=true;workshopStatus.setText("Test demandé : "+action.label);updateRoscoActions();requested.set(action);
-            }).show();
+            .setNegativeButton("Annuler",null);
+        CheckBox verified=new CheckBox(this);
+        if(action.pulse()){
+            verified.setText("Je confirme la topologie, le montage de test et les précautions physiques.");
+            builder.setView(verified);
+        }
+        android.app.AlertDialog dialog=builder.setPositiveButton(action==RoscoWorkshop.Action.RELEASE_ALL?"Libérer":"Démarrer",(d,which)->{
+            if(action.pulse()&&!verified.isChecked())return;
+            if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
+            cancel.set(false);workshopWaiting=true;workshopStatus.setText("Commande demandée : "+action.label);updateRoscoActions();requested.set(action);
+        }).create();
+        dialog.setOnShowListener(d->{
+            if(action.pulse()){
+                Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+                positive.setEnabled(false);
+                verified.setOnCheckedChangeListener((button,checked)->positive.setEnabled(checked));
+            }
+        });
+        dialog.show();
     }
     private void showSample(RoscoSample sample){
         showValues(sample.values());
@@ -466,6 +490,7 @@ public final class MainActivity extends Activity {
         }
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
         roscoDtcReady=!sample.dtcBytes().isEmpty();
+        roscoSampleReady=!sample.frame80.isEmpty();
         Double rpm=sample.values().get("rpm"),crank=sample.values().get("crank_signal"),tps=sample.values().get("throttle_pot_raw");
         workshopStationary=rpm!=null&&rpm==0.0&&crank!=null&&crank==0.0;
         workshopReady=workshopStationary&&tps!=null&&tps<255;
