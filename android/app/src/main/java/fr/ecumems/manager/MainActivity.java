@@ -125,6 +125,8 @@ public final class MainActivity extends Activity {
     private boolean output5asWaiting;private AtomicReference<Lucas5AsOutput> output5asRequested;private AtomicBoolean output5asCancel;
     private Spinner observe5asSelector;private Button observe5asStart,observe5asFinish;private TextView observe5asStatus;
     private boolean observe5asWaiting;private AtomicReference<Lucas5AsStatusSample.Input> observe5asRequested;private AtomicBoolean observe5asStop;
+    private Button plip5asStart,plip5asStop,plip5asReset;private TextView plip5asStatus;
+    private boolean plip5asActive,plip5asWaiting;private AtomicReference<Lucas5AsPlipMonitor.Command> plip5asRequested;
     private Button learning5asStart,learning5asFinish;private TextView learning5asStatus;
     private boolean learning5asWaiting,learning5asActive;private AtomicBoolean learning5asStartRequest,learning5asFinishRequest;
     private UsbSerialPort pending;
@@ -577,6 +579,15 @@ public final class MainActivity extends Activity {
             observe5asStatus=label("--",14,WHITE);margin(panel,observe5asStatus,-2);
             observe5asStart.setOnClickListener(v->ask5asObservation());
             observe5asFinish.setOnClickListener(v->{if(observe5asStop!=null){observe5asStop.set(true);observe5asStatus.setText("Fin demandée");update5asConfiguration();}});
+            margin(panel,label("Contrôle des télécommandes (PLIP)",16,WHITE),-2);
+            LinearLayout plipButtons=new LinearLayout(this);
+            plip5asStart=button("Contrôler");plip5asStop=button(getString(R.string.aux_stop));plip5asReset=button("Remettre à zéro");
+            for(Button b:new Button[]{plip5asStart,plip5asStop,plip5asReset}){b.setEnabled(false);plipButtons.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
+            margin(panel,plipButtons,-2);
+            plip5asStatus=label("Contrôle inactif — lecture seule, sans preuve d’association.",14,WHITE);margin(panel,plip5asStatus,-2);
+            plip5asStart.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.START));
+            plip5asStop.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.STOP));
+            plip5asReset.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.RESET));
             margin(panel,label(getString(R.string.aux_learning),16,WHITE),-2);
             LinearLayout learningButtons=new LinearLayout(this);
             learning5asStart=button(getString(R.string.aux_start));learning5asFinish=button(getString(R.string.aux_finish));
@@ -618,7 +629,7 @@ public final class MainActivity extends Activity {
         if(index<4){setStatus(s,color,message);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;observe5asWaiting=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
     private void clearValues(){
         resetLivePlot();if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
@@ -682,8 +693,9 @@ public final class MainActivity extends Activity {
         AtomicBoolean output5asAbort=new AtomicBoolean(false);output5asCancel=output5asAbort;
         AtomicReference<Lucas5AsStatusSample.Input> observe5asRequest=new AtomicReference<>();observe5asRequested=observe5asRequest;
         AtomicBoolean observe5asDone=new AtomicBoolean(false);observe5asStop=observe5asDone;
+        AtomicReference<Lucas5AsPlipMonitor.Command> plip5asRequest=new AtomicReference<>();plip5asRequested=plip5asRequest;
         AtomicBoolean learn5asStart=new AtomicBoolean(false),learn5asFinish=new AtomicBoolean(false);learning5asStartRequest=learn5asStart;learning5asFinishRequest=learn5asFinish;
-        if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");observe5asStatus.setText("--");learning5asStatus.setText("Intervention atelier uniquement ; toutes les télécommandes peuvent être perdues.");}
+        if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");observe5asStatus.setText("--");plip5asStatus.setText("Contrôle inactif — lecture seule, sans preuve d’association.");learning5asStatus.setText(getString(R.string.aux_learning_warning));}
         AtomicBoolean rc5Request=new AtomicBoolean(false);rc5ClearRequested=rc5Request;if(selectedFamily==5)rc5ClearStatus.setText("--");
         AtomicReference<Mems3Workshop.Mode> test3=new AtomicReference<>();workshop3Requested=test3;
         AtomicBoolean cancel3=new AtomicBoolean(false),finish3=new AtomicBoolean(false);workshop3Cancel=cancel3;workshop3Confirmed=finish3;
@@ -900,6 +912,7 @@ public final class MainActivity extends Activity {
                         connected(cancelled,4,first,"Lucas 5AS / USB");
                         post(()->{if(!cancelled.get()){config5asReady=true;update5asConfiguration();}});
                         Lucas5AsInputObservation observe5as=null;
+                        Lucas5AsPlipMonitor plipMonitor=null;
                         try{while(!cancelled.get()){
                             if(learn5asStart.getAndSet(false)){
                                 boolean sent=ecu.startLearning();
@@ -930,6 +943,19 @@ public final class MainActivity extends Activity {
                                 });
                             }
                             if(ecu.learningPossiblyActive()){Thread.sleep(150);continue;}
+                            Lucas5AsPlipMonitor.Command plipCommand=plip5asRequest.getAndSet(null);
+                            if(plipCommand!=null){
+                                if(plipCommand==Lucas5AsPlipMonitor.Command.START)plipMonitor=new Lucas5AsPlipMonitor();
+                                else if(plipCommand==Lucas5AsPlipMonitor.Command.RESET&&plipMonitor!=null)plipMonitor.reset();
+                                String note=plipMonitor==null?"Contrôle inactif":plipMonitor.describe(plipCommand==Lucas5AsPlipMonitor.Command.STOP?"contrôle arrêté":plipCommand==Lucas5AsPlipMonitor.Command.RESET?"compteurs locaux remis à zéro":"contrôle en cours");
+                                if(plipCommand==Lucas5AsPlipMonitor.Command.STOP){journal.accept(note);journal.outcome(note);plipMonitor=null;}
+                                else journal.accept(note);
+                                final boolean watching=plipMonitor!=null;
+                                post(()->{
+                                    if(cancelled.get()||plip5asRequested!=plip5asRequest)return;
+                                    plip5asWaiting=false;plip5asActive=watching;plip5asStatus.setText(note);update5asConfiguration();
+                                });
+                            }
                             Lucas5AsStatusSample.Input chosen=observe5asRequest.getAndSet(null);
                             if(chosen!=null){observe5as=new Lucas5AsInputObservation(chosen,Wire.now());journal.accept("OBSERVATION 5AS "+chosen.label+" : début");}
                             if(config5asRequest.getAndSet(false)){
@@ -990,6 +1016,10 @@ public final class MainActivity extends Activity {
                             Thread.sleep(800);if(cancelled.get())break;
                             Lucas5AsStatusSample status5as=ecu.readStatusSample();String data=status5as.describe();journal.accept(data);journal.sample(familyName,status5as.receivedAtMs,status5as.values());journal.diagnostic(status5as.receivedAtMs,data);
                             post(()->{if(!cancelled.get()&&!config5asWaiting)auxData[0].setText(data);});
+                            if(plipMonitor!=null){
+                                plipMonitor.observe(status5as);String plipText=plipMonitor.describe("contrôle en cours");
+                                post(()->{if(!cancelled.get()&&plip5asRequested==plip5asRequest&&plip5asActive&&!plip5asWaiting)plip5asStatus.setText(plipText);});
+                            }
                             if(observe5as!=null){
                                 long now=Wire.now();boolean ended=observe5asDone.get()||observe5as.expired(now);
                                 if(!observe5asDone.get())observe5as.observe(status5as,now);
@@ -1001,6 +1031,7 @@ public final class MainActivity extends Activity {
                                 });
                             }
                         }}finally{
+                            if(plipMonitor!=null){String result=plipMonitor.describe("contrôle interrompu");journal.accept(result);journal.outcome(result);post(()->plip5asStatus.setText(result));}
                             if(observe5as!=null){String interrupted=observe5as.describe("interrompue");journal.accept("OBSERVATION 5AS "+interrupted);journal.outcome("OBSERVATION 5AS "+interrupted);}
                             if(ecu.learningPossiblyActive()){
                                 boolean sent=ecu.finishLearning();String note=sent?"Fin transmise lors de la fermeture ; association non confirmée.":"Fin incertaine lors de la fermeture ; nouvelle tentative de sortie à la clôture du port.";
@@ -1511,11 +1542,17 @@ public final class MainActivity extends Activity {
     }
     private void update5asConfiguration(){
         boolean liveSession=active&&activeFamily==4&&stop!=null&&!stop.get();
-        boolean free=liveSession&&config5asReady&&!config5asWaiting&&!output5asWaiting&&!observe5asWaiting&&!learning5asWaiting&&!learning5asActive;
+        boolean free=liveSession&&config5asReady&&!config5asWaiting&&!output5asWaiting&&!observe5asWaiting&&!learning5asWaiting&&!learning5asActive&&!plip5asWaiting&&!plip5asActive;
         config5asButton.setEnabled(free);config5asEdit.setEnabled(free&&config5asVerified!=null);config5asCompare.setEnabled(free&&config5asVerified!=null&&reference5as!=null);output5asSelector.setEnabled(free);output5asStart.setEnabled(free);
         output5asStop.setEnabled(liveSession&&output5asWaiting&&output5asCancel!=null&&!output5asCancel.get());
         observe5asSelector.setEnabled(free);observe5asStart.setEnabled(free);observe5asFinish.setEnabled(liveSession&&observe5asWaiting&&observe5asStop!=null&&!observe5asStop.get());
+        plip5asStart.setEnabled(free);plip5asStop.setEnabled(liveSession&&plip5asActive&&!plip5asWaiting);plip5asReset.setEnabled(liveSession&&plip5asActive&&!plip5asWaiting);
         learning5asStart.setEnabled(free);learning5asFinish.setEnabled(liveSession&&learning5asActive&&!learning5asWaiting);
+    }
+    private void requestPlip5as(Lucas5AsPlipMonitor.Command command){
+        Button b=command==Lucas5AsPlipMonitor.Command.START?plip5asStart:command==Lucas5AsPlipMonitor.Command.STOP?plip5asStop:plip5asReset;
+        if(!b.isEnabled()||plip5asRequested==null||stop==null||stop.get())return;
+        if(plip5asRequested.compareAndSet(null,command)){plip5asWaiting=true;plip5asStatus.setText("Contrôle PLIP — demande en attente");update5asConfiguration();}
     }
     private void ask5asLearning(){
         if(!learning5asStart.isEnabled()||learning5asStartRequest==null||stop==null||stop.get())return;
@@ -2142,7 +2179,7 @@ public final class MainActivity extends Activity {
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
         return (title==null?key.measurement:title+" ("+key.measurement+")")+" — "+key.family;
     }
-    private String measurementUnit(SessionAnalysis.Key key){return key.family.equals("LUCAS_5AS")?"0/1":measurementUnits.getOrDefault(key.measurement,"");}
+    private String measurementUnit(SessionAnalysis.Key key){return key.family.equals("LUCAS_5AS")?(Lucas5AsStatusSample.isPlipKey(key.measurement)?"octet brut":"0/1"):key.measurement.startsWith("ram_")?"valeur brute":measurementUnits.getOrDefault(key.measurement,"");}
     private String formatAnalysis(double value){return String.format(Locale.FRANCE,"%.5g",value);}
     private void chooseAnalysisSession(){
         if(!analysisAvailable())return;
