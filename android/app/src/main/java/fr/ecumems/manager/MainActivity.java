@@ -625,7 +625,7 @@ public final class MainActivity extends Activity {
                                 }
                             }
                             catch(RoscoSession.PartialReadException e){
-                                RoscoSample sample=e.sample;journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});throw e;
+                                RoscoSample sample=e.sample;observation.terminalPartial();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});throw e;
                             }
                             Thread.sleep(250);
                         }
@@ -1364,7 +1364,9 @@ public final class MainActivity extends Activity {
         }else confirmSensor(observation,token,mode,0,0);
     }
     private void confirmSensor(RoscoSensorObservation observation,AtomicBoolean token,RoscoSensorObservation.Mode mode,int ref,int transientRef){
-        String instruction=mode==RoscoSensorObservation.Mode.WARMUP?
+        String instruction=RoscoSensorObservation.receptionKind(mode)!=null?
+            "Véhicule immobilisé, frein serré, point mort/P, local ventilé. Ne pas modifier le contact ni accélérer durant les mesures. "+(mode==RoscoSensorObservation.Mode.PRECHECK?"Contact mis, moteur arrêté.":mode==RoscoSensorObservation.Mode.RUNNING||mode==RoscoSensorObservation.Mode.IDLE_CONDITIONS?"Moteur déjà tournant au ralenti, pédale relâchée.":mode==RoscoSensorObservation.Mode.GAUGE?"Observer la jauge sans provoquer de surchauffe.":"Observer les réceptions, sans changement de contact.")+" Au moins trois réceptions successives pendant 500 ms ; aucune commande de sortie.":
+            mode==RoscoSensorObservation.Mode.WARMUP?
             "Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Moteur déjà en marche, laisser au ralenti sans accélérer pour atteindre une cible. Surveiller la température réelle et les alertes du véhicule ; arrêter en cas d’anomalie. La fin automatique concerne uniquement l’acquisition, jamais le moteur. Cible 88 indicative si la référence est confirmée.":
             mode==RoscoSensorObservation.Mode.CONTACT||mode==RoscoSensorObservation.Mode.MIL?
             "Contact mis, moteur arrêté, véhicule immobilisé. Ne pas démarrer ni couper le contact pendant cette observation. Le programme contrôle la réception ECM, sans autotest interne. Pour le MIL, déclarer uniquement l’état visuel réellement constaté.":

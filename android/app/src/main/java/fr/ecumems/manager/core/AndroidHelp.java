@@ -63,6 +63,11 @@ public final class AndroidHelp {
             case AC:return "Climatisation équipée, moteur arrêté et véhicule sécurisé. Confirmer les positions du commutateur arrêt → marche → arrêt, conformément à l'écran. Remettre à l’arrêt après interruption. Aucun pilotage du compresseur.";
             case CONTACT:return "Contact mis, moteur arrêté. Observer les nouvelles réponses sans couper ni démarrer. Aucune certification d’autotest mémoire. Pour effectuer un cycle de coupure et reconnexion, utiliser DDBC4702 séparément.";
             case MIL:return "Contact mis, moteur arrêté. Observer visuellement le témoin puis déclarer son état réel. Ne pas déduire une polarité ou un bon fonctionnement électrique de la seule réception ECM.";
+            case RUNNING:return "DDBC3906 : moteur au ralenti, véhicule immobilisé. Trois réceptions successives de régime positif sur au moins 500 ms, sans intervention.";
+            case LINK:return "DDBC3904 : trois paires 80/7D successives sur au moins 500 ms ; réception partielle terminale ne peut être qualifiée. Pas de test de tous les octets ni de commande.";
+            case GAUGE:return "DDBC5901 : température LDR plausible et DTC0 disponible sans défaut LDR reçu, trois lectures successives. Comparer à la jauge réelle sans provoquer de surchauffe. Aucun pilotage ni tolérance établie.";
+            case PRECHECK:return "DDBC3903 : contact mis, moteur arrêté, trois paires 80/7D consécutives, régime nul et tension 11 à 16 V à chaque lecture. Ne certifie pas la batterie.";
+            case IDLE_CONDITIONS:return "DDBC4701 : moteur au ralenti, pédale relâchée. Trois réceptions successives de régime positif, contact de ralenti reconnu, LDR plausible et défaut LDR non reçu. Aucune commande ni réglage.";
             case WARMUP:return "Moteur déjà en marche, au ralenti, véhicule sécurisé et ventilé. Choisir la carte confirmée ou non établie ; surveiller température et alertes. Ne jamais accélérer pour atteindre une cible ni poursuivre en cas d’anomalie. La fin automatique concerne uniquement l’acquisition, jamais l’arrêt moteur.";
             default:throw new IllegalArgumentException("Observation help");
         }
