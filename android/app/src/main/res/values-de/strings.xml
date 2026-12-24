@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Messwerte</string>
+    <string name="nav_workshop">Fehler / Werkstatt</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sitzungen</string>
+    <string name="help_android">Android-Hilfe</string>
+    <string name="refresh_usb">USB-Anschlüsse aktualisieren</string>
+    <string name="adapter_usb">USB-Adapter</string>
+    <string name="controller">Steuergerät</string>
+    <string name="connect">Verbinden</string>
+    <string name="disconnect">Trennen</string>
+    <string name="engine_measures">Motormesswerte</string>
+    <string name="instrument_toggle">Grafische Instrumente</string>
+    <string name="instrument_help">Instrumentenhilfe</string>
+    <string name="instrument_rpm">Drehzahl</string>
+    <string name="instrument_coolant">Kühlmittel</string>
+    <string name="instrument_map">MAP-Druck</string>
+    <string name="instrument_battery">Batterie</string>
+    <string name="instrument_throttle">Drosselklappe</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Außerhalb der Skala</string>
+    <string name="instrument_missing">Nicht empfangen</string>
+    <string name="instrument_dashboard">Motorinstrumente</string>
+    <string name="aux_heading">Weitere Steuergeräte</string>
+    <string name="sessions_heading">Gespeicherte Sitzungen</string>
+    <string name="return_connection">Zurück zur Verbindung</string>
+    <string name="analyze_session">Gespeicherte Sitzung analysieren</string>
+    <string name="report_session">Werkstattbericht ansehen</string>
+    <string name="export_session">Sitzung exportieren (ZIP)</string>
+    <string name="instrument_explanation">Die Instrumente zeigen die tatsächlich empfangenen Werte. Fehlt ein Wert, wird der Zeiger ausgeblendet. Die Skalen dienen nur der Anzeige und sind keine Herstellergrenzwerte. Werte außerhalb der Skala werden weiterhin numerisch angezeigt.</string>
+</resources>

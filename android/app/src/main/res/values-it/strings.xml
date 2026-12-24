@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Misure</string>
+    <string name="nav_workshop">Guasti / officina</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sessioni</string>
+    <string name="help_android">Guida Android</string>
+    <string name="refresh_usb">Aggiorna porte USB</string>
+    <string name="adapter_usb">Adattatore USB</string>
+    <string name="controller">Centralina</string>
+    <string name="connect">Collega</string>
+    <string name="disconnect">Scollega</string>
+    <string name="engine_measures">Misure motore</string>
+    <string name="instrument_toggle">Strumenti grafici</string>
+    <string name="instrument_help">Guida strumenti</string>
+    <string name="instrument_rpm">Regime</string>
+    <string name="instrument_coolant">Refrigerante</string>
+    <string name="instrument_map">Pressione MAP</string>
+    <string name="instrument_battery">Batteria</string>
+    <string name="instrument_throttle">Farfalla</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Fuori scala</string>
+    <string name="instrument_missing">Non ricevuto</string>
+    <string name="instrument_dashboard">Strumenti motore</string>
+    <string name="aux_heading">Altre centraline</string>
+    <string name="sessions_heading">Sessioni registrate</string>
+    <string name="return_connection">Torna alla connessione</string>
+    <string name="analyze_session">Analizza una sessione registrata</string>
+    <string name="report_session">Visualizza rapporto officina</string>
+    <string name="export_session">Esporta una sessione (ZIP)</string>
+    <string name="instrument_explanation">Gli strumenti visualizzano i valori effettivamente ricevuti. Se un valore manca, la lancetta è nascosta. Le scale sono intervalli di visualizzazione, non limiti del costruttore. Un valore fuori scala viene comunque mostrato numericamente.</string>
+</resources>

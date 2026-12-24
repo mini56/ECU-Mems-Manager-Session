@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Meetwaarden</string>
+    <string name="nav_workshop">Storingen / werkplaats</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sessies</string>
+    <string name="help_android">Android-help</string>
+    <string name="refresh_usb">USB-poorten vernieuwen</string>
+    <string name="adapter_usb">USB-adapter</string>
+    <string name="controller">Regeleenheid</string>
+    <string name="connect">Verbinden</string>
+    <string name="disconnect">Verbinding verbreken</string>
+    <string name="engine_measures">Motormeetwaarden</string>
+    <string name="instrument_toggle">Grafische instrumenten</string>
+    <string name="instrument_help">Instrumentenhelp</string>
+    <string name="instrument_rpm">Toerental</string>
+    <string name="instrument_coolant">Koelvloeistof</string>
+    <string name="instrument_map">MAP-druk</string>
+    <string name="instrument_battery">Accu</string>
+    <string name="instrument_throttle">Gasklep</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Buiten meetschaal</string>
+    <string name="instrument_missing">Niet ontvangen</string>
+    <string name="instrument_dashboard">Motorinstrumenten</string>
+    <string name="aux_heading">Andere regeleenheden</string>
+    <string name="sessions_heading">Opgeslagen sessies</string>
+    <string name="return_connection">Terug naar verbinding</string>
+    <string name="analyze_session">Opgeslagen sessie analyseren</string>
+    <string name="report_session">Werkplaatsrapport bekijken</string>
+    <string name="export_session">Sessie exporteren (ZIP)</string>
+    <string name="instrument_explanation">De instrumenten tonen de werkelijk ontvangen waarden. Bij een ontbrekende waarde wordt de wijzer verborgen. De schalen zijn weergavebereiken, geen fabrikantgrenzen. Een waarde buiten de schaal blijft numeriek zichtbaar.</string>
+</resources>

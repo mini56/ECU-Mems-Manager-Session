@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Medições</string>
+    <string name="nav_workshop">Avarias / oficina</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sessões</string>
+    <string name="help_android">Ajuda Android</string>
+    <string name="refresh_usb">Atualizar portas USB</string>
+    <string name="adapter_usb">Adaptador USB</string>
+    <string name="controller">Unidade de controlo</string>
+    <string name="connect">Ligar</string>
+    <string name="disconnect">Desligar</string>
+    <string name="engine_measures">Medições do motor</string>
+    <string name="instrument_toggle">Instrumentos gráficos</string>
+    <string name="instrument_help">Ajuda dos instrumentos</string>
+    <string name="instrument_rpm">Regime</string>
+    <string name="instrument_coolant">Líquido de refrigeração</string>
+    <string name="instrument_map">Pressão MAP</string>
+    <string name="instrument_battery">Bateria</string>
+    <string name="instrument_throttle">Borboleta</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Fora da escala</string>
+    <string name="instrument_missing">Não recebido</string>
+    <string name="instrument_dashboard">Instrumentos do motor</string>
+    <string name="aux_heading">Outras unidades de controlo</string>
+    <string name="sessions_heading">Sessões registadas</string>
+    <string name="return_connection">Voltar à ligação</string>
+    <string name="analyze_session">Analisar sessão registada</string>
+    <string name="report_session">Consultar relatório de oficina</string>
+    <string name="export_session">Exportar uma sessão (ZIP)</string>
+    <string name="instrument_explanation">Os instrumentos apresentam os valores realmente recebidos. Quando falta um valor, o ponteiro fica oculto. As escalas são intervalos de apresentação, não limites do fabricante. Um valor fora da escala continua a ser apresentado numericamente.</string>
+</resources>

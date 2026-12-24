@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Measurements</string>
+    <string name="nav_workshop">Faults / workshop</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sessions</string>
+    <string name="help_android">Android help</string>
+    <string name="refresh_usb">Refresh USB ports</string>
+    <string name="adapter_usb">USB adapter</string>
+    <string name="controller">Control unit</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="engine_measures">Engine measurements</string>
+    <string name="instrument_toggle">Instrument gauges</string>
+    <string name="instrument_help">Instrument help</string>
+    <string name="instrument_rpm">Engine speed</string>
+    <string name="instrument_coolant">Coolant</string>
+    <string name="instrument_map">MAP pressure</string>
+    <string name="instrument_battery">Battery</string>
+    <string name="instrument_throttle">Throttle</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Outside display range</string>
+    <string name="instrument_missing">Not received</string>
+    <string name="instrument_dashboard">Engine instruments</string>
+    <string name="aux_heading">Other control units</string>
+    <string name="sessions_heading">Recorded sessions</string>
+    <string name="return_connection">Back to connection</string>
+    <string name="analyze_session">Analyse a recorded session</string>
+    <string name="report_session">View workshop report</string>
+    <string name="export_session">Export a session (ZIP)</string>
+    <string name="instrument_explanation">Gauges display the values actually received. A missing value hides the needle. The scales are display ranges, not manufacturer thresholds. An out-of-range value is still shown numerically.</string>
+</resources>

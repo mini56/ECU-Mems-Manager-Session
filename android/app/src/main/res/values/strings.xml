@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Mesures</string>
+    <string name="nav_workshop">Défauts / atelier</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sessions</string>
+    <string name="help_android">Aide Android</string>
+    <string name="refresh_usb">Actualiser les ports USB</string>
+    <string name="adapter_usb">Adaptateur USB</string>
+    <string name="controller">Calculateur</string>
+    <string name="connect">Connecter</string>
+    <string name="disconnect">Déconnecter</string>
+    <string name="engine_measures">Mesures moteur</string>
+    <string name="instrument_toggle">Instruments graphiques</string>
+    <string name="instrument_help">Aide instruments</string>
+    <string name="instrument_rpm">Régime</string>
+    <string name="instrument_coolant">Liquide moteur</string>
+    <string name="instrument_map">Pression MAP</string>
+    <string name="instrument_battery">Batterie</string>
+    <string name="instrument_throttle">Papillon</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Hors échelle visuelle</string>
+    <string name="instrument_missing">Non reçu</string>
+    <string name="instrument_dashboard">Instruments moteur</string>
+    <string name="aux_heading">Autres calculateurs</string>
+    <string name="sessions_heading">Sessions enregistrées</string>
+    <string name="return_connection">Revenir à la connexion</string>
+    <string name="analyze_session">Analyser une session enregistrée</string>
+    <string name="report_session">Consulter le rapport atelier</string>
+    <string name="export_session">Exporter une session (ZIP)</string>
+    <string name="instrument_explanation">Les cadrans affichent les valeurs réellement reçues. Une valeur absente masque l’aiguille. Les graduations sont des plages d’affichage, pas des seuils constructeur. Une valeur hors échelle reste affichée numériquement.</string>
+</resources>

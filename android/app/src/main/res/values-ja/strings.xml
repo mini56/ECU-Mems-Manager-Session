@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">測定値</string>
+    <string name="nav_workshop">故障／整備</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">セッション</string>
+    <string name="help_android">Android ヘルプ</string>
+    <string name="refresh_usb">USB ポートを更新</string>
+    <string name="adapter_usb">USB アダプター</string>
+    <string name="controller">制御ユニット</string>
+    <string name="connect">接続</string>
+    <string name="disconnect">切断</string>
+    <string name="engine_measures">エンジン測定値</string>
+    <string name="instrument_toggle">グラフィックメーター</string>
+    <string name="instrument_help">メーターヘルプ</string>
+    <string name="instrument_rpm">エンジン回転数</string>
+    <string name="instrument_coolant">冷却水温</string>
+    <string name="instrument_map">MAP 圧力</string>
+    <string name="instrument_battery">バッテリー</string>
+    <string name="instrument_throttle">スロットル</string>
+    <string name="instrument_lambda">ラムダ</string>
+    <string name="instrument_outside">表示範囲外</string>
+    <string name="instrument_missing">未受信</string>
+    <string name="instrument_dashboard">エンジンメーター</string>
+    <string name="aux_heading">その他の制御ユニット</string>
+    <string name="sessions_heading">記録済みセッション</string>
+    <string name="return_connection">接続画面に戻る</string>
+    <string name="analyze_session">記録済みセッションを分析</string>
+    <string name="report_session">整備レポートを表示</string>
+    <string name="export_session">セッションをエクスポート (ZIP)</string>
+    <string name="instrument_explanation">メーターには実際に受信した値を表示します。値がない場合は針を非表示にします。目盛りは表示範囲であり、メーカーのしきい値ではありません。範囲外の値も数値で表示されます。</string>
+</resources>

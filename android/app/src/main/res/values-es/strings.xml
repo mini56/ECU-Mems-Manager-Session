@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ECU MEMS Manager</string>
+    <string name="nav_measures">Mediciones</string>
+    <string name="nav_workshop">Fallos / taller</string>
+    <string name="nav_aux">5AS / SRS</string>
+    <string name="nav_sessions">Sesiones</string>
+    <string name="help_android">Ayuda Android</string>
+    <string name="refresh_usb">Actualizar puertos USB</string>
+    <string name="adapter_usb">Adaptador USB</string>
+    <string name="controller">Unidad de control</string>
+    <string name="connect">Conectar</string>
+    <string name="disconnect">Desconectar</string>
+    <string name="engine_measures">Mediciones del motor</string>
+    <string name="instrument_toggle">Instrumentos gráficos</string>
+    <string name="instrument_help">Ayuda de instrumentos</string>
+    <string name="instrument_rpm">Régimen</string>
+    <string name="instrument_coolant">Refrigerante</string>
+    <string name="instrument_map">Presión MAP</string>
+    <string name="instrument_battery">Batería</string>
+    <string name="instrument_throttle">Mariposa</string>
+    <string name="instrument_lambda">Lambda</string>
+    <string name="instrument_outside">Fuera de escala</string>
+    <string name="instrument_missing">No recibido</string>
+    <string name="instrument_dashboard">Instrumentos del motor</string>
+    <string name="aux_heading">Otras unidades de control</string>
+    <string name="sessions_heading">Sesiones registradas</string>
+    <string name="return_connection">Volver a la conexión</string>
+    <string name="analyze_session">Analizar una sesión registrada</string>
+    <string name="report_session">Ver informe de taller</string>
+    <string name="export_session">Exportar una sesión (ZIP)</string>
+    <string name="instrument_explanation">Los instrumentos muestran los valores realmente recibidos. Si falta un valor, se oculta la aguja. Las escalas son rangos de visualización, no límites del fabricante. Un valor fuera de escala sigue mostrándose numéricamente.</string>
+</resources>
