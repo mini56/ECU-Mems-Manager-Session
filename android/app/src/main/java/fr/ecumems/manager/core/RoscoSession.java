@@ -310,8 +310,14 @@ public final class RoscoSession implements Closeable {
             @Override public void pause(int millis)throws IOException{wire.pause(millis);}
         },stopped,Wire::now);
     }
+    public RoscoIacMove.Result moveIac(RoscoWorkshop.Action action,int target,BooleanSupplier stopped){
+        return RoscoIacMove.run(action,target,stepperTransport(),stopped,Wire::now);
+    }
     public RoscoWorkshop.StepperResult testStepper(BooleanSupplier stopped){
-        return RoscoWorkshop.stepper(new RoscoWorkshop.StepperTransport(){
+        return RoscoWorkshop.stepper(stepperTransport(),stopped,Wire::now);
+    }
+    private RoscoWorkshop.StepperTransport stepperTransport(){
+        return new RoscoWorkshop.StepperTransport(){
             @Override public int position()throws IOException{return workshopByte(0xfb);}
             @Override public RoscoWorkshop.Safety sample()throws IOException{
                 long start=Wire.now();byte[] raw=frame(0x80);
@@ -319,7 +325,7 @@ public final class RoscoSession implements Closeable {
             }
             @Override public void step(boolean opening)throws IOException{workshopByte(opening?0xfd:0xfe);}
             @Override public boolean release()throws IOException{return releaseWorkshop();}
-        },stopped,Wire::now);
+        };
     }
     /** Distinct ordinary readback, without optional D1 or another CC. */
     public RoscoSample readAfterClear()throws IOException{return readPair();}

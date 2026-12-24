@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
     private TextView workshopStatus;
     private AtomicReference<RoscoWorkshop.Action> workshopRequested;
     private AtomicBoolean workshopCancel;
+    private java.util.concurrent.atomic.AtomicInteger roscoIacTarget;
     private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady,workshopHotReady;
     private TextView exportStatus;
     private String pendingExport;
@@ -518,6 +519,7 @@ public final class MainActivity extends Activity {
         AtomicBoolean testCancel=new AtomicBoolean(false);workshop2jCancel=testCancel;
         AtomicBoolean testFinish=new AtomicBoolean(false);workshop2jFinish=testFinish;
         AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger iacTarget=new java.util.concurrent.atomic.AtomicInteger(-1);roscoIacTarget=iacTarget;
         AtomicBoolean stepperCancel=new AtomicBoolean(false);
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
         RoscoSensorObservation observation=new RoscoSensorObservation();sensorObservation=observation;
@@ -583,6 +585,9 @@ public final class MainActivity extends Activity {
                                     String message;boolean uncertain;boolean askVisual=false;boolean finishSession=false;
                                     if(action==RoscoWorkshop.Action.STEPPER){
                                         RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
+                                        message=result.description();uncertain=result.uncertain();
+                                    }else if(action.manualIac()){
+                                        RoscoIacMove.Result result=ecu.moveIac(action,iacTarget.getAndSet(-1),()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();
                                     }else if(action.instrument()){
                                         RoscoWorkshop.InstrumentResult result=ecu.testInstrument(action,()->cancelled.get()||stepperCancel.get());
@@ -1220,7 +1225,7 @@ public final class MainActivity extends Activity {
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
         RoscoWorkshop.Action selected=(RoscoWorkshop.Action)outputSelector.getSelectedItem();
-        boolean outputReady=selected!=null&&(selected.hotReadOnly()?roscoSampleReady:selected.hotMaintenance()?workshopHotReady:workshopStationary);
+        boolean outputReady=selected!=null&&(selected.hotReadOnly()?roscoSampleReady:selected.hotMaintenance()?workshopHotReady:selected.manualIac()?workshopReady:workshopStationary);
         outputButton.setEnabled(free&&outputReady);
         releaseAllButton.setEnabled(free&&roscoSampleReady);
         workshopStopButton.setEnabled(liveSession&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
@@ -1524,18 +1529,32 @@ public final class MainActivity extends Activity {
     }
     private void askWorkshop(RoscoWorkshop.Action action){askWorkshop(action,null);}
     private void askWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial){
+        if(action==RoscoWorkshop.Action.IAC_TARGET){
+            if(!outputButton.isEnabled()||stop==null||stop.get())return;
+            AtomicBoolean token=stop;EditText field=new EditText(this);field.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);field.setHint("Position ECU 0–180");
+            android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Cible absolue réellement nécessaire").setView(field)
+                .setNegativeButton("Annuler",null).setPositiveButton("Suivant",null).create();
+            dialog.setOnShowListener(d->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                int target;try{target=Integer.parseInt(field.getText().toString());}catch(NumberFormatException e){field.setError("Saisir un entier");return;}
+                if(!RoscoIacMove.validTarget(target)){field.setError("Position 0–180");return;}
+                dialog.dismiss();if(token==stop&&!token.get()&&outputButton.isEnabled())confirmRoscoWorkshop(action,null,target);
+            }));dialog.show();return;
+        }
+        confirmRoscoWorkshop(action,trial,-1);
+    }
+    private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target){
         if(trial!=null&&trial.action!=action)return;
         boolean stepper=action==RoscoWorkshop.Action.STEPPER;
         Button selectedButton=stepper?stepperButton:action==RoscoWorkshop.Action.RELEASE_ALL?releaseAllButton:outputButton;
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
         AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
         AtomicBoolean cancel=workshopCancel,sessionStop=stop;
-        String precautions=action.restartEcu()?"Moteur arrêté, véhicule immobilisé et alimentation stable. Une seule demande FA, distincte de 0F (adaptations) et CC (défauts). Le dialogue sera fermé après l’envoi même en cas d’acquittement ; reconnecter ensuite manuellement. Un acquittement ne prouve pas un redémarrage physique.":action.temperatureRecurrence()?"Moteur arrêté, véhicule immobilisé. Ce contrôle envoie une seule commande CC et efface les défauts mémorisés (pas uniquement ceux de température). Il conserve les valeurs avant effacement puis observe DTC0 pendant au moins 10 secondes. L’historique effacé ne pourra pas être restauré.":action.singleCorrection()?"Moteur arrêté, véhicule immobilisé, alimentation stable. Une seule correction volontaire suivie d’une relecture brute. Aucune sauvegarde ni inversion automatique ; la modification peut rester appliquée.":action.trimExercise()?"Moteur arrêté, véhicule immobilisé. Une modification de correction suivie de son inverse uniquement si la variation a été relue et les conditions restent sûres. La restauration peut échouer ; ne pas couper le contact ni débrancher le câble. Aucune sauvegarde automatique.":action.hotReadOnly()?"Lecture uniquement de la position à chaud et de la position IAC, sans réglage ni sauvegarde.":action.hotAutomatic()?"Réglage automatique à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Cible initiale bornée et direction fixe ; arrêt sur écart, absence de progression, annulation ou limite de 50 commandes/15 secondes. Aucun enregistrement automatique.":action.hotMaintenance()?"Réglage à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Confirmer les conditions matérielles. Une seule commande de réglage, suivie d’une relecture ; aucune sauvegarde automatique.":action.lamp()?"Moteur arrêté. Confirmer le témoin réellement équipé et observer ses deux états pendant le bref cycle de commande, suivi de la libération. Ne pas déduire une polarité physique des commandes.":action==RoscoWorkshop.Action.RESET_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la remise à zéro des valeurs apprises ; opération distincte de l’effacement DTC. Les valeurs précédentes ne sont pas restaurées automatiquement.":action==RoscoWorkshop.Action.SAVE_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la mémorisation des adaptations actuelles dans le calculateur. Ne pas interrompre l’alimentation pendant l’échange.":action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
+        String precautions=action.restartEcu()?"Moteur arrêté, véhicule immobilisé et alimentation stable. Une seule demande FA, distincte de 0F (adaptations) et CC (défauts). Le dialogue sera fermé après l’envoi même en cas d’acquittement ; reconnecter ensuite manuellement. Un acquittement ne prouve pas un redémarrage physique.":action.temperatureRecurrence()?"Moteur arrêté, véhicule immobilisé. Ce contrôle envoie une seule commande CC et efface les défauts mémorisés (pas uniquement ceux de température). Il conserve les valeurs avant effacement puis observe DTC0 pendant au moins 10 secondes. L’historique effacé ne pourra pas être restauré.":action.manualIac()?"Moteur arrêté, véhicule immobilisé, papillon et pièces mobiles dégagés. "+(action==RoscoWorkshop.Action.IAC_TARGET?"Cible ECU "+target+" (0–180).":"Un seul pas dans le sens choisi.")+" Contrôle de progression et du TPS, arrêt en cas d’écart ou demande d’arrêt, 30 s maximum puis libération. Aucune sauvegarde automatique.":action.singleCorrection()?"Moteur arrêté, véhicule immobilisé, alimentation stable. Une seule correction volontaire suivie d’une relecture brute. Aucune sauvegarde ni inversion automatique ; la modification peut rester appliquée.":action.trimExercise()?"Moteur arrêté, véhicule immobilisé. Une modification de correction suivie de son inverse uniquement si la variation a été relue et les conditions restent sûres. La restauration peut échouer ; ne pas couper le contact ni débrancher le câble. Aucune sauvegarde automatique.":action.hotReadOnly()?"Lecture uniquement de la position à chaud et de la position IAC, sans réglage ni sauvegarde.":action.hotAutomatic()?"Réglage automatique à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Cible initiale bornée et direction fixe ; arrêt sur écart, absence de progression, annulation ou limite de 50 commandes/15 secondes. Aucun enregistrement automatique.":action.hotMaintenance()?"Réglage à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Confirmer les conditions matérielles. Une seule commande de réglage, suivie d’une relecture ; aucune sauvegarde automatique.":action.lamp()?"Moteur arrêté. Confirmer le témoin réellement équipé et observer ses deux états pendant le bref cycle de commande, suivi de la libération. Ne pas déduire une polarité physique des commandes.":action==RoscoWorkshop.Action.RESET_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la remise à zéro des valeurs apprises ; opération distincte de l’effacement DTC. Les valeurs précédentes ne sont pas restaurées automatiquement.":action==RoscoWorkshop.Action.SAVE_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la mémorisation des adaptations actuelles dans le calculateur. Ne pas interrompre l’alimentation pendant l’échange.":action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
         android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("Atelier : "+action.label)
             .setMessage(precautions)
             .setNegativeButton("Annuler",null);
         CheckBox verified=new CheckBox(this);
-        boolean requiresConfirmation=trial!=null||action.singleCorrection()||action.pulse()||action.restartEcu()||action.temperatureRecurrence()||action.trimExercise()||(action.hotMaintenance()&&!action.hotReadOnly());
+        boolean requiresConfirmation=trial!=null||action.manualIac()||action.singleCorrection()||action.pulse()||action.restartEcu()||action.temperatureRecurrence()||action.trimExercise()||(action.hotMaintenance()&&!action.hotReadOnly());
         if(requiresConfirmation){
             verified.setText(action.restartEcu()?"Je confirme la demande de réinitialisation FA et la fermeture du dialogue.":action.temperatureRecurrence()?"J’autorise l’effacement des défauts mémorisés avant l’observation.":action.trimExercise()?"Je confirme les conditions et le risque de restauration non confirmée.":action.hotMaintenance()?"Je confirme que le réglage est nécessaire et les conditions atelier sont sûres.":"Je confirme la topologie, le montage de test et les précautions physiques.");
             builder.setView(verified);
@@ -1543,7 +1562,7 @@ public final class MainActivity extends Activity {
         android.app.AlertDialog dialog=builder.setPositiveButton(action==RoscoWorkshop.Action.RELEASE_ALL?"Libérer":action.adjustment()?"Confirmer":"Démarrer",(d,which)->{
             if(requiresConfirmation&&!verified.isChecked())return;
             if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
-            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;
+            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;roscoIacTarget.set(target);
             if(trial!=null){currentStatus.setText("DDBC6901 — essai et relevé en attente");if(sensorObservation!=null)sensorObservation.note("DDBC6901 — I0 réel "+trial.before+" mA ; "+trial.output.label+" ; "+trial.reference.label);}
             if(action.temperatureRecurrence()){for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : relecture en attente");dtc[i].setTextColor(GREY);}roscoDtcReady=false;}
             workshopStatus.setText("Commande demandée : "+action.label);updateRoscoActions();requested.set(action);

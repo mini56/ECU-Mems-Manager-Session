@@ -12,6 +12,9 @@ public final class RoscoWorkshop {
      */
     public enum Action {
         STEPPER("Moteur pas à pas",0,0),
+        IAC_OPEN("Moteur pas à pas — ouvrir d’un pas",0xfd,0),
+        IAC_CLOSE("Moteur pas à pas — fermer d’un pas",0xfe,0),
+        IAC_TARGET("Moteur pas à pas — position absolue",0,0),
         FUEL_PUMP("Pompe à carburant",0x11,0x01),
         PTC("Relais PTC",0x12,0x02),
         AC("Relais climatisation",0x13,0x03),
@@ -51,6 +54,7 @@ public final class RoscoWorkshop {
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
         public boolean restartEcu(){return this==RESTART_ECU;}
         public boolean temperatureRecurrence(){return this==TEMP_RECURRENCE;}
+        public boolean manualIac(){return this==IAC_OPEN||this==IAC_CLOSE||this==IAC_TARGET;}
         public boolean singleCorrection(){return this==FUEL_TRIM_PLUS||this==FUEL_TRIM_MINUS||this==IDLE_SPEED_PLUS||this==IDLE_SPEED_MINUS||this==IGNITION_ADVANCE_PLUS||this==IGNITION_ADVANCE_MINUS;}
         public boolean trimExercise(){return this==TRIM_EXERCISE;}
         public boolean hotMaintenance(){return this==HOT_COMPARE||this==HOT_INCREMENT||this==HOT_DECREMENT||this==HOT_AUTOMATIC;}
@@ -90,7 +94,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}
