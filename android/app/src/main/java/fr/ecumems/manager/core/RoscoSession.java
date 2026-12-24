@@ -330,12 +330,33 @@ public final class RoscoSession implements Closeable {
     /** One bounded Mode 4 reading, on the same exclusive serial owner. */
     public RoscoMode4Probe.Result probeMode4(BooleanSupplier stopped)throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
-        RoscoMode4Probe.Result result=RoscoMode4Probe.run(mems19,firmwareName,localEcho,new RoscoMode4Probe.Transport(){
+        RoscoMode4Probe.Result result=RoscoMode4Probe.run(mems19,firmwareName,localEcho,mode4Transport(),stopped);
+        trace.accept(result.description());
+        if(result.uncertain())connected=false;
+        return result;
+    }
+    /** Continuous injection capture, manually stopped; no unrelated polling. */
+    public RoscoMode4Live.Result liveMode4(BooleanSupplier stopped,Consumer<RoscoMode4Probe.Reading> onRaw,Consumer<RoscoMode4Live.Sample> onSample)throws IOException{
+        if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        RoscoMode4Live.Result result=RoscoMode4Live.run(mems19,firmwareName,localEcho,mode4Transport(),stopped,Wire::now,onRaw,onSample);
+        trace.accept(result.description());
+        if(result.uncertain())connected=false;
+        return result;
+    }
+    private RoscoMode4Live.Transport mode4Transport(){
+        return new RoscoMode4Live.Transport(){
             @Override public byte[] exchange(int cmd)throws IOException{return mode4Exchange(cmd);}
-            @Override public boolean stationary()throws IOException{
+            @Override public Integer normalRpm()throws IOException{
                 long start=Wire.now();byte[] raw=frameWithin(0x80,start+RoscoWorkshop.MAX_SAMPLE_MS);
-                return raw.length>=3&&Hex.u(raw[0])==raw.length&&raw[1]==0&&raw[2]==0&&Wire.now()-start<=RoscoWorkshop.MAX_SAMPLE_MS;
+                if(raw.length<3||Hex.u(raw[0])!=raw.length||Wire.now()-start>RoscoWorkshop.MAX_SAMPLE_MS)return null;
+                // ROSCO 80 engine speed word is big endian; Mode 4 RAM words
+                // use little endian and are decoded separately.
+                return (Hex.u(raw[1])<<8)|Hex.u(raw[2]);
             }
+            @Override public boolean stationary()throws IOException{
+                Integer rpm=normalRpm();return rpm!=null&&rpm==0;
+            }
+            @Override public void pause(int millis)throws IOException{wire.pause(millis);}
             @Override public boolean restore(boolean echo)throws IOException{
                 return wire.withCleanup(()->{
                     Wire.Burst tail=wire.capture(120,600,512);
@@ -346,18 +367,11 @@ public final class RoscoSession implements Closeable {
                         mode4Exchange(0xf5);
                         if(!RoscoMode4Probe.mode(mode4Exchange(0xf0),0x14,echo))return false;
                     }else if(!RoscoMode4Probe.mode(mode,0x14,echo))return false;
-                    // If the actual mode is ambiguous, do not send a command
-                    // that could be interpreted as a RAM block/word operation.
                     mode4Exchange(0xf4);
                     return RoscoMode4Probe.mode(mode4Exchange(0xf0),0x50,echo);
                 });
             }
-        },stopped);
-        trace.accept(result.description());
-        // Fail closed inside the session itself, even if a future caller
-        // forgets to stop polling after an unconfirmed recovery.
-        if(result.uncertain())connected=false;
-        return result;
+        };
     }
     private byte[] mode4Exchange(int cmd)throws IOException{
         wire.sendWithin(Hex.bytes(cmd),Wire.now()+400);

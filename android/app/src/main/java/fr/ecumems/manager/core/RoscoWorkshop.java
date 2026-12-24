@@ -50,11 +50,13 @@ public final class RoscoWorkshop {
         IGNITION_ADVANCE_MINUS("Correction avance − (94)",0x94,0),
         TEMP_RECURRENCE("Températures — récurrence des défauts DTC0 (CC)",0,0),
         RESTART_ECU("Réinitialiser le calculateur (FA)",0,0),
-        MODE4_BENCH("Mode 4 — lecture RAM sur banc",0,0);
+        MODE4_BENCH("Mode 4 — lecture RAM sur banc",0,0),
+        MODE4_LIVE("Mode 4 — injection en direct",0,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
         public boolean restartEcu(){return this==RESTART_ECU;}
         public boolean mode4Bench(){return this==MODE4_BENCH;}
+        public boolean mode4Live(){return this==MODE4_LIVE;}
         public boolean temperatureRecurrence(){return this==TEMP_RECURRENCE;}
         public boolean manualIac(){return this==IAC_OPEN||this==IAC_CLOSE||this==IAC_TARGET;}
         public boolean singleCorrection(){return this==FUEL_TRIM_PLUS||this==FUEL_TRIM_MINUS||this==IDLE_SPEED_PLUS||this==IDLE_SPEED_MINUS||this==IGNITION_ADVANCE_PLUS||this==IGNITION_ADVANCE_MINUS;}
@@ -96,7 +98,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action.mode4Bench()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action.mode4Bench()||action.mode4Live()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}

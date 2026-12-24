@@ -98,9 +98,10 @@ public final class RoscoMode4Live {
                     require(RoscoMode4Probe.mode(transport.exchange(0xf0),0x1e,echo),"Mode 4 F0 1E non confirmé");
                     long lastMode=clock.getAsLong();
                     Integer previous=null;
+                    boolean sampled=false;
                     while(!stop(stopped,result)){
                         long now=clock.getAsLong();
-                        if(map!=null&&map.rpm==0&&now-rpmAt>=RPM_REFRESH_MS){refresh=true;break;}
+                        if(sampled&&map!=null&&map.rpm==0&&now-rpmAt>=RPM_REFRESH_MS){refresh=true;break;}
                         if(now-lastMode>=RPM_REFRESH_MS){
                             require(RoscoMode4Probe.mode(transport.exchange(0xf0),0x1e,echo),"Mode 4 perdu");
                             lastMode=clock.getAsLong();
@@ -125,7 +126,7 @@ public final class RoscoMode4Live {
                         Integer qualifiedRpm=rpm!=null&&clock.getAsLong()-rpmAt<RPM_REFRESH_MS?rpm:null;
                         RoscoInjectionCalculation.Values calculated=base==null?null:RoscoInjectionCalculation.compute(map,base,source,state,previous,qualifiedRpm);
                         if(map!=null&&map.increment)previous=state;
-                        result.cycles++;
+                        result.cycles++;sampled=true;
                         if(calculated!=null)result.calculatedCycles++;
                         onSample.accept(new Sample(id,qualifiedRpm,base,source,state,calculated,raw));
                         transport.pause(map==null?100:8);
