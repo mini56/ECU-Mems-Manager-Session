@@ -25,7 +25,7 @@ if [[ -f gradlew ]]; then gradle_cmd=(bash ./gradlew); else command -v gradle >/
 gradle_version="$("${gradle_cmd[@]}" --version)"
 grep -Eq '^Gradle 8\.9$' <<<"$gradle_version" || { echo 'Gradle 8.9 requis' >&2; exit 2; }
 sha="$(git rev-parse HEAD)"
-[[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo 'Modifications suivies non enregistrées : enregistrer le code avant de construire' >&2; exit 2; }
+[[ -z "$(git status --porcelain --untracked-files=normal -- .)" ]] || { echo 'Modifications suivies non enregistrées : enregistrer le code avant de construire' >&2; exit 2; }
 short="${sha:0:12}"
 destination="$project/dist/ECU-MEMS-Android-$code-$short"
 [[ ! -e "$destination" ]] || { echo 'Dossier de version déjà présent ; ne pas écraser un APK existant' >&2; exit 2; }
