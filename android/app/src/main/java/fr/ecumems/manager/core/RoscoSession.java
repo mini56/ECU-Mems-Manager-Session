@@ -292,6 +292,34 @@ public final class RoscoSession implements Closeable {
             @Override public void pause(int millis)throws IOException{wire.pause(millis);}
         },stopped,Wire::now);
     }
+    /** Existing PC read-only D2 observation, no programming or protection command. */
+    public RoscoSignalObservation.Result observe5asSignal(BooleanSupplier stopped){
+        boolean attempted=false,pending=false;
+        try{
+            if(!connected||closed||!haveSample||stopped.getAsBoolean())return new RoscoSignalObservation.Result("Non effectué",false,false,-1);
+            long start=Wire.now();byte[] raw=frameWithin(0x80,start+1200);
+            if(!RoscoWorkshop.Safety.from80(raw,Wire.now()-start).stationary)
+                return new RoscoSignalObservation.Result("Moteur arrêté non confirmé",false,false,-1);
+            if(stopped.getAsBoolean())return new RoscoSignalObservation.Result("Interrompu",false,false,-1);
+            Wire.Burst before=wire.capture(60,150,512);
+            if(!before.quiet||before.overflow||before.bytes.length!=0)
+                return new RoscoSignalObservation.Result("Ligne non résolue",true,false,-1);
+            long deadline=Wire.now()+5000;
+            while(!stopped.getAsBoolean()&&deadline-Wire.now()>=500){
+                attempted=true;wire.sendWithin(Hex.bytes(0xd2),Math.min(deadline,Wire.now()+250));
+                int remaining=(int)Math.min(750,deadline-Wire.now());
+                if(remaining<350)break;
+                Wire.Burst reply=wire.capture(350,remaining,512);
+                if(stopped.getAsBoolean())return new RoscoSignalObservation.Result("Interrompu",true,pending,-1);
+                RoscoSignalObservation.Receipt decoded=RoscoSignalObservation.decode(reply.bytes,localEcho,reply.quiet&&!reply.overflow);
+                if(decoded.kind==RoscoSignalObservation.Kind.PENDING){pending=true;continue;}
+                return new RoscoSignalObservation.Result(decoded.kind.label,true,pending,decoded.code);
+            }
+            return new RoscoSignalObservation.Result(stopped.getAsBoolean()?"Interrompu":"Délai atteint",attempted,pending,-1);
+        }catch(IOException|RuntimeException e){
+            return new RoscoSignalObservation.Result(stopped.getAsBoolean()?"Interrompu":"Communication non confirmée",true,pending,-1);
+        }
+    }
     public RoscoWorkshop.OutputResult testOutput(RoscoWorkshop.Action action,BooleanSupplier stopped){
         return RoscoWorkshop.output(action,new RoscoWorkshop.OutputTransport(){
             @Override public RoscoWorkshop.Safety sample()throws IOException{

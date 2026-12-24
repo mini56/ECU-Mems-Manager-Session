@@ -53,10 +53,12 @@ public final class RoscoWorkshop {
         MODE4_BENCH("Mode 4 — lecture RAM sur banc",0,0),
         MODE4_LIVE("Mode 4 — injection en direct",0,0),
         MODE4_RAPID_1("Injection RAM — phase 1 au ralenti",0,0),
-        MODE4_RAPID_2("Injection RAM — phase 2 transitoire",0,0);
+        MODE4_RAPID_2("Injection RAM — phase 2 transitoire",0,0),
+        LEGACY_5AS_SIGNAL("5AS — observation du signal (MEMS 1.x)",0,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
         public boolean restartEcu(){return this==RESTART_ECU;}
+        public boolean legacySignal(){return this==LEGACY_5AS_SIGNAL;}
         public boolean mode4Bench(){return this==MODE4_BENCH;}
         public boolean mode4Live(){return this==MODE4_LIVE;}
         public boolean mode4Rapid(){return this==MODE4_RAPID_1||this==MODE4_RAPID_2;}
@@ -101,7 +103,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action.mode4Bench()||action.mode4Live()||action.mode4Rapid()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action.mode4Bench()||action.mode4Live()||action.mode4Rapid()||action.legacySignal()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}
