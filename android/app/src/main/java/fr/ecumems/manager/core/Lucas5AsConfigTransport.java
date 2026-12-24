@@ -40,6 +40,10 @@ final class Lucas5AsConfigTransport {
             case LED_DISARMED:address=0x189;break;
             case LED_ARMED:address=0x190;break;
             case REMOTE_COUNT:address=0x153;break;
+            case NO_IGNITION_TIMER:address=0x121;break;
+            case IGNITION_ONLY_TIMER:address=0x1ad;break;
+            case IGNITION_AND_DOOR_TIMER:address=0x120;break;
+            case SUPERLOCKING_SECOND:address=0x19a;break;
             default:throw new IOException("Champ 5AS non documenté");
         }
         byte[] request=Hex.bytes(0x40|(address&1),address>>1,0,0xaa);
