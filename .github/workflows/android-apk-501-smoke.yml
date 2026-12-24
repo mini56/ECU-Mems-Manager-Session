@@ -47,9 +47,10 @@ jobs:
           aapt2 dump permissions "$apk" > android/smoke-results/permissions.txt
           apksigner verify --verbose --print-certs "$apk" > android/smoke-results/signature.txt
           grep -F "package: name='fr.ecumems.manager' versionCode='501' versionName='0.1.0-test-5.1'" android/smoke-results/badging.txt
-          grep -F "sdkVersion:'24'" android/smoke-results/badging.txt
+          grep -F "minSdkVersion:'24'" android/smoke-results/badging.txt
           grep -F "targetSdkVersion:'35'" android/smoke-results/badging.txt
-          ! grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_WIFI_STATE|BLUETOOTH[A-Z_]*|NEARBY_WIFI_DEVICES)' android/smoke-results/permissions.txt
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_WIFI_STATE|BLUETOOTH[A-Z_]*|NEARBY_WIFI_DEVICES)' android/smoke-results/permissions.txt; then exit 1; fi
+          cat android/smoke-results/permissions.txt
       - name: Installer l'émulateur et l'image Android API ${{ matrix.api }}
         env:
           API: ${{ matrix.api }}
