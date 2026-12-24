@@ -95,7 +95,11 @@ public final class MainActivity extends Activity {
     private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady,workshopHotReady;
     private TextView exportStatus;
     private String pendingExport;
-    private boolean exporting;
+    private boolean exporting,analysisBusy;
+    private long analysisEpoch;
+    private Button analyzeSession;
+    private TextView analysisStatus;
+    private final Map<String,String> measurementTitles=new LinkedHashMap<>(),measurementUnits=new LinkedHashMap<>();
     private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
     private View bar;
     private final TextView[] auxStatus=new TextView[2],auxDetail=new TextView[2],auxData=new TextView[2];
@@ -342,6 +346,9 @@ public final class MainActivity extends Activity {
         addAuxBlock(root,0,"Lucas 5AS");
         addAuxBlock(root,1,"SRS RC5 / EC5");
         margin(root,label("Sessions enregistrées",21,WHITE),-2);
+        analyzeSession=button("Analyser une session enregistrée");margin(root,analyzeSession,-2);
+        analysisStatus=label("Mesures enregistrées — lecture hors connexion",14,GREY);margin(root,analysisStatus,-2);
+        analyzeSession.setOnClickListener(v->chooseAnalysisSession());
         exportSession=button("Exporter une session (ZIP)");margin(root,exportSession,-2);
         exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
@@ -497,14 +504,15 @@ public final class MainActivity extends Activity {
     private void addValue2j(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live2j);}
     private void addValue(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live);}
     private void addValue(LinearLayout root,String key,String caption,String unit,Map<String,TextView> target){
+        measurementTitles.putIfAbsent(key,caption);measurementUnits.putIfAbsent(key,unit);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(0xff222a36);
         row.addView(label(caption,15,WHITE),new LinearLayout.LayoutParams(0,-2,1));
         TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
-        busy=busy||exporting||pendingExport!=null;
+        busy=busy||exporting||analysisBusy||pendingExport!=null;
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
-        exportSession.setEnabled(!busy);
+        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
@@ -554,7 +562,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||exporting||pendingExport!=null||ports.isEmpty())return;
+        if(active||pending!=null||exporting||analysisBusy||pendingExport!=null||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
@@ -1792,8 +1800,83 @@ public final class MainActivity extends Activity {
         updateRoscoActions();
     }
     private java.io.File sessionsRoot(){return new java.io.File(getFilesDir(),"sessions");}
+    private boolean analysisAvailable(){return !active&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!destroyed;}
+    private String measurementTitle(SessionAnalysis.Key key){
+        String title=measurementTitles.get(key.measurement);
+        return (title==null?key.measurement:title+" ("+key.measurement+")")+" — "+key.family;
+    }
+    private String measurementUnit(SessionAnalysis.Key key){return measurementUnits.getOrDefault(key.measurement,"");}
+    private String formatAnalysis(double value){return String.format(Locale.FRANCE,"%.5g",value);}
+    private void chooseAnalysisSession(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.list(sessionsRoot());
+        if(sessions.isEmpty()){analysisStatus.setText("Aucune session enregistrée");return;}
+        new android.app.AlertDialog.Builder(this).setTitle("Analyser une session")
+            .setItems(sessions.toArray(new String[0]),(d,i)->loadAnalysisCatalog(sessions.get(i)))
+            .setNegativeButton("Annuler",null).show();
+    }
+    private void loadAnalysisCatalog(String name){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);analysisStatus.setText("Lecture des mesures : "+name);
+        worker.execute(()->{
+            SessionAnalysis.Catalog catalog=null;String error=null;
+            try{catalog=SessionAnalysis.scan(sessionsRoot(),name);}catch(IOException|RuntimeException e){error=String.valueOf(e.getMessage());}
+            final SessionAnalysis.Catalog result=catalog;final String failure=error;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch){analysisStatus.setText("Analyse fermée");return;}
+                if(result==null){analysisStatus.setText("Analyse impossible : "+failure);return;}
+                analysisStatus.setText(result.series.size()+" séries · "+result.ignoredRows+" ligne(s) ignorée(s)");
+                showAnalysisCatalog(name,result);
+            });
+        });
+    }
+    private void showAnalysisCatalog(String name,SessionAnalysis.Catalog catalog){
+        if(!analysisAvailable())return;
+        if(catalog.series.isEmpty()){
+            showHelpText("Session "+name,"Aucune mesure numérique exploitable dans ce CSV. Les trames et observations peuvent rester disponibles dans le journal exporté.");return;
+        }
+        String[] labels=new String[catalog.series.size()];
+        for(int i=0;i<labels.length;i++){
+            SessionAnalysis.Summary s=catalog.series.get(i);
+            labels[i]=measurementTitle(s.key)+" · "+s.count+" valeur(s)";
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Choisir une mesure — "+name)
+            .setItems(labels,(d,i)->loadAnalysisTimeline(name,catalog,catalog.series.get(i)))
+            .setNegativeButton("Fermer",null).show();
+    }
+    private void loadAnalysisTimeline(String name,SessionAnalysis.Catalog catalog,SessionAnalysis.Summary selected){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);analysisStatus.setText("Préparation de la courbe");
+        worker.execute(()->{
+            SessionAnalysis.Timeline timeline=null;String error=null;
+            try{timeline=SessionAnalysis.timeline(sessionsRoot(),name,selected,240);}catch(IOException|RuntimeException e){error=String.valueOf(e.getMessage());}
+            final SessionAnalysis.Timeline result=timeline;final String failure=error;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch){analysisStatus.setText("Analyse fermée");return;}
+                if(result==null){analysisStatus.setText("Courbe indisponible : "+failure);return;}
+                analysisStatus.setText("Session : "+name);showAnalysisTimeline(name,catalog,result);
+            });
+        });
+    }
+    private void showAnalysisTimeline(String name,SessionAnalysis.Catalog catalog,SessionAnalysis.Timeline timeline){
+        if(!analysisAvailable())return;
+        SessionAnalysis.Summary s=timeline.summary;String unit=measurementUnit(s.key);
+        ScrollView scroll=new ScrollView(this);LinearLayout content=column();content.setPadding(dp(16),dp(10),dp(16),dp(10));scroll.addView(content);
+        int color=android.graphics.Color.WHITE;content.setBackgroundColor(0xff1a2230);
+        margin(content,label(s.count+" mesures · durée "+formatAnalysis((s.lastMs-s.firstMs)/1000.0)+" s",15,color),-2);
+        margin(content,label("Minimum : "+formatAnalysis(s.min)+" "+unit+"\nMaximum : "+formatAnalysis(s.max)+" "+unit
+            +"\nMoyenne des valeurs : "+formatAnalysis(s.mean)+" "+unit+"\nDernière valeur lue : "+formatAnalysis(s.last)+" "+unit,16,color),-2);
+        SessionPlotView plot=new SessionPlotView(this);plot.setTimeline(timeline,unit);margin(content,plot,245);
+        margin(content,label("Points reçus et étendue min/max par intervalle de temps. Aucun raccordement de données absentes. La moyenne n’est pas pondérée dans le temps.",13,0xffc7d0de),-2);
+        if(catalog.ignoredRows>0)margin(content,label(catalog.ignoredRows+" ligne(s) de la session ignorée(s) : format, valeur ou nombre de séries non exploitable.",13,ORANGE),-2);
+        if(s.clockRegressions>0)margin(content,label("Horloge revenue en arrière "+s.clockRegressions+" fois : axe temporel à interpréter avec prudence.",13,ORANGE),-2);
+        new android.app.AlertDialog.Builder(this).setTitle(measurementTitle(s.key)).setView(scroll)
+            .setNegativeButton("Autre mesure",(d,i)->showAnalysisCatalog(name,catalog)).setPositiveButton("Fermer",null).show();
+    }
     private void chooseSession(){
-        if(active||pending!=null||exporting||pendingExport!=null)return;
+        if(active||pending!=null||exporting||analysisBusy||pendingExport!=null)return;
         List<String> sessions=SessionArchive.list(sessionsRoot());
         if(sessions.isEmpty()){exportStatus.setText("Aucune session enregistrée");return;}
         new android.app.AlertDialog.Builder(this).setTitle("Choisir une session")
@@ -1833,7 +1916,7 @@ public final class MainActivity extends Activity {
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}
         if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
-    @Override protected void onStop(){super.onStop();stopSession("Application en arrière-plan");}
+    @Override protected void onStop(){super.onStop();analysisEpoch++;stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){
         contactCycle.cancel("Application fermée");if(cycleStatus!=null)cycleStatus.removeCallbacks(cycleTimer);
         destroyed=true;if(stop!=null)stop.set(true);pending=null;
