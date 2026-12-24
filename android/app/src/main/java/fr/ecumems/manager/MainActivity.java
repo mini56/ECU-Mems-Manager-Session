@@ -97,7 +97,7 @@ public final class MainActivity extends Activity {
     private String pendingExport;
     private boolean exporting,analysisBusy;
     private long analysisEpoch;
-    private Button analyzeSession;
+    private Button analyzeSession,reportSession;
     private LinearLayout livePlotPanel;private Spinner livePlotSelector;private SessionPlotView livePlot;private TextView livePlotStatus;
     private SessionAnalysis.LiveTrace liveTrace;
     private static final String[] LIVE_KEYS={"rpm","coolant_c","intake_c","map_kpa","battery_v","throttle_deg","throttle_mv","lambda_mv","idle_steps","coil_us"};
@@ -355,6 +355,7 @@ public final class MainActivity extends Activity {
         analyzeSession=button("Analyser une session enregistrée");margin(root,analyzeSession,-2);
         analysisStatus=label("Mesures enregistrées — lecture hors connexion",14,GREY);margin(root,analysisStatus,-2);
         analyzeSession.setOnClickListener(v->chooseAnalysisSession());
+        reportSession=button("Consulter le rapport atelier");margin(root,reportSession,-2);reportSession.setOnClickListener(v->chooseReportSession());
         exportSession=button("Exporter une session (ZIP)");margin(root,exportSession,-2);
         exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
@@ -558,7 +559,7 @@ public final class MainActivity extends Activity {
     private void controls(boolean busy){
         busy=busy||exporting||analysisBusy||pendingExport!=null;
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
-        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);
+        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
@@ -675,14 +676,15 @@ public final class MainActivity extends Activity {
                         long since=lastClosed<0?-1:Wire.now()-lastClosed;
                         byte[] id=ecu.connect(since);
                         contactCycle.connected(selectedFamily,selected.getDriver().getDevice().getDeviceId(),usbKey(selected),Hex.of(id),Wire.now());
-                        connected(cancelled,selectedFamily,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
+                        journal.identity(Hex.of(id));connected(cancelled,selectedFamily,Hex.of(id),is19?"MEMS 1.9 / K-Line USB":"ROSCO direct USB");
                         while(!cancelled.get()){
                             try{
                                 RoscoSample sample=ecu.readSample();String firmware=ecu.firmwareName();
+                                if(!firmware.isEmpty())journal.identity(Hex.of(id)+" · "+firmware);
                                 long receiptTime=Wire.now();observation.record(sample,receiptTime);contactCycle.receipt(sample,receiptTime);
                                 for(String note:contactCycle.drainNotes())journal.accept(note);
                                 for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
-                                journal.sample(familyName,sample.receivedAtMs,sample.values());
+                                journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,roscoDiagnostic(sample));
                                 post(()->{if(!cancelled.get()){
                                     if(!firmware.isEmpty())identity.setText("Identification ECU : "+Hex.of(id)+" · "+firmware);
                                     showSample(sample);refreshSensor();refreshContactCycle();
@@ -693,13 +695,13 @@ public final class MainActivity extends Activity {
                                     try{
                                         ecu.clearFaults();acknowledged=true;
                                         RoscoSample after=ecu.readAfterClear();
-                                        journal.sample(familyName,after.receivedAtMs,after.values());
+                                        journal.sample(familyName,after.receivedAtMs,after.values());journal.diagnostic(after.receivedAtMs,roscoDiagnostic(after));
                                         String result=RoscoClearReport.compare(sample,after).description();
-                                        journal.accept(result);
+                                        journal.accept(result);journal.outcome(result);
                                         post(()->{if(!cancelled.get()){showSample(after);clearStatus.setText(result);clearWaiting=false;updateRoscoActions();}});
                                     }catch(IOException e){
                                         String detail=acknowledged?"Réponse CC reçue ; relecture interrompue, effacement non confirmé":"Émission/réponse CC non confirmée ; aucune répétition";
-                                        journal.accept(detail);
+                                        journal.accept(detail);journal.outcome(detail);
                                         post(()->{clearStatus.setText(detail);clearWaiting=false;clearRosco.setEnabled(false);});
                                         throw e;
                                     }
@@ -739,7 +741,7 @@ public final class MainActivity extends Activity {
                                         RoscoAdjustment.Result result=ecu.adjust(action,sample,()->cancelled.get()||stepperCancel.get());
                                         if(result.after!=null){
                                             RoscoSample after=result.after;
-                                            journal.sample(familyName,after.receivedAtMs,after.values());
+                                            journal.sample(familyName,after.receivedAtMs,after.values());journal.diagnostic(after.receivedAtMs,roscoDiagnostic(after));
                                             post(()->{if(!cancelled.get())showSample(after);});
                                         }
                                         message=result.description();uncertain=result.uncertain();
@@ -751,7 +753,7 @@ public final class MainActivity extends Activity {
                                         RoscoWorkshop.OutputResult result=ecu.testOutput(action,()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();askVisual=result.complete();
                                     }
-                                    journal.accept("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));
+                                    journal.accept("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));journal.outcome("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));
                                     final boolean visual=askVisual;
                                     post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;updateRoscoActions();
                                         RoscoCurrentMeasurement.Trial trial=pendingRoscoCurrent;pendingRoscoCurrent=null;
@@ -765,7 +767,7 @@ public final class MainActivity extends Activity {
                                 }
                             }
                             catch(RoscoSession.PartialReadException e){
-                                RoscoSample sample=e.sample;observation.terminalPartial();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);journal.sample(familyName,sample.receivedAtMs,sample.values());post(()->{if(!cancelled.get())showSample(sample);});throw e;
+                                RoscoSample sample=e.sample;observation.terminalPartial();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,"Réception partielle terminale\n"+roscoDiagnostic(sample));post(()->{if(!cancelled.get())showSample(sample);});throw e;
                             }
                             Thread.sleep(250);
                         }
@@ -773,13 +775,13 @@ public final class MainActivity extends Activity {
                 }else if(selectedFamily<4){
                     boolean is3=selectedFamily==3;
                     try(KwpSession ecu=new KwpSession(link,is3,cancelled::get,journal)){
-                        String id=ecu.connect();
+                        String id=ecu.connect();journal.identity(id);
                         connected(cancelled,selectedFamily,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
                         while(!cancelled.get()){
-                            KwpSample sample=ecu.readSample(is3?Mems2jMeasurements.Group.BASIC:mems2jGroup.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());
+                            KwpSample sample=ecu.readSample(is3?Mems2jMeasurements.Group.BASIC:mems2jGroup.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,sample.faults());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             if(is3&&!cancelled.get()&&request3.getAndSet(false)){
-                                Mems3FaultClear.Result result=ecu.clearMems3Faults();String message=result.description();journal.accept(message);
+                                Mems3FaultClear.Result result=ecu.clearMems3Faults();String message=result.description();journal.accept(message);journal.outcome(message);
                                 post(()->{
                                     if(clear3Requested!=request3)return;
                                     clear3Status.setText(message);clear3Waiting=false;clear3Ready=false;update3Controls();
@@ -789,7 +791,7 @@ public final class MainActivity extends Activity {
                             }
                             if(!is3&&!cancelled.get()&&request2j.getAndSet(false)){
                                 Mems2jFaultClear.Result result=ecu.clearMems2jFaults(sample.faultPayload());
-                                String message=result.description();journal.accept(message);
+                                String message=result.description();journal.accept(message);journal.outcome(message);
                                 post(()->{
                                     clear2jStatus.setText(message);clear2jWaiting=false;clear2jReady=false;settings2jReady=false;workshop2jReady=false;update2jControls();
                                     kwpFaults.setText(result.after==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.after).text);
@@ -802,7 +804,7 @@ public final class MainActivity extends Activity {
                                     if(workshop3Requested!=test3||stop!=cancelled||cancelled.get()||!workshop3Waiting||cancel3.get()||finish3.get())return;
                                     workshop3Status.setText(live.text);workshop3FinishReady=live.canFinish;update3Controls();
                                 }));
-                                String message=result.description();journal.accept("ATELIER "+message);
+                                String message=result.description();journal.accept("ATELIER "+message);journal.outcome("ATELIER "+message);
                                 post(()->{
                                     if(workshop3Requested!=test3)return;
                                     workshop3Status.setText(message);workshop3Waiting=false;workshop3FinishReady=false;workshop3Running=null;clear3Ready=false;
@@ -813,7 +815,7 @@ public final class MainActivity extends Activity {
                             Mems2jLearnedSettings.Action setting=settingsRequest.getAndSet(null);
                             if(!is3&&!cancelled.get()&&setting!=null){
                                 Mems2jLearnedSettings.Result result=ecu.learnedSettings(setting);
-                                String message=result.description();journal.accept(message);
+                                String message=result.description();journal.accept(message);journal.outcome(message);
                                 post(()->{
                                     settings2jStatus.setText(message);settings2jWaiting=false;settings2jReady=false;clear2jReady=false;workshop2jReady=false;update2jControls();
                                     if(setting.affectsFaults()&&result.attempted)kwpFaults.setText(result.afterFaults==null?"Relecture DTC indisponible":KwpDtc.mems2j(result.afterFaults).text);
@@ -830,7 +832,7 @@ public final class MainActivity extends Activity {
                                             setFamilyStatus(2,"Réinitialisation",ORANGE,live);showValues(java.util.Collections.emptyMap());showValues(java.util.Collections.emptyMap(),live2j);identity.setText("Identification ECU : --");kwpFaults.setText("--");raw.setText("--");
                                         }update2jControls();if(test.action.valveSequence()||test.action.pulseSequence()||test.action==Mems2jWorkshop.Action.INITIAL_CHECK||test.action==Mems2jWorkshop.Action.WARM_GUIDED||test.action==Mems2jWorkshop.Action.CURRENT_GUIDED)offerPulsePrompt(test,testRequest,cancelled);
                                     }
-                                }));String message=result.description();journal.accept(message);
+                                }));String message=result.description();journal.accept(message);journal.outcome(message);
                                 post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,"Connecté",GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.idleAdvice!=Mems2jIdleFollowUp.Advice.NONE&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerIdleFollowUp(testRequest,cancelled,result.idleAdvice);if(result.valveLastPost&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())new android.app.AlertDialog.Builder(this).setTitle("DDBR5501 — clics non confirmés").setMessage("Ouvrir les relevés électriques externes LASTPOST ?").setPositiveButton("Ouvrir",(d,n)->{if(current2jContext(testRequest,cancelled))askLastPost(testRequest,cancelled,"DDBR5501 purge");}).setNegativeButton("Terminer",null).show();if(test.action==Mems2jWorkshop.Action.STEPPER_CIRCUIT&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerStepperLastPost(testRequest,cancelled);if(result.schedulerReady&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerSchedulerTarget(testRequest,cancelled,result);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);if(result.guidance!=null&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerLastPost(testRequest,cancelled,result.guidance);});
                                 if(result.uncertain())throw new IOException("Test atelier 2J non confirmé ; reconnexion manuelle requise");
                                 if(result.mustClose()){reason="Fin de session 2J demandée · reconnexion manuelle";break;}
@@ -841,7 +843,7 @@ public final class MainActivity extends Activity {
                 }else if(selectedFamily==4){
                     try(Lucas5AsSession ecu=new Lucas5AsSession(link,cancelled::get,journal)){
                         String first=ecu.connect();
-                        Lucas5AsStatusSample initial5as=ecu.lastStatus();journal.sample(familyName,initial5as.receivedAtMs,initial5as.values());
+                        Lucas5AsStatusSample initial5as=ecu.lastStatus();journal.sample(familyName,initial5as.receivedAtMs,initial5as.values());journal.diagnostic(initial5as.receivedAtMs,first);journal.identity("Dialogue normal Lucas 5AS confirmé ; identité éventuelle dans la lecture d’état");
                         connected(cancelled,4,first,"Lucas 5AS / USB");
                         post(()->{if(!cancelled.get()){config5asReady=true;update5asConfiguration();}});
                         Lucas5AsInputObservation observe5as=null;
@@ -851,8 +853,8 @@ public final class MainActivity extends Activity {
                             if(config5asRequest.getAndSet(false)){
                                 post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Lecture exclusive USB");auxData[0].setText("Lecture d’état suspendue");}});
                                 Lucas5AsSession.ConfigurationResult result=ecu.readConfiguration();
-                                journal.accept("CONFIGURATION 5AS "+result.message);
-                                Lucas5AsStatusSample recovered5as=ecu.lastStatus();if(recovered5as!=null)journal.sample(familyName,recovered5as.receivedAtMs,recovered5as.values());
+                                journal.accept("CONFIGURATION 5AS "+result.message);journal.outcome("CONFIGURATION 5AS "+result.message);
+                                Lucas5AsStatusSample recovered5as=ecu.lastStatus();if(recovered5as!=null){journal.sample(familyName,recovered5as.receivedAtMs,recovered5as.values());journal.diagnostic(recovered5as.receivedAtMs,recovered5as.describe());}
                                 String saved=result.configuration==null?"":journal.save5asSettings(result.configuration)?"\nSauvegarde des six paramètres dans la session.":"\nSauvegarde locale impossible.";
                                 post(()->{
                                     if(cancelled.get()||config5asRequested!=config5asRequest)return;
@@ -865,21 +867,21 @@ public final class MainActivity extends Activity {
                             if(output!=null&&!cancelled.get()){
                                 post(()->{if(!cancelled.get()&&!output5asAbort.get())output5asStatus.setText("Essai "+output+" — 900 ms nominales");});
                                 String outcome=ecu.pulseOutput(output,output5asAbort::get);
-                                journal.accept("SORTIE 5AS "+outcome);
-                                Lucas5AsStatusSample after5as=ecu.readStatusSample();journal.sample(familyName,after5as.receivedAtMs,after5as.values());String fresh=after5as.describe();
+                                journal.accept("SORTIE 5AS "+outcome);journal.outcome("SORTIE 5AS "+outcome);
+                                Lucas5AsStatusSample after5as=ecu.readStatusSample();journal.sample(familyName,after5as.receivedAtMs,after5as.values());String fresh=after5as.describe();journal.diagnostic(after5as.receivedAtMs,fresh);
                                 post(()->{
                                     if(cancelled.get()||output5asRequested!=output5asRequest)return;
                                     output5asStatus.setText(outcome);auxData[0].setText(fresh);output5asWaiting=false;update5asConfiguration();
                                 });
                             }
                             Thread.sleep(800);if(cancelled.get())break;
-                            Lucas5AsStatusSample status5as=ecu.readStatusSample();String data=status5as.describe();journal.accept(data);journal.sample(familyName,status5as.receivedAtMs,status5as.values());
+                            Lucas5AsStatusSample status5as=ecu.readStatusSample();String data=status5as.describe();journal.accept(data);journal.sample(familyName,status5as.receivedAtMs,status5as.values());journal.diagnostic(status5as.receivedAtMs,data);
                             post(()->{if(!cancelled.get()&&!config5asWaiting)auxData[0].setText(data);});
                             if(observe5as!=null){
                                 long now=Wire.now();boolean ended=observe5asDone.get()||observe5as.expired(now);
                                 if(!observe5asDone.get())observe5as.observe(status5as,now);
                                 String note=observe5as.describe(ended?(observe5asDone.get()?"fin opérateur":"fenêtre terminée"):"observation en cours");
-                                if(ended){journal.accept("OBSERVATION 5AS "+note);observe5as=null;}
+                                if(ended){journal.accept("OBSERVATION 5AS "+note);journal.outcome("OBSERVATION 5AS "+note);observe5as=null;}
                                 post(()->{
                                     if(cancelled.get()||observe5asRequested!=observe5asRequest)return;
                                     observe5asStatus.setText(note);if(ended){observe5asWaiting=false;update5asConfiguration();}
@@ -889,13 +891,13 @@ public final class MainActivity extends Activity {
                     }
                 }else{
                     try(Rc5Session ecu=new Rc5Session(link,cancelled::get,journal)){
-                        String id=ecu.connect();
+                        String id=ecu.connect();journal.identity(id);
                         connected(cancelled,5,id,"SRS RC5/EC5 / USB");
                         while(!cancelled.get()){
-                            Rc5Diagnostic.Report report=ecu.readReport();String data=report.describe();journal.accept(data);
+                            Rc5Diagnostic.Report report=ecu.readReport();String data=report.describe();journal.accept(data);journal.diagnostic(System.currentTimeMillis(),data);
                             post(()->{if(!cancelled.get()){if(!rc5ClearWaiting)auxData[1].setText(id+"\n\n"+data);rc5ClearReady=report.complete;updateRc5Clear();}});
                             if(!cancelled.get()&&rc5Request.getAndSet(false)){
-                                Rc5Clear.Result result=ecu.clearFaults();String message=result.description();journal.accept("SRS "+message);
+                                Rc5Clear.Result result=ecu.clearFaults();String message=result.description();journal.accept("SRS "+message);journal.outcome("SRS "+message);if(result.after!=null)journal.diagnostic(System.currentTimeMillis(),result.after.describe());
                                 post(()->{
                                     if(rc5ClearRequested!=rc5Request)return;
                                     rc5ClearStatus.setText(message);rc5ClearWaiting=false;rc5ClearReady=false;updateRc5Clear();
@@ -914,7 +916,7 @@ public final class MainActivity extends Activity {
                 lastClosed=Wire.now();
                 if(rosco){contactCycle.closed(dialogueLoss,lastClosed);for(String note:contactCycle.drainNotes())journal.accept(note);}
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
-                journal.accept(reason);journal.close();
+                journal.accept(reason);journal.ending(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
                 post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText("Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
@@ -1875,6 +1877,36 @@ public final class MainActivity extends Activity {
         updateRoscoActions();
     }
     private java.io.File sessionsRoot(){return new java.io.File(getFilesDir(),"sessions");}
+    private static String roscoDiagnostic(RoscoSample sample){
+        StringBuilder text=new StringBuilder("Groupes DTC 0–5 :");
+        for(int i=0;i<6;i++)text.append('\n').append("DTC ").append(i).append(" : ").append(sample.dtcGroup(i).description());
+        return text.toString();
+    }
+    private void chooseReportSession(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.list(sessionsRoot());
+        if(sessions.isEmpty()){analysisStatus.setText("Aucune session enregistrée");return;}
+        new android.app.AlertDialog.Builder(this).setTitle("Choisir un rapport")
+            .setItems(sessions.toArray(new String[0]),(d,i)->loadReport(sessions.get(i))).setNegativeButton("Annuler",null).show();
+    }
+    private void loadReport(String name){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);analysisStatus.setText("Lecture du rapport");
+        worker.execute(()->{
+            String report=null,error=null;
+            try{report=SessionReport.read(sessionsRoot(),name);}catch(IOException|RuntimeException e){error=String.valueOf(e.getMessage());}
+            final String result=report,failure=error;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch){analysisStatus.setText("Rapport fermé");return;}
+                if(result==null){analysisStatus.setText(failure);return;}
+                analysisStatus.setText("Rapport : "+name);
+                ScrollView scroll=new ScrollView(this);TextView text=label(result,14,WHITE);text.setTextIsSelectable(true);
+                text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setBackgroundColor(0xff1a2230);scroll.addView(text);
+                new android.app.AlertDialog.Builder(this).setTitle("Rapport atelier").setView(scroll).setPositiveButton("Fermer",null).show();
+            });
+        });
+    }
     private boolean analysisAvailable(){return !active&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
