@@ -383,6 +383,16 @@ public final class KwpSession implements Closeable {
     public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
         return Mems2jLearnedSettings.run(action,this::explicit2jExchange,cancelled);
     }
+    public Mems3Workshop.Result workshop3(Mems3Workshop.Mode mode,BooleanSupplier localStop,BooleanSupplier finish,Consumer<Mems3Workshop.Progress> progress)throws IOException{
+        if(!ready||closed||!mems3)throw new IOException("Session MEMS 3 requise");
+        return Mems3Workshop.run(mode,new Mems3Workshop.Transport(){
+            @Override public byte[] read(int id)throws IOException{
+                byte[] command=Hex.bytes(0x21,id),p=exchange(command,Hex.bytes(0x61,id),450);
+                trace.accept("MEMS3 ATELIER "+Hex.of(command)+" → "+(p==null?"absent":Hex.of(p)));return p;
+            }
+            @Override public void pause(int millis)throws IOException{wire.pause(millis);}
+        },()->cancelled.getAsBoolean()||localStop.getAsBoolean(),finish,Wire::now,progress);
+    }
     public Mems3FaultClear.Result clearMems3Faults()throws IOException{
         if(!ready||closed||!mems3)throw new IOException("Session MEMS 3 requise");
         return Mems3FaultClear.run((cmd,expected,timeout)->{

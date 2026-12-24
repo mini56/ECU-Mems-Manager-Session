@@ -24,7 +24,7 @@ public final class Mems3FaultClear {
             r.before=tx.request(Hex.bytes(0x18,0,0,0),Hex.bytes(0x58),450);
             if(stop.getAsBoolean())return r;
             r.attempted=true;r.ack=tx.request(Hex.bytes(0x14,0,0),Hex.bytes(0x54,0,0),1000);
-            r.refused=refused(r.ack);r.acknowledged=KwpCodec.prefix(r.ack,Hex.bytes(0x54,0,0));
+            r.refused=refused(r.ack);r.acknowledged=r.ack!=null&&KwpCodec.prefix(r.ack,Hex.bytes(0x54,0,0));
             if(!r.acknowledged||stop.getAsBoolean())return r;
             r.after=tx.request(Hex.bytes(0x18,0,0,0),Hex.bytes(0x58),450);
         }catch(IOException|RuntimeException ex){r.lost=true;}
