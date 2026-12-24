@@ -327,6 +327,39 @@ public final class RoscoSession implements Closeable {
             @Override public boolean release()throws IOException{return releaseWorkshop();}
         };
     }
+    /** One bounded Mode 4 reading, on the same exclusive serial owner. */
+    public RoscoMode4Probe.Result probeMode4(BooleanSupplier stopped)throws IOException{
+        if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        RoscoMode4Probe.Result result=RoscoMode4Probe.run(mems19,firmwareName,localEcho,new RoscoMode4Probe.Transport(){
+            @Override public byte[] exchange(int cmd)throws IOException{return mode4Exchange(cmd);}
+            @Override public boolean stationary()throws IOException{
+                long start=Wire.now();byte[] raw=frameWithin(0x80,start+RoscoWorkshop.MAX_SAMPLE_MS);
+                return raw.length>=3&&Hex.u(raw[0])==raw.length&&raw[1]==0&&raw[2]==0&&Wire.now()-start<=RoscoWorkshop.MAX_SAMPLE_MS;
+            }
+            @Override public boolean restore(boolean echo)throws IOException{
+                return wire.withCleanup(()->{
+                    Wire.Burst tail=wire.capture(120,600,512);
+                    if(!tail.quiet||tail.overflow)return false;
+                    if(RoscoMode4Probe.mode(mode4Exchange(0xf0),0x50,echo))return true;
+                    mode4Exchange(0xf5);
+                    if(!RoscoMode4Probe.mode(mode4Exchange(0xf0),0x14,echo))return false;
+                    mode4Exchange(0xf4);
+                    return RoscoMode4Probe.mode(mode4Exchange(0xf0),0x50,echo);
+                });
+            }
+        },stopped);
+        trace.accept(result.description());
+        // Fail closed inside the session itself, even if a future caller
+        // forgets to stop polling after an unconfirmed recovery.
+        if(result.uncertain())connected=false;
+        return result;
+    }
+    private byte[] mode4Exchange(int cmd)throws IOException{
+        wire.sendWithin(Hex.bytes(cmd),Wire.now()+400);
+        Wire.Burst burst=wire.capture(120,900,64);
+        if(!burst.quiet||burst.overflow)throw new IOException("Réception Mode 4 non délimitée");
+        return burst.bytes;
+    }
     /** Distinct ordinary readback, without optional D1 or another CC. */
     public RoscoSample readAfterClear()throws IOException{return readPair();}
     private RoscoSample readPair() throws IOException {
