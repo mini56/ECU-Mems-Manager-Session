@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Schreibgeschützte Anzeige der vier Lucas-5AS-PLIP-Plätze.</string>
+    <string name="plip_start">PLIPs prüfen</string>
+    <string name="plip_stop">Prüfung beenden</string>
+    <string name="plip_reset">Zähler zurücksetzen</string>
+    <string name="plip_inactive">Überwachung inaktiv.</string>
+    <string name="plip_running">PLIP-Rohbytes werden überwacht.</string>
+    <string name="plip_unchanged">Keine Änderung beobachtet.</string>
+    <string name="plip_raw">Rohbyte</string>
+    <string name="plip_changes">Änderungen</string>
+    <string name="plip_warning">PLIP-Überwachungsbytes können sich ohne Tastendruck ändern. Das beweist keine erfolgreiche Anlernung.</string>
+    <string name="plip_stopped">Prüfung beendet.</string>
+    <string name="plip_pending">PLIP-Überwachung — Anfrage ausstehend</string>
+    <string name="plip_interrupted">Überwachung unterbrochen</string>
+    <string name="plip_last">Zuletzt geänderter Platz: PLIP</string>
+</resources>

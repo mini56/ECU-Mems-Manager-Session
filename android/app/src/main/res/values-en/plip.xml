@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Read-only monitoring of four Lucas 5AS PLIP slots.</string>
+    <string name="plip_start">Monitor PLIPs</string>
+    <string name="plip_stop">Stop monitoring</string>
+    <string name="plip_reset">Reset observations</string>
+    <string name="plip_inactive">Monitoring inactive.</string>
+    <string name="plip_running">Monitoring raw PLIP bytes.</string>
+    <string name="plip_unchanged">No changes observed.</string>
+    <string name="plip_raw">Raw byte</string>
+    <string name="plip_changes">Changes</string>
+    <string name="plip_warning">PLIP monitoring bytes may change without a remote press. Monitoring alone does not prove pairing.</string>
+    <string name="plip_stopped">Monitoring stopped.</string>
+    <string name="plip_pending">PLIP monitoring — request pending</string>
+    <string name="plip_interrupted">Monitoring interrupted</string>
+    <string name="plip_last">Last slot to change: PLIP</string>
+</resources>

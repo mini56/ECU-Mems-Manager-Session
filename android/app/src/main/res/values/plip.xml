@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Lecture seule des quatre emplacements PLIP Lucas 5AS.</string>
+    <string name="plip_start">Contrôler les PLIP</string>
+    <string name="plip_stop">Arrêter le contrôle</string>
+    <string name="plip_reset">Remettre à zéro</string>
+    <string name="plip_inactive">Contrôle inactif.</string>
+    <string name="plip_running">Contrôle des octets PLIP en cours.</string>
+    <string name="plip_unchanged">Aucune variation observée.</string>
+    <string name="plip_raw">Octet brut</string>
+    <string name="plip_changes">Variations</string>
+    <string name="plip_warning">Les octets du contrôle PLIP peuvent varier sans appui sur la télécommande. Cette surveillance ne prouve pas l\'association.</string>
+    <string name="plip_stopped">Contrôle arrêté.</string>
+    <string name="plip_pending">Contrôle PLIP — demande en attente</string>
+    <string name="plip_interrupted">Contrôle interrompu</string>
+    <string name="plip_last">Dernier emplacement ayant varié : PLIP</string>
+</resources>

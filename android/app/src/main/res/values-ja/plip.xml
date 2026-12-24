@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Lucas 5ASの4つのPLIP登録位置を読取専用で確認します。</string>
+    <string name="plip_start">PLIP確認</string>
+    <string name="plip_stop">確認停止</string>
+    <string name="plip_reset">ゼロに戻す</string>
+    <string name="plip_inactive">確認停止中。</string>
+    <string name="plip_running">PLIPバイト確認中。</string>
+    <string name="plip_unchanged">変化なし。</string>
+    <string name="plip_raw">生バイト</string>
+    <string name="plip_changes">変化</string>
+    <string name="plip_warning">PLIP確認バイトはリモコンを操作しなくても変化する場合があります。この監視は登録を証明しません。</string>
+    <string name="plip_stopped">確認停止済み。</string>
+    <string name="plip_pending">PLIP 確認 — 要求待ち</string>
+    <string name="plip_interrupted">確認中断</string>
+    <string name="plip_last">最後に変化した登録位置：PLIP</string>
+</resources>

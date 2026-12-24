@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Lectura de las cuatro posiciones PLIP del Lucas 5AS, sin escritura.</string>
+    <string name="plip_start">Controlar PLIP</string>
+    <string name="plip_stop">Detener control</string>
+    <string name="plip_reset">Reiniciar lecturas</string>
+    <string name="plip_inactive">Control inactivo.</string>
+    <string name="plip_running">Controlando los bytes PLIP.</string>
+    <string name="plip_unchanged">No se observaron cambios.</string>
+    <string name="plip_raw">Byte bruto</string>
+    <string name="plip_changes">Cambios</string>
+    <string name="plip_warning">Los bytes de vigilancia PLIP pueden variar sin pulsar el mando. La vigilancia no demuestra el emparejamiento.</string>
+    <string name="plip_stopped">Control detenido.</string>
+    <string name="plip_pending">Control PLIP — solicitud pendiente</string>
+    <string name="plip_interrupted">Control interrumpido</string>
+    <string name="plip_last">Última posición que cambió: PLIP</string>
+</resources>

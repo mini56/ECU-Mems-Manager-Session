@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Alleen-lezen van de vier Lucas 5AS-PLIP-posities.</string>
+    <string name="plip_start">PLIP\'s controleren</string>
+    <string name="plip_stop">Controle stoppen</string>
+    <string name="plip_reset">Op nul zetten</string>
+    <string name="plip_inactive">Controle inactief.</string>
+    <string name="plip_running">PLIP-bytes worden gecontroleerd.</string>
+    <string name="plip_unchanged">Geen verandering waargenomen.</string>
+    <string name="plip_raw">Ruwe byte</string>
+    <string name="plip_changes">Veranderingen</string>
+    <string name="plip_warning">De PLIP-controlebytes kunnen zonder indrukken van de afstandsbediening veranderen. Deze bewaking bewijst geen koppeling.</string>
+    <string name="plip_stopped">Controle gestopt.</string>
+    <string name="plip_pending">PLIP-controle — aanvraag in behandeling</string>
+    <string name="plip_interrupted">Controle onderbroken</string>
+    <string name="plip_last">Laatst gewijzigde positie: PLIP</string>
+</resources>

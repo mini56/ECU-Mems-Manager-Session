@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Lettura delle quattro posizioni PLIP Lucas 5AS, senza scrittura.</string>
+    <string name="plip_start">Controlla PLIP</string>
+    <string name="plip_stop">Ferma controllo</string>
+    <string name="plip_reset">Azzera letture</string>
+    <string name="plip_inactive">Controllo inattivo.</string>
+    <string name="plip_running">Monitoraggio dei byte PLIP.</string>
+    <string name="plip_unchanged">Nessuna variazione rilevata.</string>
+    <string name="plip_raw">Byte grezzo</string>
+    <string name="plip_changes">Variazioni</string>
+    <string name="plip_warning">I byte PLIP possono variare senza premere il telecomando. Il monitoraggio non prova l\'associazione.</string>
+    <string name="plip_stopped">Controllo interrotto.</string>
+    <string name="plip_pending">Monitoraggio PLIP — richiesta in attesa</string>
+    <string name="plip_interrupted">Monitoraggio interrotto</string>
+    <string name="plip_last">Ultima posizione variata: PLIP</string>
+</resources>

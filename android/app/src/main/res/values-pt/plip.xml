@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plip_guide">Leitura dos quatro espaços PLIP Lucas 5AS, sem escrita.</string>
+    <string name="plip_start">Verificar PLIP</string>
+    <string name="plip_stop">Parar verificação</string>
+    <string name="plip_reset">Reiniciar leituras</string>
+    <string name="plip_inactive">Verificação inativa.</string>
+    <string name="plip_running">A monitorizar os bytes PLIP.</string>
+    <string name="plip_unchanged">Nenhuma alteração observada.</string>
+    <string name="plip_raw">Byte bruto</string>
+    <string name="plip_changes">Alterações</string>
+    <string name="plip_warning">Os bytes PLIP podem mudar sem premir o comando. A monitorização não confirma a associação.</string>
+    <string name="plip_stopped">Verificação parada.</string>
+    <string name="plip_pending">Monitorização PLIP — pedido pendente</string>
+    <string name="plip_interrupted">Monitorização interrompida</string>
+    <string name="plip_last">Última posição alterada: PLIP</string>
+</resources>
