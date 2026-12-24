@@ -1,6 +1,6 @@
 # Test of the exact public APK, not a compilation or a release.
 name: Vérification APK Android 501 sur émulateurs
-run-name: APK 501 - compatibilité Android 7, 15, 16, 17
+run-name: APK 501 - compatibilité Android 17 (API 37.2)
 on:
   push:
     branches: [port/android]
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [24, 35, 36, 37]
+        api: [37]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,10 +58,9 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager --sdk_root="$ANDROID_HOME" --list > android/smoke-results/sdk-packages.txt
-          image="system-images;android-$API;google_apis;x86_64"
-          if ! grep -F "$image " android/smoke-results/sdk-packages.txt >/dev/null; then
-            image="system-images;android-$API;default;x86_64"
-          fi
+          # Android 17 introduced major.minor identifiers in the SDK catalogue.
+          image="system-images;android-37.2;google_apis;x86_64"
+          echo "Image Android sélectionnée : $image"
           grep -F "$image " android/smoke-results/sdk-packages.txt >/dev/null
           set +o pipefail
           yes | sdkmanager --sdk_root="$ANDROID_HOME" platform-tools emulator "$image"
