@@ -96,6 +96,8 @@ public final class Wire {
         }
         start=end=0;
     }
+    /** Used by a rapid exact-length response before sending another word request. */
+    boolean bufferedInput(){return start!=end;}
     public byte[] exact(int count,int timeout) throws IOException {
         if(count<0||count>4096)throw new IllegalArgumentException("Invalid length");
         byte[] out=new byte[count];long deadline=now()+timeout;
