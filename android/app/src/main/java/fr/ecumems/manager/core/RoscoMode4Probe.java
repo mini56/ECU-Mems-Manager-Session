@@ -67,7 +67,7 @@ public final class RoscoMode4Probe {
     private static void check(BooleanSupplier stopped)throws IOException{
         if(stopped.getAsBoolean())throw new InterruptedProbe();
     }
-    private static final class Reader {
+    static final class Reader {
         final Transport transport;final boolean echo;final BooleanSupplier stopped;
         int block=-1;
         Reader(Transport transport,boolean echo,BooleanSupplier stopped){this.transport=transport;this.echo=echo;this.stopped=stopped;}
