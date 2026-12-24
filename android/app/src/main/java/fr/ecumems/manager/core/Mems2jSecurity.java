@@ -87,6 +87,7 @@ public final class Mems2jSecurity {
             byte[] input=read(tx,clock,Hex.bytes(0x21,0x0f),Hex.bytes(0x61,0x0f));
             if(unresolved(r,input,Hex.bytes(0x61,0x0f),0x21)||stopNow(r,stop))return r;
             inputs(r,input);
+            if(r.ignitionOn==null){r.state="état du contact non confirmé";return r;}
             if(Boolean.valueOf(!association).equals(r.ignitionOn)){
                 r.state=association?"contact coupé — apprentissage non demandé":"contact mis — signal temporisé non demandé";return r;
             }
