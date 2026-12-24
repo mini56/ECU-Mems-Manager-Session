@@ -36,6 +36,7 @@ public final class Mems2jStates {
                 int engine=Hex.u(Mems2jThermal.read(tx,stop,0x14,3)[2]);
                 int rpm=(short)KwpCodec.word(Mems2jThermal.read(tx,stop,0x09,4),2);
                 int sync=Hex.u(Mems2jThermal.read(tx,stop,0x11,3)[2]);
+                r.camSynchronized=!stop.getAsBoolean()&&(engine&16)!=0&&rpm>=600&&(sync&1)==0;
                 r.detail=synchronization(engine,rpm,sync)+" · 4050="+bit(sync,1)+" · "+rpm+" tr/min · Aucun verdict physique du capteur.";return;
             }
             case STOPPED_CHECK:{

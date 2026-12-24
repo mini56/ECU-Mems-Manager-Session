@@ -49,7 +49,7 @@ public final class Mems2jThermal {
                 boolean reached=state.observe(profile,coolant,oil,elapsed);
                 long remaining=state.oilReadAfter<0?0:Math.max(0,state.oilReadAfter-elapsed);
                 progress.accept(report+(remaining>0?" · Attente huile "+((remaining+999)/1000)+" s":"")+" · Surveiller le moteur et arrêter en cas d’anomalie");
-                if(reached){r.detail="Cibles ECU atteintes";return;}
+                if(reached){r.warmReached=true;r.detail="Cibles ECU atteintes";return;}
                 pause.pause(250);
             }
         }finally{if(r.detail.isEmpty())r.detail="Observation interrompue";r.detail+=" · "+report+" · Observation seule, sans commande ni diagnostic des sondes.";}
