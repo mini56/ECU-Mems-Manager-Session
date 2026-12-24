@@ -285,3 +285,6 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 
 - Run Android nº 2 (51593908287), code 201, source A181 : SDK installé et ressources traitées, Javac arrêté sur un seul appel de temporisation dans Mems2jWorkshop (ligne 126).
 - A182 : correction de l’appel au callback Pause pour les trois relevés de tension, sans changer l’intervalle, le dialogue ou le périmètre. Couverture 91 % ; nouveau numéro au prochain run.
+
+- Run Android nº 3 (51594194485), code 301, source A182 : compilation Javac et packaging debug réussis, 327 tests exécutés, 326 réussis. Échec unique de RoscoElectricalObservationTest (un test confondait les libellés DTC positif et négatif par sous-chaîne). Aucun APK distribué, lint non terminé.
+- A183 : vérification plus précise du test, ligne Carburant à 30 °C et état DTC non qualifié, absence de l’état positif exact, présence de l’état négatif ; aucune modification du comportement de diagnostic. Couverture 91 %.

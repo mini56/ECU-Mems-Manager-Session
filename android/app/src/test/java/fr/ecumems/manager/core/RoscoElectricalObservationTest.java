@@ -36,7 +36,11 @@ public class RoscoElectricalObservationTest {
         RoscoElectricalObservation.Temperature t=new RoscoElectricalObservation.Temperature();
         RoscoSample s=frame(125,0,100,75,80,85,0x20,"INCONNU",null);for(int i=0;i<3;i++)t.add(s,100+250*i);
         String r=t.result(600);
-        assertTrue(r.contains("Carburant : 30 à 30 °C"));assertFalse(r.contains("défaut mémorisé reçu"));
-        assertTrue(r.contains("DTC non qualifié"));
+        String fuel=java.util.Arrays.stream(r.split("\\n")).filter(line->line.startsWith("Carburant :")).findFirst().orElse("");
+        assertTrue(fuel,fuel.contains("Carburant : 30 à 30 °C"));
+        assertTrue(fuel,fuel.endsWith("DTC non qualifié"));
+        // Do not match the substring inside the opposite state « aucun défaut mémorisé reçu ».
+        assertFalse(r,r.contains(" ; DTC défaut mémorisé reçu"));
+        assertTrue(r,r.contains(" ; DTC aucun défaut mémorisé reçu"));
     }
 }
