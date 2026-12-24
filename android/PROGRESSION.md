@@ -199,3 +199,16 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - A97 (778aa06) : DDBC4601 / DDBC4101 et instruments, constats physiques/acoustiques déclarés uniquement après échanges et libération complets, non observé conservé.
 - A98 (8b74538) : DDBC6901, 8 sorties avec mesure initiale réelle, confirmation séparée de l'essai court et mesure I1 seulement après libération confirmée et retour physique déclaré. Comparaison externe conservée, deux ventilateurs ensemble exclusivement externe.
 - A99 : audit des menus 1.x (27/27) et mise à jour 2J (45/45). Achèvement du dernier jalon de la grille 2J pour les chemins PC connus ; non équivalence intégrale SML. 41/60 = 68 % de couverture indicative, 2J 12/12, 1.x 11/12. Aide FR mise à jour à chaque lot, sources de tests ajoutées mais **aucune compilation/exécution/test matériel**. Aucun run ni APK, aucune modification du programme PC ou DLL ; USB uniquement.
+
+
+## 24/12/2026 — Lots A100 à A109 : réglages 1.x, MEMS 3 et SRS
+- A100 (401c661) : corrections individuelles ± injection, ralenti et avance ROSCO, six commandes PC, relecture spécifique de l’octet 7D, une demande sans sauvegarde ni inverse automatique.
+- A101 (1f01c9d) : IAC ±1 et cible 0–180, progression FB/FD/FE, contrôle moteur arrêté et TPS, durée hôte 30 s, F4 et relecture après libération ; pas de maintien ou sauvegarde automatique.
+- A102 (3340c00) : MEMS 3, ping facultatif, identification VIN, bobines séparées et écart régime brut.
+- A103 (ba883e4) : effacement MEMS 3 14 0000 puis relecture 18 ; distinction réponse et effet, pas de répétition automatique.
+- A104 (90ed0fa) : six observations exclusives 61/00,06,0A,0B,21, TPS stationnaire avec confirmation cycle ; plages, disponibilité, délai, sans verdict constructeur.
+- A105 (2b55a53) : interface, statut, annulation et aide de ces six contrôles, journal de session.
+- A106 (77186cc) : RC5/EC5 description et masque circuits déclarés, 41 codes normalisés du catalogue PC, états connus/inconnus, 3C lié seulement sur décompte égal et structure valide.
+- A107 (bcef9d5) : effacement normal RC5 C3 après confirmation de réparation et lecture complète, acquittement exact puis relecture. Aucune programmation, effacement des données de choc ou actuation.
+- A108 (151a8ba) : Lucas 5AS 11 entrées électriques supplémentaires d'après descripteurs du 83, niveaux distincts des états physiques ; aide contextuelle.
+- A109 : aide et audits de parité 1.x et 3, grille de code 46/60 = 77 % global (2J 12/12, 1.x 11/12, 3 6/8, SRS 5/6, 5AS 2/6). Deux jalons 3 restent ouverts faute de preuve PC pour sorties et adaptations, tâches spécialisées 1.x encore ouvertes hors catalogue. Aucune compilation ou exécution de tests, aucun matériel validé, ni APK ni run. Toutes modifications dans android/ seulement.

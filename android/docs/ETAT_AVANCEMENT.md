@@ -1,17 +1,17 @@
-# Avancement Android — après A99 (24/12/2026)
+# Avancement Android — après A109 (24/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 68 % de couverture de cette grille avec un pourcentage de validation réelle.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 77 % de couverture de cette grille avec un pourcentage de validation réelle.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
 | Base commune / USB | 7 | 8 | 88 % |
 | ROSCO direct 1.3/1.6 et MEMS 1.9 | 11 | 12 | 92 % |
 | MEMS 2J | 12 | 12 | 100 % |
-| MEMS 3 | 3 | 8 | 38 % |
+| MEMS 3 | 6 | 8 | 75 % |
 | Lucas 5AS | 2 | 6 | 33 % |
-| SRS RC5 / EC5 | 3 | 6 | 50 % |
+| SRS RC5 / EC5 | 5 | 6 | 83 % |
 | Interface, aide, présentation | 3 | 8 | 38 % |
-| **Total** | **41** | **60** | **68 %** |
+| **Total** | **46** | **60** | **77 %** |
 
 ## Base commune / USB (7/8)
 - [x] Projet Android natif et dépendances
@@ -35,7 +35,7 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Observations capteurs, ralenti et entrées documentées
 - [x] Réglages à chaud, adaptations, réinitialisation FA
 - [x] Cycle contact, correction réversible, récurrence température, assistant relevés courant
-- [ ] Parité au-delà du catalogue atelier : audit individuel des fonctions et variantes PC restantes. A93–A98 ajoutent DDBC3906/3904/5901/3903/4701, références DDBC/F/G/W/K3902, les 14 chemins DDBC2906, constats DDBC4101/4601 et mesure active DDBC6901. Les 27 entrées de catalogue atelier ont désormais une adaptation Android (PARITE_ATELIER_1X.md) ; ne pas assimiler cette cartographie à une parité intégrale de toutes les commandes et profils.
+- [ ] Parité au-delà du catalogue atelier : audit individuel des fonctions et variantes PC restantes. A93–A98 ajoutent DDBC3906/3904/5901/3903/4701, références DDBC/F/G/W/K3902, les 14 chemins DDBC2906, constats DDBC4101/4601 et mesure active DDBC6901. A100–A101 raccordent les six corrections ± et les déplacements IAC ± et cible. Les 27 entrées de catalogue atelier ont une adaptation Android (PARITE_ATELIER_1X.md) ; le Mode 4, lectures RAM et mapped injection hors catalogue exigent encore une étude de parité et un raccordement spécifique ; ne pas assimiler cette cartographie à une parité intégrale de toutes les commandes et profils.
 
 ## MEMS 2J (12/12, grille de code)
 - [x] Connexion K-Line et session normale
@@ -58,30 +58,30 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
   - [x] Bilan véhicule guidé, chemins électriques supplémentaires identifiés et audit des 45 entrées PC : A75–A90 raccordent les fonctions correspondantes ; A92 propose les suites correctives documentées B2/B5 après preuves qualifiées sans lancement automatique ; A96 complète les dix choix manuels de DDBR8002 dont les cinq chemins K. **6/6 sous-jalons codés pour ce périmètre** (PARITE_ATELIER_2J.md).
   La grille n'exige pas de reproduire un ordonnanceur SML non établi également côté PC ; ni la mécanique, ni l’intégralité des variantes, ni la compilation ne sont validées. 12/12 ne signifie donc pas 100 % du calculateur ni parité intégrale.
 
-## MEMS 3 (3/8)
+## MEMS 3 (6/8)
 - [x] Connexion K-Line
 - [x] Lecture de mesures principales
 - [x] Décodage initial DTC
-- [ ] Mesures complémentaires spécifiques
-- [ ] Effacement avec relecture
-- [ ] Commandes de sortie
-- [ ] Adaptations
-- [ ] Tests atelier et audit de parité
+- [x] Mesures complémentaires spécifiques : deux durées de bobines, mot brut 61/21, identifications 1A9A et VIN facultatif 1A87 (A102)
+- [x] Effacement 14 0000 / 54 0000 et 18 000000 avant/après, aucune répétition (A103)
+- [ ] Commandes de sortie : pas de commandes MEMS 3 documentées dans le module PC examiné ; ne pas transposer celles de 2J par analogie
+- [ ] Adaptations : pas de commandes MEMS 3 documentées dans le module PC examiné
+- [x] Six contrôles atelier PC, observations 61 ciblées avec leurs préconditions et confirmation TPS (A104–A105). Audit du catalogue connu (PARITE_ATELIER_3.md).
 
 ## Lucas 5AS (2/6)
 - [x] Connexion indépendante USB
-- [x] Lecture d'état initiale
+- [x] Lecture d'état initiale ; A108 ajoute 11 entrées dérivées des descripteurs du 83, polarité non certifiée
 - [ ] Lecture de configuration complète
 - [ ] Lecture et gestion des historiques
 - [ ] Fonctions atelier autorisées et scénarios de remplacement
 - [ ] Audit de compatibilité des versions et parité
 
-## SRS RC5 / EC5 (3/6)
+## SRS RC5 / EC5 (5/6)
 - [x] Connexion indépendante USB
 - [x] Identification, informations reçues
 - [x] Lecture défauts et records complémentaires
-- [ ] Décodage exhaustif des variantes documentées
-- [ ] Gestion défauts selon procédure et relectures
+- [x] Décodage des variantes du catalogue PC : configuration d’allumeurs, 41 identifiants normalisés, libellés FR et association 3C par décompte égal (A106)
+- [x] Gestion défauts normale C3 selon confirmation de réparation, lecture initiale complète puis nouvelle lecture après acquittement exact (A107). Aucune programmation ou remise à zéro de données de choc.
 - [ ] Audit parité et rapport SRS
 
 ## Interface, aide, présentation (3/8)
