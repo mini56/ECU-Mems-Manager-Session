@@ -755,8 +755,17 @@ public final class MainActivity extends Activity {
         AtomicReference<Mems2jWorkshop.Request> request=workshop2jRequested;AtomicBoolean token=stop;
         if(action==Mems2jWorkshop.Action.SUBSYSTEM_MENU){askSubsystem(request,token);return;}
         if(action==Mems2jWorkshop.Action.SCHEDULER_K){
-            new android.app.AlertDialog.Builder(this).setTitle("Ordre de test DDBR8002 — dépendance K").setItems(Mems2jSchedulerK.labels(),(d,index)->{
-                if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,index));
+            new android.app.AlertDialog.Builder(this).setTitle("DDBR8002 — sélection manuelle").setItems(Mems2jSchedulerMenu.labels(),(d,index)->{
+                if(!current2jContext(request,token)||!workshop2jButton.isEnabled())return;
+                Mems2jSchedulerMenu item=Mems2jSchedulerMenu.values()[index];
+                if(item.kIndex>=0){
+                    Runnable next=()->{if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,item.kIndex));};
+                    if(item==Mems2jSchedulerMenu.AC)new android.app.AlertDialog.Builder(this).setTitle("Climatisation réellement équipée ?").setPositiveButton("Oui",(a,n)->next.run()).setNegativeButton("Non / arrêter",null).show();else next.run();
+                }else if(item==Mems2jSchedulerMenu.PUMP_CURRENT){
+                    new android.app.AlertDialog.Builder(this).setTitle("Pompe carburant — véhicule réel").setItems(Mems2jCurrent.PROFILES,(a,profile)->{
+                        if(current2jContext(request,token)&&workshop2jButton.isEnabled())enterMems2jBaseline(request,token,profile,0,false);
+                    }).setNegativeButton("Annuler",null).show();
+                }else askMems2jWorkshop(item.direct);
             }).setNegativeButton("Annuler",null).show();return;
         }
         if(action==Mems2jWorkshop.Action.IDLE_CORRECTION){
