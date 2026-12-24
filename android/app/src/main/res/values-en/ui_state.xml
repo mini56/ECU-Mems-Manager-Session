@@ -79,4 +79,11 @@
     <string name="cycle_done">Cycle completed</string>
     <string name="help_usb_summary">Use a USB OTG phone or tablet, a USB serial adapter and an interface suitable for the actual wiring. No Wi-Fi or Bluetooth. Power the ECU according to its wiring diagram. Never connect a vehicle 12 V signal directly to a USB/TTL input.\n\n1. Plug in the cable and refresh ports if needed.\n2. Select the port and family: MEMS 1.9 K-Line, MEMS 1.3/1.6 direct ROSCO, MEMS 2J/3 K-Line, or the 5AS/SRS section.\n3. Allow USB access and wait for the ECU response. A detected adapter does not prove ECU communication.\n\n1.9: 9600 8N1, ISO9141 slow 5-baud wake-up. 1.3/1.6: 9600 8N1 direct ROSCO. One dialogue at a time. Disconnect before switching ECU; check power, ground and wiring if connection fails.</string>
     <string name="engine_5as_quick_help">On a MEMS 2J engine connection, the 5AS signal check and normal replacement pairing are separate from the direct 5AS dialogue. Follow the prompts; pairing is for the owner or authorised repairer only, with no disable or automatic retry.</string>
+    <string name="help_search">Search</string>
+    <string name="help_search_hint">Keywords</string>
+    <string name="help_search_empty">No matching help topic</string>
+    <string name="ref_5as_import">Import a named JSON backup from PC</string>
+    <string name="ref_5as_imported">Imported reference</string>
+    <string name="ref_5as_import_failed">The file is not a valid named 5AS backup. Previous reference retained.</string>
+    <string name="ref_5as_import_ready">Reference imported into memory. Read the 5AS configuration to compare. No command sent.</string>
 </resources>

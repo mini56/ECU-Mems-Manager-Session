@@ -79,4 +79,11 @@
     <string name="cycle_done">サイクル完了</string>
     <string name="help_usb_summary">USB OTG対応のスマートフォンまたはタブレット、USBシリアルアダプター、および実際の配線に適したインターフェースを使用してください。Wi-FiやBluetoothは使用しません。配線図に従ってECUに電源を供給してください。車両の12 V信号をUSB/TTL入力に直接接続しないでください。\n\n1. ケーブルを接続し、必要に応じてポートを更新します。\n2. ポートと種類を選択：MEMS 1.9 K-Line、MEMS 1.3/1.6 ROSCO直接、MEMS 2J/3 K-Line、または5AS/SRS。\n3. USBアクセスを許可し、ECUの応答を待ちます。アダプター検出だけではECU通信を確認できません。\n\n1.9：9600 8N1、ISO9141の5ボー低速ウェイクアップ。1.3/1.6：9600 8N1 ROSCO直接。通信は一度に1つのみ。ECU変更前に切断し、失敗時は電源・アース・配線を確認してください。</string>
     <string name="engine_5as_quick_help">MEMS 2Jエンジン接続では、5AS信号確認と通常の交換ペアリングは5AS直接通信とは別です。画面の指示に従い、所有者または委任された修理担当者のみ実施してください。無効化や自動再試行は行いません。</string>
+    <string name="help_search">検索</string>
+    <string name="help_search_hint">キーワード</string>
+    <string name="help_search_empty">一致するヘルプ項目がありません</string>
+    <string name="ref_5as_import">PCの名前付きJSONバックアップをインポート</string>
+    <string name="ref_5as_imported">インポートした参照</string>
+    <string name="ref_5as_import_failed">有効な5ASバックアップではありません。以前の参照を保持します。</string>
+    <string name="ref_5as_import_ready">参照をメモリに読み込みました。比較するには5AS設定を読み取ってください。コマンドは送信していません。</string>
 </resources>

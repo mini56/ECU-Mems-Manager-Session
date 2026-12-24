@@ -79,4 +79,11 @@
     <string name="cycle_done">Ciclo completado</string>
     <string name="help_usb_summary">Usar un teléfono o tableta USB OTG, un adaptador serie USB y una interfaz adecuada al cableado real. Sin Wi-Fi ni Bluetooth. Alimentar la ECU según su esquema. Nunca conectar directamente una señal de 12 V del vehículo a una entrada USB/TTL.\n\n1. Conectar el cable y actualizar los puertos si es necesario.\n2. Seleccionar puerto y familia: MEMS 1.9 K-Line, MEMS 1.3/1.6 ROSCO directo, MEMS 2J/3 K-Line o bloque 5AS/SRS.\n3. Autorizar USB y esperar respuesta de la ECU. Detectar el adaptador no demuestra comunicación.\n\n1.9: 9600 8N1, activación lenta ISO9141 a 5 baudios. 1.3/1.6: 9600 8N1 ROSCO directo. Un diálogo a la vez. Desconectar antes de cambiar de ECU; comprobar alimentación, masa y cableado si falla.</string>
     <string name="engine_5as_quick_help">En una conexión motor MEMS 2J, la comprobación de señal 5AS y la asociación normal de sustitución son independientes del diálogo 5AS directo. Seguir las indicaciones; asociación solo por propietario o reparador autorizado, sin desactivación ni repetición automática.</string>
+    <string name="help_search">Buscar</string>
+    <string name="help_search_hint">Palabras clave</string>
+    <string name="help_search_empty">No hay temas de ayuda coincidentes</string>
+    <string name="ref_5as_import">Importar copia JSON con parámetros del PC</string>
+    <string name="ref_5as_imported">Referencia importada</string>
+    <string name="ref_5as_import_failed">El archivo no es una copia 5AS válida. Se conserva la referencia anterior.</string>
+    <string name="ref_5as_import_ready">Referencia importada en memoria. Leer la configuración 5AS para comparar. No se envió ningún comando.</string>
 </resources>

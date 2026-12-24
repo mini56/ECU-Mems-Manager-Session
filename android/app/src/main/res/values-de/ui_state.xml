@@ -79,4 +79,11 @@
     <string name="cycle_done">Zyklus abgeschlossen</string>
     <string name="help_usb_summary">Ein USB-OTG-fähiges Telefon oder Tablet, einen USB-Seriell-Adapter und eine zum Kabelbaum passende Schnittstelle verwenden. Kein WLAN oder Bluetooth. Steuergerät nach Schaltplan versorgen. Niemals ein 12-V-Fahrzeugsignal direkt mit USB/TTL verbinden.\n\n1. Kabel anschließen und bei Bedarf Ports aktualisieren.\n2. Port und Familie auswählen: MEMS 1.9 K-Line, MEMS 1.3/1.6 ROSCO direkt, MEMS 2J/3 K-Line oder 5AS/SRS.\n3. USB-Zugriff erlauben und Antwort abwarten. Ein erkannter Adapter beweist keine ECU-Verbindung.\n\n1.9: 9600 8N1, ISO9141 langsamer 5-Baud-Weckimpuls. 1.3/1.6: 9600 8N1 ROSCO direkt. Nur ein Dialog gleichzeitig. Vor einem Steuergerätewechsel trennen; bei Fehler Stromversorgung, Masse und Verkabelung prüfen.</string>
     <string name="engine_5as_quick_help">Bei einer MEMS-2J-Motorverbindung sind 5AS-Signalprüfung und reguläre Ersatzkopplung vom direkten 5AS-Dialog getrennt. Hinweise beachten; Kopplung nur durch Eigentümer oder beauftragte Werkstatt, ohne Deaktivierung oder automatische Wiederholung.</string>
+    <string name="help_search">Suchen</string>
+    <string name="help_search_hint">Suchbegriffe</string>
+    <string name="help_search_empty">Keine passende Hilfeseite</string>
+    <string name="ref_5as_import">Benannte JSON-Sicherung vom PC importieren</string>
+    <string name="ref_5as_imported">Importierte Referenz</string>
+    <string name="ref_5as_import_failed">Keine gültige benannte 5AS-Sicherung. Vorherige Referenz bleibt erhalten.</string>
+    <string name="ref_5as_import_ready">Referenz im Speicher geladen. 5AS-Konfiguration zum Vergleich lesen. Kein Befehl gesendet.</string>
 </resources>

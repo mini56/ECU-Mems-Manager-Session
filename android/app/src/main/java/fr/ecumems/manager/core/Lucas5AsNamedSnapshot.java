@@ -30,11 +30,18 @@ public final class Lucas5AsNamedSnapshot {
         if(!nameAllowed(filename))throw new IOException("Nom de sauvegarde 5AS invalide");
         File dir=session(root,name),file=new File(dir,filename);
         if(!file.isFile()||file.length()==0||file.length()>MAX_BYTES||!file.getCanonicalFile().equals(new File(dir.getCanonicalFile(),filename)))throw new IOException("Sauvegarde 5AS invalide");
-        try(InputStream in=new FileInputStream(file);ByteArrayOutputStream data=new ByteArrayOutputStream()){
-            byte[] buffer=new byte[512];int n;
-            while((n=in.read(buffer))!=-1){if(data.size()+n>MAX_BYTES)throw new IOException("Sauvegarde trop volumineuse");data.write(buffer,0,n);}
-            return parse(new String(data.toByteArray(),StandardCharsets.UTF_8));
+        try(InputStream in=new FileInputStream(file)){return readDocument(in);}
+    }
+    /** Borrowed stream: callers close it. Accept only the six named settings, not raw data. */
+    public static Lucas5AsNamedSettings readDocument(InputStream in)throws IOException{
+        if(in==null)throw new IOException("Sauvegarde inaccessible");
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        byte[] buffer=new byte[512];int n;
+        while((n=in.read(buffer))!=-1){
+            if(n==0||data.size()+n>MAX_BYTES)throw new IOException("Sauvegarde invalide ou trop volumineuse");
+            data.write(buffer,0,n);
         }
+        return parse(new String(data.toByteArray(),StandardCharsets.UTF_8));
     }
     public static Lucas5AsNamedSettings parse(String json)throws IOException{
         if(json==null||json.isEmpty()||json.length()>MAX_BYTES)throw new IOException("Sauvegarde 5AS invalide");

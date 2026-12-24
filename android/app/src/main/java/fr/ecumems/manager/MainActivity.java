@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
-    private static final int EXPORT_SESSION=401;
+    private static final int EXPORT_SESSION=401, IMPORT_5AS=402;
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION";
     private static final int GREY=0xff8493a3, ORANGE=0xffff9a41, GREEN=0xff65d48a, RED=0xffff7373, WHITE=0xfff0f3f5;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -97,6 +97,7 @@ public final class MainActivity extends Activity {
     private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady,workshopHotReady,rapidPhase1Ready;
     private TextView exportStatus;
     private String pendingExport;
+    private boolean pending5asImport;
     private boolean exporting,analysisBusy;
     private long analysisEpoch;
     private Button analyzeSession,reportSession;
@@ -170,7 +171,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         manager=(UsbManager)getSystemService(USB_SERVICE);
-        if(b!=null)pendingExport=b.getString("pendingExport");
+        if(b!=null){pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");}
         createUi();
         IntentFilter usbEvents=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);usbEvents.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         androidx.core.content.ContextCompat.registerReceiver(this,permissionReceiver,new IntentFilter(USB_PERMISSION),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
@@ -485,7 +486,36 @@ public final class MainActivity extends Activity {
                 for(int j=0;j<modes.length;j++)labels[j]=modes[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_sensors_title)).setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
             }
-        }).setNegativeButton(getString(R.string.help_close),null).show();
+        }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
+            .setNegativeButton(getString(R.string.help_close),null).show();
+    }
+    private void showHelpSearch(){
+        EditText query=new EditText(this);
+        query.setSingleLine(true);query.setHint(getString(R.string.help_search_hint));
+        new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_search)).setView(query)
+            .setNegativeButton(getString(R.string.help_back),(d,i)->showHelpIndex())
+            .setPositiveButton(getString(R.string.help_search),(d,i)->showHelpResults(query.getText().toString())).show();
+    }
+    private void showHelpResults(String query){
+        List<OfflineHelpSearch.Entry> entries=new ArrayList<>();
+        for(AndroidHelp.Topic t:AndroidHelp.Topic.values()){
+            String body=helpTopicContent(t);
+            entries.add(new OfflineHelpSearch.Entry(helpTopicName(t),body,t.label+" "+AndroidHelp.topic(t)));
+        }
+        for(RoscoWorkshop.Action a:RoscoWorkshop.Action.values())entries.add(new OfflineHelpSearch.Entry(a.label,AndroidHelp.action(a),""));
+        for(RoscoSensorObservation.Mode m:RoscoSensorObservation.Mode.values())entries.add(new OfflineHelpSearch.Entry(m.label,AndroidHelp.observation(m),""));
+        entries.add(new OfflineHelpSearch.Entry("Lucas 5AS",auxHelp(false),"configuration télécommande plip"));
+        entries.add(new OfflineHelpSearch.Entry("SRS RC5 / EC5",auxHelp(true),""));
+        List<OfflineHelpSearch.Entry> result=OfflineHelpSearch.find(entries,query);
+        android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_search))
+            .setNegativeButton(getString(R.string.help_back),(d,i)->showHelpIndex())
+            .setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch());
+        if(result.isEmpty())dialog.setMessage(getString(R.string.help_search_empty));
+        else{
+            String[] labels=new String[result.size()];for(int i=0;i<result.size();i++)labels[i]=result.get(i).title;
+            dialog.setItems(labels,(d,i)->showHelpText(result.get(i).title,result.get(i).body));
+        }
+        dialog.show();
     }
     private void addMems2jDetails(LinearLayout root){
         mems2jPanel=column();mems2jPanel.setVisibility(View.GONE);
@@ -709,7 +739,7 @@ public final class MainActivity extends Activity {
         TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
-        busy=busy||exporting||analysisBusy||pendingExport!=null;
+        busy=busy||exporting||analysisBusy||pendingExport!=null||pending5asImport;
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
         exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
@@ -764,7 +794,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||exporting||analysisBusy||pendingExport!=null||ports.isEmpty())return;
+        if(active||pending!=null||exporting||analysisBusy||pendingExport!=null||pending5asImport||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
@@ -2385,9 +2415,44 @@ public final class MainActivity extends Activity {
     private void choose5asReference(){
         if(!analysisAvailable())return;
         List<String> sessions=SessionArchive.list(sessionsRoot());
-        if(sessions.isEmpty()){reference5asStatus.setText(getString(R.string.sessions_empty));return;}
-        new android.app.AlertDialog.Builder(this).setTitle("Choisir une session 5AS")
-            .setItems(sessions.toArray(new String[0]),(d,i)->list5asReferences(sessions.get(i))).setNegativeButton("Annuler",null).show();
+        List<String> options=new ArrayList<>();options.add(getString(R.string.ref_5as_import));options.addAll(sessions);
+        new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.ref_5as_choose))
+            .setItems(options.toArray(new String[0]),(d,i)->{if(i==0)start5asImport();else list5asReferences(sessions.get(i-1));})
+            .setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void start5asImport(){
+        if(!analysisAvailable())return;
+        pending5asImport=true;controls(false);
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*"); // The strict parser validates contents, not a provider MIME claim.
+        try{startActivityForResult(intent,IMPORT_5AS);}
+        catch(RuntimeException e){pending5asImport=false;controls(false);showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));}
+    }
+    private void finish5asImport(int resultCode,Intent data){
+        boolean requested=pending5asImport;pending5asImport=false;
+        if(!requested||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){
+            controls(active||pending!=null);return;
+        }
+        android.net.Uri uri=data.getData();
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            Lucas5AsNamedSettings settings=null;
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                settings=Lucas5AsNamedSnapshot.readDocument(in);
+            }catch(IOException|RuntimeException e){/* Untrusted document; keep existing reference. */}
+            final Lucas5AsNamedSettings result=settings;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch)return;
+                if(result==null)showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));
+                else{
+                    reference5as=result;reference5asName=getString(R.string.ref_5as_imported);
+                    reference5asStatus.setText(getString(R.string.ref_5as_import_ready));
+                    controls(active||pending!=null);
+                }
+            });
+        });
     }
     private void list5asReferences(String name){
         if(!analysisAvailable())return;
@@ -2448,7 +2513,7 @@ public final class MainActivity extends Activity {
             });
         });
     }
-    private boolean analysisAvailable(){return !active&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!destroyed;}
+    private boolean analysisAvailable(){return !active&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
         return (title==null?key.measurement:title+" ("+key.measurement+")")+" — "+key.family;
@@ -2524,7 +2589,7 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Autre mesure",(d,i)->showAnalysisCatalog(name,catalog)).setPositiveButton(getString(R.string.help_close),null).show();
     }
     private void chooseSession(){
-        if(active||pending!=null||exporting||analysisBusy||pendingExport!=null)return;
+        if(!analysisAvailable())return;
         List<String> sessions=SessionArchive.list(sessionsRoot());
         if(sessions.isEmpty()){exportStatus.setText(getString(R.string.sessions_empty));return;}
         new android.app.AlertDialog.Builder(this).setTitle("Choisir une session")
@@ -2539,10 +2604,11 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);
+        super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==IMPORT_5AS){finish5asImport(resultCode,data);return;}
         if(requestCode!=EXPORT_SESSION)return;
         String session=pendingExport;pendingExport=null;
         if(session==null||resultCode!=RESULT_OK||data==null||data.getData()==null){controls(active||pending!=null);return;}

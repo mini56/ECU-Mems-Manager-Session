@@ -4,6 +4,16 @@ import java.io.IOException;
 import static org.junit.Assert.*;
 public class Lucas5AsNamedSnapshotTest {
     private final Lucas5AsNamedSettings original=new Lucas5AsNamedSettings(true,false,true,false,17,255);
+    @Test public void acceptsExternalNamedDocument()throws IOException{
+        assertTrue(original.same(Lucas5AsNamedSnapshot.readDocument(new java.io.ByteArrayInputStream(
+            original.snapshot().getBytes(java.nio.charset.StandardCharsets.UTF_8)))));
+    }
+    @Test(expected=IOException.class) public void rejectsOversizeDocument()throws IOException{
+        Lucas5AsNamedSnapshot.readDocument(new java.io.ByteArrayInputStream(new byte[4097]));
+    }
+    @Test(expected=IOException.class) public void rejectsRawDocument()throws IOException{
+        Lucas5AsNamedSnapshot.readDocument(new java.io.ByteArrayInputStream(new byte[]{1,2,3,4}));
+    }
     @Test public void acceptsNamedRoundTripAndReorderedRoot()throws IOException{
         assertTrue(original.same(Lucas5AsNamedSnapshot.parse(original.snapshot())));
         String fields=original.snapshot().substring(original.snapshot().indexOf("{\"flashHazards"),original.snapshot().lastIndexOf('}'));

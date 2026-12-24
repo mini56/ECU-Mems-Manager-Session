@@ -79,4 +79,11 @@
     <string name="cycle_done">Cyclus voltooid</string>
     <string name="help_usb_summary">Gebruik een USB-OTG-telefoon of tablet, een USB-seriële adapter en een interface passend bij de werkelijke bedrading. Geen wifi of Bluetooth. Voed de ECU volgens het schema. Sluit nooit rechtstreeks een 12 V-voertuigsignaal aan op een USB/TTL-ingang.\n\n1. Sluit de kabel aan en vernieuw de poorten indien nodig.\n2. Kies poort en familie: MEMS 1.9 K-Line, MEMS 1.3/1.6 ROSCO direct, MEMS 2J/3 K-Line of 5AS/SRS.\n3. Geef USB-toegang en wacht op het ECU-antwoord. Een gedetecteerde adapter bewijst geen ECU-communicatie.\n\n1.9: 9600 8N1, ISO9141 langzaam ontwaken op 5 baud. 1.3/1.6: 9600 8N1 direct ROSCO. Eén dialoog tegelijk. Verbreek de verbinding voor wisselen van ECU; controleer voeding, massa en bedrading bij fout.</string>
     <string name="engine_5as_quick_help">Bij een MEMS 2J-motorverbinding zijn de 5AS-signaalcontrole en normale vervangingskoppeling gescheiden van de directe 5AS-dialoog. Volg de aanwijzingen; koppelen alleen door eigenaar of bevoegde reparateur, zonder uitschakeling of automatische herhaling.</string>
+    <string name="help_search">Zoeken</string>
+    <string name="help_search_hint">Trefwoorden</string>
+    <string name="help_search_empty">Geen passend helponderwerp</string>
+    <string name="ref_5as_import">Benoemde JSON-back-up van pc importeren</string>
+    <string name="ref_5as_imported">Geïmporteerde referentie</string>
+    <string name="ref_5as_import_failed">Ongeldige benoemde 5AS-back-up. Vorige referentie blijft behouden.</string>
+    <string name="ref_5as_import_ready">Referentie in geheugen geladen. Lees de 5AS-configuratie om te vergelijken. Geen opdracht verzonden.</string>
 </resources>
