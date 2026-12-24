@@ -1,0 +1,109 @@
+# Test of the exact public APK, not a compilation or a release.
+name: Vérification APK Android 501 sur émulateurs
+run-name: APK 501 - compatibilité Android 7, 15, 16, 17
+on:
+  push:
+    branches: [port/android]
+    paths:
+      - '.github/workflows/android-apk-501-smoke.yml'
+permissions:
+  contents: read
+concurrency:
+  group: android-apk-501-smoke
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [24, 35, 36, 37]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Récupérer l'APK public exact 501
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/apk501" "android/smoke-results"
+          gh release download mems-android-test-501 --repo mini56/ECU-Mems-Manager-Session-MAJ --pattern ECU-MEMS-Android-test-501.apk --dir "$RUNNER_TEMP/apk501"
+          echo "27be6fca9745c66852dfef1c01a4bcf4a0a1578bebb7f5041615f6ca520e935e  $RUNNER_TEMP/apk501/ECU-MEMS-Android-test-501.apk" | sha256sum --check
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Installer les outils Android vérifiés
+        run: bash android/ci/setup-sdk-linux.sh
+      - name: Vérifier manifeste et signature de l'APK public
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/apk501/ECU-MEMS-Android-test-501.apk"
+          aapt2 dump badging "$apk" > android/smoke-results/badging.txt
+          aapt2 dump permissions "$apk" > android/smoke-results/permissions.txt
+          apksigner verify --verbose --print-certs "$apk" > android/smoke-results/signature.txt
+          grep -F "package: name='fr.ecumems.manager' versionCode='501' versionName='0.1.0-test-5.1'" android/smoke-results/badging.txt
+          grep -F "sdkVersion:'24'" android/smoke-results/badging.txt
+          grep -F "targetSdkVersion:'35'" android/smoke-results/badging.txt
+          ! grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_NETWORK_STATE|ACCESS_WIFI_STATE|CHANGE_WIFI_STATE|BLUETOOTH[A-Z_]*|NEARBY_WIFI_DEVICES)' android/smoke-results/permissions.txt
+      - name: Installer l'émulateur et l'image Android API ${{ matrix.api }}
+        env:
+          API: ${{ matrix.api }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --sdk_root="$ANDROID_HOME" --list > android/smoke-results/sdk-packages.txt
+          image="system-images;android-$API;google_apis;x86_64"
+          if ! grep -F "$image " android/smoke-results/sdk-packages.txt >/dev/null; then
+            image="system-images;android-$API;default;x86_64"
+          fi
+          grep -F "$image " android/smoke-results/sdk-packages.txt >/dev/null
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" platform-tools emulator "$image"
+          set -o pipefail
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          test -c /dev/kvm || { echo "Infrastructure: /dev/kvm indisponible"; exit 1; }
+          sudo chmod a+rw /dev/kvm
+          echo no | avdmanager create avd --force --name ecu-smoke --package "$image"
+      - name: Démarrer l'émulateur et tester l'APK installé
+        env:
+          API: ${{ matrix.api }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          emulator -accel-check
+          emulator -avd ecu-smoke -no-window -no-audio -no-snapshot -wipe-data -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none -memory 2048 -cores 2 > android/smoke-results/emulator.log 2>&1 &
+          timeout 480 adb wait-for-device
+          timeout 600 bash -c 'while [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" != 1 ]]; do sleep 3; done'
+          adb shell getprop ro.build.version.release | tee android/smoke-results/android-version.txt
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          adb shell input keyevent 82 || true
+          adb shell wm dismiss-keyguard || true
+          adb shell wm size 1080x1920
+          adb shell wm density 360
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
+          adb logcat -c
+          adb install "$RUNNER_TEMP/apk501/ECU-MEMS-Android-test-501.apk" | tee android/smoke-results/install.txt
+          grep -Fx Success android/smoke-results/install.txt
+          python3 android/ci/smoke-apk-501.py android/smoke-results
+      - name: Conserver les preuves même sur échec
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p android/smoke-results
+          if command -v adb >/dev/null && adb get-state 2>/dev/null | grep -q device; then
+            adb logcat -d -v threadtime > android/smoke-results/logcat.txt || true
+            adb exec-out screencap -p > android/smoke-results/final.png || true
+            adb emu kill || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: APK-501-Android-API-${{ matrix.api }}
+          path: android/smoke-results/
+          retention-days: 14
+          if-no-files-found: warn
