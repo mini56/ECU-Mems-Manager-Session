@@ -25,6 +25,18 @@ public final class RoscoCurrentMeasurement {
         public final String label;Reference(String label){this.label=label;}
         @Override public String toString(){return label;}
     }
+    public static RoscoWorkshop.Action action(Output output){
+        if(output==null)return null;
+        switch(output){case FAN1:return RoscoWorkshop.Action.FAN1;case FAN2:return RoscoWorkshop.Action.FAN2;case LAMBDA:return RoscoWorkshop.Action.LAMBDA_HEATER;case PURGE:return RoscoWorkshop.Action.PURGE;case AC:return RoscoWorkshop.Action.AC;case PTC:return RoscoWorkshop.Action.PTC;case BOOST:return RoscoWorkshop.Action.BOOST;case FUEL:return RoscoWorkshop.Action.FUEL_PUMP;default:return null;}
+    }
+    public static final class Trial {
+        public final Output output;public final Reference reference;public final int before;public final RoscoWorkshop.Action action;
+        public Trial(Output output,Reference reference,int before){
+            if(!applicable(output,reference)||action(output)==null||before<0||before>500000)throw new IllegalArgumentException("Mesure initiale / sortie invalide");
+            this.output=output;this.reference=reference;this.before=before;this.action=action(output);
+        }
+        public String report(int active){return compare(output,reference,before,active).description().replace("aucune commande ECU ni certification électrique.","essai de sortie séparé avec libération reçue ; aucune certification électrique.");}
+    }
     public enum Comparison {FREE,INVALID,BELOW,WITHIN,ABOVE}
     public static boolean applicable(Output output,Reference ref){
         if(output==null||ref==null)return false;

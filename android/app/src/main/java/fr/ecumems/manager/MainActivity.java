@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     private Button sensorStart,sensorAdvance,sensorFinish,sensorCancel;
     private TextView sensorStatus;
     private RoscoSensorObservation sensorObservation;
+    private RoscoCurrentMeasurement.Trial pendingRoscoCurrent;
     private final RoscoContactCycle contactCycle=new RoscoContactCycle();
     private Button cycleStart,cycleNext,cycleCancel;
     private TextView cycleStatus;
@@ -463,7 +464,7 @@ public final class MainActivity extends Activity {
     private void clearValues(){
         closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
-        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
+        clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;pendingRoscoCurrent=null;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -620,7 +621,11 @@ public final class MainActivity extends Activity {
                                     journal.accept("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));
                                     final boolean visual=askVisual;
                                     post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;updateRoscoActions();
-                                        if(visual&&!cancelled.get())askRoscoVisual(observation,cancelled,action);
+                                        RoscoCurrentMeasurement.Trial trial=pendingRoscoCurrent;pendingRoscoCurrent=null;
+                                        if(trial!=null&&trial.action==action){
+                                            if(visual&&!cancelled.get())askRoscoCurrentAfter(observation,cancelled,trial);
+                                            else currentStatus.setText("DDBC6901 : échange/libération non qualifiés ; aucun résultat de courant.");
+                                        }else if(visual&&!cancelled.get())askRoscoVisual(observation,cancelled,action);
                                     });
                                     if(uncertain)throw new IOException("Commande atelier non confirmée : "+message);
                                     if(finishSession){reason="Session terminée après demande FA · reconnexion manuelle";break;}
@@ -1366,9 +1371,60 @@ public final class MainActivity extends Activity {
                 RoscoCurrentMeasurement.Reference[] refs=Arrays.stream(RoscoCurrentMeasurement.Reference.values()).filter(r->RoscoCurrentMeasurement.applicable(selected,r)).toArray(RoscoCurrentMeasurement.Reference[]::new);
                 String[] labels=new String[refs.length];for(int j=0;j<refs.length;j++)labels[j]=refs[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle("Référence réellement applicable")
-                    .setItems(labels,(a,j)->{if(currentSession(observation,token))enterCurrent(observation,token,selected,refs[j]);})
+                    .setItems(labels,(a,j)->{if(currentSession(observation,token))askRoscoCurrentMode(observation,token,selected,refs[j]);})
                     .setNegativeButton("Annuler",null).show();
             }).setNegativeButton("Annuler",null).show();
+    }
+    private void askRoscoCurrentMode(RoscoSensorObservation observation,AtomicBoolean token,RoscoCurrentMeasurement.Output output,RoscoCurrentMeasurement.Reference reference){
+        if(!currentSession(observation,token))return;
+        if(RoscoCurrentMeasurement.action(output)==null){enterCurrent(observation,token,output,reference);return;}
+        new android.app.AlertDialog.Builder(this).setTitle("DDBC6901 — type de relevé")
+            .setItems(new String[]{"Comparer des mesures déjà relevées (sans commande)","Essai court de la sortie + mesure externe"},(d,i)->{
+                if(!currentSession(observation,token))return;
+                if(i==0)enterCurrent(observation,token,output,reference);else askRoscoCurrentBefore(observation,token,output,reference);
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void askRoscoCurrentBefore(RoscoSensorObservation observation,AtomicBoolean token,RoscoCurrentMeasurement.Output output,RoscoCurrentMeasurement.Reference reference){
+        if(!currentSession(observation,token))return;
+        if(!workshopStationary){showHelpText("DDBC6901","Moteur arrêté et réception fraîche requis. Aucun ordre envoyé.");return;}
+        LinearLayout form=column();form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        EditText before=new EditText(this);before.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);before.setHint("I0 stabilisé réellement mesuré (A)");margin(form,before,-2);
+        CheckBox verified=new CheckBox(this);verified.setText("Montage réel et procédure vérifiés ; pince CC adaptée mise à zéro, câble négatif batterie et sens correct, autres charges coupées, enregistrement prêt, protection et coupure électrique indépendantes.");margin(form,verified,-2);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(output.label+" — "+reference.label)
+            .setMessage("Moteur arrêté, véhicule immobilisé ou banc sécurisé, aucun changement de câblage sous tension. Relever I0 avant l’essai court (1 s). Se tenir à distance des pièces mobiles. La commande nécessitera une autre confirmation.")
+            .setView(form).setNegativeButton("Annuler",null).setPositiveButton("Suivant",null).create();
+        dialog.setOnShowListener(d->{
+            Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));
+            positive.setOnClickListener(v->{
+                if(!verified.isChecked()||!currentSession(observation,token)||!workshopStationary){dialog.dismiss();return;}
+                RoscoCurrentMeasurement.Trial trial;
+                try{trial=new RoscoCurrentMeasurement.Trial(output,reference,RoscoCurrentMeasurement.parse(before.getText().toString()));}
+                catch(IllegalArgumentException ex){before.setError(ex.getMessage());return;}
+                int pos=Arrays.asList(outputActions).indexOf(trial.action);if(pos<0){dialog.dismiss();return;}
+                dialog.dismiss();outputSelector.setSelection(pos);updateRoscoActions();
+                if(outputButton.isEnabled())askWorkshop(trial.action,trial);
+            });
+        });dialog.show();
+    }
+    private void askRoscoCurrentAfter(RoscoSensorObservation observation,AtomicBoolean token,RoscoCurrentMeasurement.Trial trial){
+        if(sensorObservation!=observation||stop!=token||token.get())return;
+        LinearLayout form=column();form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        EditText active=new EditText(this);active.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);active.setHint("I1 stabilisé enregistré pendant l’essai (A)");margin(form,active,-2);
+        CheckBox verified=new CheckBox(this);verified.setText("Je confirme le relevé réel pendant la commande et le retour physique à l’arrêt.");margin(form,verified,-2);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("DDBC6901 — relevé après essai")
+            .setMessage("Échanges et libération reçus ; saisir uniquement une mesure réellement enregistrée. Si non mesuré, annuler. Ne pas déduire le courant de l’acquittement.")
+            .setView(form).setNegativeButton("Non mesuré",(d,i)->observation.note("DDBC6901 — I1 non renseigné")).setOnCancelListener(d->observation.note("DDBC6901 — I1 non renseigné")).setPositiveButton("Enregistrer",null).create();
+        dialog.setOnShowListener(d->{
+            Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));
+            positive.setOnClickListener(v->{
+                if(!verified.isChecked()||sensorObservation!=observation||stop!=token||token.get()){dialog.dismiss();return;}
+                String report;
+                try{report=trial.report(RoscoCurrentMeasurement.parse(active.getText().toString()));}
+                catch(IllegalArgumentException e){active.setError(e.getMessage());return;}
+                if(observation.note(report))currentStatus.setText(report);
+                dialog.dismiss();
+            });
+        });dialog.show();
     }
     private void enterCurrent(RoscoSensorObservation observation,AtomicBoolean token,RoscoCurrentMeasurement.Output output,RoscoCurrentMeasurement.Reference reference){
         LinearLayout form=column();form.setPadding(dp(20),dp(8),dp(20),dp(8));
@@ -1463,7 +1519,9 @@ public final class MainActivity extends Activity {
                 else refreshSensor();updateRoscoActions();
             }).show();
     }
-    private void askWorkshop(RoscoWorkshop.Action action){
+    private void askWorkshop(RoscoWorkshop.Action action){askWorkshop(action,null);}
+    private void askWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial){
+        if(trial!=null&&trial.action!=action)return;
         boolean stepper=action==RoscoWorkshop.Action.STEPPER;
         Button selectedButton=stepper?stepperButton:action==RoscoWorkshop.Action.RELEASE_ALL?releaseAllButton:outputButton;
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
@@ -1474,7 +1532,7 @@ public final class MainActivity extends Activity {
             .setMessage(precautions)
             .setNegativeButton("Annuler",null);
         CheckBox verified=new CheckBox(this);
-        boolean requiresConfirmation=action.pulse()||action.restartEcu()||action.temperatureRecurrence()||action.trimExercise()||(action.hotMaintenance()&&!action.hotReadOnly());
+        boolean requiresConfirmation=trial!=null||action.pulse()||action.restartEcu()||action.temperatureRecurrence()||action.trimExercise()||(action.hotMaintenance()&&!action.hotReadOnly());
         if(requiresConfirmation){
             verified.setText(action.restartEcu()?"Je confirme la demande de réinitialisation FA et la fermeture du dialogue.":action.temperatureRecurrence()?"J’autorise l’effacement des défauts mémorisés avant l’observation.":action.trimExercise()?"Je confirme les conditions et le risque de restauration non confirmée.":action.hotMaintenance()?"Je confirme que le réglage est nécessaire et les conditions atelier sont sûres.":"Je confirme la topologie, le montage de test et les précautions physiques.");
             builder.setView(verified);
@@ -1482,7 +1540,8 @@ public final class MainActivity extends Activity {
         android.app.AlertDialog dialog=builder.setPositiveButton(action==RoscoWorkshop.Action.RELEASE_ALL?"Libérer":action.adjustment()?"Confirmer":"Démarrer",(d,which)->{
             if(requiresConfirmation&&!verified.isChecked())return;
             if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
-            cancel.set(false);workshopWaiting=true;
+            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;
+            if(trial!=null){currentStatus.setText("DDBC6901 — essai et relevé en attente");if(sensorObservation!=null)sensorObservation.note("DDBC6901 — I0 réel "+trial.before+" mA ; "+trial.output.label+" ; "+trial.reference.label);}
             if(action.temperatureRecurrence()){for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : relecture en attente");dtc[i].setTextColor(GREY);}roscoDtcReady=false;}
             workshopStatus.setText("Commande demandée : "+action.label);updateRoscoActions();requested.set(action);
         }).create();
