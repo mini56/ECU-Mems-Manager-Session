@@ -47,8 +47,9 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-read-only: true
-      - name: SDK Android 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Installer et vérifier SDK Android 35
+        shell: bash
+        run: bash android/ci/setup-sdk-linux.sh
       - name: Construire et vérifier l'APK de test
         env:
           RUN_NUMBER: ${{ github.run_number }}

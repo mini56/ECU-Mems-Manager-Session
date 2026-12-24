@@ -279,3 +279,6 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - A178 (7ea7805) : actualisation USB au branchement/retour à l’écran et conservation du port détecté, toujours sans connexion automatique ni réseau. Aide USB actualisée.
 - A179 (34d3a9c) : confirmation d’effacement SRS et aide rapide traduites dans les huit langues. Contrôle statique : 163 clés natives par langue, formats identiques, aucune référence R.string nouvelle manquante. Les écrans spécialisés restent partiellement localisés ; rendu non validé.
 - A180 : grille applicable **53/58 = 91 %** (historique 53/60 = 88 %). RC5 6/6 pour les chemins PC identifiés, 5AS 3/6 et interface 6/8. Priorité au premier run pour vérifier compilation et APK avant d’élargir le périmètre. Association moteur/5AS, historiques internes et audit des variantes 5AS, traduction et documentation hors ligne restent ouverts. Aucun run, build, exécution de test ou APK. MEMS 3 périmètre inchangé, aucun fichier Windows/DLL ou branche principale modifié.
+
+- Run Android nº 1 (51593658779), source A180 : échec infrastructure SDK avant compilation (sdkmanager absent), aucun APK.
+- A181 : installation explicite du SDK Google Linux avec archive versionnée et empreinte SHA-256, packages exacts et variables d’environnement pour le runner ; branche Android seulement. Couverture inchangée 53/58 = 91 %.

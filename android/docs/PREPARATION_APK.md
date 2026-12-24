@@ -24,6 +24,10 @@ Le workflow `.github/workflows/android-apk-request.yml` est ajouté uniquement �
 
 Documentation officielle : https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
 
+## Premier retour de compilation (24/12/2026)
+
+Run nº 1, code envisagé 101 : arrêt à l’installation SDK (`sdkmanager: command not found`), avant Gradle assemble/test/lint. JDK et Gradle correctement installés. A181 ajoute l’installation autonome du SDK Linux via les outils officiels Google 22.0 (build 15859902, SHA-256 vérifié), puis licence et packages API 35 / Build Tools 35.0.0. Aucun changement de code diagnostic. Un nouveau run a son propre numéro de paquet ; 101 n’est pas réutilisé.
+
 ## Signature et validation
 
 APK debug, pour essai seulement, non destiné à diffusion. Android exige le même certificat pour une mise à jour ; un runner GitHub neuf peut produire une autre clé debug. Ne pas désinstaller une application existante sans avoir sauvegardé ses sessions locales ; définir une clé de signature dédiée et durable avec Claude avant distribution. Ne jamais déposer une clé privée ni un mot de passe dans le dépôt. La validation logicielle et les tests physiques restent distincts. Aucune affirmation de fonctionnement sur véhicule avant le banc.
