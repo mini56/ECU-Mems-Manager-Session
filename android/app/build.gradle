@@ -1,13 +1,24 @@
 plugins { id 'com.android.application' }
+
+// Explicit test-package identity; no automatic version changes or publishing.
+def requestedCode = providers.gradleProperty('androidVersionCode').getOrElse('1')
+def requestedName = providers.gradleProperty('androidVersionName').getOrElse('0.1.0-dev')
+if (!(requestedCode ==~ /[1-9][0-9]{0,9}/) || requestedCode.toLong() > 2100000000L) {
+    throw new GradleException('androidVersionCode doit être un entier de 1 à 2100000000')
+}
+if (!(requestedName ==~ /[A-Za-z0-9][A-Za-z0-9._-]{0,63}/)) {
+    throw new GradleException('androidVersionName invalide')
+}
 android {
     namespace 'fr.ecumems.manager'
     compileSdk 35
+    buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId 'fr.ecumems.manager'
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0-dev'
+        versionCode requestedCode.toInteger()
+        versionName requestedName
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
