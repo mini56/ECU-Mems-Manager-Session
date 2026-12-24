@@ -1,19 +1,19 @@
-# Avancement Android — après A146 (24/12/2026)
+# Avancement Android — après A151 (24/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 83 % de couverture de cette grille avec un pourcentage de validation réelle.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons historiques, dont 58 applicables au périmètre PC confirmé par Claude le 24/12/2026. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 88 % de couverture de la grille applicable avec un pourcentage de validation réelle. Deux jalons génériques MEMS 3 (sorties et adaptations), absents du programme PC examiné, sont retirés de la cible sur demande explicite de Claude, pas déclarés réalisés. Comparaison avec la grille historique inchangée : 51/60 = 85 %.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
-| Base commune / USB | 7 | 8 | 88 % |
+| Base commune / USB | 8 | 8 | 100 % |
 | ROSCO direct 1.3/1.6 et MEMS 1.9 | 11 | 12 | 92 % |
 | MEMS 2J | 12 | 12 | 100 % |
-| MEMS 3 | 6 | 8 | 75 % |
+| MEMS 3 (périmètre PC) | 6 | 6 (+2 N/A) | 100 % |
 | Lucas 5AS | 3 | 6 | 50 % |
 | SRS RC5 / EC5 | 5 | 6 | 83 % |
 | Interface, aide, présentation | 6 | 8 | 75 % |
-| **Total** | **50** | **60** | **83 %** |
+| **Total applicable** | **51** | **58** | **88 %** |
 
-## Base commune / USB (7/8)
+## Base commune / USB (8/8, préparation du code)
 - [x] Projet Android natif et dépendances
 - [x] Énumération USB Host et permission
 - [x] Adaptateur USB série et interface de transport
@@ -21,7 +21,7 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Annulation, retrait et fermeture
 - [x] Journal local, mesures CSV
 - [x] Export ZIP
-- [ ] Préparation de la chaîne de packaging APK pour premier run avec accord
+- [x] Préparation de la chaîne de packaging APK (A147–A148) : version explicite, script manuel, modèle de workflow non actif, contrôles d’identité, permissions, signature et SHA-256 prévus ; wrapper et compilation réelle encore non validés. Aucune activation du workflow ni modification de la branche PC.
 
 ## ROSCO direct 1.3/1.6 et MEMS 1.9 (11/12)
 - [x] Connexion directe ROSCO
@@ -58,14 +58,14 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
   - [x] Bilan véhicule guidé, chemins électriques supplémentaires identifiés et audit des 45 entrées PC : A75–A90 raccordent les fonctions correspondantes ; A92 propose les suites correctives documentées B2/B5 après preuves qualifiées sans lancement automatique ; A96 complète les dix choix manuels de DDBR8002 dont les cinq chemins K. **6/6 sous-jalons codés pour ce périmètre** (PARITE_ATELIER_2J.md).
   La grille n'exige pas de reproduire un ordonnanceur SML non établi également côté PC ; ni la mécanique, ni l’intégralité des variantes, ni la compilation ne sont validées. 12/12 ne signifie donc pas 100 % du calculateur ni parité intégrale.
 
-## MEMS 3 (6/8)
+## MEMS 3 (6/6 applicables, 2 N/A)
 - [x] Connexion K-Line
 - [x] Lecture de mesures principales
 - [x] Décodage initial DTC
 - [x] Mesures complémentaires spécifiques : deux durées de bobines, mot brut 61/21, identifications 1A9A et VIN facultatif 1A87 (A102)
 - [x] Effacement 14 0000 / 54 0000 et 18 000000 avant/après, aucune répétition (A103)
-- [ ] Commandes de sortie : pas de commandes MEMS 3 documentées dans le module PC examiné ; ne pas transposer celles de 2J par analogie
-- [ ] Adaptations : pas de commandes MEMS 3 documentées dans le module PC examiné
+- N/A — Commandes de sortie : absentes du module PC examiné. Sur consigne de Claude, ne pas ajouter de fonction MEMS 3 ni transposer celles de 2J.
+- N/A — Adaptations : absentes du module PC examiné ; ne pas développer de fonction supplémentaire.
 - [x] Six contrôles atelier PC, observations 61 ciblées avec leurs préconditions et confirmation TPS (A104–A105). Audit du catalogue connu (PARITE_ATELIER_3.md).
 
 ## Lucas 5AS (3/6)
@@ -80,7 +80,7 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Connexion indépendante USB
 - [x] Identification, informations reçues
 - [x] Lecture défauts et records complémentaires
-- [x] Décodage des variantes du catalogue PC : configuration d’allumeurs, 41 identifiants normalisés, libellés FR et association 3C par décompte égal (A106)
+- [x] Décodage des variantes du catalogue PC : configuration d’allumeurs, 41 identifiants normalisés, libellés FR et association 3C par décompte égal (A106) ; A149 : 46 descriptions incluant les variantes et 3 états localisés dans les huit langues à l’écran, journal canonique inchangé
 - [x] Gestion défauts normale C3 selon confirmation de réparation, lecture initiale complète puis nouvelle lecture après acquittement exact (A107). Aucune programmation ou remise à zéro de données de choc.
 - [ ] Audit parité et rapport SRS — rapport atelier commun raccordé (A130), audit des variantes/procédures restant ouvert.
 
@@ -91,7 +91,7 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Courbes moteur temps réel (fenêtre 60 s / 600 points), analyse des CSV locaux par série avec min/max/moyenne/dernière valeur, courbe temporelle par plages min/max (A119–A124). Les 15 niveaux électriques 5AS peuvent être analysés (A125–A126). Aucune interpolation ni réseau.
 - [x] Instruments graphiques et adaptation ergonomique téléphone/tablette (A133–A134, A145) : six cadrans, aiguilles uniquement si données fraîches, échelles visuelles, deux/trois colonnes et navigation rapide. Tableaux originaux conservés.
 - [x] Rapport atelier TXT horodaté des six familles : identification/dialogue, dernière acquisition, dernier état de diagnostic, raison de fin, derniers résultats ; consultation et export ZIP (A129–A131). Pas de PDF ni certification d’état. Les anciennes sessions sans rapport restent exportables.
-- [ ] Traductions de l'interface et de l'aide — A144–A145 : 31 chaînes de navigation, commandes communes, instruments et aide des cadrans pour FR/EN/DE/ES/IT/JA/NL/PT. Les écrans spécialisés, statuts et aides détaillées restent en français et à traduire ; cohérence des ressources contrôlée statiquement, rendu réel non vérifié.
+- [ ] Traductions de l'interface et de l'aide — A144–A145 : 31 chaînes de navigation, commandes communes, instruments et aide des cadrans pour FR/EN/DE/ES/IT/JA/NL/PT. A149–A150 : 59 chaînes RC5/EC5 (catalogue, états, messages et boutons), 20 chaînes pour 5AS et guides rapides auxiliaires dans chacune des huit langues ; boutons et confirmation d’apprentissage localisés, aide détaillée française conservée. Les autres écrans spécialisés, statuts et aides détaillées restent à traduire ; rendu réel non vérifié.
 - [ ] Bases documentaires et parité globale hors ligne
 
 ## Validation distincte

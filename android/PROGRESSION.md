@@ -243,3 +243,11 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - A143 (fad5b30) : contrôle d’écriture locale et synchronisation de la sauvegarde, cas de contrôle source, invalidation de l’ancienne configuration après apprentissage.
 - A144 (95af7c7)–A145 (5d39828) : ressources natives huit langues, 31 chaînes chacune, navigation/commandes communes/instruments et aide dédiée, libellés de cadrans ajustés. Le reste de la traduction est ouvert.
 - A146 : couverture 50/60 = 83 %, interface 6/8 = 75 %. 5AS reste 3/6 : apprentissage et configuration nommée raccordés, mais commande motorisée, association moteur, historiques ECU et audit restent ouverts. Aucun run, aucune compilation ou exécution des cas de test, aucune validation matérielle. USB uniquement ; branches/sources Windows et DLL inchangées.
+
+
+## 24/12/2026 — Lots A147 à A151 : préparation APK, écrans auxiliaires et périmètre MEMS 3
+- A147 (67dfc9b) : version APK explicite, SDK/Build Tools et Gradle fixés, script manuel de construction avec contrôles prévus (identité, permissions réseau interdites, signature de test, somme SHA-256) et sortie distincte par version/source.
+- A148 (3728dd3) : modèle GitHub Actions manuel non activé, documentation de préparation. Le modèle reste dans android/ci ; aucun workflow actif ajouté, aucun changement de branche PC. Wrapper et chaîne réelle non validés.
+- A149 (e67dc0e) : 59 ressources RC5/EC5 dans chacune des huit langues ; affichage localisé de 46 textes de défaut, trois états et informations d’association 3C, sans changer le diagnostic ni le journal canonique.
+- A150 (b3a8a44) : 20 ressources auxiliaires dans chacune des huit langues, commandes principales et confirmation d’apprentissage 5AS et guides courts 5AS/SRS ; aide détaillée FR toujours accessible. Localisation globale encore partielle.
+- A151 : MEMS 3 strictement limité au programme PC, six jalons codés sur six applicables, sorties et adaptations génériques N/A sur consigne explicite de Claude ; aucun changement du protocole/code MEMS 3. Grille historique 51/60 = 85 %, grille applicable 51/58 = 88 %. Base commune 8/8 préparée uniquement, 1.x 11/12, 2J 12/12, 5AS 3/6, SRS 5/6, interface 6/8. Pas de compilation, test exécuté, run, APK, validation matérielle ou modification Windows/DLL. USB uniquement.
