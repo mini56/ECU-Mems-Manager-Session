@@ -15,6 +15,7 @@ public final class Lucas5AsSession implements Closeable {
     private final BooleanSupplier cancelled;
     private boolean ready,closed;
     private Lucas5AsOutput pendingRelease;
+    private Lucas5AsStatusSample lastStatus;
     public Lucas5AsSession(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;this.cancelled=cancelled;wire=new Wire(link,cancelled,trace);
     }
@@ -71,8 +72,8 @@ public final class Lucas5AsSession implements Closeable {
         finally{link.setBreak(false);}
         byte[] wake=Hex.bytes(0x55,0x83,0x76);int pos=0;long deadline=Wire.now()+2200;
         while(pos<wake.length){int b=wire.next(deadline);pos=b==Hex.u(wake[pos])?pos+1:b==Hex.u(wake[0])?1:0;}
-        byte[] initial=status();
-        ready=true;return describe(initial);
+        lastStatus=new Lucas5AsStatusSample(status(),System.currentTimeMillis());
+        ready=true;return lastStatus.describe();
     }
     private byte[] status()throws IOException{
         wire.discardInput();wire.send(Hex.bytes(0x83));
@@ -90,7 +91,12 @@ public final class Lucas5AsSession implements Closeable {
             }
         }
     }
-    public String readStatus()throws IOException{if(!ready||pendingRelease!=null)throw new IOException("5AS non connecté");return describe(status());}
+    public Lucas5AsStatusSample lastStatus(){return lastStatus;}
+    public Lucas5AsStatusSample readStatusSample()throws IOException{
+        if(!ready||pendingRelease!=null)throw new IOException("5AS non connecté");
+        lastStatus=new Lucas5AsStatusSample(status(),System.currentTimeMillis());return lastStatus;
+    }
+    public String readStatus()throws IOException{return readStatusSample().describe();}
     public static final class ConfigurationResult {
         public final Lucas5AsConfiguration configuration;
         public final String normalStatus,message;
@@ -101,7 +107,7 @@ public final class Lucas5AsSession implements Closeable {
     /** Serial worker only. No status requests during configuration; publish only after normal recovery. */
     public ConfigurationResult readConfiguration()throws IOException{
         if(!ready||closed||pendingRelease!=null)throw new IOException("5AS non connecté ou sortie en cours");
-        ready=false;Lucas5AsConfiguration candidate=null;String problem=null;
+        ready=false;lastStatus=null;Lucas5AsConfiguration candidate=null;String problem=null;
         wire.send(Hex.bytes(0xf6)); // termination transmission is not an acknowledgement
         link.suspendForRestart();link.resumeAfterRestart();
         try{
@@ -140,7 +146,7 @@ public final class Lucas5AsSession implements Closeable {
         catch(IOException e){throw new IOException("STOP 5AS non confirmé ; vérifier la sortie et interrompre l’alimentation si nécessaire selon la procédure atelier",e);}
     }
     @Override public void close()throws IOException{
-        if(closed)return;closed=true;ready=false;
+        if(closed)return;closed=true;ready=false;lastStatus=null;
         try{releaseOutput();}finally{try{link.setBreak(false);}finally{link.close();}}
     }
 }
