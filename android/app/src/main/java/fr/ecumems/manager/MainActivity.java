@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     private Button cycleStart,cycleNext,cycleCancel;
     private TextView cycleStatus;
     private volatile java.io.File cycleLog;
-    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton,currentButton,referenceButton;
+    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton,currentButton,referenceButton,guidedRoscoButton;
     private TextView currentStatus;
     private Spinner outputSelector;
     private RoscoWorkshop.Action[] outputActions;
@@ -293,6 +293,7 @@ public final class MainActivity extends Activity {
         cycleStart.setOnClickListener(v->askContactCycle());
         cycleNext.setOnClickListener(v->advanceContactCycle());
         cycleCancel.setOnClickListener(v->{contactCycle.cancel("Annulation opérateur");refreshContactCycle();updateRoscoActions();});
+        guidedRoscoButton=button("Diagnostic guidé — DDBC2906");guidedRoscoButton.setEnabled(false);margin(workshopPanel,guidedRoscoButton,-2);guidedRoscoButton.setOnClickListener(v->askRoscoGuided());
         referenceButton=button("Références véhicule — DDBC3902");referenceButton.setEnabled(false);margin(workshopPanel,referenceButton,-2);referenceButton.setOnClickListener(v->askRoscoReferences());
         currentButton=button("Courant des actionneurs (pince externe)");currentButton.setEnabled(false);margin(workshopPanel,currentButton,-2);
         currentStatus=label("DDBC6901 — mesures relevées manuellement",14,GREY);margin(workshopPanel,currentStatus,-2);
@@ -1197,6 +1198,7 @@ public final class MainActivity extends Activity {
         if(cycleStart!=null)cycleStart.setEnabled(free&&contactCycle.canStart(Wire.now()));
         if(currentButton!=null)currentButton.setEnabled(free&&roscoSampleReady);
         if(referenceButton!=null)referenceButton.setEnabled(free&&roscoSampleReady);
+        if(guidedRoscoButton!=null)guidedRoscoButton.setEnabled(free&&roscoSampleReady);
         clearRosco.setEnabled(free&&roscoDtcReady);
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
@@ -1286,6 +1288,38 @@ public final class MainActivity extends Activity {
     }
     private boolean currentSession(RoscoSensorObservation observation,AtomicBoolean token){
         return observation!=null&&sensorObservation==observation&&stop==token&&token!=null&&!token.get()&&currentButton.isEnabled();
+    }
+    private boolean guidedRoscoSession(RoscoSensorObservation observation,AtomicBoolean token){
+        return observation!=null&&observation==sensorObservation&&token!=null&&token==stop&&!token.get()&&guidedRoscoButton.isEnabled();
+    }
+    private void askRoscoGuided(){
+        RoscoSensorObservation observation=sensorObservation;AtomicBoolean token=stop;
+        if(!guidedRoscoSession(observation,token))return;
+        RoscoGuided[] choices=RoscoGuided.values();
+        String[] labels=Arrays.stream(choices).map(c->c.label).toArray(String[]::new);
+        new android.app.AlertDialog.Builder(this).setTitle("DDBC2906 — sélection manuelle des sous-tests identifiés")
+            .setItems(labels,(d,index)->{
+                if(!guidedRoscoSession(observation,token))return;
+                RoscoGuided choice=choices[index];
+                observation.note("DDBC2906 sélection manuelle — "+choice.label);
+                if(choice==RoscoGuided.REFERENCES){askRoscoReferences();return;}
+                if(choice.mode!=null){
+                    sensorSelector.setSelection(choice.mode.ordinal());updateRoscoActions();
+                    if(sensorStart.isEnabled())askSensor();
+                    else showHelpText(choice.label,"Conditions initiales non réunies. "+AndroidHelp.observation(choice.mode));
+                    return;
+                }
+                RoscoWorkshop.Action[] actions=choice.actions();
+                String[] names=Arrays.stream(actions).map(a->a.label).toArray(String[]::new);
+                new android.app.AlertDialog.Builder(this).setTitle("Équipement réel — "+choice.label)
+                    .setItems(names,(a,i)->{
+                        if(!guidedRoscoSession(observation,token))return;
+                        int pos=Arrays.asList(outputActions).indexOf(actions[i]);if(pos<0)return;
+                        outputSelector.setSelection(pos);updateRoscoActions();
+                        if(outputButton.isEnabled())askWorkshop(actions[i]);
+                        else showHelpText(actions[i].label,"Moteur arrêté et réception fraîche requis. Aucun ordre envoyé.");
+                    }).setNegativeButton("Annuler",null).show();
+            }).setNegativeButton("Annuler",null).show();
     }
     private boolean referenceSession(RoscoSensorObservation observation,AtomicBoolean token){
         return observation!=null&&observation==sensorObservation&&token!=null&&token==stop&&!token.get()&&referenceButton.isEnabled();
