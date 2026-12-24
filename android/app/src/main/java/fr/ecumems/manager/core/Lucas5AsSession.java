@@ -16,6 +16,7 @@ public final class Lucas5AsSession implements Closeable {
     private boolean ready,closed;
     private Lucas5AsOutput pendingRelease;
     private Lucas5AsStatusSample lastStatus;
+    private final Lucas5AsLearningCycle learning=new Lucas5AsLearningCycle();
     public Lucas5AsSession(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;this.cancelled=cancelled;wire=new Wire(link,cancelled,trace);
     }
@@ -93,7 +94,7 @@ public final class Lucas5AsSession implements Closeable {
     }
     public Lucas5AsStatusSample lastStatus(){return lastStatus;}
     public Lucas5AsStatusSample readStatusSample()throws IOException{
-        if(!ready||pendingRelease!=null)throw new IOException("5AS non connecté");
+        if(!ready||pendingRelease!=null||learning.possiblyActive())throw new IOException("5AS non connecté");
         lastStatus=new Lucas5AsStatusSample(status(),System.currentTimeMillis());return lastStatus;
     }
     public String readStatus()throws IOException{return readStatusSample().describe();}
@@ -106,7 +107,7 @@ public final class Lucas5AsSession implements Closeable {
     }
     /** Serial worker only. No status requests during configuration; publish only after normal recovery. */
     public ConfigurationResult readConfiguration()throws IOException{
-        if(!ready||closed||pendingRelease!=null)throw new IOException("5AS non connecté ou sortie en cours");
+        if(!ready||closed||pendingRelease!=null||learning.possiblyActive())throw new IOException("5AS non connecté ou sortie en cours");
         ready=false;lastStatus=null;Lucas5AsConfiguration candidate=null;String problem=null;
         wire.send(Hex.bytes(0xf6)); // termination transmission is not an acknowledgement
         link.suspendForRestart();link.resumeAfterRestart();
@@ -132,7 +133,7 @@ public final class Lucas5AsSession implements Closeable {
     }
     /** Explicit named settings only, exclusive configuration transaction and normal-mode recovery. */
     public ApplyConfigurationResult applyConfiguration(Lucas5AsNamedSettings expected,Lucas5AsNamedSettings target)throws IOException{
-        if(!ready||closed||pendingRelease!=null||expected==null||target==null)throw new IOException("Application configuration 5AS indisponible");
+        if(!ready||closed||pendingRelease!=null||learning.possiblyActive()||expected==null||target==null)throw new IOException("Application configuration 5AS indisponible");
         ready=false;lastStatus=null;wire.send(Hex.bytes(0xf6));link.suspendForRestart();link.resumeAfterRestart();
         Lucas5AsNamedSettings.Result result=new Lucas5AsNamedSettings.Result(Lucas5AsNamedSettings.State.UNAVAILABLE,false);
         try{
@@ -146,7 +147,7 @@ public final class Lucas5AsSession implements Closeable {
     }
     /** Exclusive pulse, 900 ms nominal as in PC; STOP is attempted even after a failed START. */
     public String pulseOutput(Lucas5AsOutput output,BooleanSupplier stopRequested)throws IOException{
-        if(!ready||closed||pendingRelease!=null||output==null)throw new IOException("Test 5AS indisponible");
+        if(!ready||closed||pendingRelease!=null||learning.possiblyActive()||output==null)throw new IOException("Test 5AS indisponible");
         wire.check();if(stopRequested.getAsBoolean())return "Test annulé avant émission.";
         wire.discardInput();wire.check();if(stopRequested.getAsBoolean())return "Test annulé avant émission.";
         pendingRelease=output;boolean complete=false;
@@ -162,13 +163,28 @@ public final class Lucas5AsSession implements Closeable {
         return output+" : "+(complete?"impulsion terminée":"arrêt demandé")
             +" ; START et STOP transmis, pas d’acquittement établi. Observer physiquement la sortie.";
     }
+    public boolean learningPossiblyActive(){return learning.possiblyActive();}
+    /** Must be initiated only by an explicitly confirmed service action. */
+    public boolean startLearning()throws IOException{
+        if(!ready||closed||pendingRelease!=null||learning.possiblyActive())throw new IOException("Apprentissage 5AS indisponible");
+        wire.check();wire.discardInput();wire.check();lastStatus=null;
+        return learning.begin(command->wire.send(Hex.bytes(command)));
+    }
+    /** STOP must remain possible after cancellation or an uncertain START. */
+    public boolean finishLearning(){
+        if(closed||!learning.possiblyActive())return false;
+        return learning.finish(command->wire.withCleanup(()->{wire.send(Hex.bytes(command));return null;}));
+    }
     private void releaseOutput()throws IOException{
         if(pendingRelease==null)return;
         try{wire.withCleanup(()->{wire.send(pendingRelease.stop());return null;});pendingRelease=null;}
         catch(IOException e){throw new IOException("STOP 5AS non confirmé ; vérifier la sortie et interrompre l’alimentation si nécessaire selon la procédure atelier",e);}
     }
     @Override public void close()throws IOException{
-        if(closed)return;closed=true;ready=false;lastStatus=null;
-        try{releaseOutput();}finally{try{link.setBreak(false);}finally{link.close();}}
+        if(closed)return;ready=false;lastStatus=null;
+        try{releaseOutput();}finally{
+            try{if(learning.possiblyActive()&&!finishLearning())throw new IOException("Sortie d’apprentissage 5AS non confirmée");}
+            finally{closed=true;try{link.setBreak(false);}finally{link.close();}}
+        }
     }
 }
