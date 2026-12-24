@@ -114,4 +114,38 @@ public final class SessionAnalysis {
         for(Accumulator a:buckets)if(a!=null)result.add(new Bucket(a.count,a.first,a.end,a.min,a.max));
         return new Timeline(summary,result);
     }
+    /** UI-owned rolling view. No new ECU requests and no zero substituted for an absent sample. */
+    public static final class LiveTrace {
+        private static final long WINDOW_MS=60_000;
+        private static final int CAPACITY=600;
+        private static final class Sample{
+            final long time;final double value;
+            Sample(long time,double value){this.time=time;this.value=value;}
+        }
+        private final Key key;
+        private final ArrayDeque<Sample> samples=new ArrayDeque<>();
+        private long latest=-1;
+        private boolean fresh;
+        private int clockResets;
+        public LiveTrace(Key key){this.key=Objects.requireNonNull(key);}
+        public boolean fresh(){return fresh;}
+        public int clockResets(){return clockResets;}
+        public void observe(long time,Double value){
+            if(time<0){fresh=false;return;}
+            if(latest>time){samples.clear();clockResets++;}
+            latest=time;fresh=value!=null&&Double.isFinite(value);
+            while(!samples.isEmpty()&&time-samples.peekFirst().time>WINDOW_MS)samples.removeFirst();
+            if(fresh){
+                if(samples.size()==CAPACITY)samples.removeFirst();
+                samples.addLast(new Sample(time,value));
+            }
+        }
+        public Timeline snapshot(){
+            if(samples.isEmpty())return null;
+            Accumulator a=new Accumulator();List<Bucket> result=new ArrayList<>(samples.size());
+            for(Sample sample:samples){a.add(sample.time,sample.value);result.add(new Bucket(1,sample.time,sample.time,sample.value,sample.value));}
+            return new Timeline(new Summary(key,a),result);
+        }
+    }
+
 }

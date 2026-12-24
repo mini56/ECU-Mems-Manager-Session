@@ -57,4 +57,17 @@ public class SessionAnalysisTest {
         try(FileWriter out=new FileWriter(new File(new File(root,NAME),"mesures.csv"),true)){out.write("11;MEMS_19;rpm;900\n");}
         SessionAnalysis.timeline(root,NAME,old,10);
     }
+    @Test public void liveTraceMissingAndWindowExpiry(){
+        SessionAnalysis.LiveTrace trace=new SessionAnalysis.LiveTrace(new SessionAnalysis.Key("MEMS_19","rpm"));
+        trace.observe(1000,800.0);trace.observe(2000,null);assertFalse(trace.fresh());
+        assertEquals(1,trace.snapshot().summary.count);assertEquals(800,trace.snapshot().summary.min,0);
+        trace.observe(61001,null);assertNull(trace.snapshot());
+        trace.observe(62000,0.0);assertTrue(trace.fresh());assertEquals(0,trace.snapshot().summary.max,0);
+        trace.observe(1000,700.0);assertEquals(1,trace.clockResets());assertEquals(700,trace.snapshot().summary.last,0);
+    }
+    @Test public void liveTraceCapacityIsBounded(){
+        SessionAnalysis.LiveTrace trace=new SessionAnalysis.LiveTrace(new SessionAnalysis.Key("MEMS_2J","rpm"));
+        for(int i=0;i<900;i++)trace.observe(i,(double)i);
+        assertEquals(600,trace.snapshot().summary.count);assertEquals(300,trace.snapshot().summary.min,0);
+    }
 }
