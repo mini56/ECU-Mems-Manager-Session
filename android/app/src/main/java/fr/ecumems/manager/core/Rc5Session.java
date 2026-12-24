@@ -23,7 +23,7 @@ public final class Rc5Session implements Closeable {
         int n=(header&0x3f)+1;return n>=3&&n<=64?n:-1;
     }
     public static boolean valid(byte[] packet){
-        if(packet.length<3||packetLength(Hex.u(packet[0]))!=packet.length)return false;
+        if(packet==null||packet.length<3||packetLength(Hex.u(packet[0]))!=packet.length)return false;
         int sum=0;for(byte b:packet)sum+=Hex.u(b);return (sum&255)==255;
     }
     public static byte[] request(int command){return Hex.bytes(0x82,command,(0xff-0x82-command)&255);}
@@ -90,7 +90,7 @@ public final class Rc5Session implements Closeable {
     public Rc5Identification identification(){return identification;}
     public static String identity(byte[] p){return Rc5Identification.decode(p).describe();}
     public Rc5Diagnostic.Report readReport()throws IOException{
-        if(!ready)throw new IOException("RC5 non connecté");
+        if(!ready||closed)throw new IOException("RC5 non connecté");
         byte[] p=exchange(0x33,1300),extra=null;
         if((p.length-3)%2==0&&p.length>3){
             try{extra=exchange(0x3c,1300);}
