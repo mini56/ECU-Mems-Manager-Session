@@ -772,9 +772,18 @@ public final class MainActivity extends Activity {
                                     observation.invalidate();
                                     String message;boolean uncertain;boolean askVisual=false;boolean finishSession=false;
                                     if(action.mode4Bench()){
+                                        post(()->{
+                                            if(cancelled.get())return;
+                                            setFamilyStatus(selectedFamily,"Mode 4",ORANGE,"Lectures normales suspendues · lecture RAM sur banc");
+                                            for(TextView t:live.values())t.setText("-- "+t.getTag());
+                                            for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : lecture suspendue");dtc[i].setTextColor(GREY);}
+                                            if(engineInstruments!=null)engineInstruments.setSample(null);
+                                            resetLivePlot();raw.setText("Mode 4 — lecture exclusive");workshopStatus.setText("Mode 4 : acquisition et restauration contrôlée");
+                                        });
                                         RoscoMode4Probe.Result result=ecu.probeMode4(()->cancelled.get()||stepperCancel.get());
                                         for(RoscoMode4Probe.Reading entry:result.readings())journal.sample(familyName,entry.receivedAtMs,java.util.Collections.singletonMap(entry.key(),(double)entry.value));
                                         message=result.description();uncertain=result.uncertain();
+                                        if(!uncertain)post(()->{if(!cancelled.get())setFamilyStatus(selectedFamily,"Connecté",GREEN,"Mode normal · attente de nouvelles mesures USB");});
                                     }else if(action==RoscoWorkshop.Action.STEPPER){
                                         RoscoWorkshop.StepperResult result=ecu.testStepper(()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();

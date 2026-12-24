@@ -340,9 +340,14 @@ public final class RoscoSession implements Closeable {
                 return wire.withCleanup(()->{
                     Wire.Burst tail=wire.capture(120,600,512);
                     if(!tail.quiet||tail.overflow)return false;
-                    if(RoscoMode4Probe.mode(mode4Exchange(0xf0),0x50,echo))return true;
-                    mode4Exchange(0xf5);
-                    if(!RoscoMode4Probe.mode(mode4Exchange(0xf0),0x14,echo))return false;
+                    byte[] mode=mode4Exchange(0xf0);
+                    if(RoscoMode4Probe.mode(mode,0x50,echo))return true;
+                    if(RoscoMode4Probe.mode(mode,0x1e,echo)){
+                        mode4Exchange(0xf5);
+                        if(!RoscoMode4Probe.mode(mode4Exchange(0xf0),0x14,echo))return false;
+                    }else if(!RoscoMode4Probe.mode(mode,0x14,echo))return false;
+                    // If the actual mode is ambiguous, do not send a command
+                    // that could be interpreted as a RAM block/word operation.
                     mode4Exchange(0xf4);
                     return RoscoMode4Probe.mode(mode4Exchange(0xf0),0x50,echo);
                 });
@@ -356,9 +361,17 @@ public final class RoscoSession implements Closeable {
     }
     private byte[] mode4Exchange(int cmd)throws IOException{
         wire.sendWithin(Hex.bytes(cmd),Wire.now()+400);
-        Wire.Burst burst=wire.capture(120,900,64);
-        if(!burst.quiet||burst.overflow)throw new IOException("Réception Mode 4 non délimitée");
-        return burst.bytes;
+        // Mode changes on the desktop permit up to 900 ms for a first byte.
+        // On Android, USB scheduling can vary: qualify the complete burst,
+        // never infer cable echo or accept a prefix as a complete reply.
+        int first;
+        try{first=wire.next(Wire.now()+900);}
+        catch(java.net.SocketTimeoutException absent){return new byte[0];}
+        Wire.Burst tail=wire.capture(65,400,63);
+        if(!tail.quiet||tail.overflow)throw new IOException("Réception Mode 4 non délimitée");
+        byte[] response=new byte[1+tail.bytes.length];response[0]=(byte)first;
+        System.arraycopy(tail.bytes,0,response,1,tail.bytes.length);
+        return response;
     }
     /** Distinct ordinary readback, without optional D1 or another CC. */
     public RoscoSample readAfterClear()throws IOException{return readPair();}
