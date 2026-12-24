@@ -212,3 +212,13 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - A107 (bcef9d5) : effacement normal RC5 C3 après confirmation de réparation et lecture complète, acquittement exact puis relecture. Aucune programmation, effacement des données de choc ou actuation.
 - A108 (151a8ba) : Lucas 5AS 11 entrées électriques supplémentaires d'après descripteurs du 83, niveaux distincts des états physiques ; aide contextuelle.
 - A109 : aide et audits de parité 1.x et 3, grille de code 46/60 = 77 % global (2J 12/12, 1.x 11/12, 3 6/8, SRS 5/6, 5AS 2/6). Deux jalons 3 restent ouverts faute de preuve PC pour sorties et adaptations, tâches spécialisées 1.x encore ouvertes hors catalogue. Aucune compilation ou exécution de tests, aucun matériel validé, ni APK ni run. Toutes modifications dans android/ seulement.
+
+
+## 24/12/2026 — Lots A110 à A118 : Lucas 5AS, configuration et sorties
+- A110 (9dbf95f) : modèle des six paramètres nommés, double lecture, cadence LED et compteur de télécommandes.
+- A111 (373c7d6) : session configuration USB séparée, échafaudage conforme au chemin PC, relecture normale obligatoire, pas d’écriture ni mémoire générique.
+- A112 (6d745e4) : raccordement à l'écran 5AS, exclusivité du worker, statut de lecture et aide.
+- A113 (0c50f32) et A114 (6920a69) : trois essais de sorties non motorisées, 900 ms nominales, arrêt manuel, tentative STOP après annulation ou échec, nouvelle lecture d’état. Aucune affirmation d’acquittement ou action physique.
+- A115 (dc58750) et A116 (78135bf) : temporisations et contrôle de complémentarité, lectures indépendantes sans déduction de l’état activé ; correction syntaxique.
+- A117 (c3a3a93) : sauvegarde locale de la dernière lecture confirmée des six paramètres, format PC nommé, export ZIP, sans données brutes ni identité ni diagnostic informatif dans ce fichier.
+- A118 : test de source pour export de la sauvegarde et mise à jour de la grille. 47/60 = 78 % de couverture indicative, 5AS 3/6 = 50 %. Le jalon atelier n'est pas coché : seuls trois essais sont raccordés ; historique, verrouillage, apprentissage, remplacement et audit restent ouverts. Aucune compilation, aucun test exécuté, aucun matériel validé, aucun APK ni run. Toutes modifications dans android/ seulement. USB uniquement.

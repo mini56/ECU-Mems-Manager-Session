@@ -1,6 +1,6 @@
-# Avancement Android — après A109 (24/12/2026)
+# Avancement Android — après A118 (24/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 77 % de couverture de cette grille avec un pourcentage de validation réelle.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 78 % de couverture de cette grille avec un pourcentage de validation réelle.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
@@ -8,10 +8,10 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 | ROSCO direct 1.3/1.6 et MEMS 1.9 | 11 | 12 | 92 % |
 | MEMS 2J | 12 | 12 | 100 % |
 | MEMS 3 | 6 | 8 | 75 % |
-| Lucas 5AS | 2 | 6 | 33 % |
+| Lucas 5AS | 3 | 6 | 50 % |
 | SRS RC5 / EC5 | 5 | 6 | 83 % |
 | Interface, aide, présentation | 3 | 8 | 38 % |
-| **Total** | **46** | **60** | **77 %** |
+| **Total** | **47** | **60** | **78 %** |
 
 ## Base commune / USB (7/8)
 - [x] Projet Android natif et dépendances
@@ -68,12 +68,12 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [ ] Adaptations : pas de commandes MEMS 3 documentées dans le module PC examiné
 - [x] Six contrôles atelier PC, observations 61 ciblées avec leurs préconditions et confirmation TPS (A104–A105). Audit du catalogue connu (PARITE_ATELIER_3.md).
 
-## Lucas 5AS (2/6)
+## Lucas 5AS (3/6)
 - [x] Connexion indépendante USB
 - [x] Lecture d'état initiale ; A108 ajoute 11 entrées dérivées des descripteurs du 83, polarité non certifiée
-- [ ] Lecture de configuration complète
+- [x] Lecture de configuration nommée selon le périmètre PC (A110–A112, A115–A117) : six paramètres, LED, nombre de télécommandes, trois temporisations et cohérence superverrouillage. Double lecture, retour normal obligatoire, sauvegarde nommée/export ZIP. Aucun accès mémoire générique ni écriture.
 - [ ] Lecture et gestion des historiques
-- [ ] Fonctions atelier autorisées et scénarios de remplacement
+- [ ] Fonctions atelier et scénarios de remplacement — A113–A114 : avertisseur, LED et feux de détresse, impulsion 900 ms nominale et arrêt manuel, STOP tenté même en cas d’annulation. Verrouillage motorisé, apprentissage, gestion de configuration et remplacement restent à compléter ; durée de commande motorisée non établie.
 - [ ] Audit de compatibilité des versions et parité
 
 ## SRS RC5 / EC5 (5/6)
