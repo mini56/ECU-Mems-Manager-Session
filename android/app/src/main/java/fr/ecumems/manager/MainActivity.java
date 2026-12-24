@@ -98,6 +98,8 @@ public final class MainActivity extends Activity {
     private boolean exporting,analysisBusy;
     private long analysisEpoch;
     private Button analyzeSession,reportSession;
+    private EngineInstrumentsView engineInstruments;private ScrollView mainScroll;
+    private View engineAnchor,auxAnchor,sessionsAnchor;
     private LinearLayout livePlotPanel;private Spinner livePlotSelector;private SessionPlotView livePlot;private TextView livePlotStatus;
     private SessionAnalysis.LiveTrace liveTrace;
     private static final String[] LIVE_KEYS={"rpm","coolant_c","intake_c","map_kpa","battery_v","throttle_deg","throttle_mv","lambda_mv","idle_steps","coil_us"};
@@ -170,7 +172,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,h<0?h:dp(h));p.bottomMargin=dp(8);root.addView(v,p);
     }
     private void createUi(){
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(0xff141922);
+        ScrollView scroll=new ScrollView(this);mainScroll=scroll;scroll.setFillViewport(true);scroll.setBackgroundColor(0xff141922);
         LinearLayout root=column();root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);
         scroll.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){
@@ -181,6 +183,7 @@ public final class MainActivity extends Activity {
         setContentView(scroll);
         TextView title=label("ECU MEMS Manager",26,WHITE);title.setTypeface(null,android.graphics.Typeface.BOLD);margin(root,title,-2);
         Button help=button("Aide Android");margin(root,help,-2);help.setOnClickListener(v->showHelpIndex());
+        addNavigation(root);
         status=label("Déconnecté",16,GREY);margin(root,status,-2);
         bar=new View(this);bar.setBackgroundColor(GREY);margin(root,bar,5);
         detail=label("USB OTG",14,GREY);margin(root,detail,-2);
@@ -196,7 +199,10 @@ public final class MainActivity extends Activity {
         buttons.addView(connect,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(disconnect,new LinearLayout.LayoutParams(0,-2,1));
         margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));disconnect.setOnClickListener(v->stopSession("Arrêt demandé"));
         identity=label("Identification ECU : --",15,WHITE);margin(root,identity,-2);
-        margin(root,label("Mesures moteur",20,WHITE),-2);
+        engineAnchor=label("Mesures moteur",20,WHITE);margin(root,engineAnchor,-2);
+        CheckBox showInstruments=new CheckBox(this);showInstruments.setText("Instruments graphiques");showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);margin(root,showInstruments,-2);
+        engineInstruments=new EngineInstrumentsView(this);margin(root,engineInstruments,-2);
+        showInstruments.setOnCheckedChangeListener((v,checked)->engineInstruments.setVisibility(checked?View.VISIBLE:View.GONE));
         addValue(root,"rpm","Régime","tr/min");
         addValue(root,"coolant_c","Liquide de refroidissement","°C");
         addValue(root,"intake_c","Température d'air","°C");
@@ -348,10 +354,10 @@ public final class MainActivity extends Activity {
         margin(root,workshopPanel,-2);
         margin(root,label("Trames diagnostic (dernière lecture)",17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
-        margin(root,label("Autres calculateurs",21,WHITE),-2);
+        auxAnchor=label("Autres calculateurs",21,WHITE);margin(root,auxAnchor,-2);
         addAuxBlock(root,0,"Lucas 5AS");
         addAuxBlock(root,1,"SRS RC5 / EC5");
-        margin(root,label("Sessions enregistrées",21,WHITE),-2);
+        sessionsAnchor=label("Sessions enregistrées",21,WHITE);margin(root,sessionsAnchor,-2);
         analyzeSession=button("Analyser une session enregistrée");margin(root,analyzeSession,-2);
         analysisStatus=label("Mesures enregistrées — lecture hors connexion",14,GREY);margin(root,analysisStatus,-2);
         analyzeSession.setOnClickListener(v->chooseAnalysisSession());
@@ -359,8 +365,23 @@ public final class MainActivity extends Activity {
         exportSession=button("Exporter une session (ZIP)");margin(root,exportSession,-2);
         exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
+        Button top=button("Revenir à la connexion");margin(root,top,-2);top.setOnClickListener(v->mainScroll.smoothScrollTo(0,0));
         controls(false);
     }
+    private void addNavigation(LinearLayout root){
+        Button measures=button("Mesures"),workshop=button("Défauts / atelier"),other=button("5AS / SRS"),sessions=button("Sessions");
+        measures.setOnClickListener(v->jumpTo(engineAnchor));
+        workshop.setOnClickListener(v->jumpTo(activeFamily==3&&mems3Panel!=null&&mems3Panel.getVisibility()==View.VISIBLE?mems3Panel:dtcTitle));
+        other.setOnClickListener(v->jumpTo(auxAnchor));sessions.setOnClickListener(v->jumpTo(sessionsAnchor));
+        Button[] shortcuts={measures,workshop,other,sessions};
+        int columns=getResources().getConfiguration().screenWidthDp>=600?4:2;
+        for(int i=0;i<shortcuts.length;i+=columns){
+            LinearLayout row=new LinearLayout(this);
+            for(int j=i;j<Math.min(i+columns,shortcuts.length);j++)row.addView(shortcuts[j],new LinearLayout.LayoutParams(0,-2,1));
+            margin(root,row,-2);
+        }
+    }
+    private void jumpTo(View anchor){if(mainScroll!=null&&anchor!=null)mainScroll.smoothScrollTo(0,Math.max(0,anchor.getTop()-dp(8)));}
     private void addLivePlot(LinearLayout root){
         CheckBox show=new CheckBox(this);show.setText("Courbe moteur en temps réel");show.setTextColor(WHITE);margin(root,show,-2);
         livePlotPanel=column();livePlotPanel.setVisibility(View.GONE);
@@ -573,7 +594,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;output5asWaiting=false;observe5asWaiting=false;if(config5asButton!=null){config5asButton.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
     private void clearValues(){
-        resetLivePlot();closePulsePrompt();
+        resetLivePlot();if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
         if(mems3Vin!=null)mems3Vin.setText("VIN : --");
         clear3Waiting=false;clear3Ready=false;if(clear3!=null)clear3.setEnabled(false);
@@ -936,7 +957,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void showKwpSample(KwpSample sample){
-        showValues(sample.values());plotLive(sample.receivedAtMs,sample.values());
+        showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values());plotLive(sample.receivedAtMs,sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());
@@ -1861,7 +1882,7 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
     private void showSample(RoscoSample sample){
-        showValues(sample.values());plotLive(sample.receivedAtMs,sample.values());
+        showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values());plotLive(sample.receivedAtMs,sample.values());
         for(int i=0;i<6;i++){
             RoscoDtc.Group result=sample.dtcGroup(i);
             dtc[i].setText("DTC "+i+" : "+result.description());
