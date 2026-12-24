@@ -98,6 +98,9 @@ public final class MainActivity extends Activity {
     private boolean exporting,analysisBusy;
     private long analysisEpoch;
     private Button analyzeSession;
+    private LinearLayout livePlotPanel;private Spinner livePlotSelector;private SessionPlotView livePlot;private TextView livePlotStatus;
+    private SessionAnalysis.LiveTrace liveTrace;
+    private static final String[] LIVE_KEYS={"rpm","coolant_c","intake_c","map_kpa","battery_v","throttle_deg","throttle_mv","lambda_mv","idle_steps","coil_us"};
     private TextView analysisStatus;
     private final Map<String,String> measurementTitles=new LinkedHashMap<>(),measurementUnits=new LinkedHashMap<>();
     private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
@@ -206,6 +209,7 @@ public final class MainActivity extends Activity {
         addValue(root,"lambda_feedback_percent","Correction lambda","%");
         addValue(root,"idle_steps","Moteur pas à pas","pas");
         addValue(root,"coil_us","Temps charge bobine","µs");
+        addLivePlot(root);
         CheckBox expanded=new CheckBox(this);expanded.setText("Mesures complémentaires ROSCO (1.x)");expanded.setTextColor(WHITE);margin(root,expanded,-2);
         LinearLayout roscoDetails=column();roscoDetails.setVisibility(View.GONE);
         addValue(roscoDetails,"ignition_advance_deg","Avance allumage","°");
@@ -353,6 +357,37 @@ public final class MainActivity extends Activity {
         exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
         controls(false);
+    }
+    private void addLivePlot(LinearLayout root){
+        CheckBox show=new CheckBox(this);show.setText("Courbe moteur en temps réel");show.setTextColor(WHITE);margin(root,show,-2);
+        livePlotPanel=column();livePlotPanel.setVisibility(View.GONE);
+        livePlotSelector=new Spinner(this);String[] labels=new String[LIVE_KEYS.length];
+        for(int i=0;i<labels.length;i++)labels[i]=measurementTitles.getOrDefault(LIVE_KEYS[i],LIVE_KEYS[i]);
+        livePlotSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels));margin(livePlotPanel,livePlotSelector,-2);
+        livePlotStatus=label("Attente d’une mesure fraîche",14,GREY);margin(livePlotPanel,livePlotStatus,-2);
+        livePlot=new SessionPlotView(this);margin(livePlotPanel,livePlot,215);
+        margin(livePlotPanel,label("60 dernières secondes au maximum, 600 points reçus. Pas de ligne inventée entre les points.",12,GREY),-2);
+        margin(root,livePlotPanel,-2);
+        livePlotSelector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){resetLivePlot();}
+            @Override public void onNothingSelected(AdapterView<?> parent){resetLivePlot();}
+        });
+        show.setOnCheckedChangeListener((v,checked)->{livePlotPanel.setVisibility(checked?View.VISIBLE:View.GONE);resetLivePlot();});
+    }
+    private void resetLivePlot(){
+        liveTrace=null;if(livePlot!=null){livePlot.setTimeline(null,"");livePlotStatus.setText("Attente d’une mesure fraîche");}
+    }
+    private void plotLive(long receivedAt,Map<String,Double> values){
+        if(livePlotPanel==null||livePlotPanel.getVisibility()!=View.VISIBLE||activeFamily<0||activeFamily>3)return;
+        int n=livePlotSelector.getSelectedItemPosition();if(n<0||n>=LIVE_KEYS.length)return;
+        String key=LIVE_KEYS[n];
+        if(liveTrace==null)liveTrace=new SessionAnalysis.LiveTrace(new SessionAnalysis.Key(new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3"}[activeFamily],key));
+        liveTrace.observe(receivedAt,values.get(key));SessionAnalysis.Timeline data=liveTrace.snapshot();
+        livePlot.setTimeline(data,measurementUnits.getOrDefault(key,""));
+        String text=liveTrace.fresh()&&data!=null?"Dernière mesure : "+formatAnalysis(data.summary.last)+" "+measurementUnits.getOrDefault(key,""):"Aucune valeur fraîche pour cette mesure";
+        if(data!=null)text+=" · "+data.summary.count+" point(s)";
+        if(liveTrace.clockResets()>0)text+=" · horloge réinitialisée";
+        livePlotStatus.setText(text);
     }
     private void showHelpText(String title,String content){
         new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content)
@@ -526,7 +561,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;output5asWaiting=false;if(config5asButton!=null){config5asButton.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
     private void clearValues(){
-        closePulsePrompt();
+        resetLivePlot();closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
         if(mems3Vin!=null)mems3Vin.setText("VIN : --");
         clear3Waiting=false;clear3Ready=false;if(clear3!=null)clear3.setEnabled(false);
@@ -871,7 +906,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void showKwpSample(KwpSample sample){
-        showValues(sample.values());
+        showValues(sample.values());plotLive(sample.receivedAtMs,sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());
@@ -1784,7 +1819,7 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
     private void showSample(RoscoSample sample){
-        showValues(sample.values());
+        showValues(sample.values());plotLive(sample.receivedAtMs,sample.values());
         for(int i=0;i<6;i++){
             RoscoDtc.Group result=sample.dtcGroup(i);
             dtc[i].setText("DTC "+i+" : "+result.description());
