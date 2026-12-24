@@ -51,3 +51,7 @@ Transfert 501 terminé, [run de publication vert](https://github.com/mini56/ECU-
 ## Vérification d’installation et démarrage du 501
 
 APK téléchargé du site MAJ, SHA-256 vérifié, sans reconstruction. Les quatre jobs de tests sur Android 7 (24), 15 (35), 16 (36) et 17 (37.2 stable) ont réussi 24 vérifications chacun : [API 24/35/36](https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/51599714161), [API 37](https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/51600430326). Le premier run a corrigé une assertion sur le libellé aapt2 ; le job 37 a été relancé seul après identification de la nomenclature du SDK, aucun défaut d'installation du 501 constaté. Le test simulé n'a testé ni communication USB matérielle ni diagnostic ECU. Libellés anglais partiels et positionnement de titre sous barre d'état après navigation à corriger (voir PROGRESSION.md). Artefacts 14 jours, APK de test public conservé.
+
+## Validation d’interface avant diffusion des APK suivants
+
+À partir d’A196, le run sur demande construit et vérifie l’APK puis le teste sur émulateurs Android 7 (API 24), 16 (API 36), 17 (image stable 37.2). Les jobs utilisent le même APK, contrôlent son SHA-256, l’installation, la navigation et la position du titre 5AS sous les barres système ainsi que les libellés anglais de connexion. Il ne s’agit pas d’un test de communication physique. Les captures restent dans les artefacts privés de tests ; seul l’APK et son SHA-256 sont mis à disposition après run vert.

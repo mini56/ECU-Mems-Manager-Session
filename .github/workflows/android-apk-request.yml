@@ -65,3 +65,99 @@ jobs:
           path: android/dist/ECU-MEMS-Android-*/*
           if-no-files-found: error
           retention-days: 14
+  smoke:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 24
+            image: android-24
+          - api: 36
+            image: android-36
+          - api: 37
+            image: android-37.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ECU-MEMS-Android-test-${{ github.run_number }}-${{ github.run_attempt }}
+          path: apk-smoke-input
+      - name: Vérifier l'APK produit par ce run
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find apk-smoke-input -type f -name '*.apk')
+          test "${#apks[@]}" = 1
+          dir="$(dirname "${apks[0]}")"
+          (cd "$dir" && sha256sum --check SHA256.txt)
+          mkdir -p "$RUNNER_TEMP/apk-smoke"
+          cp "${apks[0]}" "$RUNNER_TEMP/apk-smoke/app.apk"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Installer SDK vérifié
+        run: bash android/ci/setup-sdk-linux.sh
+      - name: Installer l'émulateur et l'image API ${{ matrix.api }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android/smoke-results
+          sdkmanager --sdk_root="$ANDROID_HOME" --list > android/smoke-results/sdk-packages.txt
+          package="system-images;$IMAGE;google_apis;x86_64"
+          if ! grep -F "$package " android/smoke-results/sdk-packages.txt >/dev/null; then
+            package="system-images;$IMAGE;default;x86_64"
+          fi
+          grep -F "$package " android/smoke-results/sdk-packages.txt >/dev/null
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" platform-tools emulator "$package"
+          set -o pipefail
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          echo no | avdmanager create avd --force --name ecu-smoke --package "$package"
+      - name: Démarrer l'émulateur et tester navigation et traduction
+        env:
+          API: ${{ matrix.api }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          emulator -accel-check
+          emulator -avd ecu-smoke -no-window -no-audio -no-snapshot -wipe-data -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none -memory 2048 -cores 2 > android/smoke-results/emulator.log 2>&1 &
+          timeout 480 adb wait-for-device
+          timeout 600 bash -c 'while [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" != 1 ]]; do sleep 3; done'
+          adb shell getprop ro.build.version.release | tee android/smoke-results/android-version.txt
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          adb shell input keyevent 82 || true
+          adb shell wm dismiss-keyguard || true
+          adb shell wm size 1080x1920
+          adb shell wm density 360
+          for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
+          adb logcat -c
+          adb install "$RUNNER_TEMP/apk-smoke/app.apk" | tee android/smoke-results/install.txt
+          grep -Fx Success android/smoke-results/install.txt
+          python3 android/ci/smoke-android-apk.py android/smoke-results
+      - name: Conserver les preuves
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p android/smoke-results
+          if command -v adb >/dev/null && adb get-state 2>/dev/null | grep -q device; then
+            adb logcat -d -v threadtime > android/smoke-results/logcat.txt || true
+            adb exec-out screencap -p > android/smoke-results/final.png || true
+            adb emu kill || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-smoke-API-${{ matrix.api }}-run-${{ github.run_number }}-${{ github.run_attempt }}
+          path: android/smoke-results/
+          retention-days: 14
+          if-no-files-found: warn
