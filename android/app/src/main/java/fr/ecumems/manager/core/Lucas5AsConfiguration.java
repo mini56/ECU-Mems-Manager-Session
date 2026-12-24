@@ -65,6 +65,7 @@ public final class Lucas5AsConfiguration {
             +"\nTemporisation contact seul : "+seconds(ignitionOnlySeconds)
             +"\nTemporisation contact et porte : "+seconds(ignitionAndDoorSeconds)
             +"\nCohérence des deux champs de superverrouillage : "+(complementarySuperlockingFields==null?"Non confirmée":complementarySuperlockingFields?"Complémentaires":"Non complémentaires")
-            +" (état activé non déduit)"\n            +"\nValeurs stockées ; ne prouvent pas le fonctionnement physique.";
+            +" (état activé non déduit)"
+            +"\nValeurs stockées ; ne prouvent pas le fonctionnement physique.";
     }
 }
