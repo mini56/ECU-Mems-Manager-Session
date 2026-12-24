@@ -204,6 +204,26 @@ public final class KwpSession implements Closeable {
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
+        if(request.action.security()&&request.valid()){
+            Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
+            result.securityResult=Mems2jSecurity.run(request.action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE,request.channel,new Mems2jSecurity.Transport(){
+                @Override public byte[] request(byte[] command,byte[] expected,long deadline)throws IOException{
+                    if(!ready||closed||mems3)throw new IOException("Session MEMS 2J requise");
+                    long left=deadline-Wire.now();if(left<=55)throw new IOException("Fenêtre de lecture épuisée");
+                    Wire.Burst idle=wire.capture(50,(int)Math.min(150,left),512);
+                    if(!idle.quiet||idle.overflow||idle.bytes.length!=0)throw new IOException("Trafic résiduel avant lecture 5AS");
+                    if(stop.getAsBoolean())throw new IOException("Observation annulée");
+                    byte[] sent=KwpCodec.encode(command,false);
+                    wire.sendWithin(sent,Math.min(deadline,Wire.now()+400));
+                    left=deadline-Wire.now();if(left<=0)return null;
+                    byte[] reply=receive(sent,command,expected,(int)Math.min(400,left),false,true);
+                    trace.accept("ATELIER 5AS / 2J "+Hex.of(command)+" → "+(reply==null?"absent":Hex.of(reply)));
+                    return reply;
+                }
+                @Override public void pause(int millis)throws IOException{wire.pause(millis);}
+            },stop,Wire::now,progress);
+            result.interrupted=result.securityResult.interrupted;return result;
+        }
         if(request.action==Mems2jWorkshop.Action.SCHEDULER_K){
             return Mems2jSchedulerK.run(request,one->workshop(one,localStop,()->false,progress),stop,progress,trace);
         }

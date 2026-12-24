@@ -24,7 +24,7 @@ public final class Mems2jSecurity {
         public final int remoteOperation; // 0=plain, 1=after paired remote arm, 2=after paired remote disarm
         public Integer securityRaw,signalRaw,nrc;
         public Boolean ignitionOn,inputHigh;
-        public boolean engineStopped,attempted,acknowledged,pendingSeen,interrupted,recoveryRequired;
+        public boolean engineStopped,attempted,acknowledged,refused,pendingSeen,interrupted,recoveryRequired;
         public String state="non effectué";
         Result(boolean association,int remoteOperation){this.association=association;this.remoteOperation=remoteOperation;}
         public boolean protectionObserved(){
@@ -95,7 +95,7 @@ public final class Mems2jSecurity {
             progress.accept(association?"Association normale demandée — ne pas couper le contact":"Contrôle du signal 5AS — observation exclusive");
             r.attempted=true;byte[] start=read(tx,clock,Hex.bytes(0x31,routine),Hex.bytes(0x71,routine));
             if(terminalNegative(start,0x31)){
-                r.attempted=false;r.nrc=Hex.u(start[2]);r.state="départ refusé";return r;
+                r.refused=true;r.nrc=Hex.u(start[2]);r.state="départ refusé";return r;
             }
             if(!Arrays.equals(start,Hex.bytes(0x71,routine))){
                 r.state="départ non confirmé";r.recoveryRequired=true;return r;
@@ -131,8 +131,8 @@ public final class Mems2jSecurity {
         }catch(IOException|RuntimeException ex){r.state="échange interrompu : "+ex.getMessage();r.recoveryRequired=true;}
         finally{
             r.interrupted|=stop.getAsBoolean();
-            if(r.interrupted&&r.attempted)r.recoveryRequired=true;
-            if(association&&r.attempted&&!"terminé".equals(r.state))r.recoveryRequired=true;
+            if(r.interrupted&&r.attempted&&!r.refused)r.recoveryRequired=true;
+            if(association&&r.attempted&&!r.refused&&!"terminé".equals(r.state))r.recoveryRequired=true;
         }
         return r;
     }
