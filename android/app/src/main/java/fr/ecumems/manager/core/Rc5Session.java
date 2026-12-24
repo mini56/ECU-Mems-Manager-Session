@@ -14,6 +14,7 @@ public final class Rc5Session implements Closeable {
     private boolean ready,closed;
     private long lastReply=-1;
     private int variant;
+    private Rc5Identification identification;
     public Rc5Session(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;this.cancelled=cancelled;wire=new Wire(link,cancelled,trace);
     }
@@ -53,6 +54,7 @@ public final class Rc5Session implements Closeable {
     public String connect()throws IOException{
         if(closed||ready)throw new IllegalStateException("Session RC5 déjà utilisée");
         link.configure(2400,SerialLink.Parity.NONE);
+        wire.discardInput();
         boolean[] levels={false,true,false,true,false,true,false};
         int[] times={2000,200,400,400,400,400,200};
         try{
@@ -65,23 +67,28 @@ public final class Rc5Session implements Closeable {
             pos=b==Hex.u(wake[pos])?pos+1:b==Hex.u(wake[0])?1:0;
         }
         wire.pause(700);
-        if(!Arrays.equals(exchange(0,1100),Hex.bytes(0xc2,0,0x3d)))throw new IOException("Ping RC5 non confirmé");
+        if(!pingExchange())throw new IOException("Ping RC5 non confirmé");
         ready=true;
-        try{byte[] id=exchange(0xee,1300);variant=Rc5Diagnostic.variant(id);return identity(id);}
+        try{return readIdentification().describe();}
         catch(java.net.SocketTimeoutException e){return "Session SRS confirmée ; identification non reçue";}
     }
-    public static String identity(byte[] p){
-        if(!reply(p,0xee))throw new IllegalArgumentException("Invalid RC5 ID");
-        byte[] a=Arrays.copyOfRange(p,2,p.length-1);
-        StringBuilder text=new StringBuilder("Identification : "+Hex.of(a));
-        if(a.length>=8){
-            int id=Hex.u(a[7]);
-            text.append("\nType : ").append(id==0x12?"EC5":id==0x13||id==0x23?"RC5":"Non déterminé");
-        }
-        if(a.length>=9)text.append("\nConfiguration déclarée : ").append(Rc5Diagnostic.configuration(Hex.u(a[8]))).append(" (").append(Hex.of(new byte[]{a[8]})).append(')');
-        if(a.length>=13)text.append("\nCode-barres : ").append(Hex.of(Arrays.copyOfRange(a,9,13)));
-        return text.toString();
+    private boolean pingExchange()throws IOException {
+        return Arrays.equals(exchange(0,1100),Hex.bytes(0xc2,0,0x3d));
     }
+    /** The PC monitors a connected controller with 00, not continuous DTC queries. */
+    public boolean ping()throws IOException{
+        if(!ready||closed)throw new IOException("RC5 non connecté");
+        try{return pingExchange();}catch(java.net.SocketTimeoutException e){return false;}
+    }
+    public Rc5Identification readIdentification()throws IOException{
+        if(!ready||closed)throw new IOException("RC5 non connecté");
+        identification=null;variant=0;
+        Rc5Identification id=Rc5Identification.decode(exchange(0xee,1300));
+        variant=id.variant;identification=id;
+        return id;
+    }
+    public Rc5Identification identification(){return identification;}
+    public static String identity(byte[] p){return Rc5Identification.decode(p).describe();}
     public Rc5Diagnostic.Report readReport()throws IOException{
         if(!ready)throw new IOException("RC5 non connecté");
         byte[] p=exchange(0x33,1300),extra=null;
