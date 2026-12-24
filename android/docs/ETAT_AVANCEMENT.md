@@ -1,6 +1,6 @@
-# Avancement Android — après A118 (24/12/2026)
+# Avancement Android — après A132 (24/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 78 % de couverture de cette grille avec un pourcentage de validation réelle.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons fonctionnels définis pour le portage. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 82 % de couverture de cette grille avec un pourcentage de validation réelle.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
@@ -10,8 +10,8 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 | MEMS 3 | 6 | 8 | 75 % |
 | Lucas 5AS | 3 | 6 | 50 % |
 | SRS RC5 / EC5 | 5 | 6 | 83 % |
-| Interface, aide, présentation | 3 | 8 | 38 % |
-| **Total** | **47** | **60** | **78 %** |
+| Interface, aide, présentation | 5 | 8 | 63 % |
+| **Total** | **49** | **60** | **82 %** |
 
 ## Base commune / USB (7/8)
 - [x] Projet Android natif et dépendances
@@ -72,8 +72,8 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Connexion indépendante USB
 - [x] Lecture d'état initiale ; A108 ajoute 11 entrées dérivées des descripteurs du 83, polarité non certifiée
 - [x] Lecture de configuration nommée selon le périmètre PC (A110–A112, A115–A117) : six paramètres, LED, nombre de télécommandes, trois temporisations et cohérence superverrouillage. Double lecture, retour normal obligatoire, sauvegarde nommée/export ZIP. Aucun accès mémoire générique ni écriture.
-- [ ] Lecture et gestion des historiques
-- [ ] Fonctions atelier et scénarios de remplacement — A113–A114 : avertisseur, LED et feux de détresse, impulsion 900 ms nominale et arrêt manuel, STOP tenté même en cas d’annulation. Verrouillage motorisé, apprentissage, gestion de configuration et remplacement restent à compléter ; durée de commande motorisée non établie.
+- [ ] Lecture et gestion des historiques stockés par le boîtier — A125–A126 : enregistrement local des 15 niveaux électriques du 83, distinct des historiques ECU.
+- [ ] Fonctions atelier et scénarios de remplacement — A113–A114 : avertisseur, LED et feux de détresse, impulsion 900 ms nominale et arrêt manuel, STOP tenté même en cas d’annulation. Verrouillage motorisé, apprentissage, gestion de configuration et remplacement restent à compléter ; durée de commande motorisée non établie. A127–A128 : 11 contrôles d’observation électrique passive, fenêtre 15 s, fin manuelle, compteurs de niveaux et de transitions ; pas de déduction mécanique.
 - [ ] Audit de compatibilité des versions et parité
 
 ## SRS RC5 / EC5 (5/6)
@@ -82,15 +82,15 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons f
 - [x] Lecture défauts et records complémentaires
 - [x] Décodage des variantes du catalogue PC : configuration d’allumeurs, 41 identifiants normalisés, libellés FR et association 3C par décompte égal (A106)
 - [x] Gestion défauts normale C3 selon confirmation de réparation, lecture initiale complète puis nouvelle lecture après acquittement exact (A107). Aucune programmation ou remise à zéro de données de choc.
-- [ ] Audit parité et rapport SRS
+- [ ] Audit parité et rapport SRS — rapport atelier commun raccordé (A130), audit des variantes/procédures restant ouvert.
 
-## Interface, aide, présentation (3/8)
+## Interface, aide, présentation (5/8)
 - [x] Écran natif avec sections et états de connexion
 - [x] Aide hors ligne FR
 - [x] Fiches contextuelles par fonction atelier et capteur
-- [ ] Courbes temps réel et analyse/relecture de sessions
+- [x] Courbes moteur temps réel (fenêtre 60 s / 600 points), analyse des CSV locaux par série avec min/max/moyenne/dernière valeur, courbe temporelle par plages min/max (A119–A124). Les 15 niveaux électriques 5AS peuvent être analysés (A125–A126). Aucune interpolation ni réseau.
 - [ ] Instruments graphiques et adaptation ergonomique téléphone/tablette
-- [ ] Rapport atelier lisible
+- [x] Rapport atelier TXT horodaté des six familles : identification/dialogue, dernière acquisition, dernier état de diagnostic, raison de fin, derniers résultats ; consultation et export ZIP (A129–A131). Pas de PDF ni certification d’état. Les anciennes sessions sans rapport restent exportables.
 - [ ] Traductions de l'interface et de l'aide
 - [ ] Bases documentaires et parité globale hors ligne
 

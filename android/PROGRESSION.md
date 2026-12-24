@@ -222,3 +222,13 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - A115 (dc58750) et A116 (78135bf) : temporisations et contrôle de complémentarité, lectures indépendantes sans déduction de l’état activé ; correction syntaxique.
 - A117 (c3a3a93) : sauvegarde locale de la dernière lecture confirmée des six paramètres, format PC nommé, export ZIP, sans données brutes ni identité ni diagnostic informatif dans ce fichier.
 - A118 : test de source pour export de la sauvegarde et mise à jour de la grille. 47/60 = 78 % de couverture indicative, 5AS 3/6 = 50 %. Le jalon atelier n'est pas coché : seuls trois essais sont raccordés ; historique, verrouillage, apprentissage, remplacement et audit restent ouverts. Aucune compilation, aucun test exécuté, aucun matériel validé, aucun APK ni run. Toutes modifications dans android/ seulement. USB uniquement.
+
+
+## 24/12/2026 — Lots A119 à A132 : analyse, 5AS, rapport
+- A119 (52f4c9a)–A120 (8c82f55) : lecture CSV locale par famille et mesure, streaming, min/max/moyenne/dernière valeur, séries bornées, lignes invalides, horloge régressive signalée ; cas de contrôle source.
+- A121 (6c67fb4)–A122 (844154a) : courbe native temporelle sans interpolation, sélection session/mesure, résultats hors connexion et aide.
+- A123 (5149160)–A124 (3082a78) : courbe moteur en direct, 60 s et 600 points au plus, dix mesures sélectionnables, aucune requête supplémentaire. Réinitialisation à la sélection, déconnexion ou recul de l’horloge.
+- A125 (d34489f)–A126 (b8715d2) : échantillon 83 structuré, 11 entrées dérivées des descripteurs et 4 niveaux historiques, clés CSV stables, journal/analyse locale ; aucun historique d’erreurs interne au boîtier déduit.
+- A127 (0fcebcb)–A128 (36bb89c) : observation guidée des 11 entrées, 15 s, fin manuelle ; comptes haut/bas/absent et transitions entre réceptions adjacentes, sans interprétation de polarité ni commande. Atelier 5AS partiel.
+- A129 (031f327)–A131 (216266f) : rapport TXT à la fermeture de session, six familles, dernières acquisitions horodatées séparément, raison de fin et derniers résultats, lecture hors ligne et ZIP ; compatibilité anciennes sessions, cas de contrôle source et graphique à valeur constante.
+- A132 : 49/60 = 82 % de couverture indicative, interface 5/8 = 63 %. 5AS 3/6 : les jalons historiques ECU, atelier complet et compatibilité restent ouverts ; SRS 5/6 (rapport disponible, audit non achevé). Aucune compilation ou exécution des tests, pas d’APK ni run, aucune validation matérielle. Aucun changement de source PC ou DLL. USB uniquement.
