@@ -825,10 +825,20 @@ public final class MainActivity extends Activity {
                 if(workshop2jButton.isEnabled()&&request==workshop2jRequested&&token==stop&&!token.get())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,i==0?4:6,0));
             }).setNegativeButton("Annuler",null).show();return;
         }
-        if(action==Mems2jWorkshop.Action.IDLE_STEPPER){
-            int[] limits={13,25,50};
-            new android.app.AlertDialog.Builder(this).setTitle("Limite de course du véhicule (procédure constructeur)").setItems(new String[]{"13 pas","25 pas","50 pas"},(d,j)->{
-                if(workshop2jButton.isEnabled()&&request==workshop2jRequested&&token==stop&&!token.get())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,limits[j]));
+        if(action==Mems2jWorkshop.Action.IDLE_STEPPER||action==Mems2jWorkshop.Action.IDLE_B5){
+            boolean adjustment=action==Mems2jWorkshop.Action.IDLE_B5;
+            String[] options=adjustment?new String[]{"Mini MPI","PR3 / MGF","Sans référence, uniquement si butée réglable confirmée"}:new String[]{"Mini MPI","PR3 / MGF","R17 / KV6","Limite de course manuelle (sans référence de position)"};
+            new android.app.AlertDialog.Builder(this).setTitle("Véhicule réel — référence constructeur").setItems(options,(d,profile)->{
+                if(!current2jContext(request,token)||!workshop2jButton.isEnabled())return;
+                if(profile==options.length-1){
+                    if(adjustment){confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,0));return;}
+                    int[] limits={13,25,50};new android.app.AlertDialog.Builder(this).setTitle("Limite de course documentée").setItems(new String[]{"13 pas","25 pas","50 pas"},(a,j)->{
+                        if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,limits[j]));
+                    }).setNegativeButton("Annuler",null).show();return;
+                }
+                new android.app.AlertDialog.Builder(this).setTitle("Kilométrage réel (miles)").setItems(Mems2jVehicleReferences.BANDS,(a,band)->{
+                    if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,Mems2jVehicleReferences.encode(profile,band),adjustment?0:Mems2jVehicleReferences.stepLimit(profile)));
+                }).setNegativeButton("Annuler",null).show();
             }).setNegativeButton("Annuler",null).show();return;
         }
         if(action.thermal()){
