@@ -19,6 +19,7 @@ public final class KwpSession implements Closeable {
     private BooleanSupplier restartStop=()->false;
     private boolean ready,closed,identityAttempted;
     private Mems2jIdentity.Result identity2j;
+    private String mems3VinReport="";
     private Mems2jSelfTest.Snapshot startupSnapshot;
     private long startupSequence;
     private final java.util.Set<String> refusedRamWindows=new java.util.HashSet<>();
@@ -119,6 +120,7 @@ public final class KwpSession implements Closeable {
             int key=KwpCodec.key(seed);
             require(Hex.bytes(0x27,0x02,key>>>8,key&255),Hex.bytes(0x67,0x02),900);
         }
+        if(mems3){byte[] ping=exchange(Hex.bytes(0x3e),Hex.bytes(0x7e),350);trace.accept("MEMS3 ping facultatif "+(ping==null?"absent":Hex.of(ping)));}
         ready=true;
         return identity;
     }
@@ -142,7 +144,14 @@ public final class KwpSession implements Closeable {
             if(group!=null)for(int id:group.requests())if(readBlock(result,id))responses++;
         }
         if(responses==0)throw new IOException("Aucune réponse ECU pendant le cycle");
-        if(!mems3){
+        if(mems3){
+            if(!identityAttempted){
+                identityAttempted=true;
+                byte[] request=Hex.bytes(0x1a,0x87),reply=exchange(request,Hex.bytes(0x5a,0x87),600);
+                result.receipt(request,reply);mems3VinReport=Mems3Identity.description(reply);trace.accept("MEMS3 "+mems3VinReport);
+            }
+            result.mems3VinReport(mems3VinReport);
+        }else{
             if(!identityAttempted){
                 identityAttempted=true;byte[][] p=new byte[3][];int[] idsIdentity={0x0e,0x32,0x33};
                 for(int i=0;i<idsIdentity.length;i++){

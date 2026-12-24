@@ -62,7 +62,8 @@ public final class MainActivity extends Activity {
     private TextView clearStatus;
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
-    private LinearLayout workshopPanel,mems2jPanel;
+    private LinearLayout workshopPanel,mems2jPanel,mems3Panel;
+    private TextView mems3Vin;
     private TextView ram2jStatus;
     private final AtomicReference<Mems2jMeasurements.Group> mems2jGroup=new AtomicReference<>(Mems2jMeasurements.Group.BASIC);
     private Spinner sensorSelector;
@@ -220,6 +221,10 @@ public final class MainActivity extends Activity {
         addValue(roscoDetails,"tps_ref4","Référence papillon 4","");
         margin(root,roscoDetails,-2);
         addMems2jDetails(root);
+        mems3Panel=column();mems3Panel.setVisibility(View.GONE);margin(mems3Panel,label("Mesures complémentaires MEMS 3",17,WHITE),-2);
+        mems3Vin=label("VIN : --",14,GREY);margin(mems3Panel,mems3Vin,-2);
+        addValue(mems3Panel,"coil1_us","Charge bobine 1","µs");addValue(mems3Panel,"coil2_us","Charge bobine 2","µs");
+        addValue(mems3Panel,"rpm_deviation_raw","Écart de régime — mot brut (signe/unité non établis)","");margin(root,mems3Panel,-2);
         expanded.setOnCheckedChangeListener((button,checked)->roscoDetails.setVisibility(checked?View.VISIBLE:View.GONE));
         dtcTitle=label("Groupes DTC — interprétation",20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
@@ -465,6 +470,7 @@ public final class MainActivity extends Activity {
     private void clearValues(){
         closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
+        if(mems3Vin!=null)mems3Vin.setText("VIN : --");
         clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;pendingRoscoCurrent=null;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
@@ -526,6 +532,7 @@ public final class MainActivity extends Activity {
         sensorStatus.setText(observation.status());
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
         mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
+        mems3Panel.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);mems3Vin.setText("VIN : --");
         clear2j.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
         clear2jStatus.setText("--");settings2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);settings2jStatus.setText("--");workshop2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);workshop2jStatus.setText("--");
         if(selectedFamily<4){
@@ -740,6 +747,7 @@ public final class MainActivity extends Activity {
     private void showKwpSample(KwpSample sample){
         showValues(sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
+        if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());
         if(activeFamily!=2||(!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)))kwpFaults.setText(sample.faults());
         if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());settings2jReady=!sample.values().isEmpty();workshop2jReady=settings2jReady;update2jControls();if(settings2jWaiting)show2jAdaptations(null);}

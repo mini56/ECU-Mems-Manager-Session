@@ -11,6 +11,9 @@ public final class KwpSample {
     private final boolean mems3;
     private String faults="--";
     private byte[] faultPayload;
+    private String mems3VinReport="";
+    public String mems3VinReport(){return mems3VinReport;}
+    void mems3VinReport(String report){if(mems3)mems3VinReport=report;}
     private String identityReport="",ramStatus="";
     private Mems2jMeasurements.Group ramGroup;
     public final long receivedAtMs=System.currentTimeMillis();
@@ -38,7 +41,7 @@ public final class KwpSample {
     public void receipt(byte[] request,byte[] payload){
         if(evidence.length()>0)evidence.append('\n');
         evidence.append(Hex.of(request)).append(" → ").append(payload==null?"absent":Hex.of(payload));
-        if(request.length>0&&mems3&&Hex.u(request[0])==0x18){faults=KwpDtc.mems3(payload).text;return;}
+        if(request.length>0&&mems3&&Hex.u(request[0])==0x18){faults=KwpDtc.mems3(payload).text;faultPayload=payload==null?null:payload.clone();return;}
         if(request.length>=2&&!mems3&&Hex.u(request[0])==0x21&&Hex.u(request[1])==0x19){faults=KwpDtc.mems2j(payload).text;faultPayload=payload==null?null:payload.clone();return;}
         if(payload==null||payload.length<1||Hex.u(payload[0])==0x7f)return;
         if(request.length<2||payload.length<2||Hex.u(payload[0])!=0x61||payload[1]!=request[1])return;
@@ -68,8 +71,9 @@ public final class KwpSample {
                 if(!mems3)word("rpm",payload,14,1,0);
                 break;
             case 0x0B:
-                if(mems3)word("coil_us",payload,2,1,0);
-                else if(payload.length>=4&&KwpCodec.word(payload,2)<0x8000)word("coil_us",payload,2,2,0);
+                word("coil1_us",payload,2,1,0);
+                word("coil2_us",payload,4,1,0);
+                word("coil_us",payload,2,1,0); // existing base display, first channel
                 break;
             case 0x10: if(!mems3)word("battery_v",payload,2,0.001,0);break;
             case 0x21: if(mems3)word("rpm_deviation_raw",payload,2,1,0);break;
