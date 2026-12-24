@@ -245,7 +245,7 @@ final class Mems2jIdleActive {
                 progress.accept("DDBR5203 · "+samples+" mesure(s) qualifiée(s) · "+last.summary()+" · "+Mems2jVehicleReferences.stopDescription(r.request.topology,qualifiedPosition)+" · Dans la cible : "+stableTarget+" mesure(s) consécutive(s)");
                 if(!stop.getAsBoolean()&&!finish.getAsBoolean()&&clock.getAsLong()+25<deadline)pause.pause(25);
             }
-            if(finish.getAsBoolean()&&!stop.getAsBoolean())reason="Fin demandée par l’opérateur";
+            if(finish.getAsBoolean()&&!stop.getAsBoolean()&&reason.equals("Limite de temps ou échantillons"))reason="Fin demandée par l’opérateur";
         }catch(IOException|RuntimeException e){reason="Observation interrompue : "+e.getMessage();r.failed=!stop.getAsBoolean();}
         finally{
             if(possibleForce){
@@ -278,7 +278,7 @@ final class Mems2jIdleActive {
                 (initial==null?"":" · Initial : "+initial.summary())+(last==null?"":" · Dernier : "+last.summary())+
                 (finalState==null?"":" · Final : "+finalState.summary())+
                 (possibleForce?" · Retour ralenti "+(restored?"observé":"non confirmé"):" · Aucun forçage confirmé")+
-                " · "+Mems2jVehicleReferences.stopDescription(r.request.topology,qualifiedPosition)+(stableTarget>=2&&released&&restored&&!r.failed&&!r.interrupted&&finish.getAsBoolean()?" · Cible observée à la dernière série, fin manuelle et retour logique observés":" · Cible ou retour non qualifié")+
+                " · "+Mems2jVehicleReferences.stopDescription(r.request.topology,qualifiedPosition)+(stableTarget>=2&&released&&restored&&!r.failed&&!r.interrupted&&reason.startsWith("Fin demandée par l’opérateur")?" · Cible observée à la dernière série, fin manuelle et retour logique observés":" · Cible ou retour non qualifié")+
                 " · Contrôle mécanique distinct ; pas de réglage de la mémoire d’apprentissage.";
         }
     }
