@@ -102,6 +102,8 @@ public final class MainActivity extends Activity {
     private final View[] auxBar=new View[2];
     private final Button[] auxConnect=new Button[2],auxDisconnect=new Button[2];
     private int activeFamily=-1;
+    private Button rc5ClearButton;private TextView rc5ClearStatus;
+    private boolean rc5ClearReady,rc5ClearWaiting;private AtomicBoolean rc5ClearRequested;
     private UsbSerialPort pending;
     private int pendingFamily;
     private boolean active,receiversRegistered,destroyed;
@@ -464,6 +466,11 @@ public final class MainActivity extends Activity {
         buttons.addView(auxDisconnect[index],new LinearLayout.LayoutParams(0,-2,1));
         margin(panel,buttons,-2);
         auxData[index]=label("--",14,WHITE);margin(panel,auxData[index],-2);
+        if(index==1){
+            Button help=button("Aide diagnostic SRS");margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",AndroidHelp.rc5()));
+            rc5ClearButton=button("Effacer les défauts SRS");rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
+            rc5ClearStatus=label("--",14,GREY);margin(panel,rc5ClearStatus,-2);
+        }
         auxConnect[index].setOnClickListener(v->requestConnection(index+4));
         auxDisconnect[index].setOnClickListener(v->stopSession("Arrêt demandé"));
         margin(root,panel,-2);
@@ -490,7 +497,7 @@ public final class MainActivity extends Activity {
         if(index<4){setStatus(s,color,message);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
     private void clearValues(){
         closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
@@ -548,6 +555,7 @@ public final class MainActivity extends Activity {
         AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
         AtomicBoolean request2j=new AtomicBoolean(false);clear2jRequested=request2j;
         AtomicBoolean request3=new AtomicBoolean(false);clear3Requested=request3;
+        AtomicBoolean rc5Request=new AtomicBoolean(false);rc5ClearRequested=rc5Request;if(selectedFamily==5)rc5ClearStatus.setText("--");
         AtomicReference<Mems3Workshop.Mode> test3=new AtomicReference<>();workshop3Requested=test3;
         AtomicBoolean cancel3=new AtomicBoolean(false),finish3=new AtomicBoolean(false);workshop3Cancel=cancel3;workshop3Confirmed=finish3;
         AtomicReference<Mems2jLearnedSettings.Action> settingsRequest=new AtomicReference<>();settings2jRequested=settingsRequest;
@@ -766,8 +774,17 @@ public final class MainActivity extends Activity {
                         String id=ecu.connect();
                         connected(cancelled,5,id,"SRS RC5/EC5 / USB");
                         while(!cancelled.get()){
-                            String data=ecu.readFaults();journal.accept(data);
-                            post(()->{if(!cancelled.get())auxData[1].setText(id+"\n\n"+data);});
+                            Rc5Diagnostic.Report report=ecu.readReport();String data=report.describe();journal.accept(data);
+                            post(()->{if(!cancelled.get()){if(!rc5ClearWaiting)auxData[1].setText(id+"\n\n"+data);rc5ClearReady=report.complete;updateRc5Clear();}});
+                            if(!cancelled.get()&&rc5Request.getAndSet(false)){
+                                Rc5Clear.Result result=ecu.clearFaults();String message=result.description();journal.accept("SRS "+message);
+                                post(()->{
+                                    if(rc5ClearRequested!=rc5Request)return;
+                                    rc5ClearStatus.setText(message);rc5ClearWaiting=false;rc5ClearReady=false;updateRc5Clear();
+                                    auxData[1].setText(id+"\n\n"+(result.after==null?"Aucune relecture confirmée":result.after.describe()));
+                                });
+                                if(result.uncertain())throw new IOException("Effacement SRS non confirmé");
+                            }
                             Thread.sleep(800);
                         }
                     }
@@ -781,7 +798,7 @@ public final class MainActivity extends Activity {
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -1252,6 +1269,19 @@ public final class MainActivity extends Activity {
                 settings2jWaiting=true;settings2jAffectsFaults=action.affectsFaults();settings2jReady=false;update2jControls();show2jAdaptations(null);
                 if(settings2jAffectsFaults)kwpFaults.setText("Relecture DTC en attente");settings2jStatus.setText("Demande "+action.label+" · confirmation en attente");request.set(action);
             }).show();
+    }
+    private void updateRc5Clear(){rc5ClearButton.setEnabled(active&&activeFamily==5&&stop!=null&&!stop.get()&&rc5ClearReady&&!rc5ClearWaiting);}
+    private void askRc5Clear(){
+        if(!rc5ClearButton.isEnabled()||rc5ClearRequested==null||stop==null||stop.get())return;
+        AtomicBoolean token=stop,request=rc5ClearRequested;
+        CheckBox verified=new CheckBox(this);verified.setText("Je confirme que les réparations SRS nécessaires ont été réalisées selon la procédure constructeur, que le véhicule est immobilisé et que le système n’est pas en cours d’intervention.");
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Effacer les défauts SRS ?")
+            .setMessage("Effacement normal des DTC, sans programmation ni réinitialisation de données de choc. Une relecture initiale complète, une demande C3 et une relecture après acquittement. Un défaut actif peut persister. Ne pas considérer l’absence de codes comme une preuve de fonctionnement SRS.")
+            .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,i)->{
+                if(!verified.isChecked()||request!=rc5ClearRequested||token!=stop||token.get()||!rc5ClearButton.isEnabled())return;
+                rc5ClearWaiting=true;rc5ClearReady=false;rc5ClearStatus.setText("Effacement demandé · relecture en attente");updateRc5Clear();request.set(true);
+            }).create();
+        dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }
     private void update3Controls(){
         boolean liveSession=active&&activeFamily==3&&stop!=null&&!stop.get();

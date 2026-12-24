@@ -10,11 +10,12 @@ import java.util.function.Consumer;
 public final class Rc5Session implements Closeable {
     private final SerialLink link;
     private final Wire wire;
+    private final BooleanSupplier cancelled;
     private boolean ready,closed;
     private long lastReply=-1;
     private int variant;
     public Rc5Session(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
-        this.link=link;wire=new Wire(link,cancelled,trace);
+        this.link=link;this.cancelled=cancelled;wire=new Wire(link,cancelled,trace);
     }
     public static int packetLength(int header){
         if((header&0xc0)!=0x80&&(header&0xc0)!=0xc0)return -1;
@@ -91,6 +92,11 @@ public final class Rc5Session implements Closeable {
         return Rc5Diagnostic.decode(p,extra,variant);
     }
     public String readFaults()throws IOException{return readReport().describe();}
+    public Rc5Clear.Result clearFaults()throws IOException{
+        if(!ready||closed)throw new IOException("RC5 non connecté");
+        return Rc5Clear.run(new Rc5Clear.Transport(){public Rc5Diagnostic.Report read()throws IOException{return readReport();}
+            public byte[] clear()throws IOException{return exchange(0xc3,1300);}},cancelled);
+    }
     @Override public void close()throws IOException{
         if(closed)return;closed=true;ready=false;
         try{link.setBreak(false);}finally{link.close();}
