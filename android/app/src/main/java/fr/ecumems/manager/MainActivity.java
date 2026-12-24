@@ -828,6 +828,7 @@ public final class MainActivity extends Activity {
                 }else if(selectedFamily==4){
                     try(Lucas5AsSession ecu=new Lucas5AsSession(link,cancelled::get,journal)){
                         String first=ecu.connect();
+                        Lucas5AsStatusSample initial5as=ecu.lastStatus();journal.sample(familyName,initial5as.receivedAtMs,initial5as.values());
                         connected(cancelled,4,first,"Lucas 5AS / USB");
                         post(()->{if(!cancelled.get()){config5asReady=true;update5asConfiguration();}});
                         while(!cancelled.get()){
@@ -835,6 +836,7 @@ public final class MainActivity extends Activity {
                                 post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Lecture exclusive USB");auxData[0].setText("Lecture d’état suspendue");}});
                                 Lucas5AsSession.ConfigurationResult result=ecu.readConfiguration();
                                 journal.accept("CONFIGURATION 5AS "+result.message);
+                                Lucas5AsStatusSample recovered5as=ecu.lastStatus();if(recovered5as!=null)journal.sample(familyName,recovered5as.receivedAtMs,recovered5as.values());
                                 String saved=result.configuration==null?"":journal.save5asSettings(result.configuration)?"\nSauvegarde des six paramètres dans la session.":"\nSauvegarde locale impossible.";
                                 post(()->{
                                     if(cancelled.get()||config5asRequested!=config5asRequest)return;
@@ -848,14 +850,14 @@ public final class MainActivity extends Activity {
                                 post(()->{if(!cancelled.get()&&!output5asAbort.get())output5asStatus.setText("Essai "+output+" — 900 ms nominales");});
                                 String outcome=ecu.pulseOutput(output,output5asAbort::get);
                                 journal.accept("SORTIE 5AS "+outcome);
-                                String fresh=ecu.readStatus();
+                                Lucas5AsStatusSample after5as=ecu.readStatusSample();journal.sample(familyName,after5as.receivedAtMs,after5as.values());String fresh=after5as.describe();
                                 post(()->{
                                     if(cancelled.get()||output5asRequested!=output5asRequest)return;
                                     output5asStatus.setText(outcome);auxData[0].setText(fresh);output5asWaiting=false;update5asConfiguration();
                                 });
                             }
                             Thread.sleep(800);if(cancelled.get())break;
-                            String data=ecu.readStatus();journal.accept(data);
+                            Lucas5AsStatusSample status5as=ecu.readStatusSample();String data=status5as.describe();journal.accept(data);journal.sample(familyName,status5as.receivedAtMs,status5as.values());
                             post(()->{if(!cancelled.get()&&!config5asWaiting)auxData[0].setText(data);});
                         }
                     }
@@ -1837,10 +1839,10 @@ public final class MainActivity extends Activity {
     private java.io.File sessionsRoot(){return new java.io.File(getFilesDir(),"sessions");}
     private boolean analysisAvailable(){return !active&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
-        String title=measurementTitles.get(key.measurement);
+        String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
         return (title==null?key.measurement:title+" ("+key.measurement+")")+" — "+key.family;
     }
-    private String measurementUnit(SessionAnalysis.Key key){return measurementUnits.getOrDefault(key.measurement,"");}
+    private String measurementUnit(SessionAnalysis.Key key){return key.family.equals("LUCAS_5AS")?"0/1":measurementUnits.getOrDefault(key.measurement,"");}
     private String formatAnalysis(double value){return String.format(Locale.FRANCE,"%.5g",value);}
     private void chooseAnalysisSession(){
         if(!analysisAvailable())return;
