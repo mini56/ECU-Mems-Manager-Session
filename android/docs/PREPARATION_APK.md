@@ -1,6 +1,6 @@
 # Préparation du premier APK de test — déclenchement uniquement sur ordre de Claude
 
-Le projet Android reste sur `port/android`. Aucun build, test ou APK n'a été exécuté ou produit par les lots A147–A148.
+Le projet Android reste sur `port/android`. Aucun build, test ou APK n'a été exécuté ou produit.
 
 ## Construction manuelle sur Mac/Linux
 
@@ -16,11 +16,13 @@ bash ci/build-apk.sh 101 0.1.0-test-101
 
 Le script vérifie les versions, l'absence de modifications non enregistrées dans android/, exécute assemblage debug, tests unitaires locaux et lint, contrôle les permissions du manifeste **de l'APK résultant** (réseau, Wi-Fi et Bluetooth interdits), la version/identifiant, puis la signature. Un seul APK de test, son SHA-256 et un rapport de contrôle sont copiés dans un dossier de version sous dist/. Aucun déploiement ADB ni publication.
 
-## GitHub Actions
+## GitHub Actions — exclusivement port/android
 
-`ci/android-apk-manuel.yml` est un **modèle non actif**. Il n'est pas placé dans .github/workflows, donc aucun événement ne peut le déclencher. Quand Claude autorisera le premier run GitHub, il faudra rendre ce workflow disponible dans la branche par défaut, car GitHub exige la présence de workflow_dispatch sur cette branche. Il sélectionne le SHA complet d'une révision de `port/android`, vérifie son appartenance à la branche, utilise un runner Linux, et ne déclenche aucun workflow PC. Pas de push, cron ni release. Permissions contents: read uniquement.
+Claude a refusé la modification de la branche principale. Le modèle `ci/android-apk-manuel.yml` reste donc inactif. GitHub exige un workflow présent sur la branche par défaut pour `workflow_dispatch` ; le mécanisme de cette branche utilise à la place une demande de run par commit distinct, comme les demandes ciblées déjà utilisées dans ce dépôt.
 
-Documentation officielle : https://docs.github.com/fr/actions/how-tos/manage-workflow-runs/manually-run-a-workflow
+Le workflow `.github/workflows/android-apk-request.yml` est ajouté uniquement à `port/android`, sans demande de run. Il réagit exclusivement à un push sur cette branche modifiant `android/ci/run-request.txt`. Ce fichier n'est pas créé lors de la préparation. Sur ordre explicite de Claude, un commit modifiant uniquement ce fichier contiendra le SHA complet de son parent, suivi d'un saut de ligne. Le workflow vérifie ce chemin unique, la provenance et le SHA du parent puis construit la source désignée, en lecture seule. Pas de release, pas de déploiement, et pas de lancement à chaque commit de code. Les déclencheurs des workflows PC hérités devront être vérifiés avant cette demande. Ne jamais déposer une demande sans autorisation explicite. Le commit de préparation porte `[skip ci]`.
+
+Documentation officielle : https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
 
 ## Signature et validation
 
