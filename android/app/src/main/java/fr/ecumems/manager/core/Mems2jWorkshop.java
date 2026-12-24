@@ -123,7 +123,7 @@ public final class Mems2jWorkshop {
                 long first=-1;
                 for(int i=0;i<3;i++){
                     if(stop.getAsBoolean()){r.interrupted=true;return r;}
-                    if(i>0)pause(250);
+                    if(i>0)pause.pause(250);
                     if(stop.getAsBoolean()){r.interrupted=true;return r;}
                     byte[] data=tx.request(Hex.bytes(0x21,0x10),Hex.bytes(0x61,0x10),400,false);
                     if(data==null||data.length<6||!KwpCodec.prefix(data,Hex.bytes(0x61,0x10))){r.failed=data==null;r.detail="Tension non reçue";return r;}
