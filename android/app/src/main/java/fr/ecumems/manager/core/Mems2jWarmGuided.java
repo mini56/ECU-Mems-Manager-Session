@@ -8,9 +8,13 @@ import java.util.function.LongSupplier;
 public final class Mems2jWarmGuided {
     private Mems2jWarmGuided(){}
     public static final String[] TARGETS={"MAP — moins de 100 miles","MAP — 100 à 500 miles","MAP — plus de 500 miles","Ralenti et pas à pas (B2)","Butée de papillon (B5)"};
-    public static boolean valid(int profile,int target){return profile>=0&&profile<3&&target>=0&&target<5&&!(profile==2&&target==4);}
+    public static boolean b5(int target){return target==4||target>=8&&target<=10;}
+    public static boolean valid(int profile,int target){return profile>=0&&profile<3&&target>=0&&target<=10&&!(profile==2&&b5(target));}
+    public static int withMileage(int target,int band){if((target!=3&&target!=4)||band<0||band>2)throw new IllegalArgumentException("Parcours / kilométrage");return (target==3?5:8)+band;}
+    public static String label(int target){return target<5?TARGETS[target]:TARGETS[b5(target)?4:3]+" — "+Mems2jVehicleReferences.BANDS[target-(b5(target)?8:5)];}
     static Mems2jWorkshop.Request child(int profile,int target){
         if(!valid(profile,target))throw new IllegalArgumentException("Profil / test non applicable");
+        if(target>=5){boolean adjustment=b5(target);int ref=Mems2jVehicleReferences.encode(profile,target-(adjustment?8:5));return new Mems2jWorkshop.Request(adjustment?Mems2jWorkshop.Action.IDLE_B5:Mems2jWorkshop.Action.IDLE_STEPPER,ref,adjustment?0:Mems2jVehicleReferences.stepLimit(profile));}
         if(target==3)return new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IDLE_STEPPER,0,new int[]{50,25,13}[profile]);
         if(target==4)return new Mems2jWorkshop.Request(Mems2jWorkshop.Action.IDLE_B5,0,0);
         int map=profile==0?(target==2?1:0):profile==1?4+target:3;

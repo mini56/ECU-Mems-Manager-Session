@@ -199,7 +199,7 @@ public final class KwpSession implements Closeable {
             return Mems2jSchedulerK.run(request,one->workshop(one,localStop,()->false,progress),stop,progress,trace);
         }
         if(request.action==Mems2jWorkshop.Action.WARM_GUIDED){
-            Mems2jPulseSequence.Single single=one->workshop(one,localStop,()->false,progress);
+            Mems2jPulseSequence.Single single=one->workshop(one,localStop,one.action==Mems2jWorkshop.Action.IDLE_B5?finish:()->false,progress);
             Mems2jPulseSequence.Monitor monitor=()->Mems2jWarmGuided.thermalAndRunning(this::explicit2jExchange,stop,request.topology);
             return Mems2jWarmGuided.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
         }
@@ -241,7 +241,7 @@ public final class KwpSession implements Closeable {
             String rom=identity2j==null?"":identity2j.consistent;
             Mems2jWorkshop.Pause pause=ms->wire.withCleanup(()->{wire.pause(ms);return null;});
             if(request.action==Mems2jWorkshop.Action.IDLE_STEPPER)Mems2jIdleActive.runStepper(result,iacTransport(),rom,stop,Wire::now,pause,progress);
-            else Mems2jIdleActive.runB5(result,iacTransport(),rom,stop,Wire::now,pause,progress);
+            else Mems2jIdleActive.runB5(result,iacTransport(),rom,stop,finish,Wire::now,pause,progress);
             return result;
         }
         if((request.action==Mems2jWorkshop.Action.IAC_OBSERVE||request.action.iacMove())&&request.valid()){

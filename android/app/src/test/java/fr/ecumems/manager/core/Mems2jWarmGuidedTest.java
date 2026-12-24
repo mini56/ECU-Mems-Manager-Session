@@ -9,6 +9,8 @@ public class Mems2jWarmGuidedTest{
         assertEquals(1,Mems2jWarmGuided.child(0,2).channel);
         assertEquals(5,Mems2jWarmGuided.child(1,1).channel);
         assertEquals(13,Mems2jWarmGuided.child(2,3).channel);
+        assertEquals(Mems2jVehicleReferences.encode(1,2),Mems2jWarmGuided.child(1,Mems2jWarmGuided.withMileage(3,2)).topology);
+        assertFalse(Mems2jWarmGuided.valid(2,Mems2jWarmGuided.withMileage(4,1)));
     }
     @Test public void lostSyncStopsBeforeWarm(){
         Mems2jWorkshop.Request q=new Mems2jWorkshop.Request(Mems2jWorkshop.Action.WARM_GUIDED,0,0);

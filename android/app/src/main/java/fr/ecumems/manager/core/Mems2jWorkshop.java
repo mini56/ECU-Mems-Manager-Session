@@ -30,7 +30,7 @@ public final class Mems2jWorkshop {
         public boolean instrument(){return this==TACH_CYCLE||this==TEMP_GAUGE;}
         public boolean timed(){return id>=0xa1&&id<=0xaa||id==0xb1||instrument()||this==CURRENT_TEST;}
         public boolean readOnly(){return this==CRUISE_EXTERNAL||this==STEPPER_CIRCUIT||this==REFERENCE_3902||this==LASTPOST_REPORT||this==FAULT_GUIDANCE||this==BATTERY||this==SELF_TEST_READ||this==COIL_RESULT||this==MAP||this==TPS||this==CRANK||this==IAC_OBSERVE||thermal()||stateObservation()||this==LAMBDA||this==CURRENT_REPORT;
-        } public boolean operatorFinish(){return this==TPS||this==CRANK||this==AC_SWITCH||this==LAMBDA||restartLink();}
+        } public boolean operatorFinish(){return this==TPS||this==CRANK||this==AC_SWITCH||this==LAMBDA||this==IDLE_B5||this==WARM_GUIDED||restartLink();}
         public boolean restartLink(){return this==LINK_RESTART||this==IGNITION_SWITCH||this==IGNITION_CYCLE;}
         @Override public String toString(){return label;}
     }
