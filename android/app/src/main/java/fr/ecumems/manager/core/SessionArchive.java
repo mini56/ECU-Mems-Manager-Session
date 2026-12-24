@@ -40,6 +40,16 @@ public final class SessionArchive {
                 throw new IOException("Fichier de configuration 5AS invalide");
             included.add(config.getName());
         }
+        String[] backups=session.list((dir,filename)->filename.matches("configuration-5as-avant-[a-f0-9]{8}\\.json"));
+        if(backups!=null){
+            java.util.Arrays.sort(backups);
+            for(String filename:backups){
+                File backup=new File(session,filename);
+                if(!backup.isFile()||!backup.getCanonicalFile().equals(new File(session.getCanonicalFile(),filename)))
+                    throw new IOException("Sauvegarde de référence 5AS invalide");
+                included.add(filename);
+            }
+        }
         File report=new File(session,SessionReport.FILE);
         if(report.exists()){
             if(!report.isFile()||!report.getCanonicalFile().equals(new File(session.getCanonicalFile(),SessionReport.FILE)))

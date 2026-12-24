@@ -55,15 +55,28 @@ public final class SessionJournal implements Closeable, Consumer<String> {
     }
     /** Save the latest fully verified named-settings snapshot for the current 5AS session. */
     public boolean save5asSettings(Lucas5AsConfiguration configuration){
-        if(configuration==null||error!=null)return false;
+        return configuration!=null&&save5asNamedSettings(configuration.namedSettings());
+    }
+    public boolean save5asNamedSettings(Lucas5AsNamedSettings settings){
+        return settings!=null&&saveNamed(settings,"configuration-5as.json",true);
+    }
+    /** Unique immutable backup, stored before an explicitly requested configuration write. */
+    public String save5asReference(Lucas5AsNamedSettings settings){
+        if(settings==null||error!=null)return null;
+        String name="configuration-5as-avant-"+UUID.randomUUID().toString().substring(0,8)+".json";
+        return saveNamed(settings,name,false)?name:null;
+    }
+    private boolean saveNamed(Lucas5AsNamedSettings settings,String name,boolean replace){
+        if(error!=null)return false;
         File temporary=null;
         try{
             temporary=File.createTempFile("configuration-5as-",".tmp",directory);
             try(Writer out=new OutputStreamWriter(new FileOutputStream(temporary),StandardCharsets.UTF_8)){
-                out.write(configuration.namedSettingsSnapshot());
+                out.write(settings.snapshot());out.flush();
             }
-            File target=new File(directory,"configuration-5as.json");
-            if(!temporary.renameTo(target))throw new IOException("Remplacement de la sauvegarde 5AS impossible");
+            File target=new File(directory,name);
+            if(!replace&&target.exists())throw new IOException("Sauvegarde de référence déjà présente");
+            if(!temporary.renameTo(target))throw new IOException("Enregistrement de la sauvegarde 5AS impossible");
             return true;
         }catch(IOException e){accept("SAUVEGARDE CONFIGURATION 5AS : "+e.getMessage());return false;}
         finally{if(temporary!=null&&temporary.exists())temporary.delete();}
