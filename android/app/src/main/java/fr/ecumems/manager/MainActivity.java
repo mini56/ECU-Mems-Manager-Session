@@ -152,6 +152,10 @@ public final class MainActivity extends Activity {
     };
     private final BroadcastReceiver detachReceiver=new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent intent){
+            if(UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(intent.getAction())){
+                if(!active&&pending==null)refreshAdapters();return;
+            }
+            if(!UsbManager.ACTION_USB_DEVICE_DETACHED.equals(intent.getAction()))return;
             UsbDevice d=device(intent);
             if(d!=null&&contactCycle.sameDevice(d.getDeviceId())){contactCycle.cancel("Adaptateur USB retiré");refreshContactCycle();}
             if(d!=null&&d.getDeviceId()==activeDevice)stopSession("Adaptateur USB retiré");
@@ -167,12 +171,13 @@ public final class MainActivity extends Activity {
         manager=(UsbManager)getSystemService(USB_SERVICE);
         if(b!=null)pendingExport=b.getString("pendingExport");
         createUi();
+        IntentFilter usbEvents=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);usbEvents.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         if(Build.VERSION.SDK_INT>=33){
             registerReceiver(permissionReceiver,new IntentFilter(USB_PERMISSION),Context.RECEIVER_NOT_EXPORTED);
-            registerReceiver(detachReceiver,new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),Context.RECEIVER_EXPORTED);
+            registerReceiver(detachReceiver,usbEvents,Context.RECEIVER_NOT_EXPORTED);
         }else{
             registerReceiver(permissionReceiver,new IntentFilter(USB_PERMISSION));
-            registerReceiver(detachReceiver,new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED));
+            registerReceiver(detachReceiver,usbEvents);
         }
         receiversRegistered=true;refreshAdapters();
     }
@@ -697,6 +702,7 @@ public final class MainActivity extends Activity {
     }
     private void refreshAdapters(){
         if(active||pending!=null)return;
+        int previous=adapter.getSelectedItemPosition();String preferred=previous>=0&&previous<ports.size()?usbKey(ports.get(previous)):null;
         ports.clear();ArrayList<String> names=new ArrayList<>();
         if(manager!=null){
             try{
@@ -711,6 +717,7 @@ public final class MainActivity extends Activity {
         }
         if(names.isEmpty())names.add("Aucun adaptateur série USB détecté");
         adapter.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
+        if(preferred!=null)for(int i=0;i<ports.size();i++)if(preferred.equals(usbKey(ports.get(i)))){adapter.setSelection(i);break;}
         controls(false);
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
@@ -2489,6 +2496,7 @@ public final class MainActivity extends Activity {
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,"Déconnecté",GREY,reason);activeFamily=-1;refreshAdapters();return;}
         if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,"Déconnexion",GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
+    @Override protected void onResume(){super.onResume();if(adapter!=null&&!active&&pending==null)refreshAdapters();}
     @Override protected void onStop(){super.onStop();analysisEpoch++;stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){
         contactCycle.cancel("Application fermée");if(cycleStatus!=null)cycleStatus.removeCallbacks(cycleTimer);
