@@ -31,21 +31,23 @@ final class Lucas5AsConfigTransport {
         Wire.Burst extra=wire.capture(10,30,1);
         if(extra.bytes.length!=0||extra.overflow||!extra.quiet)throw new IOException("Octets inattendus en configuration 5AS");
     }
-    int read(Lucas5AsConfiguration.Field field)throws IOException{
-        final int address;
+    private static int address(Lucas5AsConfiguration.Field field)throws IOException{
         switch(field){
-            case ALARM_INDICATORS:address=0x136;break;
-            case LOW_BATTERY:address=0x138;break;
-            case BONNET:address=0x13e;break;
-            case LED_DISARMED:address=0x189;break;
-            case LED_ARMED:address=0x190;break;
-            case REMOTE_COUNT:address=0x153;break;
-            case NO_IGNITION_TIMER:address=0x121;break;
-            case IGNITION_ONLY_TIMER:address=0x1ad;break;
-            case IGNITION_AND_DOOR_TIMER:address=0x120;break;
-            case SUPERLOCKING_SECOND:address=0x19a;break;
+            case ALARM_INDICATORS:return 0x136;
+            case LOW_BATTERY:return 0x138;
+            case BONNET:return 0x13e;
+            case LED_DISARMED:return 0x189;
+            case LED_ARMED:return 0x190;
+            case REMOTE_COUNT:return 0x153;
+            case NO_IGNITION_TIMER:return 0x121;
+            case IGNITION_ONLY_TIMER:return 0x1ad;
+            case IGNITION_AND_DOOR_TIMER:return 0x120;
+            case SUPERLOCKING_SECOND:return 0x19a;
             default:throw new IOException("Champ 5AS non documenté");
         }
+    }
+    int read(Lucas5AsConfiguration.Field field)throws IOException{
+        int address=address(field);
         byte[] request=Hex.bytes(0x40|(address&1),address>>1,0,0xaa);
         for(int i=0;i<request.length;i++){
             assertQuiet();wire.send(new byte[]{request[i]});byte[] received=reply(i==3?2:1,500);
@@ -54,4 +56,19 @@ final class Lucas5AsConfigTransport {
         }
         throw new IOException("Échange configuration incomplet");
     }
+    /** Fixed five named fields only; reject all diagnostic fields. Echo is not a verified write. */
+    void writeNamed(Lucas5AsConfiguration.Field field,int value)throws IOException{
+        if(value<0||value>255)throw new IOException("Valeur nommée invalide");
+        switch(field){
+            case ALARM_INDICATORS:case LOW_BATTERY:case BONNET:case LED_DISARMED:case LED_ARMED:break;
+            default:throw new IOException("Champ informatif non modifiable");
+        }
+        int address=address(field);
+        byte[] request=Hex.bytes(0x60|(address&1),address>>1,value,0xaa);
+        for(byte octet:request){
+            assertQuiet();wire.send(new byte[]{octet});
+            if(reply(1,500)[0]!=octet)throw new IOException("Écho écriture 5AS incorrect");
+        }
+    }
+
 }

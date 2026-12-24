@@ -122,6 +122,28 @@ public final class Lucas5AsSession implements Closeable {
         if(candidate==null)return new ConfigurationResult(null,restored,"Lecture non confirmée : "+problem+" ; session normale rétablie.");
         return new ConfigurationResult(candidate,restored,candidate.describe()+"\nSession normale rétablie.");
     }
+    public static final class ApplyConfigurationResult{
+        public final Lucas5AsNamedSettings.Result result;
+        public final Lucas5AsNamedSettings confirmed;
+        public final String normalStatus;
+        ApplyConfigurationResult(Lucas5AsNamedSettings.Result result,Lucas5AsNamedSettings confirmed,String normalStatus){
+            this.result=result;this.confirmed=confirmed;this.normalStatus=normalStatus;
+        }
+    }
+    /** Explicit named settings only, exclusive configuration transaction and normal-mode recovery. */
+    public ApplyConfigurationResult applyConfiguration(Lucas5AsNamedSettings expected,Lucas5AsNamedSettings target)throws IOException{
+        if(!ready||closed||pendingRelease!=null||expected==null||target==null)throw new IOException("Application configuration 5AS indisponible");
+        ready=false;lastStatus=null;wire.send(Hex.bytes(0xf6));link.suspendForRestart();link.resumeAfterRestart();
+        Lucas5AsNamedSettings.Result result=new Lucas5AsNamedSettings.Result(Lucas5AsNamedSettings.State.UNAVAILABLE,false);
+        try{
+            Lucas5AsConfigTransport config=new Lucas5AsConfigTransport(link,cancelled);config.enter();
+            result=Lucas5AsNamedSettings.apply(expected,target,config::read,config::writeNamed);
+        }catch(IOException e){/* No write was attempted before verified entry. Recovery still required. */}
+        final String restored;
+        try{wire.check();link.suspendForRestart();link.resumeAfterRestart();restored=connect();}
+        catch(IOException e){throw new IOException("Retour normal 5AS non confirmé"+(result.writeAttempted?" après tentative d’écriture":"")+" ; reconnecter et relire, sans nouvelle écriture automatique",e);}
+        return new ApplyConfigurationResult(result,result.confirmed()?target:null,restored);
+    }
     /** Exclusive pulse, 900 ms nominal as in PC; STOP is attempted even after a failed START. */
     public String pulseOutput(Lucas5AsOutput output,BooleanSupplier stopRequested)throws IOException{
         if(!ready||closed||pendingRelease!=null||output==null)throw new IOException("Test 5AS indisponible");
