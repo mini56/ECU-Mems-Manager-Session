@@ -125,6 +125,8 @@ public final class MainActivity extends Activity {
     private boolean output5asWaiting;private AtomicReference<Lucas5AsOutput> output5asRequested;private AtomicBoolean output5asCancel;
     private Spinner observe5asSelector;private Button observe5asStart,observe5asFinish;private TextView observe5asStatus;
     private boolean observe5asWaiting;private AtomicReference<Lucas5AsStatusSample.Input> observe5asRequested;private AtomicBoolean observe5asStop;
+    private Button learning5asStart,learning5asFinish;private TextView learning5asStatus;
+    private boolean learning5asWaiting,learning5asActive;private AtomicBoolean learning5asStartRequest,learning5asFinishRequest;
     private UsbSerialPort pending;
     private int pendingFamily;
     private boolean active,receiversRegistered,destroyed;
@@ -570,6 +572,14 @@ public final class MainActivity extends Activity {
             observe5asStatus=label("--",14,WHITE);margin(panel,observe5asStatus,-2);
             observe5asStart.setOnClickListener(v->ask5asObservation());
             observe5asFinish.setOnClickListener(v->{if(observe5asStop!=null){observe5asStop.set(true);observe5asStatus.setText("Fin demandée");update5asConfiguration();}});
+            margin(panel,label("Apprentissage des télécommandes 5AS",16,WHITE),-2);
+            LinearLayout learningButtons=new LinearLayout(this);
+            learning5asStart=button("Démarrer");learning5asFinish=button("Terminer");
+            learningButtons.addView(learning5asStart,new LinearLayout.LayoutParams(0,-2,1));learningButtons.addView(learning5asFinish,new LinearLayout.LayoutParams(0,-2,1));margin(panel,learningButtons,-2);
+            learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);
+            learning5asStatus=label("Intervention atelier uniquement ; toutes les télécommandes peuvent être perdues.",14,ORANGE);margin(panel,learning5asStatus,-2);
+            learning5asStart.setOnClickListener(v->ask5asLearning());
+            learning5asFinish.setOnClickListener(v->finish5asLearning());
         }
         if(index==1){
             Button help=button("Aide diagnostic SRS");margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",AndroidHelp.rc5()));
@@ -603,7 +613,7 @@ public final class MainActivity extends Activity {
         if(index<4){setStatus(s,color,message);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;observe5asWaiting=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;observe5asWaiting=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
     private void clearValues(){
         resetLivePlot();if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
@@ -667,7 +677,8 @@ public final class MainActivity extends Activity {
         AtomicBoolean output5asAbort=new AtomicBoolean(false);output5asCancel=output5asAbort;
         AtomicReference<Lucas5AsStatusSample.Input> observe5asRequest=new AtomicReference<>();observe5asRequested=observe5asRequest;
         AtomicBoolean observe5asDone=new AtomicBoolean(false);observe5asStop=observe5asDone;
-        if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");observe5asStatus.setText("--");}
+        AtomicBoolean learn5asStart=new AtomicBoolean(false),learn5asFinish=new AtomicBoolean(false);learning5asStartRequest=learn5asStart;learning5asFinishRequest=learn5asFinish;
+        if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");observe5asStatus.setText("--");learning5asStatus.setText("Intervention atelier uniquement ; toutes les télécommandes peuvent être perdues.");}
         AtomicBoolean rc5Request=new AtomicBoolean(false);rc5ClearRequested=rc5Request;if(selectedFamily==5)rc5ClearStatus.setText("--");
         AtomicReference<Mems3Workshop.Mode> test3=new AtomicReference<>();workshop3Requested=test3;
         AtomicBoolean cancel3=new AtomicBoolean(false),finish3=new AtomicBoolean(false);workshop3Cancel=cancel3;workshop3Confirmed=finish3;
@@ -881,6 +892,35 @@ public final class MainActivity extends Activity {
                         post(()->{if(!cancelled.get()){config5asReady=true;update5asConfiguration();}});
                         Lucas5AsInputObservation observe5as=null;
                         try{while(!cancelled.get()){
+                            if(learn5asStart.getAndSet(false)){
+                                boolean sent=ecu.startLearning();
+                                String note=sent?"Démarrage transmis ; suivre la procédure constructeur pour toutes les télécommandes compatibles, puis terminer. Association non confirmée.":"Démarrage incertain ; le 5AS peut avoir reçu la commande. Ne pas redémarrer. Utiliser Terminer.";
+                                journal.accept("APPRENTISSAGE 5AS "+note);journal.outcome("APPRENTISSAGE 5AS "+note);
+                                boolean possible=ecu.learningPossiblyActive();
+                                post(()->{
+                                    if(cancelled.get()||learning5asStartRequest!=learn5asStart)return;
+                                    learning5asWaiting=false;learning5asActive=possible;learning5asStatus.setText(note);auxData[0].setText("Lectures d’état suspendues");
+                                    setFamilyStatus(4,"Apprentissage",ORANGE,"Transmission uniquement — état non confirmé");update5asConfiguration();
+                                });
+                            }
+                            if(learn5asFinish.getAndSet(false)){
+                                boolean sent=ecu.finishLearning();
+                                String note=sent?"Commande de fin transmise. Vérifier chaque télécommande physiquement ; association non confirmée.":"Fin incertaine ; réessayer Terminer ou déconnecter pour tenter la sortie.";
+                                journal.accept("APPRENTISSAGE 5AS "+note);journal.outcome("APPRENTISSAGE 5AS "+note);
+                                if(sent&&!cancelled.get()){
+                                    Lucas5AsStatusSample fresh5as=ecu.readStatusSample();
+                                    journal.sample(familyName,fresh5as.receivedAtMs,fresh5as.values());journal.diagnostic(fresh5as.receivedAtMs,fresh5as.describe());
+                                    post(()->{
+                                        if(cancelled.get()||learning5asFinishRequest!=learn5asFinish)return;
+                                        learning5asWaiting=false;learning5asActive=false;learning5asStatus.setText(note);auxData[0].setText(fresh5as.describe());
+                                        setFamilyStatus(4,"Connecté",GREEN,"Lucas 5AS / USB — lecture normale reçue");update5asConfiguration();
+                                    });
+                                }else if(!cancelled.get())post(()->{
+                                    if(learning5asFinishRequest!=learn5asFinish)return;
+                                    learning5asWaiting=false;learning5asActive=true;learning5asStatus.setText(note);update5asConfiguration();
+                                });
+                            }
+                            if(ecu.learningPossiblyActive()){Thread.sleep(150);continue;}
                             Lucas5AsStatusSample.Input chosen=observe5asRequest.getAndSet(null);
                             if(chosen!=null){observe5as=new Lucas5AsInputObservation(chosen,Wire.now());journal.accept("OBSERVATION 5AS "+chosen.label+" : début");}
                             if(config5asRequest.getAndSet(false)){
@@ -951,7 +991,13 @@ public final class MainActivity extends Activity {
                                     observe5asStatus.setText(note);if(ended){observe5asWaiting=false;update5asConfiguration();}
                                 });
                             }
-                        }}finally{if(observe5as!=null){String interrupted=observe5as.describe("interrompue");journal.accept("OBSERVATION 5AS "+interrupted);journal.outcome("OBSERVATION 5AS "+interrupted);}}
+                        }}finally{
+                            if(observe5as!=null){String interrupted=observe5as.describe("interrompue");journal.accept("OBSERVATION 5AS "+interrupted);journal.outcome("OBSERVATION 5AS "+interrupted);}
+                            if(ecu.learningPossiblyActive()){
+                                boolean sent=ecu.finishLearning();String note=sent?"Fin transmise lors de la fermeture ; association non confirmée.":"Fin incertaine lors de la fermeture ; nouvelle tentative de sortie à la clôture du port.";
+                                journal.accept("APPRENTISSAGE 5AS "+note);journal.outcome("APPRENTISSAGE 5AS "+note);
+                            }
+                        }
                     }
                 }else{
                     try(Rc5Session ecu=new Rc5Session(link,cancelled::get,journal)){
@@ -982,7 +1028,7 @@ public final class MainActivity extends Activity {
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.ending(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText(config5asApplyWaiting?"Application interrompue ; état final non confirmé. Reconnecter et relire, sans répétition automatique.":"Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&(learning5asActive||learning5asWaiting))learning5asStatus.setText("Cycle interrompu ; état final et association non confirmés. Vérifier le boîtier et les télécommandes.");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText(config5asApplyWaiting?"Application interrompue ; état final non confirmé. Reconnecter et relire, sans répétition automatique.":"Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -1456,10 +1502,27 @@ public final class MainActivity extends Activity {
     }
     private void update5asConfiguration(){
         boolean liveSession=active&&activeFamily==4&&stop!=null&&!stop.get();
-        boolean free=liveSession&&config5asReady&&!config5asWaiting&&!output5asWaiting&&!observe5asWaiting;
+        boolean free=liveSession&&config5asReady&&!config5asWaiting&&!output5asWaiting&&!observe5asWaiting&&!learning5asWaiting&&!learning5asActive;
         config5asButton.setEnabled(free);config5asEdit.setEnabled(free&&config5asVerified!=null);config5asCompare.setEnabled(free&&config5asVerified!=null&&reference5as!=null);output5asSelector.setEnabled(free);output5asStart.setEnabled(free);
         output5asStop.setEnabled(liveSession&&output5asWaiting&&output5asCancel!=null&&!output5asCancel.get());
         observe5asSelector.setEnabled(free);observe5asStart.setEnabled(free);observe5asFinish.setEnabled(liveSession&&observe5asWaiting&&observe5asStop!=null&&!observe5asStop.get());
+        learning5asStart.setEnabled(free);learning5asFinish.setEnabled(liveSession&&learning5asActive&&!learning5asWaiting);
+    }
+    private void ask5asLearning(){
+        if(!learning5asStart.isEnabled()||learning5asStartRequest==null||stop==null||stop.get())return;
+        AtomicBoolean token=stop,request=learning5asStartRequest;
+        CheckBox verified=new CheckBox(this);verified.setText("Je suis propriétaire ou mandaté pour cette intervention. Toutes les télécommandes compatibles à conserver sont présentes, et je dispose de la procédure et des moyens de réapprentissage.");
+        android.app.AlertDialog confirmation=new android.app.AlertDialog.Builder(this).setTitle("Confirmer l’apprentissage 5AS")
+            .setMessage("Attention : les télécommandes déjà associées peuvent toutes être perdues. Contact stable, véhicule immobilisé. Le mode atelier suit la procédure d’apprentissage du logiciel PC ; aucune clé ni aucun code n’est extrait. Les lectures normales sont suspendues. Terminer explicitement avant la déconnexion et vérifier chaque télécommande.")
+            .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Démarrer",(d,i)->{
+                if(!verified.isChecked()||request!=learning5asStartRequest||token!=stop||token.get()||!learning5asStart.isEnabled())return;
+                config5asVerified=null;learning5asWaiting=true;learning5asStatus.setText("Démarrage demandé — dialogue normal suspendu");update5asConfiguration();request.set(true);
+            }).create();
+        confirmation.setOnShowListener(d->{Button positive=confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});confirmation.show();
+    }
+    private void finish5asLearning(){
+        if(!learning5asFinish.isEnabled()||learning5asFinishRequest==null||stop==null||stop.get())return;
+        learning5asWaiting=true;learning5asStatus.setText("Fin demandée — transmission en attente");update5asConfiguration();learning5asFinishRequest.set(true);
     }
     private void ask5asObservation(){
         if(!observe5asStart.isEnabled()||observe5asRequested==null||stop==null||stop.get())return;
