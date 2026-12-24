@@ -585,10 +585,10 @@ public final class MainActivity extends Activity {
                                         message=result.description();uncertain=result.uncertain();
                                     }else if(action.instrument()){
                                         RoscoWorkshop.InstrumentResult result=ecu.testInstrument(action,()->cancelled.get()||stepperCancel.get());
-                                        message=result.description();uncertain=result.uncertain();
+                                        message=result.description();uncertain=result.uncertain();askVisual=result.complete();
                                     }else if(action.pulse()){
                                         RoscoWorkshop.PulseResult result=ecu.testPulse(action,()->cancelled.get()||stepperCancel.get());
-                                        message=result.description();uncertain=result.uncertain();
+                                        message=result.description();uncertain=result.uncertain();askVisual=result.complete()&&action!=RoscoWorkshop.Action.IGNITION_COIL;
                                     }else if(action.restartEcu()){
                                         RoscoRestart.Result result=ecu.restartEcu(()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();finishSession=result.attempted;
@@ -615,12 +615,12 @@ public final class MainActivity extends Activity {
                                         uncertain=!released;
                                     }else{
                                         RoscoWorkshop.OutputResult result=ecu.testOutput(action,()->cancelled.get()||stepperCancel.get());
-                                        message=result.description();uncertain=result.uncertain();askVisual=action.lamp()&&result.complete();
+                                        message=result.description();uncertain=result.uncertain();askVisual=result.complete();
                                     }
-                                    journal.accept("ATELIER "+message+(askVisual?" · Observation visuelle à renseigner":""));
+                                    journal.accept("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));
                                     final boolean visual=askVisual;
                                     post(()->{workshopStatus.setText(message);workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;updateRoscoActions();
-                                        if(visual&&!cancelled.get())askLampVisual(observation,cancelled,action);
+                                        if(visual&&!cancelled.get())askRoscoVisual(observation,cancelled,action);
                                     });
                                     if(uncertain)throw new IOException("Commande atelier non confirmée : "+message);
                                     if(finishSession){reason="Session terminée après demande FA · reconnexion manuelle";break;}
@@ -1285,15 +1285,20 @@ public final class MainActivity extends Activity {
                 if(observation.finishLamp(Wire.now(),selected[0]))refreshSensor();
             }).show();
     }
-    private void askLampVisual(RoscoSensorObservation observation,AtomicBoolean token,RoscoWorkshop.Action action){
+    private void askRoscoVisual(RoscoSensorObservation observation,AtomicBoolean token,RoscoWorkshop.Action action){
+        if(sensorObservation!=observation||stop!=token||token.get())return;
         final int[] selected={0};
+        String[] choices=RoscoActuationObservation.choices(action);
         new android.app.AlertDialog.Builder(this).setTitle(action.label)
-            .setSingleChoiceItems(RoscoContactObservation.LAMP_CYCLE_STATES,0,(d,i)->selected[0]=i)
-            .setNegativeButton("Non renseigné",null).setPositiveButton("Enregistrer",(d,i)->{
-                if(sensorObservation!=observation||stop!=token||token.get())return;
-                String note=action.label+" : déclaration opérateur — "+RoscoContactObservation.LAMP_CYCLE_STATES[selected[0]]+" ; aucune polarité ni certification électrique.";
-                if(observation.note(note))workshopStatus.setText(workshopStatus.getText()+"\n"+note);
-            }).show();
+            .setSingleChoiceItems(choices,0,(d,i)->selected[0]=i)
+            .setNegativeButton("Non renseigné",(d,i)->recordRoscoVisual(observation,token,action,0))
+            .setOnCancelListener(d->recordRoscoVisual(observation,token,action,0))
+            .setPositiveButton("Enregistrer",(d,i)->recordRoscoVisual(observation,token,action,selected[0])).show();
+    }
+    private void recordRoscoVisual(RoscoSensorObservation observation,AtomicBoolean token,RoscoWorkshop.Action action,int selected){
+        if(sensorObservation!=observation||stop!=token||token.get())return;
+        String note=RoscoActuationObservation.note(action,selected);
+        if(observation.note(note))workshopStatus.setText(workshopStatus.getText()+"\n"+note);
     }
     private boolean currentSession(RoscoSensorObservation observation,AtomicBoolean token){
         return observation!=null&&sensorObservation==observation&&stop==token&&token!=null&&!token.get()&&currentButton.isEnabled();
