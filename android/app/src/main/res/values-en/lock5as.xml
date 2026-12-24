@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Start lock test</string>
+    <string name="lock_lock">Start: lock</string>
+    <string name="lock_unlock">Start: unlock</string>
+    <string name="lock_superlock">Start: superlock</string>
+    <string name="lock_warning">Vehicle stationary, engine off, mechanical access retained. Check that the output and actuator are fitted. For a lock motor, verify its permissible energisation time and forced-output behaviour before testing; otherwise use suitable indicators. Do not hold a motor against its end stop. Use Stop as soon as movement ends. Start the test?</string>
+    <string name="lock_hint">Test a lock output on a bench or equipped vehicle, then use Stop.</string>
+    <string name="lock_stop">Stop test</string>
+    <string name="lock_started">Start command sent. Check the output and use Stop.</string>
+    <string name="lock_stopped">Stop command sent. Check that the output returns to normal.</string>
+    <string name="lock_uncertain">Stop not confirmed. If the output remains active, safely isolate its power.</string>
+    <string name="lock_start_uncertain">Start not confirmed. A stop was attempted. Check the indicator.</string>
+    <string name="lock_check">I confirm that the bench is secure or the vehicle is stationary and empty, with mechanical access retained. The test setup is protected; the actuator\'s allowable duration and forced-output behaviour have been established, or only suitable indicator lamps are connected.</string>
+    <string name="lock_pending_stop">STOP requested</string>
+    <string name="lock_pending_start">START requested; Stop remains available</string>
+</resources>

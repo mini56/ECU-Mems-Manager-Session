@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Marche verrouillage</string>
+    <string name="lock_lock">Marche : verrouillage</string>
+    <string name="lock_unlock">Marche : déverrouillage</string>
+    <string name="lock_superlock">Marche : superverrouillage</string>
+    <string name="lock_warning">Véhicule immobilisé, moteur arrêté, accès mécanique conservé. Vérifiez que la sortie et l\'actionneur sont présents. Pour un moteur de serrure, vérifiez sa durée admissible et le comportement de forçage avant l\'essai ; à défaut, utilisez des voyants adaptés. Ne maintenez pas un moteur en butée. Utilisez Arrêt dès la fin du mouvement. Lancer l\'essai ?</string>
+    <string name="lock_hint">Tester une sortie de verrouillage sur banc ou sur véhicule équipé, puis utiliser Arrêt.</string>
+    <string name="lock_stop">Arrêt du test</string>
+    <string name="lock_started">Ordre de marche envoyé. Contrôlez la sortie et utilisez Arrêt.</string>
+    <string name="lock_stopped">Ordre d\'arrêt envoyé. Vérifiez le retour de la sortie à l\'état normal.</string>
+    <string name="lock_uncertain">Arrêt non confirmé. Si la sortie reste active, interrompez son alimentation en sécurité.</string>
+    <string name="lock_start_uncertain">Marche non confirmée. Un arrêt a été tenté. Vérifiez le voyant.</string>
+    <string name="lock_check">Je confirme que le banc est sécurisé ou le véhicule immobilisé et vide, avec accès mécanique conservé. Le montage est protégé ; la durée admissible de l’actionneur et le comportement de forçage sont établis, sinon seuls des voyants adaptés sont raccordés.</string>
+    <string name="lock_pending_stop">STOP demandé</string>
+    <string name="lock_pending_start">START demandé ; Arrêter reste disponible</string>
+</resources>

@@ -603,14 +603,14 @@ public final class MainActivity extends Activity {
             output5asStatus=label("--",14,WHITE);margin(panel,output5asStatus,-2);
             output5asStart.setOnClickListener(v->ask5asOutput());
             output5asStop.setOnClickListener(v->{if(output5asCancel!=null){output5asCancel.set(true);output5asStatus.setText("Arrêt demandé — transmission STOP en attente");update5asConfiguration();}});
-            margin(panel,label("Verrouillage — essais manuels",16,WHITE),-2);
-            lock5asSelector=new Spinner(this);lock5asSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Lucas5AsLockCycle.Output.values()));margin(panel,lock5asSelector,-2);
-            LinearLayout lockButtons=new LinearLayout(this);lock5asStart=button(getString(R.string.aux_start));lock5asStop=button(getString(R.string.aux_stop));
+            margin(panel,label(getString(R.string.lock_title),16,WHITE),-2);
+            lock5asSelector=new Spinner(this);String[] lockLabels=Arrays.stream(Lucas5AsLockCycle.Output.values()).map(v->getString(lockTextId(v))).toArray(String[]::new);lock5asSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,lockLabels));margin(panel,lock5asSelector,-2);
+            LinearLayout lockButtons=new LinearLayout(this);lock5asStart=button(getString(R.string.aux_start));lock5asStop=button(getString(R.string.lock_stop));
             lockButtons.addView(lock5asStart,new LinearLayout.LayoutParams(0,-2,1));lockButtons.addView(lock5asStop,new LinearLayout.LayoutParams(0,-2,1));margin(panel,lockButtons,-2);
             lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);
-            lock5asStatus=label("START / STOP distincts ; aucune durée admissible établie.",14,ORANGE);margin(panel,lock5asStatus,-2);
+            lock5asStatus=label(getString(R.string.lock_hint),14,ORANGE);margin(panel,lock5asStatus,-2);
             lock5asStart.setOnClickListener(v->ask5asLock());
-            lock5asStop.setOnClickListener(v->{if(lock5asStopRequested!=null&&lock5asStop.isEnabled()){lock5asStopRequested.set(true);lock5asWaiting=true;lock5asStatus.setText("STOP demandé");update5asConfiguration();}});
+            lock5asStop.setOnClickListener(v->{if(lock5asStopRequested!=null&&lock5asStop.isEnabled()){lock5asStopRequested.set(true);lock5asWaiting=true;lock5asStatus.setText(getString(R.string.lock_pending_stop));update5asConfiguration();}});
             margin(panel,label(getString(R.string.aux_observe),16,WHITE),-2);
             observe5asSelector=new Spinner(this);observe5asSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Lucas5AsStatusSample.Input.values()));margin(panel,observe5asSelector,-2);
             LinearLayout observeButtons=new LinearLayout(this);
@@ -738,7 +738,7 @@ public final class MainActivity extends Activity {
         AtomicBoolean observe5asDone=new AtomicBoolean(false);observe5asStop=observe5asDone;
         AtomicReference<Lucas5AsPlipMonitor.Command> plip5asRequest=new AtomicReference<>();plip5asRequested=plip5asRequest;
         AtomicBoolean learn5asStart=new AtomicBoolean(false),learn5asFinish=new AtomicBoolean(false);learning5asStartRequest=learn5asStart;learning5asFinishRequest=learn5asFinish;
-        if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");lock5asStatus.setText("START / STOP distincts ; aucune durée admissible établie.");observe5asStatus.setText("--");plip5asStatus.setText(getString(R.string.plip_inactive)+"\n"+getString(R.string.plip_warning));learning5asStatus.setText(getString(R.string.aux_learning_warning));}
+        if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");lock5asStatus.setText(getString(R.string.lock_hint));observe5asStatus.setText("--");plip5asStatus.setText(getString(R.string.plip_inactive)+"\n"+getString(R.string.plip_warning));learning5asStatus.setText(getString(R.string.aux_learning_warning));}
         AtomicBoolean rc5Request=new AtomicBoolean(false);rc5ClearRequested=rc5Request;if(selectedFamily==5)rc5ClearStatus.setText("--");
         AtomicReference<Mems3Workshop.Mode> test3=new AtomicReference<>();workshop3Requested=test3;
         AtomicBoolean cancel3=new AtomicBoolean(false),finish3=new AtomicBoolean(false);workshop3Cancel=cancel3;workshop3Confirmed=finish3;
@@ -998,7 +998,7 @@ public final class MainActivity extends Activity {
                                 journal.accept(note);journal.outcome(note);
                                 post(()->{
                                     if(cancelled.get()||lock5asRequested!=lock5asRequest)return;
-                                    lock5asWaiting=false;lock5asActive=possible;lock5asStatus.setText(note);
+                                    lock5asWaiting=false;lock5asActive=possible;lock5asStatus.setText(getString(lockTextId(lockOutput))+" : "+getString(sent?R.string.lock_started:possible?R.string.lock_uncertain:R.string.lock_start_uncertain));
                                     if(possible){setFamilyStatus(4,"Verrouillage",ORANGE,"Lectures normales suspendues");auxData[0].setText("STOP manuel nécessaire");}
                                     else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                                     update5asConfiguration();
@@ -1012,11 +1012,11 @@ public final class MainActivity extends Activity {
                                     Lucas5AsStatusSample fresh=ecu.readStatusSample();journal.sample(familyName,fresh.receivedAtMs,fresh.values());journal.diagnostic(fresh.receivedAtMs,fresh.describe());
                                     post(()->{
                                         if(cancelled.get()||lock5asRequested!=lock5asRequest)return;
-                                        lock5asWaiting=false;lock5asActive=false;lock5asStatus.setText(note);auxData[0].setText(fresh.describe());
+                                        lock5asWaiting=false;lock5asActive=false;lock5asStatus.setText(getString(R.string.lock_stopped));auxData[0].setText(fresh.describe());
                                         setFamilyStatus(4,"Connecté",GREEN,"Lucas 5AS / USB — lecture normale reçue");
                                         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);update5asConfiguration();
                                     });
-                                }else if(!cancelled.get())post(()->{if(lock5asRequested==lock5asRequest){lock5asWaiting=false;lock5asActive=true;lock5asStatus.setText(note);update5asConfiguration();}});
+                                }else if(!cancelled.get())post(()->{if(lock5asRequested==lock5asRequest){lock5asWaiting=false;lock5asActive=true;lock5asStatus.setText(getString(R.string.lock_uncertain));update5asConfiguration();}});
                             }
                             if(ecu.activeLockOutput()!=null){Thread.sleep(100);continue;}
                             if(learn5asStart.getAndSet(false)){
@@ -1695,17 +1695,20 @@ public final class MainActivity extends Activity {
                 finish.set(false);observe5asWaiting=true;observe5asStatus.setText("Attente de la première lecture");update5asConfiguration();request.set(input);
             }).show();
     }
+    private int lockTextId(Lucas5AsLockCycle.Output output){
+        switch(output){case UNLOCK:return R.string.lock_unlock;case LOCK:return R.string.lock_lock;default:return R.string.lock_superlock;}
+    }
     private void ask5asLock(){
         if(!lock5asStart.isEnabled()||lock5asRequested==null||stop==null||stop.get())return;
-        Lucas5AsLockCycle.Output output=(Lucas5AsLockCycle.Output)lock5asSelector.getSelectedItem();if(output==null)return;
+        int index=lock5asSelector.getSelectedItemPosition();Lucas5AsLockCycle.Output[] choices=Lucas5AsLockCycle.Output.values();if(index<0||index>=choices.length)return;Lucas5AsLockCycle.Output output=choices[index];
         AtomicBoolean token=stop;AtomicReference<Lucas5AsLockCycle.Output> request=lock5asRequested;
-        CheckBox verified=new CheckBox(this);verified.setText("Je confirme un banc sécurisé ou un véhicule immobilisé, vide, accès de secours disponible, montage protégé et sortie réellement équipée.");
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(output.toString())
-            .setMessage("Essai moteur manuel START / STOP du programme Windows. Aucune durée admissible d’activation n’est établie. Observer uniquement à distance ; arrêter dès le constat et ne pas laisser la sortie alimentée sans surveillance. Garder un moyen physique de sécuriser la sortie. Aucun acquittement ni arrêt physique garanti.")
+        CheckBox verified=new CheckBox(this);verified.setText(getString(R.string.lock_check));
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(getString(lockTextId(output)))
+            .setMessage(getString(R.string.lock_warning))
             .setView(verified).setNegativeButton(getString(R.string.aux_cancel),null).setPositiveButton(getString(R.string.aux_start),(d,i)->{
                 if(!verified.isChecked()||stop!=token||token.get()||lock5asRequested!=request||!lock5asStart.isEnabled())return;
                 lock5asStopRequested.set(false);lock5asWaiting=true;getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                lock5asStatus.setText("START demandé ; Arrêter reste disponible");update5asConfiguration();request.set(output);
+                lock5asStatus.setText(getString(R.string.lock_pending_start));update5asConfiguration();request.set(output);
             }).create();
         dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }

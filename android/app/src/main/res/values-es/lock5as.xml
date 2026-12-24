@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Iniciar prueba de cierre</string>
+    <string name="lock_lock">Inicio: cierre</string>
+    <string name="lock_unlock">Inicio: apertura</string>
+    <string name="lock_superlock">Inicio: superbloqueo</string>
+    <string name="lock_warning">Vehículo inmovilizado, motor apagado y acceso mecánico disponible. Compruebe que existen la salida y el actuador. Antes de probar un motor verifique su tiempo admisible de alimentación y el comportamiento del forzado; de lo contrario use testigos adecuados. No mantenga el motor alimentado en el fin de carrera. Use Parar al terminar el movimiento. ¿Iniciar la prueba?</string>
+    <string name="lock_hint">Probar una salida en banco o vehículo equipado y después usar Parar.</string>
+    <string name="lock_stop">Parar prueba</string>
+    <string name="lock_started">Orden de inicio enviada. Compruebe la salida y use Parar.</string>
+    <string name="lock_stopped">Orden de parada enviada. Compruebe que la salida vuelve al estado normal.</string>
+    <string name="lock_uncertain">Parada no confirmada. Si la salida sigue activa, interrumpa su alimentación de forma segura.</string>
+    <string name="lock_start_uncertain">Inicio no confirmado. Se intentó parar. Compruebe el testigo.</string>
+    <string name="lock_check">Confirmo un banco seguro o un vehículo inmovilizado y vacío, con acceso mecánico disponible. El montaje está protegido; la duración admisible del actuador y el comportamiento forzado están establecidos, o solo hay indicadores adecuados conectados.</string>
+    <string name="lock_pending_stop">STOP solicitado</string>
+    <string name="lock_pending_start">START solicitado; Detener sigue disponible</string>
+</resources>

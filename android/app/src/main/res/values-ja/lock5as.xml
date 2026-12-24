@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">ロックテスト開始</string>
+    <string name="lock_lock">開始：ロック</string>
+    <string name="lock_unlock">開始：アンロック</string>
+    <string name="lock_superlock">開始：ダブルロック</string>
+    <string name="lock_warning">車両を停止し、エンジンを切り、機械的な出入り手段を確保してください。出力とアクチュエーターの装備を確認してください。ロックモーターの試験前に許容通電時間と強制出力時の動作を確認し、不明な場合は適切な表示灯を使用してください。終端位置でモーターに通電し続けないでください。動作終了後すぐに停止ボタンを使用してください。テストを開始しますか？</string>
+    <string name="lock_hint">ベンチまたは装備された車両でロック出力をテストし、その後停止ボタンを使用します。</string>
+    <string name="lock_stop">テスト停止</string>
+    <string name="lock_started">開始指令を送信しました。出力を確認し、停止ボタンを使用してください。</string>
+    <string name="lock_stopped">停止指令を送信しました。出力が通常状態に戻ったことを確認してください。</string>
+    <string name="lock_uncertain">停止未確認。出力が有効のままの場合は安全に電源を遮断してください。</string>
+    <string name="lock_start_uncertain">開始未確認。停止を試みました。表示灯を確認してください。</string>
+    <string name="lock_check">安全な試験台、または固定され人のいない車両で、機械的なアクセスを確保していることを確認します。試験回路は保護され、アクチュエーターの許容時間と強制作動の挙動が確認済みです。不明な場合は適切な表示灯のみを接続します。</string>
+    <string name="lock_pending_stop">STOP 要求済み</string>
+    <string name="lock_pending_start">START 要求済み。停止は引き続き可能です。</string>
+</resources>

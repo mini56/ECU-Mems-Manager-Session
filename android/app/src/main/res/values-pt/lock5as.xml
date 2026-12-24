@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Iniciar teste de fecho</string>
+    <string name="lock_lock">Início: trancamento</string>
+    <string name="lock_unlock">Início: destrancamento</string>
+    <string name="lock_superlock">Início: bloqueio duplo</string>
+    <string name="lock_warning">Veículo imobilizado, motor desligado e acesso mecânico disponível. Verifique se a saída e o atuador estão presentes. Antes de testar um motor, confirme o tempo admissível de alimentação e o comportamento do comando forçado; caso contrário utilize luzes adequadas. Não mantenha o motor alimentado no fim de curso. Use Parar assim que terminar o movimento. Iniciar o teste?</string>
+    <string name="lock_hint">Testar uma saída em bancada ou veículo equipado e depois usar Parar.</string>
+    <string name="lock_stop">Parar teste</string>
+    <string name="lock_started">Ordem de início enviada. Verifique a saída e use Parar.</string>
+    <string name="lock_stopped">Ordem de paragem enviada. Verifique o retorno da saída ao estado normal.</string>
+    <string name="lock_uncertain">Paragem não confirmada. Se a saída permanecer ativa, interrompa a alimentação em segurança.</string>
+    <string name="lock_start_uncertain">Início não confirmado. Foi tentada a paragem. Verifique a luz.</string>
+    <string name="lock_check">Confirmo um banco seguro ou um veículo imobilizado e vazio, com acesso mecânico disponível. A montagem está protegida; a duração admissível do atuador e o comportamento forçado estão estabelecidos, ou apenas estão ligados indicadores adequados.</string>
+    <string name="lock_pending_stop">STOP pedido</string>
+    <string name="lock_pending_start">START pedido; Parar continua disponível</string>
+</resources>

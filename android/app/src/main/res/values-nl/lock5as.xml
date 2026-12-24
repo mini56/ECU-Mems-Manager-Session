@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Vergrendelingstest starten</string>
+    <string name="lock_lock">Start: vergrendelen</string>
+    <string name="lock_unlock">Start: ontgrendelen</string>
+    <string name="lock_superlock">Start: dubbel vergrendelen</string>
+    <string name="lock_warning">Voertuig stilstaan, motor uit, mechanische toegang behouden. Controleer of uitgang en actuator aanwezig zijn. Controleer vóór een motortest de toegestane bekrachtigingsduur en het gedrag bij geforceerde aansturing; gebruik anders geschikte controlelampjes. Houd een motor niet onder spanning tegen de eindaanslag. Gebruik Stop zodra de beweging eindigt. Test starten?</string>
+    <string name="lock_hint">Test een vergrendeluitgang op de testbank of een uitgerust voertuig en gebruik daarna Stop.</string>
+    <string name="lock_stop">Test stoppen</string>
+    <string name="lock_started">Startopdracht verzonden. Controleer de uitgang en gebruik Stop.</string>
+    <string name="lock_stopped">Stopopdracht verzonden. Controleer of de uitgang terugkeert naar de normale toestand.</string>
+    <string name="lock_uncertain">Stop niet bevestigd. Blijft de uitgang actief, onderbreek de voeding veilig.</string>
+    <string name="lock_start_uncertain">Start niet bevestigd. Er is geprobeerd te stoppen. Controleer het lampje.</string>
+    <string name="lock_check">Ik bevestig een veilige proefbank of een stilstaand, leeg voertuig met mechanische toegang. De opstelling is beschermd; de toegestane activeringsduur en het forceergedrag zijn vastgesteld, anders zijn alleen geschikte controlelampen aangesloten.</string>
+    <string name="lock_pending_stop">STOP aangevraagd</string>
+    <string name="lock_pending_start">START aangevraagd; Stop blijft beschikbaar</string>
+</resources>

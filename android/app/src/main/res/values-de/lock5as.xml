@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">Verriegelung starten</string>
+    <string name="lock_lock">Start: Verriegelung</string>
+    <string name="lock_unlock">Start: Entriegelung</string>
+    <string name="lock_superlock">Start: Doppelverriegelung</string>
+    <string name="lock_warning">Fahrzeug steht, Motor aus, mechanischer Zugang bleibt möglich. Prüfen, ob Ausgang und Stellmotor vorhanden sind. Vor einem Motortest zulässige Einschaltdauer und Verhalten bei Zwangsansteuerung prüfen; andernfalls geeignete Kontrollleuchten verwenden. Motor nicht am Endanschlag bestromen. Nach der Bewegung sofort Stopp drücken. Test starten?</string>
+    <string name="lock_hint">Verriegelungsausgang am Prüfstand oder entsprechend ausgestatteten Fahrzeug testen, danach Stopp drücken.</string>
+    <string name="lock_stop">Test stoppen</string>
+    <string name="lock_started">Startbefehl gesendet. Ausgang prüfen und Stopp drücken.</string>
+    <string name="lock_stopped">Stoppbefehl gesendet. Rückkehr des Ausgangs zum Normalzustand prüfen.</string>
+    <string name="lock_uncertain">Stopp nicht bestätigt. Bleibt der Ausgang aktiv, Versorgung sicher unterbrechen.</string>
+    <string name="lock_start_uncertain">Start nicht bestätigt. Stopp versucht. Kontrollleuchte prüfen.</string>
+    <string name="lock_check">Ich bestätige einen gesicherten Prüfstand oder ein stehendes, leeres Fahrzeug mit erhaltenem mechanischem Zugang. Der Prüfaufbau ist geschützt; zulässige Betätigungsdauer und Verhalten bei Zwangsansteuerung sind bekannt, andernfalls sind nur geeignete Kontrolllampen angeschlossen.</string>
+    <string name="lock_pending_stop">STOP angefordert</string>
+    <string name="lock_pending_start">START angefordert; Stopp bleibt verfügbar</string>
+</resources>
