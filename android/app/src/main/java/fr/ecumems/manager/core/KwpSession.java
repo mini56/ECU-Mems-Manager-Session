@@ -200,7 +200,7 @@ public final class KwpSession implements Closeable {
             Mems2jPulseSequence.Monitor monitor=()->Mems2jWarmGuided.thermalAndRunning(this::explicit2jExchange,stop,request.topology);
             return Mems2jWarmGuided.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
         }
-        if(request.action.pulseSequence()||request.action==Mems2jWorkshop.Action.INITIAL_CHECK){
+        if(request.action.pulseSequence()||request.action==Mems2jWorkshop.Action.INITIAL_CHECK||request.action==Mems2jWorkshop.Action.CURRENT_GUIDED){
             Mems2jPulseSequence.Single single=one->workshop(one,localStop,()->false,progress);
             Mems2jPulseSequence.Monitor monitor=()->{
                 if(stop.getAsBoolean())return false;
@@ -208,6 +208,7 @@ public final class KwpSession implements Closeable {
                 if(!Mems2jWorkshop.sessionGranted(level)||stop.getAsBoolean())return false;
                 return Mems2jWorkshop.engineStopped(explicit2jExchange(Hex.bytes(0x21,0x09),Hex.bytes(0x61,0x09),400,false));
             };
+            if(request.action==Mems2jWorkshop.Action.CURRENT_GUIDED)return Mems2jCurrentGuided.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
             if(request.action==Mems2jWorkshop.Action.INITIAL_CHECK)return Mems2jInitialCheck.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
             return Mems2jPulseSequence.run(request,single,monitor,stop,Wire::now,wire::pause,progress,trace);
         }
