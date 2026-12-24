@@ -113,6 +113,7 @@ public final class MainActivity extends Activity {
     private final View[] auxBar=new View[2];
     private final Button[] auxConnect=new Button[2],auxDisconnect=new Button[2];
     private int activeFamily=-1;
+    private Button engineSecurityButton,enginePairButton,engineSecurityStop;private TextView engineSecurityStatus;
     private Button rc5ClearButton,rc5ReadButton,rc5IdentityButton;private TextView rc5ClearStatus,rc5IdentityView,rc5ReadStatus;
     private boolean rc5ClearReady,rc5ClearWaiting,rc5Busy;private AtomicBoolean rc5ClearRequested,rc5ReadRequested,rc5IdentityRequested;
     private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
@@ -308,7 +309,7 @@ public final class MainActivity extends Activity {
         workshop2jStatus=label("--",14,GREY);margin(workshop2jPanel,workshop2jStatus,-2);
         workshop2jButton.setOnClickListener(v->askMems2jWorkshop());
         workshop2jStopButton=button("Arrêter le test 2J");workshop2jStopButton.setEnabled(false);margin(workshop2jPanel,workshop2jStopButton,-2);
-        workshop2jStopButton.setOnClickListener(v->{if(workshop2jCancel!=null){workshop2jCancel.set(true);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jStatus.setText("Arrêt demandé · libération en attente si nécessaire");}}); 
+        workshop2jStopButton.setOnClickListener(v->{if(workshop2jCancel!=null){workshop2jCancel.set(true);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jStatus.setText("Arrêt demandé · libération en attente si nécessaire");if(workshop2jRunning!=null&&workshop2jRunning.security()&&engineSecurityStop!=null){engineSecurityStop.setEnabled(false);engineSecurityStatus.setText("Arrêt demandé — résultat à confirmer");}}}); 
         workshop2jFinishButton=button("Cycle terminé");workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);margin(workshop2jPanel,workshop2jFinishButton,-2);
         workshop2jFinishButton.setOnClickListener(v->{if(workshop2jFinish!=null&&workshop2jFinishReady&&workshop2jWaiting&&workshop2jCancel!=null&&!workshop2jCancel.get()){
             if(workshop2jRunningRequest!=null&&workshop2jRunningRequest.action.restartLink()){
@@ -637,6 +638,14 @@ public final class MainActivity extends Activity {
             learning5asStatus=label(getString(R.string.aux_learning_warning),14,ORANGE);margin(panel,learning5asStatus,-2);
             learning5asStart.setOnClickListener(v->ask5asLearning());
             learning5asFinish.setOnClickListener(v->finish5asLearning());
+            margin(panel,label("5AS / ECU moteur MEMS 2J",16,WHITE),-2);
+            engineSecurityButton=button("Contrôler le signal 5AS");enginePairButton=button("Associer 5AS / MEMS 2J");engineSecurityStop=button("Arrêter le contrôle");
+            for(Button b:new Button[]{engineSecurityButton,enginePairButton,engineSecurityStop}){b.setEnabled(false);margin(panel,b,-2);}
+            engineSecurityStatus=label("Connecter le MEMS 2J pour ces fonctions.",14,WHITE);margin(panel,engineSecurityStatus,-2);
+            engineSecurityButton.setOnClickListener(v->askMems2jWorkshop(Mems2jWorkshop.Action.SECURITY_SIGNAL));
+            enginePairButton.setOnClickListener(v->askMems2jWorkshop(Mems2jWorkshop.Action.SECURITY_ASSOCIATE));
+            engineSecurityStop.setOnClickListener(v->{if(engineSecurityStop.isEnabled()&&workshop2jCancel!=null){workshop2jCancel.set(true);engineSecurityStatus.setText("Arrêt demandé — résultat à confirmer");workshop2jStatus.setText("Arrêt demandé — résultat à confirmer");update2jControls();}});
+
         }
         if(index==1){
             Button help=button(getString(R.string.rc5_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",auxHelp(true)));
@@ -686,6 +695,7 @@ public final class MainActivity extends Activity {
         workshop3Waiting=false;workshop3FinishReady=false;workshop3Running=null;
         if(workshop3Start!=null){workshop3Start.setEnabled(false);workshop3Stop.setEnabled(false);workshop3Finish.setEnabled(false);workshop3Finish.setVisibility(View.GONE);}
         clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;rapidPhase1Ready=false;pendingRoscoCurrent=null;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
+        if(engineSecurityButton!=null){engineSecurityButton.setEnabled(false);enginePairButton.setEnabled(false);engineSecurityStop.setEnabled(false);}
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -762,6 +772,7 @@ public final class MainActivity extends Activity {
         RoscoSensorObservation observation=new RoscoSensorObservation();sensorObservation=observation;
         sensorStatus.setText(observation.status());
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
+        if(selectedFamily==2&&engineSecurityStatus!=null)engineSecurityStatus.setText("Attendre la première lecture du MEMS 2J.");
         mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
         mems3Panel.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);mems3Vin.setText("VIN : --");workshop3Status.setText("Sélectionner un contrôle");
         clear3.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);clear3Status.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);clear3Status.setText("--");
@@ -977,13 +988,13 @@ public final class MainActivity extends Activity {
                             if(!is3&&!cancelled.get()&&test!=null){
                                 Mems2jWorkshop.Result result=ecu.workshop(test,testCancel::get,testFinish::get,live->post(()->{
                                     if(workshop2jRequested==testRequest&&workshop2jWaiting&&!testCancel.get()&&!testFinish.get()&&!cancelled.get()){
-                                        workshop2jFinishReady=test.action==Mems2jWorkshop.Action.IDLE_B5||test.action==Mems2jWorkshop.Action.WARM_GUIDED?live.startsWith("DDBR5203 ·")&&live.contains("Dans la cible :") : !test.action.restartLink()||test.restartGate.pending();workshop2jStatus.setText(live);
+                                        workshop2jFinishReady=test.action==Mems2jWorkshop.Action.IDLE_B5||test.action==Mems2jWorkshop.Action.WARM_GUIDED?live.startsWith("DDBR5203 ·")&&live.contains("Dans la cible :") : !test.action.restartLink()||test.restartGate.pending();workshop2jStatus.setText(live);if(test.action.security())engineSecurityStatus.setText(live);
                                         if(test.action.restartLink()){
                                             setFamilyStatus(2,"Réinitialisation",ORANGE,live);showValues(java.util.Collections.emptyMap());showValues(java.util.Collections.emptyMap(),live2j);identity.setText("Identification ECU : --");kwpFaults.setText("--");raw.setText("--");
                                         }update2jControls();if(test.action.valveSequence()||test.action.pulseSequence()||test.action==Mems2jWorkshop.Action.INITIAL_CHECK||test.action==Mems2jWorkshop.Action.WARM_GUIDED||test.action==Mems2jWorkshop.Action.CURRENT_GUIDED)offerPulsePrompt(test,testRequest,cancelled);
                                     }
                                 }));String message=result.description();journal.accept(message);journal.outcome(message);
-                                post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,"Connecté",GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.idleAdvice!=Mems2jIdleFollowUp.Advice.NONE&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerIdleFollowUp(testRequest,cancelled,result.idleAdvice);if(result.valveLastPost&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())new android.app.AlertDialog.Builder(this).setTitle("DDBR5501 — clics non confirmés").setMessage("Ouvrir les relevés électriques externes LASTPOST ?").setPositiveButton("Ouvrir",(d,n)->{if(current2jContext(testRequest,cancelled))askLastPost(testRequest,cancelled,"DDBR5501 purge");}).setNegativeButton("Terminer",null).show();if(test.action==Mems2jWorkshop.Action.STEPPER_CIRCUIT&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerStepperLastPost(testRequest,cancelled);if(result.schedulerReady&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerSchedulerTarget(testRequest,cancelled,result);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);if(result.guidance!=null&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerLastPost(testRequest,cancelled,result.guidance);});
+                                post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);if(test.action.security())engineSecurityStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,"Connecté",GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.idleAdvice!=Mems2jIdleFollowUp.Advice.NONE&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerIdleFollowUp(testRequest,cancelled,result.idleAdvice);if(result.valveLastPost&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())new android.app.AlertDialog.Builder(this).setTitle("DDBR5501 — clics non confirmés").setMessage("Ouvrir les relevés électriques externes LASTPOST ?").setPositiveButton("Ouvrir",(d,n)->{if(current2jContext(testRequest,cancelled))askLastPost(testRequest,cancelled,"DDBR5501 purge");}).setNegativeButton("Terminer",null).show();if(test.action==Mems2jWorkshop.Action.STEPPER_CIRCUIT&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerStepperLastPost(testRequest,cancelled);if(result.schedulerReady&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerSchedulerTarget(testRequest,cancelled,result);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);if(result.guidance!=null&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerLastPost(testRequest,cancelled,result.guidance);});
                                 if(result.uncertain())throw new IOException("Test atelier 2J non confirmé ; reconnexion manuelle requise");
                                 if(result.mustClose()){reason="Fin de session 2J demandée · reconnexion manuelle";break;}
                             }
@@ -1218,7 +1229,7 @@ public final class MainActivity extends Activity {
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.ending(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&(learning5asActive||learning5asWaiting))learning5asStatus.setText("Cycle interrompu ; état final et association non confirmés. Vérifier le boîtier et les télécommandes.");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText(config5asApplyWaiting?"Application interrompue ; état final non confirmé. Reconnecter et relire, sans répétition automatique.":"Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting){workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(workshop2jRunning!=null&&workshop2jRunning.security())engineSecurityStatus.setText("Contrôle 5AS interrompu ; état final non confirmé.");}if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&(learning5asActive||learning5asWaiting))learning5asStatus.setText("Cycle interrompu ; état final et association non confirmés. Vérifier le boîtier et les télécommandes.");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText(config5asApplyWaiting?"Application interrompue ; état final non confirmé. Reconnecter et relire, sans répétition automatique.":"Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -1247,6 +1258,10 @@ public final class MainActivity extends Activity {
     private void update2jControls(){
         boolean free=active&&activeFamily==2&&stop!=null&&!stop.get()&&!clear2jWaiting&&!settings2jWaiting&&!workshop2jWaiting;
         clear2j.setEnabled(free&&clear2jReady);settings2jButton.setEnabled(free&&settings2jReady);settings2jSelector.setEnabled(free);workshop2jButton.setEnabled(free&&workshop2jReady);workshop2jSelector.setEnabled(free);workshop2jStopButton.setEnabled(active&&activeFamily==2&&workshop2jWaiting&&workshop2jCancel!=null&&!workshop2jCancel.get());
+        if(engineSecurityButton!=null){
+            engineSecurityButton.setEnabled(free&&workshop2jReady);enginePairButton.setEnabled(free&&workshop2jReady);
+            engineSecurityStop.setEnabled(active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.security()&&workshop2jCancel!=null&&!workshop2jCancel.get());
+        }
         boolean finishing=active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.operatorFinish()&&(workshop2jRunning!=Mems2jWorkshop.Action.WARM_GUIDED||workshop2jRunningRequest!=null&&Mems2jWarmGuided.b5(workshop2jRunningRequest.channel));
         workshop2jFinishButton.setText(workshop2jRunning!=null&&workshop2jRunning.restartLink()?(workshop2jRunningRequest!=null&&workshop2jRunningRequest.restartGate.stage()==1?"Contact OFF confirmé":"Contact II confirmé — réinitialiser"):workshop2jRunning==Mems2jWorkshop.Action.CRANK?"Rotation réelle confirmée — terminer":workshop2jRunning==Mems2jWorkshop.Action.AC_SWITCH?"Climatisation coupée — confirmer":workshop2jRunning==Mems2jWorkshop.Action.LAMBDA?"Terminer l’observation":workshop2jRunning==Mems2jWorkshop.Action.IDLE_B5||workshop2jRunning==Mems2jWorkshop.Action.WARM_GUIDED?"Terminer le réglage":"Cycle terminé");
         workshop2jFinishButton.setVisibility(finishing?View.VISIBLE:View.GONE);workshop2jFinishButton.setEnabled(finishing&&workshop2jFinishReady&&workshop2jFinish!=null&&!workshop2jFinish.get()&&!workshop2jCancel.get());
@@ -1266,6 +1281,12 @@ public final class MainActivity extends Activity {
     private void askMems2jWorkshop(Mems2jWorkshop.Action action){
         if(action==null||!workshop2jButton.isEnabled()||workshop2jRequested==null||stop==null||stop.get())return;
         AtomicReference<Mems2jWorkshop.Request> request=workshop2jRequested;AtomicBoolean token=stop;
+        if(action==Mems2jWorkshop.Action.SECURITY_SIGNAL){
+            new android.app.AlertDialog.Builder(this).setTitle("Contrôle du signal 5AS").setItems(new String[]{"Contrôle direct","Après armement par la télécommande associée","Après désarmement par la télécommande associée"},(d,i)->{
+                if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirm2jSecurity(request,token,new Mems2jWorkshop.Request(action,0,i));
+            }).setNegativeButton("Annuler",null).show();return;
+        }
+        if(action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE){confirm2jSecurity(request,token,new Mems2jWorkshop.Request(action,0,0));return;}
         if(action==Mems2jWorkshop.Action.SUBSYSTEM_MENU){askSubsystem(request,token);return;}
         if(action==Mems2jWorkshop.Action.SCHEDULER_K){
             new android.app.AlertDialog.Builder(this).setTitle("DDBR8002 — sélection manuelle").setItems(Mems2jSchedulerMenu.labels(),(d,index)->{
@@ -1666,7 +1687,22 @@ public final class MainActivity extends Activity {
             });
         });dialog.show();
     }
+    private void confirm2jSecurity(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Request test){
+        if(!current2jContext(request,token)||!workshop2jButton.isEnabled()||!test.valid()||!test.action.security())return;
+        boolean pairing=test.action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE;
+        CheckBox verified=new CheckBox(this);
+        verified.setText(pairing?"Je confirme être propriétaire ou réparateur autorisé, avoir identifié les modules de remplacement à associer et vérifié les conditions constructeur.":"Je confirme le moteur arrêté, le véhicule immobilisé, la présence du 5AS et le contact coupé avec alimentation permanente de l’ECU maintenue.");
+        String operation=test.channel==1?"Armer normalement avec la télécommande déjà associée, puis confirmer.\n\n":test.channel==2?"Désarmer normalement avec la télécommande déjà associée, puis confirmer.\n\n":"";
+        String message=pairing?"Association normale d’un ECU moteur MEMS 2J de remplacement au 5AS physiquement raccordé et opérationnel. Moteur arrêté, véhicule immobilisé, télécommande associée, contact mis et alimentation stable. Une seule demande d’apprentissage, aucun code saisi ni désactivation de sécurité. L’état reçu ne garantit pas la persistance : contrôler séparément après cycle de contact. En cas d’échec, ne pas répéter automatiquement.":operation+"Moteur arrêté, conserver l’alimentation permanente et couper le contact. Confirmer après l’action réelle. Lecture de l’état sécurité et du signal 5AS, puis résultat temporisé de l’ECU. Aucune modification de configuration. Une perte de dialogue laisse l’état indéterminé.";
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(test.action.label).setMessage(message).setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Confirmer",(d,i)->{
+            if(!verified.isChecked()||!current2jContext(request,token)||!workshop2jButton.isEnabled())return;
+            workshop2jCancel.set(false);workshop2jFinish.set(false);workshop2jFinishReady=false;workshop2jRunning=test.action;workshop2jRunningRequest=test;workshop2jWaiting=true;workshop2jReady=false;
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText("Demande 5AS en cours");engineSecurityStatus.setText("Demande 5AS en cours");update2jControls();request.set(test);
+        }).create();
+        dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
+    }
     private void confirmMems2jWorkshop(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Request test){
+        if(test.action.security()){confirm2jSecurity(request,token,test);return;}
         boolean release=test.action==Mems2jWorkshop.Action.RELEASE;
         CheckBox verified=new CheckBox(this);verified.setText(release?"Je confirme la demande de fin de session et le contrôle physique des sorties.":test.action.pulse()||test.action.pulseSequence()||test.action.timed()||test.action.iacMove()||test.action.idleActive()?"Je confirme le montage, la sortie réellement équipée et les précautions physiques.":"Je confirme les conditions de l’observation sélectionnée.");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(test.action.label)
