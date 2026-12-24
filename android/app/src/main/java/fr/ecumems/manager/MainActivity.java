@@ -63,7 +63,10 @@ public final class MainActivity extends Activity {
     private AtomicBoolean clearRequested;
     private boolean clearWaiting;
     private LinearLayout workshopPanel,mems2jPanel,mems3Panel;
-    private TextView mems3Vin;
+    private TextView mems3Vin,clear3Status;
+    private Button clear3;
+    private AtomicBoolean clear3Requested;
+    private boolean clear3Ready,clear3Waiting;
     private TextView ram2jStatus;
     private final AtomicReference<Mems2jMeasurements.Group> mems2jGroup=new AtomicReference<>(Mems2jMeasurements.Group.BASIC);
     private Spinner sensorSelector;
@@ -235,6 +238,9 @@ public final class MainActivity extends Activity {
         clear2j=button("Effacer les historiques MEMS 2J");clear2j.setEnabled(false);clear2j.setVisibility(View.GONE);margin(root,clear2j,-2);
         clear2jStatus=label("--",14,GREY);clear2jStatus.setVisibility(View.GONE);margin(root,clear2jStatus,-2);
         clear2j.setOnClickListener(v->askMems2jClear());
+        clear3=button("Effacer les défauts MEMS 3");clear3.setVisibility(View.GONE);clear3.setEnabled(false);margin(root,clear3,-2);
+        clear3Status=label("--",14,GREY);clear3Status.setVisibility(View.GONE);margin(root,clear3Status,-2);
+        clear3.setOnClickListener(v->askMems3Clear());
         settings2jPanel=column();settings2jPanel.setVisibility(View.GONE);
         margin(settings2jPanel,label("Adaptations MEMS 2J",17,WHITE),-2);
         settings2jSelector=new Spinner(this);settings2jSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Mems2jLearnedSettings.Action.values()));margin(settings2jPanel,settings2jSelector,-2);
@@ -471,6 +477,7 @@ public final class MainActivity extends Activity {
         closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
         if(mems3Vin!=null)mems3Vin.setText("VIN : --");
+        clear3Waiting=false;clear3Ready=false;if(clear3!=null)clear3.setEnabled(false);
         clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;pendingRoscoCurrent=null;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
@@ -520,6 +527,7 @@ public final class MainActivity extends Activity {
         boolean rosco=selectedFamily<=1;
         AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
         AtomicBoolean request2j=new AtomicBoolean(false);clear2jRequested=request2j;
+        AtomicBoolean request3=new AtomicBoolean(false);clear3Requested=request3;
         AtomicReference<Mems2jLearnedSettings.Action> settingsRequest=new AtomicReference<>();settings2jRequested=settingsRequest;
         AtomicReference<Mems2jWorkshop.Request> testRequest=new AtomicReference<>();workshop2jRequested=testRequest;
         AtomicBoolean testCancel=new AtomicBoolean(false);workshop2jCancel=testCancel;
@@ -533,6 +541,7 @@ public final class MainActivity extends Activity {
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
         mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
         mems3Panel.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);mems3Vin.setText("VIN : --");
+        clear3.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);clear3Status.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);clear3Status.setText("--");
         clear2j.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
         clear2jStatus.setText("--");settings2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);settings2jStatus.setText("--");workshop2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);workshop2jStatus.setText("--");
         if(selectedFamily<4){
@@ -660,6 +669,15 @@ public final class MainActivity extends Activity {
                         while(!cancelled.get()){
                             KwpSample sample=ecu.readSample(is3?Mems2jMeasurements.Group.BASIC:mems2jGroup.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
+                            if(is3&&!cancelled.get()&&request3.getAndSet(false)){
+                                Mems3FaultClear.Result result=ecu.clearMems3Faults();String message=result.description();journal.accept(message);
+                                post(()->{
+                                    if(clear3Requested!=request3)return;
+                                    clear3Status.setText(message);clear3Waiting=false;clear3Ready=false;update3Controls();
+                                    kwpFaults.setText(result.refused?KwpDtc.mems3(result.before).text:KwpDtc.mems3(result.after).text);
+                                });
+                                if(result.uncertain())throw new IOException("Effacement MEMS 3 non confirmé");
+                            }
                             if(!is3&&!cancelled.get()&&request2j.getAndSet(false)){
                                 Mems2jFaultClear.Result result=ecu.clearMems2jFaults(sample.faultPayload());
                                 String message=result.description();journal.accept(message);
@@ -727,7 +745,7 @@ public final class MainActivity extends Activity {
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.close();
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{active=false;activeDevice=-1;if(selectedFamily==2&&workshop2jWaiting)workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,"Déconnecté",GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
@@ -749,7 +767,8 @@ public final class MainActivity extends Activity {
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText("Identification ECU : "+sample.identityReport());}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());
-        if(activeFamily!=2||(!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)))kwpFaults.setText(sample.faults());
+        if(activeFamily!=2&&activeFamily!=3||activeFamily==2&&!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)||activeFamily==3&&!clear3Waiting)kwpFaults.setText(sample.faults());
+        if(activeFamily==3){clear3Ready=true;update3Controls();}
         if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());settings2jReady=!sample.values().isEmpty();workshop2jReady=settings2jReady;update2jControls();if(settings2jWaiting)show2jAdaptations(null);}
     }
     private void update2jControls(){
@@ -1196,6 +1215,20 @@ public final class MainActivity extends Activity {
                 if(!settings2jButton.isEnabled()||settings2jRequested!=request||stop!=sessionStop||sessionStop.get())return;
                 settings2jWaiting=true;settings2jAffectsFaults=action.affectsFaults();settings2jReady=false;update2jControls();show2jAdaptations(null);
                 if(settings2jAffectsFaults)kwpFaults.setText("Relecture DTC en attente");settings2jStatus.setText("Demande "+action.label+" · confirmation en attente");request.set(action);
+            }).show();
+    }
+    private void update3Controls(){
+        boolean liveSession=active&&activeFamily==3&&stop!=null&&!stop.get();
+        clear3.setEnabled(liveSession&&clear3Ready&&!clear3Waiting);
+    }
+    private void askMems3Clear(){
+        if(!clear3.isEnabled()||clear3Requested==null||stop==null||stop.get())return;
+        AtomicBoolean request=clear3Requested,token=stop;
+        new android.app.AlertDialog.Builder(this).setTitle("Effacer les défauts MEMS 3 ?")
+            .setMessage("Les historiques peuvent être perdus. Immobiliser le véhicule selon la procédure du constructeur. Une lecture initiale, une seule demande 14 0000, puis relecture distincte après acquittement. Les défauts actifs peuvent persister.")
+            .setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,i)->{
+                if(request!=clear3Requested||token!=stop||token.get()||!clear3.isEnabled())return;
+                clear3Waiting=true;clear3Ready=false;update3Controls();clear3Status.setText("Effacement demandé · relecture en attente");kwpFaults.setText("Relecture DTC en attente");request.set(true);
             }).show();
     }
     private void askMems2jClear(){
