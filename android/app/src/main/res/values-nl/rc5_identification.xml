@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">Geen circuits gemeld</string>
     <string name="rc5_legacy">oude TestBook-configuratie</string>
     <string name="rc5_all_circuits">Alle ontstekingscircuits (TestBook-interpretatie)</string>
+    <string name="rc5_clear_question">SRS-storingen wissen?</string>
+    <string name="rc5_clear_check">Ik bevestig dat de vereiste SRS-reparaties volgens de fabrikantprocedure zijn uitgevoerd, het voertuig stilstaat en er niet aan het systeem wordt gewerkt.</string>
+    <string name="rc5_clear_explanation">Normaal wissen van DTC’s, zonder programmering of reset van botsgegevens. Volledige eerste lezing, één C3-verzoek en herlezing na bevestiging. Een actieve storing kan blijven bestaan. Afwezigheid van codes bewijst geen SRS-werking.</string>
+    <string name="rc5_clear_pending">Wissen aangevraagd · wacht op herlezing</string>
 </resources>

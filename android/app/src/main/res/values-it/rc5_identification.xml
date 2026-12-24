@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">Nessun circuito dichiarato</string>
     <string name="rc5_legacy">configurazione TestBook precedente</string>
     <string name="rc5_all_circuits">Tutti gli inneschi (interpretazione TestBook)</string>
+    <string name="rc5_clear_question">Cancellare i guasti SRS?</string>
+    <string name="rc5_clear_check">Confermo che le riparazioni SRS necessarie sono state effettuate secondo la procedura del costruttore, il veicolo è fermo e non sono in corso interventi sul sistema.</string>
+    <string name="rc5_clear_explanation">Cancellazione normale dei DTC, senza programmazione o azzeramento dati urto. Lettura iniziale completa, una richiesta C3 e rilettura dopo conferma. Un guasto attivo può persistere. L’assenza di codici non dimostra il funzionamento SRS.</string>
+    <string name="rc5_clear_pending">Cancellazione richiesta · rilettura in attesa</string>
 </resources>

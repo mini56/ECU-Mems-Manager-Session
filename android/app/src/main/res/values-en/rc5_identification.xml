@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">No circuits declared</string>
     <string name="rc5_legacy">TestBook legacy configuration</string>
     <string name="rc5_all_circuits">All squibs (TestBook interpretation)</string>
+    <string name="rc5_clear_question">Clear SRS faults?</string>
+    <string name="rc5_clear_check">I confirm that required SRS repairs were completed according to the manufacturer procedure, the vehicle is stationary and no work is in progress on the system.</string>
+    <string name="rc5_clear_explanation">Normal DTC clearing, without programming or crash-data reset. A complete initial reading, one C3 request and a reading after acknowledgement. An active fault may remain. Absence of codes does not prove SRS operation.</string>
+    <string name="rc5_clear_pending">Clear requested · awaiting reread</string>
 </resources>

@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">Aucun circuit déclaré</string>
     <string name="rc5_legacy">configuration héritée TestBook</string>
     <string name="rc5_all_circuits">Tous les allumeurs (interprétation TestBook)</string>
+    <string name="rc5_clear_question">Effacer les défauts SRS ?</string>
+    <string name="rc5_clear_check">Je confirme que les réparations SRS nécessaires ont été réalisées selon la procédure constructeur, que le véhicule est immobilisé et que le système n’est pas en cours d’intervention.</string>
+    <string name="rc5_clear_explanation">Effacement normal des DTC, sans programmation ni réinitialisation de données de choc. Une relecture initiale complète, une demande C3 et une relecture après acquittement. Un défaut actif peut persister. L’absence de codes ne prouve pas le fonctionnement SRS.</string>
+    <string name="rc5_clear_pending">Effacement demandé · relecture en attente</string>
 </resources>

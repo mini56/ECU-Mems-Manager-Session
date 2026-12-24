@@ -1863,12 +1863,12 @@ public final class MainActivity extends Activity {
     private void askRc5Clear(){
         if(!rc5ClearButton.isEnabled()||rc5ClearRequested==null||stop==null||stop.get())return;
         AtomicBoolean token=stop,request=rc5ClearRequested;
-        CheckBox verified=new CheckBox(this);verified.setText("Je confirme que les réparations SRS nécessaires ont été réalisées selon la procédure constructeur, que le véhicule est immobilisé et que le système n’est pas en cours d’intervention.");
-        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("Effacer les défauts SRS ?")
-            .setMessage("Effacement normal des DTC, sans programmation ni réinitialisation de données de choc. Une relecture initiale complète, une demande C3 et une relecture après acquittement. Un défaut actif peut persister. Ne pas considérer l’absence de codes comme une preuve de fonctionnement SRS.")
-            .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,i)->{
+        CheckBox verified=new CheckBox(this);verified.setText(getString(R.string.rc5_clear_check));
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.rc5_clear_question))
+            .setMessage(getString(R.string.rc5_clear_explanation))
+            .setView(verified).setNegativeButton(getString(android.R.string.cancel),null).setPositiveButton(getString(R.string.rc5_clear),(d,i)->{
                 if(!verified.isChecked()||request!=rc5ClearRequested||token!=stop||token.get()||!rc5ClearButton.isEnabled())return;
-                rc5ClearWaiting=true;rc5Busy=true;rc5ClearReady=false;rc5ClearStatus.setText("Effacement demandé · relecture en attente");updateRc5Clear();request.set(true);
+                rc5ClearWaiting=true;rc5Busy=true;rc5ClearReady=false;rc5ClearStatus.setText(getString(R.string.rc5_clear_pending));updateRc5Clear();request.set(true);
             }).create();
         dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }

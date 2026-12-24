@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">Keine Stromkreise gemeldet</string>
     <string name="rc5_legacy">TestBook-Altkonfiguration</string>
     <string name="rc5_all_circuits">Alle Zündkreise (TestBook-Auslegung)</string>
+    <string name="rc5_clear_question">SRS-Fehler löschen?</string>
+    <string name="rc5_clear_check">Ich bestätige, dass die erforderlichen SRS-Reparaturen nach Herstellervorgabe durchgeführt wurden, das Fahrzeug steht und keine Arbeiten am System stattfinden.</string>
+    <string name="rc5_clear_explanation">Normales Löschen der Fehlercodes, ohne Programmierung oder Rücksetzen von Crashdaten. Vollständige Erstabfrage, eine C3-Anfrage und erneute Abfrage nach Bestätigung. Aktive Fehler können bestehen bleiben. Fehlerfreiheit beweist keine SRS-Funktion.</string>
+    <string name="rc5_clear_pending">Löschen angefordert · erneute Abfrage ausstehend</string>
 </resources>

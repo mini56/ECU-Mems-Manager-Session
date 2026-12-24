@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">Ningún circuito declarado</string>
     <string name="rc5_legacy">configuración antigua TestBook</string>
     <string name="rc5_all_circuits">Todos los detonadores (interpretación TestBook)</string>
+    <string name="rc5_clear_question">¿Borrar las averías SRS?</string>
+    <string name="rc5_clear_check">Confirmo que las reparaciones SRS necesarias se realizaron según el procedimiento del fabricante, que el vehículo está inmovilizado y que no se está interviniendo en el sistema.</string>
+    <string name="rc5_clear_explanation">Borrado normal de DTC, sin programación ni reinicio de datos de choque. Lectura inicial completa, una solicitud C3 y lectura tras el acuse. Una avería activa puede persistir. La ausencia de códigos no demuestra el funcionamiento SRS.</string>
+    <string name="rc5_clear_pending">Borrado solicitado · nueva lectura pendiente</string>
 </resources>

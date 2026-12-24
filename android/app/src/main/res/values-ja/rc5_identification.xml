@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">申告された回路なし</string>
     <string name="rc5_legacy">TestBook旧構成</string>
     <string name="rc5_all_circuits">全点火回路（TestBookの解釈）</string>
+    <string name="rc5_clear_question">SRS故障コードを消去しますか？</string>
+    <string name="rc5_clear_check">メーカー手順に従った必要なSRS修理が完了し、車両が停止しており、システムへの作業が進行中でないことを確認します。</string>
+    <string name="rc5_clear_explanation">通常のDTC消去のみで、プログラミングや衝突データのリセットは行いません。完全な初回読み取り、1回のC3要求、応答確認後の再読み取りを行います。現在故障は残る可能性があります。コードがないことはSRSの動作を証明しません。</string>
+    <string name="rc5_clear_pending">消去を要求しました・再読み取り待ち</string>
 </resources>

@@ -21,4 +21,8 @@
     <string name="rc5_no_circuits">Nenhum circuito declarado</string>
     <string name="rc5_legacy">configuração antiga TestBook</string>
     <string name="rc5_all_circuits">Todos os iniciadores (interpretação TestBook)</string>
+    <string name="rc5_clear_question">Apagar avarias SRS?</string>
+    <string name="rc5_clear_check">Confirmo que as reparações SRS necessárias foram efetuadas segundo o procedimento do fabricante, o veículo está imobilizado e não decorre qualquer intervenção no sistema.</string>
+    <string name="rc5_clear_explanation">Apagamento normal de DTC, sem programação ou reinicialização de dados de colisão. Leitura inicial completa, um pedido C3 e nova leitura após confirmação. Uma avaria ativa pode persistir. A ausência de códigos não comprova o funcionamento SRS.</string>
+    <string name="rc5_clear_pending">Apagamento solicitado · a aguardar releitura</string>
 </resources>
