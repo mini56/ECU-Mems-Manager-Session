@@ -33,11 +33,15 @@ public final class Lucas5AsStatusSample {
             data.put(input.key,(Hex.u(packet[input.offset])&(1<<input.bit))!=0?1.0:0.0);
         int[] offsets={1,6,9,11};String[] keys={"5as_bonnet_legacy_bit7","5as_ignition_legacy_bit7","5as_doors_legacy_bit7","5as_possible_boot_legacy_bit7"};
         for(int i=0;i<offsets.length;i++)if(offsets[i]<packet.length)data.put(keys[i],(Hex.u(packet[offsets[i]])&128)!=0?1.0:0.0);
+        for(int slot=1;slot<=4;slot++)if(15+slot<packet.length)data.put(plipKey(slot),(double)Hex.u(packet[15+slot]));
         values=Collections.unmodifiableMap(data);
     }
     public Map<String,Double> values(){return values;}
     public String describe(){return description;}
+    public static String plipKey(int slot){if(slot<1||slot>4)throw new IllegalArgumentException("PLIP slot");return "5as_plip_"+slot+"_raw";}
+    public static boolean isPlipKey(String key){for(int slot=1;slot<=4;slot++)if(plipKey(slot).equals(key))return true;return false;}
     public static String labelForKey(String key){
+        for(int slot=1;slot<=4;slot++)if(plipKey(slot).equals(key))return "PLIP "+slot+" — octet brut";
         for(Input input:Input.values())if(input.key.equals(key))return input.label+" — niveau électrique";
         switch(key){
             case "5as_bonnet_legacy_bit7":return "Capot (bit 7 historique)";
