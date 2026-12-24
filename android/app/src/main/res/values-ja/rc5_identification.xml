@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">識別情報を読む</string>
+    <string name="rc5_read_faults">故障コードを読む</string>
+    <string name="rc5_reading">読み取り中…</string>
+    <string name="rc5_no_identity">識別情報を受信していません</string>
+    <string name="rc5_request_faults">故障コードを再読して診断を更新してください</string>
+    <string name="rc5_read_complete">前回の33読み取りは完全</string>
+    <string name="rc5_read_unconfirmed">33読み取りは未確認または部分的</string>
+    <string name="rc5_link_pending">接続が不確実</string>
+    <string name="rc5_unavailable">取得不可</string>
+    <string name="rc5_identity_partial">部分的な識別情報：%1$d/15バイト</string>
+    <string name="rc5_type">タイプ：%1$s</string>
+    <string name="rc5_barcode">バーコード：%1$s</string>
+    <string name="rc5_config">申告された構成：%1$s</string>
+    <string name="rc5_driver">運転席エアバッグ</string>
+    <string name="rc5_passenger1">助手席エアバッグ1</string>
+    <string name="rc5_passenger2">助手席エアバッグ2</string>
+    <string name="rc5_right">右プリテンショナー</string>
+    <string name="rc5_left">左プリテンショナー</string>
+    <string name="rc5_no_circuits">申告された回路なし</string>
+    <string name="rc5_legacy">TestBook旧構成</string>
+    <string name="rc5_all_circuits">全点火回路（TestBookの解釈）</string>
+</resources>

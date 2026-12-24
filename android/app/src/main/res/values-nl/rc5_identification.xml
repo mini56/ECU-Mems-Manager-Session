@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">Identificatie lezen</string>
+    <string name="rc5_read_faults">Storingen lezen</string>
+    <string name="rc5_reading">Lezen…</string>
+    <string name="rc5_no_identity">Identificatie niet ontvangen</string>
+    <string name="rc5_request_faults">Lees storingen opnieuw om de diagnose bij te werken</string>
+    <string name="rc5_read_complete">Laatste 33-lezing volledig</string>
+    <string name="rc5_read_unconfirmed">33-lezing onbevestigd of gedeeltelijk</string>
+    <string name="rc5_link_pending">Verbinding onzeker</string>
+    <string name="rc5_unavailable">Niet beschikbaar</string>
+    <string name="rc5_identity_partial">Gedeeltelijke identificatie: %1$d/15 bytes</string>
+    <string name="rc5_type">Type: %1$s</string>
+    <string name="rc5_barcode">Barcode: %1$s</string>
+    <string name="rc5_config">Gemelde configuratie: %1$s</string>
+    <string name="rc5_driver">Bestuurdersairbag</string>
+    <string name="rc5_passenger1">Passagiersairbag 1</string>
+    <string name="rc5_passenger2">Passagiersairbag 2</string>
+    <string name="rc5_right">Gordelspanner rechts</string>
+    <string name="rc5_left">Gordelspanner links</string>
+    <string name="rc5_no_circuits">Geen circuits gemeld</string>
+    <string name="rc5_legacy">oude TestBook-configuratie</string>
+    <string name="rc5_all_circuits">Alle ontstekingscircuits (TestBook-interpretatie)</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">Lire l’identification</string>
+    <string name="rc5_read_faults">Lire les défauts</string>
+    <string name="rc5_reading">Lecture en cours…</string>
+    <string name="rc5_no_identity">Identification non reçue</string>
+    <string name="rc5_request_faults">Relire les défauts pour actualiser le diagnostic</string>
+    <string name="rc5_read_complete">Dernière lecture 33 complète</string>
+    <string name="rc5_read_unconfirmed">Lecture 33 non confirmée ou partielle</string>
+    <string name="rc5_link_pending">Liaison incertaine</string>
+    <string name="rc5_unavailable">Non disponible</string>
+    <string name="rc5_identity_partial">Identification partielle : %1$d/15 octets</string>
+    <string name="rc5_type">Type : %1$s</string>
+    <string name="rc5_barcode">Code-barres : %1$s</string>
+    <string name="rc5_config">Configuration déclarée : %1$s</string>
+    <string name="rc5_driver">Airbag conducteur</string>
+    <string name="rc5_passenger1">Airbag passager 1</string>
+    <string name="rc5_passenger2">Airbag passager 2</string>
+    <string name="rc5_right">Prétensionneur droit</string>
+    <string name="rc5_left">Prétensionneur gauche</string>
+    <string name="rc5_no_circuits">Aucun circuit déclaré</string>
+    <string name="rc5_legacy">configuration héritée TestBook</string>
+    <string name="rc5_all_circuits">Tous les allumeurs (interprétation TestBook)</string>
+</resources>

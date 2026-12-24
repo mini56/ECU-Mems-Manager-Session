@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">Leggi identificazione</string>
+    <string name="rc5_read_faults">Leggi guasti</string>
+    <string name="rc5_reading">Lettura in corso…</string>
+    <string name="rc5_no_identity">Identificazione non ricevuta</string>
+    <string name="rc5_request_faults">Rileggi i guasti per aggiornare la diagnosi</string>
+    <string name="rc5_read_complete">Ultima lettura 33 completa</string>
+    <string name="rc5_read_unconfirmed">Lettura 33 non confermata o parziale</string>
+    <string name="rc5_link_pending">Connessione incerta</string>
+    <string name="rc5_unavailable">Non disponibile</string>
+    <string name="rc5_identity_partial">Identificazione parziale: %1$d/15 byte</string>
+    <string name="rc5_type">Tipo: %1$s</string>
+    <string name="rc5_barcode">Codice a barre: %1$s</string>
+    <string name="rc5_config">Configurazione dichiarata: %1$s</string>
+    <string name="rc5_driver">Airbag conducente</string>
+    <string name="rc5_passenger1">Airbag passeggero 1</string>
+    <string name="rc5_passenger2">Airbag passeggero 2</string>
+    <string name="rc5_right">Pretensionatore destro</string>
+    <string name="rc5_left">Pretensionatore sinistro</string>
+    <string name="rc5_no_circuits">Nessun circuito dichiarato</string>
+    <string name="rc5_legacy">configurazione TestBook precedente</string>
+    <string name="rc5_all_circuits">Tutti gli inneschi (interpretazione TestBook)</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">Identifikation lesen</string>
+    <string name="rc5_read_faults">Fehler lesen</string>
+    <string name="rc5_reading">Lesevorgang…</string>
+    <string name="rc5_no_identity">Identifikation nicht empfangen</string>
+    <string name="rc5_request_faults">Fehler erneut lesen, um die Diagnose zu aktualisieren</string>
+    <string name="rc5_read_complete">Letzte 33-Abfrage vollständig</string>
+    <string name="rc5_read_unconfirmed">33-Abfrage unbestätigt oder unvollständig</string>
+    <string name="rc5_link_pending">Verbindung unsicher</string>
+    <string name="rc5_unavailable">Nicht verfügbar</string>
+    <string name="rc5_identity_partial">Teilidentifikation: %1$d/15 Byte</string>
+    <string name="rc5_type">Typ: %1$s</string>
+    <string name="rc5_barcode">Barcode: %1$s</string>
+    <string name="rc5_config">Gemeldete Konfiguration: %1$s</string>
+    <string name="rc5_driver">Fahrerairbag</string>
+    <string name="rc5_passenger1">Beifahrerairbag 1</string>
+    <string name="rc5_passenger2">Beifahrerairbag 2</string>
+    <string name="rc5_right">Gurtstraffer rechts</string>
+    <string name="rc5_left">Gurtstraffer links</string>
+    <string name="rc5_no_circuits">Keine Stromkreise gemeldet</string>
+    <string name="rc5_legacy">TestBook-Altkonfiguration</string>
+    <string name="rc5_all_circuits">Alle Zündkreise (TestBook-Auslegung)</string>
+</resources>

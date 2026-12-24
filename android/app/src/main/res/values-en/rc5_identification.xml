@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">Read identification</string>
+    <string name="rc5_read_faults">Read faults</string>
+    <string name="rc5_reading">Reading…</string>
+    <string name="rc5_no_identity">Identification not received</string>
+    <string name="rc5_request_faults">Read faults again to refresh the diagnosis</string>
+    <string name="rc5_read_complete">Last 33 reading complete</string>
+    <string name="rc5_read_unconfirmed">33 reading unconfirmed or partial</string>
+    <string name="rc5_link_pending">Connection uncertain</string>
+    <string name="rc5_unavailable">Unavailable</string>
+    <string name="rc5_identity_partial">Partial identification: %1$d/15 bytes</string>
+    <string name="rc5_type">Type: %1$s</string>
+    <string name="rc5_barcode">Barcode: %1$s</string>
+    <string name="rc5_config">Declared configuration: %1$s</string>
+    <string name="rc5_driver">Driver airbag</string>
+    <string name="rc5_passenger1">Passenger airbag 1</string>
+    <string name="rc5_passenger2">Passenger airbag 2</string>
+    <string name="rc5_right">Right pretensioner</string>
+    <string name="rc5_left">Left pretensioner</string>
+    <string name="rc5_no_circuits">No circuits declared</string>
+    <string name="rc5_legacy">TestBook legacy configuration</string>
+    <string name="rc5_all_circuits">All squibs (TestBook interpretation)</string>
+</resources>

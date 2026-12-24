@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_read_identity">Leer identificación</string>
+    <string name="rc5_read_faults">Leer averías</string>
+    <string name="rc5_reading">Leyendo…</string>
+    <string name="rc5_no_identity">Identificación no recibida</string>
+    <string name="rc5_request_faults">Vuelva a leer las averías para actualizar el diagnóstico</string>
+    <string name="rc5_read_complete">Última lectura 33 completa</string>
+    <string name="rc5_read_unconfirmed">Lectura 33 no confirmada o parcial</string>
+    <string name="rc5_link_pending">Conexión incierta</string>
+    <string name="rc5_unavailable">No disponible</string>
+    <string name="rc5_identity_partial">Identificación parcial: %1$d/15 bytes</string>
+    <string name="rc5_type">Tipo: %1$s</string>
+    <string name="rc5_barcode">Código de barras: %1$s</string>
+    <string name="rc5_config">Configuración declarada: %1$s</string>
+    <string name="rc5_driver">Airbag del conductor</string>
+    <string name="rc5_passenger1">Airbag del pasajero 1</string>
+    <string name="rc5_passenger2">Airbag del pasajero 2</string>
+    <string name="rc5_right">Pretensor derecho</string>
+    <string name="rc5_left">Pretensor izquierdo</string>
+    <string name="rc5_no_circuits">Ningún circuito declarado</string>
+    <string name="rc5_legacy">configuración antigua TestBook</string>
+    <string name="rc5_all_circuits">Todos los detonadores (interpretación TestBook)</string>
+</resources>

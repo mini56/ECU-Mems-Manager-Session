@@ -113,8 +113,8 @@ public final class MainActivity extends Activity {
     private final View[] auxBar=new View[2];
     private final Button[] auxConnect=new Button[2],auxDisconnect=new Button[2];
     private int activeFamily=-1;
-    private Button rc5ClearButton;private TextView rc5ClearStatus;
-    private boolean rc5ClearReady,rc5ClearWaiting;private AtomicBoolean rc5ClearRequested;
+    private Button rc5ClearButton,rc5ReadButton,rc5IdentityButton;private TextView rc5ClearStatus,rc5IdentityView,rc5ReadStatus;
+    private boolean rc5ClearReady,rc5ClearWaiting,rc5Busy;private AtomicBoolean rc5ClearRequested,rc5ReadRequested,rc5IdentityRequested;
     private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
     private TextView reference5asStatus;private Lucas5AsNamedSettings reference5as;private String reference5asName;private TextView config5asStatus;
     private Lucas5AsNamedSettings config5asVerified;private AtomicReference<Named5asChange> config5asApplyRequested;private boolean config5asApplyWaiting;
@@ -640,6 +640,13 @@ public final class MainActivity extends Activity {
         }
         if(index==1){
             Button help=button(getString(R.string.rc5_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",auxHelp(true)));
+            rc5IdentityView=label("--",14,WHITE);margin(panel,rc5IdentityView,-2);
+            LinearLayout queries=new LinearLayout(this);
+            rc5IdentityButton=button(getString(R.string.rc5_read_identity));rc5ReadButton=button(getString(R.string.rc5_read_faults));
+            queries.addView(rc5IdentityButton,new LinearLayout.LayoutParams(0,-2,1));queries.addView(rc5ReadButton,new LinearLayout.LayoutParams(0,-2,1));margin(panel,queries,-2);
+            rc5IdentityButton.setEnabled(false);rc5ReadButton.setEnabled(false);
+            rc5IdentityButton.setOnClickListener(v->requestRc5Read(true));rc5ReadButton.setOnClickListener(v->requestRc5Read(false));
+            rc5ReadStatus=label("--",14,GREY);margin(panel,rc5ReadStatus,-2);
             rc5ClearButton=button(getString(R.string.rc5_clear));rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
             rc5ClearStatus=label("--",14,GREY);margin(panel,rc5ClearStatus,-2);
         }
@@ -670,7 +677,7 @@ public final class MainActivity extends Activity {
         if(index<4){setStatus(s,color,message);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
     private void clearValues(){
         resetLivePlot();resetMode4Plot();if(mode4LivePanel!=null)mode4LivePanel.setVisibility(View.GONE);if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
@@ -739,7 +746,7 @@ public final class MainActivity extends Activity {
         AtomicReference<Lucas5AsPlipMonitor.Command> plip5asRequest=new AtomicReference<>();plip5asRequested=plip5asRequest;
         AtomicBoolean learn5asStart=new AtomicBoolean(false),learn5asFinish=new AtomicBoolean(false);learning5asStartRequest=learn5asStart;learning5asFinishRequest=learn5asFinish;
         if(selectedFamily==4){config5asStatus.setText("--");output5asStatus.setText("--");lock5asStatus.setText(getString(R.string.lock_hint));observe5asStatus.setText("--");plip5asStatus.setText(getString(R.string.plip_inactive)+"\n"+getString(R.string.plip_warning));learning5asStatus.setText(getString(R.string.aux_learning_warning));}
-        AtomicBoolean rc5Request=new AtomicBoolean(false);rc5ClearRequested=rc5Request;if(selectedFamily==5)rc5ClearStatus.setText("--");
+        AtomicBoolean rc5Request=new AtomicBoolean(false),rc5Read=new AtomicBoolean(true),rc5Identify=new AtomicBoolean(false);rc5ClearRequested=rc5Request;rc5ReadRequested=rc5Read;rc5IdentityRequested=rc5Identify;if(selectedFamily==5){rc5ClearStatus.setText("--");rc5Busy=true;rc5ReadStatus.setText(getString(R.string.rc5_reading));}
         AtomicReference<Mems3Workshop.Mode> test3=new AtomicReference<>();workshop3Requested=test3;
         AtomicBoolean cancel3=new AtomicBoolean(false),finish3=new AtomicBoolean(false);workshop3Cancel=cancel3;workshop3Confirmed=finish3;
         AtomicReference<Mems2jLearnedSettings.Action> settingsRequest=new AtomicReference<>();settings2jRequested=settingsRequest;
@@ -1148,21 +1155,55 @@ public final class MainActivity extends Activity {
                     }
                 }else{
                     try(Rc5Session ecu=new Rc5Session(link,cancelled::get,journal)){
-                        String id=ecu.connect();journal.identity(id);
-                        connected(cancelled,5,id,"SRS RC5/EC5 / USB");
+                        String id=ecu.connect();journal.identity(id);Rc5Identification first=ecu.identification();
+                        connected(cancelled,5,"--","SRS RC5/EC5 / USB");
+                        post(()->{if(!cancelled.get())rc5IdentityView.setText(first==null?getString(R.string.rc5_no_identity):rc5IdentificationText(first));});
+                        int missed=0;
                         while(!cancelled.get()){
-                            Rc5Diagnostic.Report report=ecu.readReport();String data=report.describe();String display=Rc5Diagnostic.localized(report,key->Rc5Text.label(this,key));journal.accept(data);journal.diagnostic(System.currentTimeMillis(),data);
-                            post(()->{if(!cancelled.get()){if(!rc5ClearWaiting)auxData[1].setText(id+"\n\n"+display);rc5ClearReady=report.complete;updateRc5Clear();}});
-                            if(!cancelled.get()&&rc5Request.getAndSet(false)){
-                                Rc5Clear.Result result=ecu.clearFaults();String message=result.description();journal.accept("SRS "+message);journal.outcome("SRS "+message);if(result.after!=null)journal.diagnostic(System.currentTimeMillis(),result.after.describe());
+                            if(rc5Request.getAndSet(false)){
+                                Rc5Clear.Result result=ecu.clearFaults();String message=result.description();journal.accept("SRS "+message);journal.outcome("SRS "+message);
+                                if(result.after!=null)journal.diagnostic(System.currentTimeMillis(),result.after.describe());
                                 post(()->{
-                                    if(rc5ClearRequested!=rc5Request)return;
-                                    rc5ClearStatus.setText(message);rc5ClearWaiting=false;rc5ClearReady=false;updateRc5Clear();
-                                    auxData[1].setText(id+"\n\n"+(result.after==null?getString(R.string.rc5_no_reread):Rc5Diagnostic.localized(result.after,key->Rc5Text.label(this,key))));
+                                    if(rc5ClearRequested!=rc5Request||cancelled.get())return;
+                                    if(result.after!=null)setFamilyStatus(5,"Connecté",GREEN,"SRS RC5/EC5 / USB");
+                                    rc5ClearStatus.setText(message);rc5ClearWaiting=false;rc5Busy=false;rc5ClearReady=result.after!=null&&result.after.complete;
+                                    auxData[1].setText(result.after==null?getString(R.string.rc5_no_reread):Rc5Diagnostic.localized(result.after,key->Rc5Text.label(this,key)));
+                                    rc5ReadStatus.setText(getString(result.after!=null&&result.after.complete?R.string.rc5_read_complete:R.string.rc5_read_unconfirmed));updateRc5Clear();
                                 });
                                 if(result.uncertain())throw new IOException("Effacement SRS non confirmé");
+                                if(result.before!=null||result.after!=null)missed=0;
+                            }else if(rc5Identify.getAndSet(false)){
+                                Rc5Identification fresh=null;
+                                try{fresh=ecu.readIdentification();journal.identity(fresh.describe());missed=0;}
+                                catch(java.net.SocketTimeoutException e){journal.identity("Identification EE non confirmée");}
+                                Rc5Identification observed=fresh;
+                                post(()->{
+                                    if(cancelled.get())return;
+                                    if(observed!=null)setFamilyStatus(5,"Connecté",GREEN,"SRS RC5/EC5 / USB");
+                                    rc5IdentityView.setText(observed==null?getString(R.string.rc5_no_identity):rc5IdentificationText(observed));
+                                    auxData[1].setText(getString(R.string.rc5_request_faults));rc5ReadStatus.setText(getString(R.string.rc5_request_faults));rc5ClearReady=false;rc5Busy=false;updateRc5Clear();
+                                });
+                            }else if(rc5Read.getAndSet(false)){
+                                Rc5Diagnostic.Report report=null;
+                                try{report=ecu.readReport();journal.accept(report.describe());journal.diagnostic(System.currentTimeMillis(),report.describe());missed=0;}
+                                catch(java.net.SocketTimeoutException e){journal.diagnostic(System.currentTimeMillis(),"Lecture 33 non confirmée");}
+                                Rc5Diagnostic.Report observed=report;
+                                post(()->{
+                                    if(cancelled.get())return;
+                                    if(observed!=null)setFamilyStatus(5,"Connecté",GREEN,"SRS RC5/EC5 / USB");
+                                    auxData[1].setText(observed==null?getString(R.string.rc5_read_unconfirmed):Rc5Diagnostic.localized(observed,key->Rc5Text.label(this,key)));
+                                    rc5ReadStatus.setText(getString(observed!=null&&observed.complete?R.string.rc5_read_complete:R.string.rc5_read_unconfirmed));
+                                    rc5ClearReady=observed!=null&&observed.complete;rc5Busy=false;updateRc5Clear();
+                                });
+                            }else{
+                                boolean ok=ecu.ping();
+                                if(ok){if(missed>0)post(()->{if(!cancelled.get()){setFamilyStatus(5,"Connecté",GREEN,"SRS RC5/EC5 / USB");updateRc5Clear();}});missed=0;}
+                                else{
+                                    missed++;post(()->{if(!cancelled.get()){setFamilyStatus(5,getString(R.string.rc5_link_pending),ORANGE,"SRS RC5/EC5 / USB");rc5ClearReady=false;rc5ReadStatus.setText(getString(R.string.rc5_request_faults));updateRc5Clear();}});
+                                    if(missed>=2)throw new IOException("Deux pings SRS non confirmés");
+                                }
                             }
-                            Thread.sleep(800);
+                            Thread.sleep(500);
                         }
                     }
                 }
@@ -1786,7 +1827,32 @@ public final class MainActivity extends Activity {
                 config5asVerified=null;config5asWaiting=true;config5asReady=false;config5asStatus.setText("Lecture demandée — résultat en attente");update5asConfiguration();request.set(true);
             }).show();
     }
-    private void updateRc5Clear(){rc5ClearButton.setEnabled(active&&activeFamily==5&&stop!=null&&!stop.get()&&rc5ClearReady&&!rc5ClearWaiting);}
+    private void updateRc5Clear(){
+        boolean free=active&&activeFamily==5&&stop!=null&&!stop.get()&&!rc5ClearWaiting&&!rc5Busy;
+        rc5ClearButton.setEnabled(free&&rc5ClearReady);rc5ReadButton.setEnabled(free);rc5IdentityButton.setEnabled(free);
+    }
+    private void requestRc5Read(boolean identification){
+        AtomicBoolean request=identification?rc5IdentityRequested:rc5ReadRequested;
+        if(request==null||stop==null||stop.get()||!(identification?rc5IdentityButton:rc5ReadButton).isEnabled())return;
+        rc5Busy=true;rc5ClearReady=false;rc5ReadStatus.setText(getString(R.string.rc5_reading));updateRc5Clear();request.set(true);
+    }
+    private String rc5IdentificationText(Rc5Identification id){
+        String missing=getString(R.string.rc5_unavailable);
+        StringBuilder text=new StringBuilder();
+        if(id.payloadLength<15)text.append(getString(R.string.rc5_identity_partial,id.payloadLength)).append('\n');
+        text.append(getString(R.string.rc5_type,id.variant==1?"EC5":id.variant==2?"RC5":getString(R.string.rc5_text_16833)));
+        text.append('\n').append(getString(R.string.rc5_barcode,id.barcode==null?missing:id.barcode));
+        String cfg=missing;
+        if(id.configuration!=null){
+            List<String> names=new ArrayList<>();
+            int[] labels={R.string.rc5_driver,R.string.rc5_passenger1,R.string.rc5_passenger2,R.string.rc5_right,R.string.rc5_left};
+            for(int i=0;i<5;i++)if((id.circuitMask&(1<<i))!=0)names.add(getString(labels[i]));
+            cfg=names.isEmpty()?getString(R.string.rc5_no_circuits):String.join(", ",names);
+            if(id.configuration<0xe0)cfg=id.configuration==1?cfg+" ("+getString(R.string.rc5_legacy)+")":getString(R.string.rc5_all_circuits);
+            cfg+=" ("+String.format(Locale.ROOT,"%02X",id.configuration)+")";
+        }
+        return text.append('\n').append(getString(R.string.rc5_config,cfg)).append("\nEE : ").append(id.packetHex()).toString();
+    }
     private void askRc5Clear(){
         if(!rc5ClearButton.isEnabled()||rc5ClearRequested==null||stop==null||stop.get())return;
         AtomicBoolean token=stop,request=rc5ClearRequested;
@@ -1795,7 +1861,7 @@ public final class MainActivity extends Activity {
             .setMessage("Effacement normal des DTC, sans programmation ni réinitialisation de données de choc. Une relecture initiale complète, une demande C3 et une relecture après acquittement. Un défaut actif peut persister. Ne pas considérer l’absence de codes comme une preuve de fonctionnement SRS.")
             .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Effacer",(d,i)->{
                 if(!verified.isChecked()||request!=rc5ClearRequested||token!=stop||token.get()||!rc5ClearButton.isEnabled())return;
-                rc5ClearWaiting=true;rc5ClearReady=false;rc5ClearStatus.setText("Effacement demandé · relecture en attente");updateRc5Clear();request.set(true);
+                rc5ClearWaiting=true;rc5Busy=true;rc5ClearReady=false;rc5ClearStatus.setText("Effacement demandé · relecture en attente");updateRc5Clear();request.set(true);
             }).create();
         dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }
