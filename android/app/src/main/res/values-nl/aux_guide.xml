@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">5AS-diagnosehulp</string>
+    <string name="aux_configuration">5AS-configuratie lezen</string>
+    <string name="aux_edit">Benoemde instellingen wijzigen</string>
+    <string name="aux_compare">Vergelijken met geselecteerde back-up</string>
+    <string name="aux_outputs">5AS-uitgangstests</string>
+    <string name="aux_test">Testen</string>
+    <string name="aux_stop">Stoppen</string>
+    <string name="aux_observe">Een elektrische 5AS-ingang observeren</string>
+    <string name="aux_observe15">15 s observeren</string>
+    <string name="aux_finish">Voltooien</string>
+    <string name="aux_learning">5AS-afstandsbedieningen inleren</string>
+    <string name="aux_learning_warning">Alleen werkplaatsingreep; alle afstandsbedieningen kunnen verloren gaan.</string>
+    <string name="aux_learning_check">Ik ben de eigenaar of bevoegde reparateur. Alle te behouden compatibele afstandsbedieningen zijn aanwezig en ik beschik over de procedure en middelen om ze opnieuw in te leren.</string>
+    <string name="aux_learning_confirm">Let op: alle eerder gekoppelde afstandsbedieningen kunnen verloren gaan. Contact stabiel, voertuig vastgezet. De werkplaatsmodus volgt de PC-inleerprocedure; er worden geen sleutels of codes uitgelezen. Normale lezingen worden onderbroken. Voltooi uitdrukkelijk vóór het loskoppelen en controleer elke afstandsbediening.</string>
+    <string name="aux_learning_title">5AS-inleren bevestigen</string>
+    <string name="aux_start">Starten</string>
+    <string name="aux_cancel">Annuleren</string>
+    <string name="aux_quick_help">Gebruik alleen een 5AS-compatibele USB-adapter en zet het voertuig vast. Ruwe toestanden bewijzen geen fysieke posities. Lees en bewaar de configuratie vóór wijziging; controleer na elke ingreep. Uitgangstests zijn kort en het stoppen moet fysiek worden gecontroleerd. Inleren kan alle afstandsbedieningen wissen; alleen eigenaar of bevoegde reparateur. Verzamel alle compatibele afstandsbedieningen, voltooi uitdrukkelijk en controleer ze op het voertuig.</string>
+    <string name="aux_rc5_quick_help">Gebruik een compatibele SRS-USB-kabel en controleer de pinbezetting. Lees identificatie, storingen en toestanden. 3C-gegevens worden alleen gekoppeld als structuur en aantallen overeenkomen; eenheid en betekenis zijn onbekend. Wis storingen alleen na reparatie volgens de fabrikant. Geen reset van botsgegevens, programmering of activering van ontstekers; afwezigheid van storingen bewijst geen SRS-werking.</string>
+    <string name="aux_detail_fr">Uitgebreide hulp in het Frans</string>
+</resources>

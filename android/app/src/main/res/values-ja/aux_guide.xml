@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">5AS 診断ヘルプ</string>
+    <string name="aux_configuration">5AS 設定を読み取る</string>
+    <string name="aux_edit">名前付き設定を変更</string>
+    <string name="aux_compare">選択したバックアップと比較</string>
+    <string name="aux_outputs">5AS 出力テスト</string>
+    <string name="aux_test">テスト</string>
+    <string name="aux_stop">停止</string>
+    <string name="aux_observe">5AS 電気入力を観察</string>
+    <string name="aux_observe15">15 秒間観察</string>
+    <string name="aux_finish">終了</string>
+    <string name="aux_learning">5AS リモコン学習</string>
+    <string name="aux_learning_warning">整備作業専用。すべてのリモコン登録が失われる可能性があります。</string>
+    <string name="aux_learning_check">私は所有者または委任された修理担当者です。保持するすべての対応リモコンを用意し、再学習の手順と手段を確保しています。</string>
+    <string name="aux_learning_confirm">警告：登録済みのすべてのリモコンが失われる可能性があります。イグニッションを安定させ、車両を固定してください。整備モードは PC の学習手順に従い、キーやコードの抽出は行いません。通常の読取りは一時停止します。切断前に明示的に終了し、各リモコンを確認してください。</string>
+    <string name="aux_learning_title">5AS 学習を確認</string>
+    <string name="aux_start">開始</string>
+    <string name="aux_cancel">キャンセル</string>
+    <string name="aux_quick_help">5AS 対応 USB アダプターのみを使用し、車両を固定してください。生の状態は部品の物理的位置を証明しません。変更前に設定を読み取り保存し、作業後に確認してください。出力テストは短時間で、実際に停止したことを確認する必要があります。学習により全リモコンが消去される可能性があります。所有者または委任された修理担当者のみ実施し、対応リモコンすべてを用意し、明示的に終了して車両で確認してください。</string>
+    <string name="aux_rc5_quick_help">対応 SRS USB ケーブルを使用し、ピン配置を確認してください。識別情報、故障と状態を読み取ります。3C データは構造と件数が一致した場合のみ関連付けられます。単位と意味は未確定です。メーカー手順に従った修理後のみ故障を消去してください。衝突データのリセット、プログラミング、点火回路の作動は行いません。故障なしは SRS の動作を証明しません。</string>
+    <string name="aux_detail_fr">詳細ヘルプ（フランス語）</string>
+</resources>

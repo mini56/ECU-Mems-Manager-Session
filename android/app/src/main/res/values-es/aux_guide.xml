@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">Ayuda de diagnóstico 5AS</string>
+    <string name="aux_configuration">Leer configuración 5AS</string>
+    <string name="aux_edit">Modificar parámetros identificados</string>
+    <string name="aux_compare">Comparar con la copia seleccionada</string>
+    <string name="aux_outputs">Pruebas de salidas 5AS</string>
+    <string name="aux_test">Probar</string>
+    <string name="aux_stop">Detener</string>
+    <string name="aux_observe">Observar una entrada eléctrica 5AS</string>
+    <string name="aux_observe15">Observar 15 s</string>
+    <string name="aux_finish">Finalizar</string>
+    <string name="aux_learning">Aprendizaje de mandos 5AS</string>
+    <string name="aux_learning_warning">Solo intervención de taller; pueden perderse todos los mandos.</string>
+    <string name="aux_learning_check">Soy el propietario o reparador autorizado. Están presentes todos los mandos compatibles que se conservarán y dispongo del procedimiento y los medios para reaprenderlos.</string>
+    <string name="aux_learning_confirm">Atención: pueden perderse todos los mandos asociados anteriormente. Contacto estable y vehículo inmovilizado. El modo taller sigue el procedimiento de aprendizaje del PC; no se extrae ninguna llave ni código. Se suspenden las lecturas normales. Finalizar expresamente antes de desconectar y comprobar cada mando.</string>
+    <string name="aux_learning_title">Confirmar aprendizaje 5AS</string>
+    <string name="aux_start">Iniciar</string>
+    <string name="aux_cancel">Cancelar</string>
+    <string name="aux_quick_help">Usar solo un adaptador USB compatible con 5AS y el vehículo inmovilizado. Los estados brutos no prueban posiciones físicas. Leer y guardar la configuración antes de modificarla; verificar tras cada intervención. Las pruebas de salidas son breves y hay que comprobar físicamente la parada. El aprendizaje puede borrar todos los mandos; solo propietario o reparador autorizado. Reunir los mandos compatibles, finalizar expresamente y probarlos en el vehículo.</string>
+    <string name="aux_rc5_quick_help">Usar cable USB SRS compatible y comprobar el pinout. Leer identificación, fallos y estados. Los datos 3C solo se asocian si coinciden estructura y cantidad; unidad y significado sin determinar. Borrar fallos solo tras reparación según el fabricante. Sin reinicio de datos de choque, programación ni activación de iniciadores; la ausencia de fallos no demuestra el funcionamiento SRS.</string>
+    <string name="aux_detail_fr">Ayuda detallada en francés</string>
+</resources>

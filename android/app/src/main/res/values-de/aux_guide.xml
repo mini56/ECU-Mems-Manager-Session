@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">5AS-Diagnosehilfe</string>
+    <string name="aux_configuration">5AS-Konfiguration lesen</string>
+    <string name="aux_edit">Benannte Einstellungen ändern</string>
+    <string name="aux_compare">Mit gewählter Sicherung vergleichen</string>
+    <string name="aux_outputs">5AS-Ausgangstests</string>
+    <string name="aux_test">Testen</string>
+    <string name="aux_stop">Stoppen</string>
+    <string name="aux_observe">Einen elektrischen 5AS-Eingang beobachten</string>
+    <string name="aux_observe15">15 s beobachten</string>
+    <string name="aux_finish">Beenden</string>
+    <string name="aux_learning">5AS-Fernbedienungen anlernen</string>
+    <string name="aux_learning_warning">Nur Werkstatteingriff; alle Fernbedienungen können verloren gehen.</string>
+    <string name="aux_learning_check">Ich bin Eigentümer oder beauftragter Reparateur. Alle zu behaltenden kompatiblen Fernbedienungen sind vorhanden; Verfahren und Mittel zum erneuten Anlernen stehen bereit.</string>
+    <string name="aux_learning_confirm">Achtung: Alle zuvor angelernten Fernbedienungen können verloren gehen. Zündung stabil halten, Fahrzeug sichern. Der Werkstattmodus folgt dem PC-Anlernverfahren; es werden keine Schlüssel oder Codes extrahiert. Normale Abfragen werden ausgesetzt. Vor dem Trennen ausdrücklich beenden und jede Fernbedienung prüfen.</string>
+    <string name="aux_learning_title">5AS-Anlernen bestätigen</string>
+    <string name="aux_start">Starten</string>
+    <string name="aux_cancel">Abbrechen</string>
+    <string name="aux_quick_help">Nur einen 5AS-kompatiblen USB-Adapter bei gesichertem Fahrzeug verwenden. Rohzustände belegen keine mechanische Stellung. Konfiguration vor Änderungen lesen und sichern; nach jedem Eingriff prüfen. Ausgangstests sind kurz; das Abschalten physisch kontrollieren. Anlernen kann alle Fernbedienungen löschen. Nur Eigentümer oder beauftragter Reparateur; alle kompatiblen Fernbedienungen bereithalten, ausdrücklich beenden und am Fahrzeug prüfen.</string>
+    <string name="aux_rc5_quick_help">Kompatibles SRS-USB-Kabel verwenden und Pinbelegung prüfen. Identifikation, Fehler und Status lesen. 3C-Daten werden nur bei passenden Strukturen und Anzahlen zugeordnet; Einheit und Bedeutung sind ungeklärt. Fehler erst nach Reparatur nach Herstellervorgabe löschen. Keine Crashdaten-Rücksetzung, Programmierung oder Zündpillenansteuerung; Fehlerfreiheit beweist keine SRS-Funktion.</string>
+    <string name="aux_detail_fr">Ausführliche Hilfe auf Französisch</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">Ajuda de diagnóstico 5AS</string>
+    <string name="aux_configuration">Ler configuração 5AS</string>
+    <string name="aux_edit">Alterar parâmetros identificados</string>
+    <string name="aux_compare">Comparar com a cópia selecionada</string>
+    <string name="aux_outputs">Testes de saídas 5AS</string>
+    <string name="aux_test">Testar</string>
+    <string name="aux_stop">Parar</string>
+    <string name="aux_observe">Observar uma entrada elétrica 5AS</string>
+    <string name="aux_observe15">Observar 15 s</string>
+    <string name="aux_finish">Terminar</string>
+    <string name="aux_learning">Aprendizagem de comandos 5AS</string>
+    <string name="aux_learning_warning">Intervenção de oficina apenas; todos os comandos podem perder-se.</string>
+    <string name="aux_learning_check">Sou o proprietário ou reparador autorizado. Todos os comandos compatíveis a conservar estão presentes e disponho do procedimento e dos meios para os reaprender.</string>
+    <string name="aux_learning_confirm">Atenção: todos os comandos anteriormente associados podem perder-se. Ignição estável e veículo imobilizado. O modo oficina segue o procedimento de aprendizagem do PC; não extrai chaves nem códigos. As leituras normais são suspensas. Terminar explicitamente antes de desligar e verificar cada comando.</string>
+    <string name="aux_learning_title">Confirmar aprendizagem 5AS</string>
+    <string name="aux_start">Iniciar</string>
+    <string name="aux_cancel">Cancelar</string>
+    <string name="aux_quick_help">Utilizar apenas um adaptador USB compatível com 5AS e imobilizar o veículo. Os estados brutos não provam posições físicas. Ler e guardar a configuração antes de alterar; verificar após cada intervenção. Os testes das saídas são breves e a paragem deve ser confirmada fisicamente. A aprendizagem pode apagar todos os comandos; apenas proprietário ou reparador autorizado. Reunir todos os comandos compatíveis, terminar explicitamente e verificá-los no veículo.</string>
+    <string name="aux_rc5_quick_help">Utilizar cabo USB SRS compatível e verificar a pinagem. Ler identificação, falhas e estados. Os dados 3C só são associados se estrutura e contagem coincidirem; unidade e significado não determinados. Apagar falhas apenas após reparação segundo o fabricante. Sem reinicialização de dados de colisão, programação ou acionamento de detonadores; a ausência de falhas não prova o funcionamento SRS.</string>
+    <string name="aux_detail_fr">Ajuda detalhada em francês</string>
+</resources>

@@ -536,6 +536,10 @@ public final class MainActivity extends Activity {
         });
         margin(root,mems2jPanel,-2);
     }
+    /** Localised quick guide plus complete original French instructions. */
+    private String auxHelp(boolean srs){
+        return getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as());
+    }
     private void addAuxBlock(LinearLayout root,int index,String name){
         LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(0xff222a36);
         margin(panel,label(name,19,WHITE),-2);
@@ -549,41 +553,41 @@ public final class MainActivity extends Activity {
         margin(panel,buttons,-2);
         auxData[index]=label("--",14,WHITE);margin(panel,auxData[index],-2);
         if(index==0){
-            Button help=button("Aide diagnostic 5AS");margin(panel,help,-2);help.setOnClickListener(v->showHelpText("Lucas 5AS",AndroidHelp.lucas5as()));
-            config5asButton=button("Lire la configuration 5AS");config5asButton.setEnabled(false);margin(panel,config5asButton,-2);
+            Button help=button(getString(R.string.aux_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("Lucas 5AS",auxHelp(false)));
+            config5asButton=button(getString(R.string.aux_configuration));config5asButton.setEnabled(false);margin(panel,config5asButton,-2);
             config5asStatus=label("--",14,WHITE);margin(panel,config5asStatus,-2);
             config5asButton.setOnClickListener(v->ask5asConfiguration());
-            config5asEdit=button("Modifier les paramètres nommés");config5asEdit.setEnabled(false);margin(panel,config5asEdit,-2);config5asEdit.setOnClickListener(v->edit5asConfiguration());
-            config5asCompare=button("Comparer avec une sauvegarde sélectionnée");config5asCompare.setEnabled(false);margin(panel,config5asCompare,-2);config5asCompare.setOnClickListener(v->compare5asReference());
-            margin(panel,label("Essais de sorties 5AS",16,WHITE),-2);
+            config5asEdit=button(getString(R.string.aux_edit));config5asEdit.setEnabled(false);margin(panel,config5asEdit,-2);config5asEdit.setOnClickListener(v->edit5asConfiguration());
+            config5asCompare=button(getString(R.string.aux_compare));config5asCompare.setEnabled(false);margin(panel,config5asCompare,-2);config5asCompare.setOnClickListener(v->compare5asReference());
+            margin(panel,label(getString(R.string.aux_outputs),16,WHITE),-2);
             output5asSelector=new Spinner(this);output5asSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Lucas5AsOutput.values()));margin(panel,output5asSelector,-2);
             LinearLayout outputs=new LinearLayout(this);
-            output5asStart=button("Tester");output5asStop=button("Arrêter");
+            output5asStart=button(getString(R.string.aux_test));output5asStop=button(getString(R.string.aux_stop));
             outputs.addView(output5asStart,new LinearLayout.LayoutParams(0,-2,1));outputs.addView(output5asStop,new LinearLayout.LayoutParams(0,-2,1));margin(panel,outputs,-2);
             output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);
             output5asStatus=label("--",14,WHITE);margin(panel,output5asStatus,-2);
             output5asStart.setOnClickListener(v->ask5asOutput());
             output5asStop.setOnClickListener(v->{if(output5asCancel!=null){output5asCancel.set(true);output5asStatus.setText("Arrêt demandé — transmission STOP en attente");update5asConfiguration();}});
-            margin(panel,label("Observer une entrée électrique 5AS",16,WHITE),-2);
+            margin(panel,label(getString(R.string.aux_observe),16,WHITE),-2);
             observe5asSelector=new Spinner(this);observe5asSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Lucas5AsStatusSample.Input.values()));margin(panel,observe5asSelector,-2);
             LinearLayout observeButtons=new LinearLayout(this);
-            observe5asStart=button("Observer 15 s");observe5asFinish=button("Terminer");
+            observe5asStart=button(getString(R.string.aux_observe15));observe5asFinish=button(getString(R.string.aux_finish));
             observeButtons.addView(observe5asStart,new LinearLayout.LayoutParams(0,-2,1));observeButtons.addView(observe5asFinish,new LinearLayout.LayoutParams(0,-2,1));margin(panel,observeButtons,-2);
             observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);
             observe5asStatus=label("--",14,WHITE);margin(panel,observe5asStatus,-2);
             observe5asStart.setOnClickListener(v->ask5asObservation());
             observe5asFinish.setOnClickListener(v->{if(observe5asStop!=null){observe5asStop.set(true);observe5asStatus.setText("Fin demandée");update5asConfiguration();}});
-            margin(panel,label("Apprentissage des télécommandes 5AS",16,WHITE),-2);
+            margin(panel,label(getString(R.string.aux_learning),16,WHITE),-2);
             LinearLayout learningButtons=new LinearLayout(this);
-            learning5asStart=button("Démarrer");learning5asFinish=button("Terminer");
+            learning5asStart=button(getString(R.string.aux_start));learning5asFinish=button(getString(R.string.aux_finish));
             learningButtons.addView(learning5asStart,new LinearLayout.LayoutParams(0,-2,1));learningButtons.addView(learning5asFinish,new LinearLayout.LayoutParams(0,-2,1));margin(panel,learningButtons,-2);
             learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);
-            learning5asStatus=label("Intervention atelier uniquement ; toutes les télécommandes peuvent être perdues.",14,ORANGE);margin(panel,learning5asStatus,-2);
+            learning5asStatus=label(getString(R.string.aux_learning_warning),14,ORANGE);margin(panel,learning5asStatus,-2);
             learning5asStart.setOnClickListener(v->ask5asLearning());
             learning5asFinish.setOnClickListener(v->finish5asLearning());
         }
         if(index==1){
-            Button help=button(getString(R.string.rc5_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",AndroidHelp.rc5()));
+            Button help=button(getString(R.string.rc5_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",auxHelp(true)));
             rc5ClearButton=button(getString(R.string.rc5_clear));rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
             rc5ClearStatus=label("--",14,GREY);margin(panel,rc5ClearStatus,-2);
         }
@@ -1512,10 +1516,10 @@ public final class MainActivity extends Activity {
     private void ask5asLearning(){
         if(!learning5asStart.isEnabled()||learning5asStartRequest==null||stop==null||stop.get())return;
         AtomicBoolean token=stop,request=learning5asStartRequest;
-        CheckBox verified=new CheckBox(this);verified.setText("Je suis propriétaire ou mandaté pour cette intervention. Toutes les télécommandes compatibles à conserver sont présentes, et je dispose de la procédure et des moyens de réapprentissage.");
-        android.app.AlertDialog confirmation=new android.app.AlertDialog.Builder(this).setTitle("Confirmer l’apprentissage 5AS")
-            .setMessage("Attention : les télécommandes déjà associées peuvent toutes être perdues. Contact stable, véhicule immobilisé. Le mode atelier suit la procédure d’apprentissage du logiciel PC ; aucune clé ni aucun code n’est extrait. Les lectures normales sont suspendues. Terminer explicitement avant la déconnexion et vérifier chaque télécommande.")
-            .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Démarrer",(d,i)->{
+        CheckBox verified=new CheckBox(this);verified.setText(getString(R.string.aux_learning_check));
+        android.app.AlertDialog confirmation=new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.aux_learning_title))
+            .setMessage(getString(R.string.aux_learning_confirm))
+            .setView(verified).setNegativeButton(getString(R.string.aux_cancel),null).setPositiveButton(getString(R.string.aux_start),(d,i)->{
                 if(!verified.isChecked()||request!=learning5asStartRequest||token!=stop||token.get()||!learning5asStart.isEnabled())return;
                 config5asVerified=null;config5asStatus.setText("Configuration à relire après l’apprentissage.");learning5asWaiting=true;learning5asStatus.setText("Démarrage demandé — dialogue normal suspendu");update5asConfiguration();request.set(true);
             }).create();

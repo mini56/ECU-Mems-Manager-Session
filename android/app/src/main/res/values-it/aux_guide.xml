@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">Guida diagnostica 5AS</string>
+    <string name="aux_configuration">Leggi configurazione 5AS</string>
+    <string name="aux_edit">Modifica parametri identificati</string>
+    <string name="aux_compare">Confronta con il backup selezionato</string>
+    <string name="aux_outputs">Test uscite 5AS</string>
+    <string name="aux_test">Prova</string>
+    <string name="aux_stop">Arresta</string>
+    <string name="aux_observe">Osserva un ingresso elettrico 5AS</string>
+    <string name="aux_observe15">Osserva per 15 s</string>
+    <string name="aux_finish">Termina</string>
+    <string name="aux_learning">Apprendimento telecomandi 5AS</string>
+    <string name="aux_learning_warning">Solo intervento in officina; tutti i telecomandi potrebbero essere persi.</string>
+    <string name="aux_learning_check">Sono il proprietario o il riparatore autorizzato. Tutti i telecomandi compatibili da conservare sono presenti e dispongo della procedura e dei mezzi per riapprenderli.</string>
+    <string name="aux_learning_confirm">Attenzione: tutti i telecomandi già associati potrebbero essere persi. Quadro stabile e veicolo immobilizzato. La modalità officina segue la procedura di apprendimento PC; non estrae chiavi né codici. Le letture normali sono sospese. Terminare esplicitamente prima di scollegare e verificare ogni telecomando.</string>
+    <string name="aux_learning_title">Conferma apprendimento 5AS</string>
+    <string name="aux_start">Avvia</string>
+    <string name="aux_cancel">Annulla</string>
+    <string name="aux_quick_help">Usare solo un adattatore USB compatibile 5AS e immobilizzare il veicolo. Gli stati grezzi non dimostrano le posizioni fisiche. Leggere e salvare la configurazione prima di modificarla; verificare dopo ogni intervento. I test delle uscite sono brevi e l’arresto va controllato fisicamente. L’apprendimento può cancellare tutti i telecomandi; solo proprietario o riparatore autorizzato. Riunire tutti i telecomandi compatibili, terminare esplicitamente e verificarli sul veicolo.</string>
+    <string name="aux_rc5_quick_help">Usare un cavo USB SRS compatibile e controllare la piedinatura. Leggere identificazione, guasti e stati. I dati 3C sono associati solo se strutture e conteggi coincidono; unità e significato non determinati. Cancellare guasti solo dopo riparazione secondo il costruttore. Nessun reset dati urto, programmazione o attivazione inneschi; assenza di guasti non prova il funzionamento SRS.</string>
+    <string name="aux_detail_fr">Guida dettagliata in francese</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">Aide diagnostic 5AS</string>
+    <string name="aux_configuration">Lire la configuration 5AS</string>
+    <string name="aux_edit">Modifier les paramètres nommés</string>
+    <string name="aux_compare">Comparer avec une sauvegarde sélectionnée</string>
+    <string name="aux_outputs">Essais de sorties 5AS</string>
+    <string name="aux_test">Tester</string>
+    <string name="aux_stop">Arrêter</string>
+    <string name="aux_observe">Observer une entrée électrique 5AS</string>
+    <string name="aux_observe15">Observer 15 s</string>
+    <string name="aux_finish">Terminer</string>
+    <string name="aux_learning">Apprentissage des télécommandes 5AS</string>
+    <string name="aux_learning_warning">Intervention atelier uniquement ; toutes les télécommandes peuvent être perdues.</string>
+    <string name="aux_learning_check">Je suis propriétaire ou mandaté pour cette intervention. Toutes les télécommandes compatibles à conserver sont présentes, et je dispose de la procédure et des moyens de réapprentissage.</string>
+    <string name="aux_learning_confirm">Attention : les télécommandes déjà associées peuvent toutes être perdues. Contact stable, véhicule immobilisé. Le mode atelier suit la procédure d’apprentissage du logiciel PC ; aucune clé ni aucun code n’est extrait. Les lectures normales sont suspendues. Terminer explicitement avant la déconnexion et vérifier chaque télécommande.</string>
+    <string name="aux_learning_title">Confirmer l’apprentissage 5AS</string>
+    <string name="aux_start">Démarrer</string>
+    <string name="aux_cancel">Annuler</string>
+    <string name="aux_quick_help">Utiliser uniquement un adaptateur USB compatible 5AS et un véhicule immobilisé. Les états bruts ne prouvent pas la position des organes. Lire et sauvegarder la configuration avant modification ; vérifier après chaque intervention. Les essais de sorties sont brefs et l’arrêt doit être contrôlé physiquement. L’apprentissage peut effacer toutes les télécommandes ; réserver au propriétaire ou réparateur mandaté, réunir toutes les télécommandes compatibles, terminer explicitement et les vérifier sur le véhicule.</string>
+    <string name="aux_rc5_quick_help">Utiliser un câble USB SRS compatible et vérifier le brochage. Lire l’identification, les défauts et leur état. Les informations 3C ne sont associées que si les structures et décomptes correspondent ; unité et signification non établies. Effacer les défauts uniquement après réparation selon le constructeur. Aucune remise à zéro de données de choc, programmation ou commande d’allumeur ; l’absence de défaut ne prouve pas le fonctionnement SRS.</string>
+    <string name="aux_detail_fr">Aide détaillée en français</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aux_help">5AS diagnostic help</string>
+    <string name="aux_configuration">Read 5AS configuration</string>
+    <string name="aux_edit">Edit named settings</string>
+    <string name="aux_compare">Compare with selected backup</string>
+    <string name="aux_outputs">5AS output tests</string>
+    <string name="aux_test">Test</string>
+    <string name="aux_stop">Stop</string>
+    <string name="aux_observe">Observe a 5AS electrical input</string>
+    <string name="aux_observe15">Observe for 15 s</string>
+    <string name="aux_finish">Finish</string>
+    <string name="aux_learning">5AS remote learning</string>
+    <string name="aux_learning_warning">Workshop intervention only; all remotes may be lost.</string>
+    <string name="aux_learning_check">I am the owner or authorised repairer. All compatible remotes to retain are present, and I have the procedure and means to relearn them.</string>
+    <string name="aux_learning_confirm">Warning: all previously paired remotes may be lost. Keep the ignition stable and the vehicle stationary. Workshop mode follows the PC learning procedure; no key or code is extracted. Normal reads are suspended. Finish explicitly before disconnection and verify each remote.</string>
+    <string name="aux_learning_title">Confirm 5AS learning</string>
+    <string name="aux_start">Start</string>
+    <string name="aux_cancel">Cancel</string>
+    <string name="aux_quick_help">Use only a 5AS-compatible USB adapter and a stationary vehicle. Raw states do not prove physical positions. Read and save the configuration before changing it; verify after each intervention. Output tests are brief and stopping must be checked physically. Learning can erase all remotes; owner or authorised repairer only. Gather all compatible remotes, finish explicitly and verify them on the vehicle.</string>
+    <string name="aux_rc5_quick_help">Use a compatible SRS USB cable and check the pinout. Read identification, faults and their states. 3C data is associated only when structures and counts match; unit and meaning are not established. Clear faults only after repair according to the manufacturer. No crash-data reset, programming or squib activation; absence of faults does not prove SRS operation.</string>
+    <string name="aux_detail_fr">Detailed help in French</string>
+</resources>
