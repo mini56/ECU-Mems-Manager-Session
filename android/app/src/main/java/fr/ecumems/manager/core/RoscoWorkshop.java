@@ -51,12 +51,15 @@ public final class RoscoWorkshop {
         TEMP_RECURRENCE("Températures — récurrence des défauts DTC0 (CC)",0,0),
         RESTART_ECU("Réinitialiser le calculateur (FA)",0,0),
         MODE4_BENCH("Mode 4 — lecture RAM sur banc",0,0),
-        MODE4_LIVE("Mode 4 — injection en direct",0,0);
+        MODE4_LIVE("Mode 4 — injection en direct",0,0),
+        MODE4_RAPID_1("Injection RAM — phase 1 au ralenti",0,0),
+        MODE4_RAPID_2("Injection RAM — phase 2 transitoire",0,0);
         public final String label;final int on,off;
         Action(String label,int on,int off){this.label=label;this.on=on;this.off=off;}
         public boolean restartEcu(){return this==RESTART_ECU;}
         public boolean mode4Bench(){return this==MODE4_BENCH;}
         public boolean mode4Live(){return this==MODE4_LIVE;}
+        public boolean mode4Rapid(){return this==MODE4_RAPID_1||this==MODE4_RAPID_2;}
         public boolean temperatureRecurrence(){return this==TEMP_RECURRENCE;}
         public boolean manualIac(){return this==IAC_OPEN||this==IAC_CLOSE||this==IAC_TARGET;}
         public boolean singleCorrection(){return this==FUEL_TRIM_PLUS||this==FUEL_TRIM_MINUS||this==IDLE_SPEED_PLUS||this==IDLE_SPEED_MINUS||this==IGNITION_ADVANCE_PLUS||this==IGNITION_ADVANCE_MINUS;}
@@ -69,7 +72,7 @@ public final class RoscoWorkshop {
         public boolean pulse(){return this==INJECTOR_LEGACY||this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23||this==IGNITION_COIL;}
         public boolean groupInjection(){return this==INJECTORS_MPI||this==INJECTORS_14||this==INJECTORS_23;}
         public boolean instrument(){return this==GAUGE_MIN||this==GAUGE_MAX||this==TACHOMETER;}
-        public boolean supportedBy(boolean mems19){return this==TACHOMETER?mems19:(this==GAUGE_MIN||this==GAUGE_MAX)?!mems19:true;}
+        public boolean supportedBy(boolean mems19){return mode4Rapid()?!mems19:this==TACHOMETER?mems19:(this==GAUGE_MIN||this==GAUGE_MAX)?!mems19:true;}
         @Override public String toString(){return label;}
     }
     public static final long OUTPUT_DURATION_MS=1000;
@@ -98,7 +101,7 @@ public final class RoscoWorkshop {
         }
     }
     static OutputResult output(Action action,OutputTransport transport,BooleanSupplier stopped,LongSupplier clock){
-        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action.mode4Bench()||action.mode4Live()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
+        if(action==null||action==Action.STEPPER||action.manualIac()||action.instrument()||action.pulse()||action.adjustment()||action.hotMaintenance()||action.singleCorrection()||action.trimExercise()||action.temperatureRecurrence()||action.restartEcu()||action.mode4Bench()||action.mode4Live()||action.mode4Rapid()||action==Action.RELEASE_ALL)throw new IllegalArgumentException("Timed output");
         OutputResult r=new OutputResult(action);
         try{
             if(stopped.getAsBoolean()){r.interrupted=true;return r;}

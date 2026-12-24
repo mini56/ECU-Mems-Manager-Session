@@ -17,7 +17,7 @@ public final class RoscoSession implements Closeable {
     private boolean localEcho, connected, closed;
     private byte[] identity;
     private boolean haveSample,identityAttempted;
-    private String firmwareName="";
+    private String firmwareName="",rapidPhase1Firmware="";
 
     public RoscoSession(SerialLink link, boolean mems19, BooleanSupplier cancelled, Consumer<String> trace) {
         this.link=link; this.mems19=mems19; this.trace=trace;
@@ -330,6 +330,7 @@ public final class RoscoSession implements Closeable {
     /** One bounded Mode 4 reading, on the same exclusive serial owner. */
     public RoscoMode4Probe.Result probeMode4(BooleanSupplier stopped)throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        rapidPhase1Firmware="";
         RoscoMode4Probe.Result result=RoscoMode4Probe.run(mems19,firmwareName,localEcho,mode4Transport(),stopped);
         trace.accept(result.description());
         if(result.uncertain())connected=false;
@@ -338,14 +339,44 @@ public final class RoscoSession implements Closeable {
     /** Continuous injection capture, manually stopped; no unrelated polling. */
     public RoscoMode4Live.Result liveMode4(BooleanSupplier stopped,Consumer<RoscoMode4Probe.Reading> onRaw,Consumer<RoscoMode4Live.Sample> onSample)throws IOException{
         if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        rapidPhase1Firmware="";
         RoscoMode4Live.Result result=RoscoMode4Live.run(mems19,firmwareName,localEcho,mode4Transport(),stopped,Wire::now,onRaw,onSample);
         trace.accept(result.description());
         if(result.uncertain())connected=false;
         return result;
     }
-    private RoscoMode4Live.Transport mode4Transport(){
-        return new RoscoMode4Live.Transport(){
+    /** Two explicit phases, bound to the exact D1 and this serial session. */
+    public RoscoRapidInjection.Result rapidInjection(boolean phase2,BooleanSupplier stopped)throws IOException{
+        if(!connected||closed||!haveSample)throw new IOException("Session diagnostic non établie");
+        boolean eligible=!rapidPhase1Firmware.isEmpty()&&rapidPhase1Firmware.equals(firmwareName);
+        rapidPhase1Firmware=""; // one use, even on a failed or canceled phase 2
+        RoscoRapidInjection.Result result=RoscoRapidInjection.run(phase2,eligible,mems19,firmwareName,localEcho,mode4Transport(),stopped,Wire::now);
+        if(result.phase1Ready)rapidPhase1Firmware=firmwareName;
+        if(result.uncertain())connected=false;
+        trace.accept(result.describe());
+        return result;
+    }
+    public void invalidateRapidPhase(){rapidPhase1Firmware="";}
+    private RoscoRapidInjection.Transport mode4Transport(){
+        return new RoscoRapidInjection.Transport(){
             @Override public byte[] exchange(int cmd)throws IOException{return mode4Exchange(cmd);}
+            @Override public boolean identityMatch()throws IOException{
+                wire.sendWithin(Hex.bytes(0xd1),Wire.now()+400);
+                Wire.Burst reply=wire.capture(350,900,2048);
+                if(!reply.quiet||reply.overflow)throw new IOException("D1 de contrôle non délimité");
+                if(reply.bytes.length<1||Hex.u(reply.bytes[0])!=0xd1||
+                    (localEcho&&(reply.bytes.length<2||Hex.u(reply.bytes[1])!=0xd1)))return false;
+                return !firmwareName.isEmpty()&&firmwareName.equals(RoscoIdentity.firmware(identity,reply.bytes,localEcho));
+            }
+            @Override public byte[] fastWord(int cmd,int exactLength)throws IOException{
+                if(wire.bufferedInput())throw new IOException("Octets résiduels avant lecture rapide");
+                long deadline=Wire.now()+120;
+                wire.sendWithin(Hex.bytes(cmd),deadline);
+                long remaining=deadline-Wire.now();if(remaining<=0)throw new IOException("Délai RAM rapide épuisé");
+                byte[] result=wire.exact(exactLength,(int)remaining);
+                if(wire.bufferedInput())throw new IOException("Octets supplémentaires après mot RAM");
+                return result;
+            }
             @Override public Integer normalRpm()throws IOException{
                 long start=Wire.now();byte[] raw=frameWithin(0x80,start+RoscoWorkshop.MAX_SAMPLE_MS);
                 if(raw.length<3||Hex.u(raw[0])!=raw.length||Wire.now()-start>RoscoWorkshop.MAX_SAMPLE_MS)return null;

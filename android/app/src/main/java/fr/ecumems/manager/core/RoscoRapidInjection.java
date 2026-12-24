@@ -121,7 +121,8 @@ public final class RoscoRapidInjection {
                 try{r.normalConfirmed=transport.restore(echo);}
                 catch(IOException e){r.normalConfirmed=false;}
             }
-            if(r.normalConfirmed&&!stopped.getAsBoolean()&&r.detail.isEmpty()){
+            if(stopped.getAsBoolean())r.interrupted=true;
+            if(r.normalConfirmed&&!r.interrupted&&r.detail.isEmpty()){
                 r.rpmAfter=transport.normalRpm();
                 if(r.rpmAfter==null)r.detail="Contrôle final du régime non reçu";
                 else if(!phase2&&r.reads>0)r.phase1Ready=true;
