@@ -98,6 +98,22 @@ public final class Rc5Diagnostic {
             return b.toString();
         }
     }
+    /** Display-only localisation. Canonical describe() remains unchanged for session records. */
+    public static String localized(Report report,java.util.function.IntFunction<String> text){
+        StringBuilder b=new StringBuilder(text.apply(-1)).append('\n');
+        for(Fault fault:report.faults){
+            int state=fault.key==16880?16833:fault.code>=0x2000&&fault.code<=0x2fff?16832:16831;
+            b.append(String.format(Locale.ROOT,"%04X",fault.code)).append(" — ").append(text.apply(state)).append(" — ").append(text.apply(fault.key));
+            if(fault.supplementary!=null)b.append(" ; 3C : ").append(fault.supplementary).append(' ').append(text.apply(-7));
+            b.append('\n');
+        }
+        if(!report.complete)b.append(text.apply(-2)).append('\n');
+        else if(report.faults.isEmpty())b.append(text.apply(-3)).append('\n');
+        b.append("33 : ").append(Hex.of(report.primary));
+        if(report.extra!=null)b.append("\n3C : ").append(Hex.of(report.extra)).append(' ').append(text.apply(report.associated?-4:-5));
+        else if(report.complete&&!report.faults.isEmpty())b.append("\n3C : ").append(text.apply(-6));
+        return b.toString();
+    }
     public static Report decode(byte[] primary,byte[] extra,int variant){
         if(!reply(primary,0x33))throw new IllegalArgumentException("Réponse SRS 33 invalide");
         int count=(primary.length-3)/2;boolean complete=(primary.length-3)%2==0;

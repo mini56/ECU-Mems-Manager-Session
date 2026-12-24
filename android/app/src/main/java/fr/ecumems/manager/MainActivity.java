@@ -583,8 +583,8 @@ public final class MainActivity extends Activity {
             learning5asFinish.setOnClickListener(v->finish5asLearning());
         }
         if(index==1){
-            Button help=button("Aide diagnostic SRS");margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",AndroidHelp.rc5()));
-            rc5ClearButton=button("Effacer les défauts SRS");rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
+            Button help=button(getString(R.string.rc5_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",AndroidHelp.rc5()));
+            rc5ClearButton=button(getString(R.string.rc5_clear));rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
             rc5ClearStatus=label("--",14,GREY);margin(panel,rc5ClearStatus,-2);
         }
         auxConnect[index].setOnClickListener(v->requestConnection(index+4));
@@ -1005,14 +1005,14 @@ public final class MainActivity extends Activity {
                         String id=ecu.connect();journal.identity(id);
                         connected(cancelled,5,id,"SRS RC5/EC5 / USB");
                         while(!cancelled.get()){
-                            Rc5Diagnostic.Report report=ecu.readReport();String data=report.describe();journal.accept(data);journal.diagnostic(System.currentTimeMillis(),data);
-                            post(()->{if(!cancelled.get()){if(!rc5ClearWaiting)auxData[1].setText(id+"\n\n"+data);rc5ClearReady=report.complete;updateRc5Clear();}});
+                            Rc5Diagnostic.Report report=ecu.readReport();String data=report.describe();String display=Rc5Diagnostic.localized(report,key->Rc5Text.label(this,key));journal.accept(data);journal.diagnostic(System.currentTimeMillis(),data);
+                            post(()->{if(!cancelled.get()){if(!rc5ClearWaiting)auxData[1].setText(id+"\n\n"+display);rc5ClearReady=report.complete;updateRc5Clear();}});
                             if(!cancelled.get()&&rc5Request.getAndSet(false)){
                                 Rc5Clear.Result result=ecu.clearFaults();String message=result.description();journal.accept("SRS "+message);journal.outcome("SRS "+message);if(result.after!=null)journal.diagnostic(System.currentTimeMillis(),result.after.describe());
                                 post(()->{
                                     if(rc5ClearRequested!=rc5Request)return;
                                     rc5ClearStatus.setText(message);rc5ClearWaiting=false;rc5ClearReady=false;updateRc5Clear();
-                                    auxData[1].setText(id+"\n\n"+(result.after==null?"Aucune relecture confirmée":result.after.describe()));
+                                    auxData[1].setText(id+"\n\n"+(result.after==null?getString(R.string.rc5_no_reread):Rc5Diagnostic.localized(result.after,key->Rc5Text.label(this,key))));
                                 });
                                 if(result.uncertain())throw new IOException("Effacement SRS non confirmé");
                             }
