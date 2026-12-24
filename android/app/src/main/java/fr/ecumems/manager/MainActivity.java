@@ -746,9 +746,12 @@ public final class MainActivity extends Activity {
     }
     private void askMems2jWorkshop(){
         if(!workshop2jButton.isEnabled()||workshop2jRequested==null||stop==null||stop.get())return;
-        Mems2jWorkshop.Action action=(Mems2jWorkshop.Action)workshop2jSelector.getSelectedItem();
-        if(action==null)return;
+        askMems2jWorkshop((Mems2jWorkshop.Action)workshop2jSelector.getSelectedItem());
+    }
+    private void askMems2jWorkshop(Mems2jWorkshop.Action action){
+        if(action==null||!workshop2jButton.isEnabled()||workshop2jRequested==null||stop==null||stop.get())return;
         AtomicReference<Mems2jWorkshop.Request> request=workshop2jRequested;AtomicBoolean token=stop;
+        if(action==Mems2jWorkshop.Action.SUBSYSTEM_MENU){askSubsystem(request,token);return;}
         if(action==Mems2jWorkshop.Action.SCHEDULER_K){
             new android.app.AlertDialog.Builder(this).setTitle("Ordre de test DDBR8002 — dépendance K").setItems(Mems2jSchedulerK.labels(),(d,index)->{
                 if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(action,0,index));
@@ -863,10 +866,38 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
         }).setNegativeButton("Annuler",null).show();
     }
+    private void askSubsystem(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token){
+        new android.app.AlertDialog.Builder(this).setTitle("Sous-systèmes DDBR2907").setItems(Mems2jSubsystem.LABELS,(d,index)->{
+            if(!current2jContext(request,token)||!workshop2jButton.isEnabled())return;
+            int k=Mems2jSubsystem.kIndex(index),warm=Mems2jSubsystem.warmIndex(index);
+            if(k>=0){
+                Runnable next=()->{if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.SCHEDULER_K,0,k));};
+                if(index==1)new android.app.AlertDialog.Builder(this).setTitle("Climatisation réellement équipée ?").setPositiveButton("Oui",(a,n)->next.run()).setNegativeButton("Non / arrêter",null).show();else next.run();
+                return;
+            }
+            if(warm!=-1){
+                new android.app.AlertDialog.Builder(this).setTitle("Motorisation réelle — DDBR2907").setItems(Mems2jVehicleReferences.PROFILES,(d2,profile)->{
+                    if(!current2jContext(request,token)||!workshop2jButton.isEnabled())return;
+                    if(warm==-2){
+                        new android.app.AlertDialog.Builder(this).setTitle("Kilométrage constructeur (miles)").setItems(Mems2jVehicleReferences.BANDS,(d3,band)->{
+                            if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.WARM_GUIDED,profile,band));
+                        }).setNegativeButton("Annuler",null).show();return;
+                    }
+                    if(!Mems2jWarmGuided.valid(profile,warm)){new android.app.AlertDialog.Builder(this).setTitle("Butée réglable non prévue dans ce parcours pour ce profil").setPositiveButton("Terminer",null).show();return;}
+                    confirmMems2jWorkshop(request,token,new Mems2jWorkshop.Request(Mems2jWorkshop.Action.WARM_GUIDED,profile,warm));
+                }).setNegativeButton("Annuler",null).show();return;
+            }
+            Mems2jWorkshop.Action direct=Mems2jSubsystem.direct(index);
+            if(direct==Mems2jWorkshop.Action.LAMBDA){
+                new android.app.AlertDialog.Builder(this).setTitle("Sonde(s) lambda réellement équipée(s) ?").setPositiveButton("Oui",(a,n)->{if(current2jContext(request,token))askMems2jWorkshop(direct);}).setNegativeButton("Non / arrêter",null).show();
+            }else if(direct==Mems2jWorkshop.Action.SELF_TEST_READ){
+                new android.app.AlertDialog.Builder(this).setTitle("DDBR4406 — résultat ou checksum ROM").setItems(new String[]{"Lire résultat mémorisé","Demander checksum ROM C8"},(a,n)->{if(current2jContext(request,token))askMems2jWorkshop(n==0?Mems2jWorkshop.Action.SELF_TEST_READ:Mems2jWorkshop.Action.ROM_TEST);}).setNegativeButton("Annuler",null).show();
+            }else if(direct!=null)askMems2jWorkshop(direct);
+        }).setNegativeButton("Annuler",null).show();
+    }
     private void askCruiseExternal(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token){
         if(!current2jContext(request,token))return;
-        new android.app.AlertDialog.Builder(this).setTitle("DDBR5604 — relais identifié sur banc isolé")
-            .setMessage("Contrôle uniquement sur banc isolé et protégé, jamais en circulation. Comparer deux mesures externes déjà réalisées sans forçage ECU, ou sélectionner l’essai court existant AA avec pince CC.")
+        new android.app.AlertDialog.Builder(this).setTitle("DDBR5604 — banc isolé et protégé uniquement, jamais en circulation")
             .setItems(new String[]{"Comparer les mesures externes (aucune commande ECU)","Essai actif AA sur banc isolé"},(d,mode)->{
                 if(!current2jContext(request,token))return;
                 new android.app.AlertDialog.Builder(this).setTitle("Véhicule réel du relais identifié").setItems(Mems2jCurrent.PROFILES,(d2,profile)->{
