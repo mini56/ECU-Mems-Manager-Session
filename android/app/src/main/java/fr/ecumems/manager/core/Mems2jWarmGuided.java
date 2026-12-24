@@ -53,6 +53,7 @@ public final class Mems2jWarmGuided {
             stage=target.action.label;progress.accept("3/3 — "+stage);
             Mems2jWorkshop.Result finalResult=single.execute(target);r.attempted=finalResult.attempted;r.acknowledged=finalResult.acknowledged;
             r.failed|=finalResult.uncertain();r.interrupted|=finalResult.interrupted;
+            if(!r.failed&&!r.interrupted)r.idleAdvice=finalResult.idleAdvice;
             report.append(finalResult.description()).append('\n');trace.accept("DDBR2907 "+finalResult.description());
             r.guidedChildReceived=accepted(finalResult)&&!stop.getAsBoolean();
         }catch(IOException|RuntimeException e){r.failed=!stop.getAsBoolean();report.append("Échange interrompu : ").append(e.getMessage()).append('\n');}

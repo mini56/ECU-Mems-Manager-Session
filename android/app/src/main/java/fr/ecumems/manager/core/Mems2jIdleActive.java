@@ -197,6 +197,7 @@ final class Mems2jIdleActive {
             }
             r.failed|=tx.unresolved();r.interrupted=stop.getAsBoolean();
             boolean complete=released&&restored&&(rise||limitObserved)&&!r.failed&&!r.interrupted;
+            r.idleAdvice=Mems2jIdleFollowUp.stepper(complete,r.attempted,released,rise,r.interrupted,r.failed);
             r.detail=reason+" · "+samples+" échantillon(s) actifs, limite "+limit+"/"+r.request.channel+" pas"+
                 (Double.isNaN(baseline)?"":" · régime moyen initial "+baseline+" tr/min, pic "+peak+", hausse "+(peak-baseline))+
                 (lastPosition<0?"":" · dernière position active estimée "+lastPosition/2.0+" pas")+
@@ -209,7 +210,7 @@ final class Mems2jIdleActive {
     static void runB5(Mems2jWorkshop.Result r,Mems2jIac.Transport tx,String rom,BooleanSupplier stop,LongSupplier clock,Mems2jWorkshop.Pause pause,Consumer<String> progress){runB5(r,tx,rom,stop,()->false,clock,pause,progress);}
     static void runB5(Mems2jWorkshop.Result r,Mems2jIac.Transport tx,String rom,BooleanSupplier stop,BooleanSupplier finish,LongSupplier clock,Mems2jWorkshop.Pause pause,Consumer<String> progress){
         Mems2jIac.Layout l=Mems2jIac.layout(rom);
-        boolean possibleForce=false,ambiguous=false,released=false,restored=false;
+        boolean possibleForce=false,ambiguous=false,released=false,restored=false,lostIdleConditions=false;
         int samples=0,stableTarget=0,qualifiedPosition=-1;Snapshot initial=null,last=null,finalState=null;String reason="Conditions initiales non confirmées";byte[] expected=Hex.bytes(0x70,B5);
         try{
             if(l==null){reason="Disposition du masque de forçage non corroborée ; lecture normale disponible";return;}
@@ -224,7 +225,7 @@ final class Mems2jIdleActive {
             reason="Limite de temps ou échantillons";
             for(int n=0;n<ACTIVE_LIMIT&&!stop.getAsBoolean()&&!finish.getAsBoolean()&&clock.getAsLong()<deadline;n++){
                 last=snapshot(tx,false,false,deadline,stop,clock);
-                if(!last.safe(501,1000)){reason="Conditions de ralenti perdues";break;}
+                if(!last.safe(501,1000)){lostIdleConditions=true;reason="Conditions de ralenti perdues";break;}
                 if(possibleForce){
                     ForceMask still=mask(tx,l,deadline,stop,clock);
                     if(still==null||!still.b5()){reason="Forçage B5 exclusif perdu ; aucun redémarrage";break;}
@@ -238,7 +239,7 @@ final class Mems2jIdleActive {
                 if(!accepted){reason=refused?"B5 refusé":"Acquittement B5 non confirmé";break;}
                 if(stop.getAsBoolean()||clock.getAsLong()>=deadline)break;
                 last=snapshot(tx,false,false,deadline,stop,clock);
-                if(!last.safe(501,1000)){reason="Conditions perdues après demande B5";break;}
+                if(!last.safe(501,1000)){lostIdleConditions=true;reason="Conditions perdues après demande B5";break;}
                 ForceMask active=mask(tx,l,deadline,stop,clock);
                 if(active==null||!active.b5()){reason="Masque B5 exclusif non confirmé";break;}
                 samples++;qualifiedPosition=last.position;stableTarget=Mems2jVehicleReferences.stopPosition(r.request.topology,qualifiedPosition)==0?stableTarget+1:0;
@@ -274,11 +275,13 @@ final class Mems2jIdleActive {
                 }
             }
             r.failed|=tx.unresolved();r.interrupted=stop.getAsBoolean();
+            boolean targetFinished=stableTarget>=2&&released&&restored&&!r.failed&&!r.interrupted&&reason.startsWith("Fin demandée par l’opérateur");
+            r.idleAdvice=Mems2jIdleFollowUp.throttle(lostIdleConditions,last!=null&&last.complete,last!=null&&(last.switches&1)==0,possibleForce,released,targetFinished,r.interrupted,r.failed);
             r.detail=reason+" · "+samples+" échantillon(s) sous forçage logique confirmé"+
                 (initial==null?"":" · Initial : "+initial.summary())+(last==null?"":" · Dernier : "+last.summary())+
                 (finalState==null?"":" · Final : "+finalState.summary())+
                 (possibleForce?" · Retour ralenti "+(restored?"observé":"non confirmé"):" · Aucun forçage confirmé")+
-                " · "+Mems2jVehicleReferences.stopDescription(r.request.topology,qualifiedPosition)+(stableTarget>=2&&released&&restored&&!r.failed&&!r.interrupted&&reason.startsWith("Fin demandée par l’opérateur")?" · Cible observée à la dernière série, fin manuelle et retour logique observés":" · Cible ou retour non qualifié")+
+                " · "+Mems2jVehicleReferences.stopDescription(r.request.topology,qualifiedPosition)+(targetFinished?" · Cible observée à la dernière série, fin manuelle et retour logique observés":" · Cible ou retour non qualifié")+
                 " · Contrôle mécanique distinct ; pas de réglage de la mémoire d’apprentissage.";
         }
     }
