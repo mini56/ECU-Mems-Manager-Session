@@ -1,6 +1,6 @@
-# Avancement Android — après A172 (24/12/2026)
+# Avancement Android — après A180 (24/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons historiques, dont 58 applicables au périmètre PC confirmé par Claude le 24/12/2026. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 90 % de couverture de la grille applicable avec un pourcentage de validation réelle. Deux jalons génériques MEMS 3 (sorties et adaptations), absents du programme PC examiné, sont retirés de la cible sur demande explicite de Claude, pas déclarés réalisés. Comparaison avec la grille historique inchangée : 52/60 = 87 %.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons historiques, dont 58 applicables au périmètre PC confirmé par Claude le 24/12/2026. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 91 % de couverture de la grille applicable avec un pourcentage de validation réelle. Deux jalons génériques MEMS 3 (sorties et adaptations), absents du programme PC examiné, sont retirés de la cible sur demande explicite de Claude, pas déclarés réalisés. Comparaison avec la grille historique inchangée : 53/60 = 88 %.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
@@ -9,9 +9,9 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons h
 | MEMS 2J | 12 | 12 | 100 % |
 | MEMS 3 (périmètre PC) | 6 | 6 (+2 N/A) | 100 % |
 | Lucas 5AS | 3 | 6 | 50 % |
-| SRS RC5 / EC5 | 5 | 6 | 83 % |
+| SRS RC5 / EC5 | 6 | 6 | 100 % |
 | Interface, aide, présentation | 6 | 8 | 75 % |
-| **Total applicable** | **52** | **58** | **90 %** |
+| **Total applicable** | **53** | **58** | **91 %** |
 
 ## Base commune / USB (8/8, préparation du code)
 - [x] Projet Android natif et dépendances
@@ -21,7 +21,7 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons h
 - [x] Annulation, retrait et fermeture
 - [x] Journal local, mesures CSV
 - [x] Export ZIP
-- [x] Préparation de la chaîne de packaging APK (A147–A148) : version explicite, script manuel, modèle de workflow non actif, contrôles d’identité, permissions, signature et SHA-256 prévus ; wrapper et compilation réelle encore non validés. Aucune activation du workflow ni modification de la branche PC.
+- [x] Préparation de la chaîne de packaging APK (A147–A148) : version explicite, script manuel, modèle de workflow non actif, contrôles d’identité, permissions, signature et SHA-256 prévus ; wrapper et compilation réelle encore non validés. A176 : sur choix explicite de Claude, workflow de compilation sur demande enregistré exclusivement dans port/android, déclencheur dédié par fichier de demande non créé. Les 296 workflows hérités ont été examinés : aucun déclencheur push ne vise port/android. A177 : jonctions de texte compatibles API 24/25 sans changer le contenu ni les échanges. A178 : actualisation au branchement/reprise d’écran et maintien du même port USB lorsqu’il reste présent. Aucun run ni modification de la branche PC.
 
 ## ROSCO direct 1.3/1.6 et MEMS 1.9 (12/12, chemins de code identifiés)
 - [x] Connexion directe ROSCO
@@ -76,13 +76,13 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons h
 - [ ] Fonctions atelier et scénarios de remplacement — A113–A114 : avertisseur, LED et feux de détresse, impulsion 900 ms nominale et arrêt manuel, STOP tenté même en cas d’annulation. A168–A171 : trois essais motorisés PC (verrouillage, déverrouillage, superverrouillage), START/STOP séparés, arrêt prioritaire même après transmission incertaine et contrôle frais du retour normal. Durée motorisée sûre non présumée, aide et avertissement localisés, indicateurs lumineux adaptés si durée inconnue. Association moteur/5AS reste à compléter. A135–A140 : modification nommée et comparaison de configuration pour préparation de remplacement. A141–A143 : apprentissage atelier volontaire, avertissement de perte de toutes les télécommandes, suspension du dialogue, fin explicite et tentative à la fermeture ; aucune prétention de succès physique. A127–A128 : 11 contrôles d’observation électrique passive, fenêtre 15 s, fin manuelle, compteurs de niveaux et de transitions ; pas de déduction mécanique. A157–A158 : suivi volontaire des quatre emplacements PLIP, en lecture seule sur les réponses habituelles 83, autres commandes suspendues tant que le suivi est actif.
 - [ ] Audit de compatibilité des versions et parité
 
-## SRS RC5 / EC5 (5/6)
+## SRS RC5 / EC5 (6/6, chemins de code connus)
 - [x] Connexion indépendante USB
 - [x] Identification, informations reçues
 - [x] Lecture défauts et records complémentaires
 - [x] Décodage des variantes du catalogue PC : configuration d’allumeurs, 41 identifiants normalisés, libellés FR et association 3C par décompte égal (A106) ; A149 : 46 descriptions incluant les variantes et 3 états localisés dans les huit langues à l’écran, journal canonique inchangé
 - [x] Gestion défauts normale C3 selon confirmation de réparation, lecture initiale complète puis nouvelle lecture après acquittement exact (A107). Aucune programmation ou remise à zéro de données de choc.
-- [ ] Audit parité et rapport SRS — rapport atelier commun raccordé (A130), audit des variantes/procédures restant ouvert.
+- [x] Points d’entrée et audit du module SRS PC (PARITE_RC5.md) : rapport atelier commun et export ZIP (A130), nouvelle lecture EE à la demande avec structure/type/configuration/code-barres distincts et longueur partielle, lecture 33 initiale puis explicite, surveillance par ping 00 et fermeture après deux échecs (A173–A175). A179 : confirmation d’effacement et aide rapide localisées. Les essais physiques de toutes les variantes ne sont pas validés ; pas de nouvelle commande hors PC.
 
 ## Interface, aide, présentation (6/8)
 - [x] Écran natif avec sections et états de connexion
@@ -91,12 +91,12 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons h
 - [x] Courbes moteur temps réel (fenêtre 60 s / 600 points), analyse des CSV locaux par série avec min/max/moyenne/dernière valeur, courbe temporelle par plages min/max (A119–A124). Les 15 niveaux électriques 5AS peuvent être analysés (A125–A126). Aucune interpolation ni réseau.
 - [x] Instruments graphiques et adaptation ergonomique téléphone/tablette (A133–A134, A145) : six cadrans, aiguilles uniquement si données fraîches, échelles visuelles, deux/trois colonnes et navigation rapide. Tableaux originaux conservés.
 - [x] Rapport atelier TXT horodaté des six familles : identification/dialogue, dernière acquisition, dernier état de diagnostic, raison de fin, derniers résultats ; consultation et export ZIP (A129–A131). Pas de PDF ni certification d’état. Les anciennes sessions sans rapport restent exportables.
-- [ ] Traductions de l'interface et de l'aide — A144–A145 : 31 chaînes de navigation, commandes communes, instruments et aide des cadrans pour FR/EN/DE/ES/IT/JA/NL/PT. A149–A150 : 59 chaînes RC5/EC5 (catalogue, états, messages et boutons), 20 chaînes pour 5AS et guides rapides auxiliaires, puis 14 chaînes du suivi PLIP (A158) dans chacune des huit langues ; boutons et confirmation d’apprentissage localisés, aide détaillée française conservée. Les autres écrans spécialisés, statuts et aides détaillées restent à traduire ; rendu réel non vérifié. A154 et A160 : aide atelier Mode 4 et suivi PLIP, mise à jour des indications générales 5AS/SRS. A164/A167 : aide acquisition dynamique et rapide ; A171 : 14 chaînes des essais de serrure dans chacune des huit langues.
+- [ ] Traductions de l'interface et de l'aide — A144–A145 : 31 chaînes de navigation, commandes communes, instruments et aide des cadrans pour FR/EN/DE/ES/IT/JA/NL/PT. A149–A150 : 59 chaînes RC5/EC5 (catalogue, états, messages et boutons), 20 chaînes pour 5AS et guides rapides auxiliaires, puis 14 chaînes du suivi PLIP (A158) dans chacune des huit langues ; boutons et confirmation d’apprentissage localisés, aide détaillée française conservée. Les autres écrans spécialisés, statuts et aides détaillées restent à traduire ; rendu réel non vérifié. A154 et A160 : aide atelier Mode 4 et suivi PLIP, mise à jour des indications générales 5AS/SRS. A164/A167 : aide acquisition dynamique et rapide ; A171 : 14 chaînes des essais de serrure dans chacune des huit langues. A174/A179 : 25 nouvelles chaînes SRS par langue et aide rapide actualisée ; 163 ressources natives par langue, mêmes clés et formats (vérification statique, rendu non validé).
 - [ ] Bases documentaires et parité globale hors ligne
 
 ## Validation distincte
 - Compilation : non lancée.
 - Tests unitaires : sources ajoutées ; non exécutés.
 - Validation physique : non réalisée.
-- Premier run : uniquement sur demande explicite de Claude, après communiqué d'avancement.
+- Premier run : uniquement sur demande explicite de Claude, après communiqué d'avancement. Préparation sur port/android uniquement : commit de demande distinct, pas de workflow installé sur la branche principale.
 - Pas de fusion avec la branche PC, modification de DLL, réseau Wi-Fi/Bluetooth ou publication automatique.
