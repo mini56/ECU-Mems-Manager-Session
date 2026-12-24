@@ -8,6 +8,7 @@ import java.util.*;
 public final class SessionAnalysis {
     private static final String HEADER="date_ms;famille;mesure;valeur";
     private static final int MAX_KEYS=1024,MAX_LINE=2048;
+    private static final java.util.regex.Pattern FAMILY=java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,80}"),MEASURE=java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,120}");
     private SessionAnalysis(){}
     public static final class Key {
         public final String family,measurement;
@@ -72,7 +73,7 @@ public final class SessionAnalysis {
             while((line=boundedLine(in))!=null){
                 if((++lines&255)==0&&Thread.currentThread().isInterrupted())throw new InterruptedIOException("Analyse interrompue");
                 String[] parts=line.split(";",-1);
-                if(parts.length!=4||!parts[1].matches("[A-Za-z0-9_]{1,80}")||!parts[2].matches("[A-Za-z0-9_]{1,120}")){invalid++;continue;}
+                if(parts.length!=4||!FAMILY.matcher(parts[1]).matches()||!MEASURE.matcher(parts[2]).matches()){invalid++;continue;}
                 try{
                     long timestamp=Long.parseLong(parts[0]);
                     double value=Double.parseDouble(parts[3]);
