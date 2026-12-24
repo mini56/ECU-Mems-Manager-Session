@@ -188,3 +188,14 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - A89 (133de25) : transfert de la référence de kilométrage aux chemins guidés moteur chaud ; fin manuelle B5 distincte de l'arrêt, contrôle de libération et du retour de ralenti.
 - A90 (9fe422f) : précision de la qualification de fin manuelle, ne transforme pas une perte de conditions en résultat conforme.
 - A91 : audit des 45 entrées atelier Windows (PARITE_ATELIER_2J.md), aide FR et suivi cumulatif synchronisés. 45/45 ont un point d'entrée de code ou une adaptation Android ; ce n'est pas une parité intégrale. Reste notamment la reproduction de certaines branches correctives et le scheduler complet. 40/60 = 67 % global indicatif, MEMS 2J 11/12 = 92 %. Aucun run, build, exécution de tests, APK ou validation matérielle. Aucun changement de programme PC/DLL, USB exclusivement.
+
+
+## 24/12/2026 — Lots A92 à A99 : correctifs guidés et catalogue MEMS 1.x
+- A92 (019f38b) : B2 orientation DDBR9200 après cycle, hausse insuffisante et libération qualifiée ; B5 MEMSREJECT3 après perte de fermeture, conseil en fin de cycle et proposition distincte C9, y compris parcours chaud. Aucun réglage automatique.
+- A93 (b22d217) : DDBC3906/3904/5901/3903/4701, observations passives, trois réceptions fraîches consécutives sur ≥500 ms ; preuve de réception distincte d'un verdict.
+- A94 (e4bbd9b) : 15 références DDBC/F/G/W/K3902 et trois tranches ; MAP/IAC/température/TPS/ralenti, SML brut, journalisation, aucune commande.
+- A95 (f685c3c) : DDBC2906, 14 choix manuels raccordés aux tests correspondants et contrôle de session actuel.
+- A96 (a3ee281) : DDBR8002, dix choix manuels PC, cinq K et cinq directs, pompe DDBR5401 via pince externe, équipement climatisation à confirmer.
+- A97 (778aa06) : DDBC4601 / DDBC4101 et instruments, constats physiques/acoustiques déclarés uniquement après échanges et libération complets, non observé conservé.
+- A98 (8b74538) : DDBC6901, 8 sorties avec mesure initiale réelle, confirmation séparée de l'essai court et mesure I1 seulement après libération confirmée et retour physique déclaré. Comparaison externe conservée, deux ventilateurs ensemble exclusivement externe.
+- A99 : audit des menus 1.x (27/27) et mise à jour 2J (45/45). Achèvement du dernier jalon de la grille 2J pour les chemins PC connus ; non équivalence intégrale SML. 41/60 = 68 % de couverture indicative, 2J 12/12, 1.x 11/12. Aide FR mise à jour à chaque lot, sources de tests ajoutées mais **aucune compilation/exécution/test matériel**. Aucun run ni APK, aucune modification du programme PC ou DLL ; USB uniquement.
