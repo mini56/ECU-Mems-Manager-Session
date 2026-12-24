@@ -40,6 +40,12 @@ public final class SessionArchive {
                 throw new IOException("Fichier de configuration 5AS invalide");
             included.add(config.getName());
         }
+        File report=new File(session,SessionReport.FILE);
+        if(report.exists()){
+            if(!report.isFile()||!report.getCanonicalFile().equals(new File(session.getCanonicalFile(),SessionReport.FILE)))
+                throw new IOException("Fichier de rapport invalide");
+            included.add(SessionReport.FILE);
+        }
         try(ZipOutputStream zip=new ZipOutputStream(output)){
             byte[] buffer=new byte[8192];
             for(String filename:included){

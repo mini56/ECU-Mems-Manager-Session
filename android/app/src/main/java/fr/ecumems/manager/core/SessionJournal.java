@@ -17,7 +17,10 @@ public final class SessionJournal implements Closeable, Consumer<String> {
     private final File directory;
     private BufferedWriter frames,samples;
     private String error;
+    private final SessionReport report;
+    private boolean closed;
     public SessionJournal(File root,String family){
+        report=new SessionReport(family,System.currentTimeMillis());
         directory=new File(root,new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.ROOT).format(new Date())+"-"+UUID.randomUUID().toString().substring(0,8));
         try{
             if(!directory.mkdirs())throw new IOException("Création du dossier impossible");
@@ -35,7 +38,12 @@ public final class SessionJournal implements Closeable, Consumer<String> {
         try{frames.write(System.currentTimeMillis()+" "+line);frames.newLine();}
         catch(IOException e){error=e.getMessage();}
     }
+    public void identity(String id){report.identity(id);}
+    public void diagnostic(long receivedAt,String diagnostic){report.diagnostic(receivedAt,diagnostic);}
+    public void outcome(String result){report.event(System.currentTimeMillis(),result);}
+    public void ending(String reason){report.reason(reason);}
     public void sample(String family,long time,Map<String,Double> values){
+        report.measures(time,values);
         if(samples==null||error!=null)return;
         try{
             for(Map.Entry<String,Double> entry:values.entrySet()){
@@ -61,7 +69,19 @@ public final class SessionJournal implements Closeable, Consumer<String> {
         finally{if(temporary!=null&&temporary.exists())temporary.delete();}
     }
     @Override public void close(){
+        if(closed)return;closed=true;
         try{if(samples!=null)samples.close();}catch(IOException e){error=e.getMessage();}
         try{if(frames!=null)frames.close();}catch(IOException e){error=e.getMessage();}
+        if(directory.isDirectory()){
+            File temporary=null;
+            try{
+                temporary=File.createTempFile("rapport-",".tmp",directory);
+                try(Writer out=new OutputStreamWriter(new FileOutputStream(temporary),StandardCharsets.UTF_8)){
+                    out.write(report.render(directory.getName(),System.currentTimeMillis(),error));
+                }
+                if(!temporary.renameTo(new File(directory,SessionReport.FILE)))throw new IOException("Enregistrement du rapport impossible");
+            }catch(IOException e){error=e.getMessage();}
+            finally{if(temporary!=null&&temporary.exists())temporary.delete();}
+        }
     }
 }
