@@ -1,4 +1,4 @@
-# MEMS 1.3 / 1.6 ROSCO et MEMS 1.9 — couverture atelier Android A99
+# MEMS 1.3 / 1.6 ROSCO et MEMS 1.9 — couverture atelier Android A172
 
 Base : `diagnosticpanel.cpp`, catalogue `workshopCatalog("legacy")` et dispatch associé. Code de référence PC lu, non modifié. Les 27 entrées sont représentées ; certains chemins sont des adaptations du PC, pas une reproduction SML intégrale. Chaque index est un identifiant de catalogue, jamais un octet ECU.
 
@@ -34,6 +34,6 @@ Base : `diagnosticpanel.cpp`, catalogue `workshopCatalog("legacy")` et dispatch 
 
 Les cinq dernières observations sont séparées (≥3 réceptions consécutives, ≥500 ms, limite d’observation 15 s) ; pas de certification de l’organe. Les commandes de test existantes (autres actionneurs, compte-tours, jauge, adaptations, réinitialisation FA, correction réversible) restent également disponibles selon périmètre documenté. Les fonctions qui commandent les actionneurs conservent leurs préconditions et la libération. Une réponse reçue ne démontre pas une activation physique ou un courant.
 
-A100–A101 apportent six réglages individuels 79/7A, 91/92, 93/94 et les mouvements IAC ±/cible absolue 0–180 du PC, avec relecture et libération pour le mouvement. A152–A155 et A159 raccordent la lecture Mode 4 ponctuelle sur banc du PC (voir [Mode 4](MODE4_BANC.md)). La lecture dynamique et la conversion des durées d’injection, le test rapide et les variantes spécifiques restent à porter ; aucun protocole ne sera supposé. Les références du véhicule sont assistées mais jamais imposées au dialogue via le firmware.
+A100–A101 apportent six réglages individuels 79/7A, 91/92, 93/94 et les mouvements IAC ±/cible absolue 0–180 du PC, avec relecture et libération pour le mouvement. A152–A155 et A159 raccordent la lecture Mode 4 ponctuelle sur banc du PC (voir [Mode 4](MODE4_BANC.md)). A161–A164 raccordent la lecture dynamique, les conversions PC selon la carte exacte et le régime frais, quatre séries graphiques et le CSV. A165–A167 raccordent le test rapide en deux phases pour les 125 cartes ROSCO 1.6 à compteur événementiel sur octet ; les autres stratégies restent accessibles par les acquisitions adaptées, mais ne sont pas assimilées à ce test rapide. Aucune cadence matérielle ni équivalence complète des variantes PC n’est affirmée. Aucun protocole supposé. Les références du véhicule sont assistées mais jamais imposées au dialogue via le firmware.
 
-Aucun test unitaire exécuté, build, APK ou validation physique Android. 27/27 entrées de catalogue représentées, 11/12 jalons ROSCO de la grille de code.
+Aucun test unitaire exécuté, build, APK ou validation physique Android. 27/27 entrées de catalogue représentées, 12/12 jalons ROSCO de la grille de code des chemins identifiés (pas de validation intégrale).
