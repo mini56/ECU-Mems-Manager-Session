@@ -68,7 +68,7 @@ public final class Mems2jPulseSequence {
         int impulses,heard,unheard,coils;
         void addCoil(int channel,int charge){coils++;entries.add("Bobine logique "+channel+" : "+chargeDescription(charge));}
         void addInject(int channel,boolean audible){if(audible)heard++;else unheard++;entries.add("Injecteur logique "+channel+" : "+(audible?"clic déclaré entendu":"clic non confirmé"));}
-        String text(){return entries.isEmpty()?"Aucune observation complète":String.join("\n",entries);}
+        String text(){return entries.isEmpty()?"Aucune observation complète":TextJoin.join("\n",entries);}
     }
     interface Single {Mems2jWorkshop.Result execute(Mems2jWorkshop.Request request);}
     interface Monitor {boolean safe()throws IOException;}

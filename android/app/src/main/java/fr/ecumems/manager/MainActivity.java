@@ -1847,7 +1847,7 @@ public final class MainActivity extends Activity {
             List<String> names=new ArrayList<>();
             int[] labels={R.string.rc5_driver,R.string.rc5_passenger1,R.string.rc5_passenger2,R.string.rc5_right,R.string.rc5_left};
             for(int i=0;i<5;i++)if((id.circuitMask&(1<<i))!=0)names.add(getString(labels[i]));
-            cfg=names.isEmpty()?getString(R.string.rc5_no_circuits):String.join(", ",names);
+            cfg=names.isEmpty()?getString(R.string.rc5_no_circuits):TextJoin.join(", ",names);
             if(id.configuration<0xe0)cfg=id.configuration==1?cfg+" ("+getString(R.string.rc5_legacy)+")":getString(R.string.rc5_all_circuits);
             cfg+=" ("+String.format(Locale.ROOT,"%02X",id.configuration)+")";
         }

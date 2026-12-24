@@ -13,7 +13,7 @@ public final class Rc5Diagnostic {
         String[] names={"Airbag conducteur","Airbag passager 1","Airbag passager 2","Prétensionneur droit","Prétensionneur gauche"};
         List<String> circuits=new ArrayList<>();for(int i=0;i<5;i++)if((mask&(1<<i))!=0)circuits.add(names[i]);
         if(cfg<0xe0&&cfg!=1)return "Tous les allumeurs (interprétation TestBook)";
-        return (circuits.isEmpty()?"Aucun circuit déclaré":String.join(", ",circuits))+(cfg==1?" (configuration héritée TestBook)":"");
+        return (circuits.isEmpty()?"Aucun circuit déclaré":TextJoin.join(", ",circuits))+(cfg==1?" (configuration héritée TestBook)":"");
     }
     private static final int[] BASIC={0x150a,0x150b,0x150c,0x150d,0x150e,0x1512,0x1513,0x1514,0x1515,0x1516,0x151a,0x151b,0x151c,0x151d,0x151e,0x1524,0x1525,0x1526,0x152c,0x152d,0x152e,0x160c,0x160d,0x160e};
     static int key(int code,int variant){

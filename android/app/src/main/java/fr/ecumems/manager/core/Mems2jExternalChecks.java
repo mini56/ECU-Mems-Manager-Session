@@ -40,7 +40,7 @@ public final class Mems2jExternalChecks {
                 lines.add(LABELS[i]+" : "+(e.minimum==null?"":e.minimum+(i==1?" V (minimum 11,7 V)":" kΩ (minimum 10 kΩ)")+" · ")+
                     STATUS[e.state==State.UNCHECKED?0:e.state==State.PASS?1:2]);
             }
-            return "Circuit "+circuit+" · "+checked+"/4 contrôles renseignés hors « non vérifié »\n"+String.join("\n",lines)+
+            return "Circuit "+circuit+" · "+checked+"/4 contrôles renseignés hors « non vérifié »\n"+TextJoin.join("\n",lines)+
                 "\nRelevés externes déclarés ; aucune mesure ECU, aucune conclusion globale sur le composant.";
         }
     }

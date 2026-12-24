@@ -75,7 +75,7 @@ public final class RoscoHotAdjustment {
                 +(target>=0?" · Cible fixe "+target+(direction==0?"":" · Direction "+(direction==0x89?"89":"8A")):"")
                 +(interrupted?" · Interrompu":"")+(detail.isEmpty()?"":" · "+detail)
                 +(before==null?"":"\nAvant : "+before.describe())+(after==null?"":"\nAprès : "+after.describe()+"\n"+movement())
-                +(progression.isEmpty()?"":"\nProgression : "+String.join(" ; ",progression))
+                +(progression.isEmpty()?"":"\nProgression : "+TextJoin.join(" ; ",progression))
                 +"\nComparaison indicative en comptes bruts ; aucun réglage constructeur ni écriture persistante certifiés. Aucune sauvegarde automatique."
                 +(uncertain()?" · Arrêt du diagnostic, ne pas répéter automatiquement.":"");
         }

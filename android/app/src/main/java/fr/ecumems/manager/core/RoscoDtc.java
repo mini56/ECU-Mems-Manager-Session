@@ -27,7 +27,7 @@ public final class RoscoDtc {
             parts.addAll(states);
             if(unknownBits!=0)parts.add("Indicateurs non interprétés");
             if(!verified)parts.add("Interprétation partielle");
-            return String.join(" · ",parts);
+            return TextJoin.join(" · ",parts);
         }
     }
     private static boolean in(String name,String... names){

@@ -146,7 +146,7 @@ public final class KwpDtc {
         if(recognized==0)lines.add(complete?"Aucun défaut reconnu":"Aucun défaut identifié dans les octets reçus");
         if(!complete)lines.add("Réponse DTC partielle");
         if(unknown)lines.add("Indicateurs non interprétés : trame conservée");
-        return new Result(true,complete,unknown,recognized,String.join("\n",lines));
+        return new Result(true,complete,unknown,recognized,TextJoin.join("\n",lines));
     }
     private static String description(int code){
         switch(code){
@@ -197,6 +197,6 @@ public final class KwpDtc {
         }
         if(lines.isEmpty()&&complete)lines.add("Aucun enregistrement DTC reçu");
         if(!complete)lines.add("Réponse DTC partielle");
-        return new Result(true,complete,unknown,recognized,String.join("\n",lines));
+        return new Result(true,complete,unknown,recognized,TextJoin.join("\n",lines));
     }
 }
