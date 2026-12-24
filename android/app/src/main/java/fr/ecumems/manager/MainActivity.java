@@ -172,13 +172,8 @@ public final class MainActivity extends Activity {
         if(b!=null)pendingExport=b.getString("pendingExport");
         createUi();
         IntentFilter usbEvents=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);usbEvents.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
-        if(Build.VERSION.SDK_INT>=33){
-            registerReceiver(permissionReceiver,new IntentFilter(USB_PERMISSION),Context.RECEIVER_NOT_EXPORTED);
-            registerReceiver(detachReceiver,usbEvents,Context.RECEIVER_NOT_EXPORTED);
-        }else{
-            registerReceiver(permissionReceiver,new IntentFilter(USB_PERMISSION));
-            registerReceiver(detachReceiver,usbEvents);
-        }
+        androidx.core.content.ContextCompat.registerReceiver(this,permissionReceiver,new IntentFilter(USB_PERMISSION),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        androidx.core.content.ContextCompat.registerReceiver(this,detachReceiver,usbEvents,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         receiversRegistered=true;refreshAdapters();
     }
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}

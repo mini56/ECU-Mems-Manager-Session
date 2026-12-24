@@ -288,3 +288,6 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 
 - Run Android nº 3 (51594194485), code 301, source A182 : compilation Javac et packaging debug réussis, 327 tests exécutés, 326 réussis. Échec unique de RoscoElectricalObservationTest (un test confondait les libellés DTC positif et négatif par sous-chaîne). Aucun APK distribué, lint non terminé.
 - A183 : vérification plus précise du test, ligne Carburant à 30 °C et état DTC non qualifié, absence de l’état positif exact, présence de l’état négatif ; aucune modification du comportement de diagnostic. Couverture 91 %.
+
+- Run Android nº 4 (51594566688), code 401, source A183 : compilation, assemblage APK et 327 tests réussis ; lint bloque la livraison sur une erreur de déclaration du récepteur USB, 147 avertissements. Aucun APK distribué.
+- A184 : enregistrement via AndroidX ContextCompat (Core 1.13.1), RECEIVER_NOT_EXPORTED sur toutes versions prises en charge ; pas de désactivation lint, pas de permission réseau ajoutée. Couverture 91 %.
