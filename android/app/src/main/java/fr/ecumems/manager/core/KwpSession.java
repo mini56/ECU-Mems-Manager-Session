@@ -195,6 +195,9 @@ public final class KwpSession implements Closeable {
     }
     public Mems2jWorkshop.Result workshop(Mems2jWorkshop.Request request,BooleanSupplier localStop,BooleanSupplier finish,Consumer<String> progress){
         BooleanSupplier stop=()->cancelled.getAsBoolean()||localStop.getAsBoolean();
+        if(request.action==Mems2jWorkshop.Action.SCHEDULER_K){
+            return Mems2jSchedulerK.run(request,one->workshop(one,localStop,()->false,progress),stop,progress,trace);
+        }
         if(request.action==Mems2jWorkshop.Action.WARM_GUIDED){
             Mems2jPulseSequence.Single single=one->workshop(one,localStop,()->false,progress);
             Mems2jPulseSequence.Monitor monitor=()->Mems2jWarmGuided.thermalAndRunning(this::explicit2jExchange,stop,request.topology);
