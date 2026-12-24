@@ -12,9 +12,10 @@ import java.util.function.Consumer;
 public final class Lucas5AsSession implements Closeable {
     private final SerialLink link;
     private final Wire wire;
+    private final BooleanSupplier cancelled;
     private boolean ready,closed;
     public Lucas5AsSession(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
-        this.link=link;wire=new Wire(link,cancelled,trace);
+        this.link=link;this.cancelled=cancelled;wire=new Wire(link,cancelled,trace);
     }
     public static boolean slowBitHigh(int i){
         if(i==0)return false;if(i==9)return true;
@@ -63,7 +64,7 @@ public final class Lucas5AsSession implements Closeable {
     }
     public String connect()throws IOException{
         if(closed||ready)throw new IllegalStateException("Session 5AS déjà utilisée");
-        link.configure(9600,SerialLink.Parity.NONE);link.setBreak(false);wire.pause(300);
+        link.configure(9600,SerialLink.Parity.NONE);link.setBreak(false);wire.discardInput();wire.pause(300);
         long start=Wire.now();
         try{for(int i=0;i<10;i++){wire.check();link.setBreak(!slowBitHigh(i));wire.waitUntil(start+(i+1)*200L);}}
         finally{link.setBreak(false);}
@@ -89,6 +90,31 @@ public final class Lucas5AsSession implements Closeable {
         }
     }
     public String readStatus()throws IOException{if(!ready)throw new IOException("5AS non connecté");return describe(status());}
+    public static final class ConfigurationResult {
+        public final Lucas5AsConfiguration configuration;
+        public final String normalStatus,message;
+        ConfigurationResult(Lucas5AsConfiguration configuration,String normalStatus,String message){
+            this.configuration=configuration;this.normalStatus=normalStatus;this.message=message;
+        }
+    }
+    /** Serial worker only. No status requests during configuration; publish only after normal recovery. */
+    public ConfigurationResult readConfiguration()throws IOException{
+        if(!ready||closed)throw new IOException("5AS non connecté");
+        ready=false;Lucas5AsConfiguration candidate=null;String problem=null;
+        wire.send(Hex.bytes(0xf6)); // termination transmission is not an acknowledgement
+        link.suspendForRestart();link.resumeAfterRestart();
+        try{
+            Lucas5AsConfigTransport config=new Lucas5AsConfigTransport(link,cancelled);
+            config.enter();candidate=Lucas5AsConfiguration.readVerified(config::read);
+        }catch(IOException e){problem=e.getMessage();}
+        // There is no established configuration exit command. Reopen the same USB port.
+        wire.check();link.suspendForRestart();link.resumeAfterRestart();
+        final String restored;
+        try{restored=connect();}
+        catch(IOException e){throw new IOException("Session normale 5AS non récupérée ; reconnexion nécessaire",e);}
+        if(candidate==null)return new ConfigurationResult(null,restored,"Lecture non confirmée : "+problem+" ; session normale rétablie.");
+        return new ConfigurationResult(candidate,restored,candidate.describe()+"\nSession normale rétablie.");
+    }
     @Override public void close()throws IOException{
         if(closed)return;closed=true;ready=false;
         try{link.setBreak(false);}finally{link.close();}
