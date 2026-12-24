@@ -1,6 +1,6 @@
 # Préparation du premier APK de test — déclenchement uniquement sur ordre de Claude
 
-Le projet Android reste sur `port/android`. Aucun build, test ou APK n'a été exécuté ou produit.
+Le projet Android reste sur `port/android`. Premier APK de test produit au run nº 5, voir ci-dessous.
 
 ## Construction manuelle sur Mac/Linux
 
@@ -20,13 +20,21 @@ Le script vérifie les versions, l'absence de modifications non enregistrées da
 
 Claude a refusé la modification de la branche principale. Le modèle `ci/android-apk-manuel.yml` reste donc inactif. GitHub exige un workflow présent sur la branche par défaut pour `workflow_dispatch` ; le mécanisme de cette branche utilise à la place une demande de run par commit distinct, comme les demandes ciblées déjà utilisées dans ce dépôt.
 
-Le workflow `.github/workflows/android-apk-request.yml` est ajouté uniquement à `port/android`, sans demande de run. Il réagit exclusivement à un push sur cette branche modifiant `android/ci/run-request.txt`. Ce fichier n'est pas créé lors de la préparation. Sur ordre explicite de Claude, un commit modifiant uniquement ce fichier contiendra le SHA complet de son parent, suivi d'un saut de ligne. Le workflow vérifie ce chemin unique, la provenance et le SHA du parent puis construit la source désignée, en lecture seule. Pas de release, pas de déploiement, et pas de lancement à chaque commit de code. Contrôle de préparation A176–A180 : 296 workflows hérités examinés, 282 avec événement push tous sur d’autres branches nommées, 14 manuels sans push ; aucun ne cible port/android. Vérifier de nouveau si ces workflows ont été modifiés depuis ce contrôle. Ne jamais déposer une demande sans autorisation explicite. Le commit de préparation porte `[skip ci]`.
+Le workflow `.github/workflows/android-apk-request.yml` est ajouté uniquement à `port/android`, sans demande de run. Il réagit exclusivement à un push sur cette branche modifiant `android/ci/run-request.txt`. Ce fichier n'est pas créé lors de la préparation. Sur ordre explicite de Claude, un commit modifiant uniquement ce fichier contiendra le SHA complet de son parent, suivi d'un saut de ligne. Le workflow vérifie ce chemin unique, la provenance et le SHA du parent puis construit la source désignée, en lecture seule. Pas de release, pas de déploiement, et pas de lancement à chaque commit de code. Contrôle de préparation A176–A180 : 296 workflows hérités examinés, 282 avec événement push tous sur d’autres branches nommées, 14 manuels sans push ; aucun ne cible port/android. Vérifier de nouveau si ces workflows ont été modifiés depuis ce contrôle. Ne jamais déposer une demande sans autorisation explicite. Les commits de préparation et de documentation portent `[skip ci]`.
 
 Documentation officielle : https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
 
 ## Premier retour de compilation (24/12/2026)
 
 Run nº 1, code envisagé 101 : arrêt à l’installation SDK (`sdkmanager: command not found`), avant Gradle assemble/test/lint. JDK et Gradle correctement installés. A181 ajoute l’installation autonome du SDK Linux via les outils officiels Google 22.0 (build 15859902, SHA-256 vérifié), puis licence et packages API 35 / Build Tools 35.0.0. Aucun changement de code diagnostic. Un nouveau run a son propre numéro de paquet ; 101 n’est pas réutilisé.
+
+## Résultat du premier APK (24/12/2026)
+
+- Run nº 5 : **vert**, [run GitHub](https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/51595033478).
+- Source exacte A184 : `719a329dbaa41da535962843f3806c429f342d1f` ; APK `ECU-MEMS-Android-0.1.0-test-5.1-501-719a329dbaa4.apk`.
+- Assemblage debug, suite unitaire (327 cas, sources de tests identiques au run nº 4), lint, contrôles d’identité/permissions/signature et somme SHA-256 : réussis. Avertissements de lint/outils non bloquants restent à examiner. Aucun essai physique Android effectué.
+- [Artefact ZIP APK et contrôles](https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/51595033478/artifacts/17772132412), digest ZIP SHA-256 `9d780b8f59f0d6f5ea1b31e6bad224ab0995bfe917f75405eb26e8ee64b1b233`, échéance 07/01/2027. Conserver l’APK et son rapport avant échéance.
+- Les runs 1–4 ont eu des numéros distincts et n’ont pas distribué d’APK ; détail des corrections dans PROGRESSION.md.
 
 ## Signature et validation
 

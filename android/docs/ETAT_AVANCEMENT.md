@@ -1,6 +1,6 @@
-# Avancement Android — après A180 (24/12/2026)
+# Avancement Android — après A185 (24/12/2026)
 
-Ce tableau représente une **estimation de couverture du code**, par 60 jalons historiques, dont 58 applicables au périmètre PC confirmé par Claude le 24/12/2026. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Aucun run ou test unitaire exécuté ; aucun APK validé ; aucune validation USB/ECU sur Android. Ne pas confondre 91 % de couverture de la grille applicable avec un pourcentage de validation réelle. Deux jalons génériques MEMS 3 (sorties et adaptations), absents du programme PC examiné, sont retirés de la cible sur demande explicite de Claude, pas déclarés réalisés. Comparaison avec la grille historique inchangée : 53/60 = 88 %.
+Ce tableau représente une **estimation de couverture du code**, par 60 jalons historiques, dont 58 applicables au périmètre PC confirmé par Claude le 24/12/2026. Tous les jalons ont le même poids ici ; ils ne représentent pas la durée restante, le nombre exact de commandes ou la parité complète du logiciel PC. Un [x] signifie qu'un chemin fonctionnel est raccordé au code Android et à son écran, même si sa validation matérielle reste à faire. Les jalons restants peuvent être subdivisés au fur et à mesure. Premier APK debug construit avec succès au run nº 5 (A184, paquet 501) ; suite unitaire exécutée avec succès et lint sans erreur bloquante. Contrôles de signature, d’identité et d’absence de permissions réseau/Wi-Fi/Bluetooth passés. Aucune validation USB/ECU sur matériel Android. Ne pas confondre 91 % de couverture de la grille applicable avec un pourcentage de validation réelle. Deux jalons génériques MEMS 3 (sorties et adaptations), absents du programme PC examiné, sont retirés de la cible sur demande explicite de Claude, pas déclarés réalisés. Comparaison avec la grille historique inchangée : 53/60 = 88 %.
 
 | Domaine | Codés | Cible | Pourcentage indicatif |
 |---|---:|---:|---:|
@@ -21,7 +21,7 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons h
 - [x] Annulation, retrait et fermeture
 - [x] Journal local, mesures CSV
 - [x] Export ZIP
-- [x] Préparation de la chaîne de packaging APK (A147–A148) : version explicite, script manuel, modèle de workflow non actif, contrôles d’identité, permissions, signature et SHA-256 prévus ; wrapper et compilation réelle encore non validés. A176 : sur choix explicite de Claude, workflow de compilation sur demande enregistré exclusivement dans port/android, déclencheur dédié par fichier de demande non créé. Les 296 workflows hérités ont été examinés : aucun déclencheur push ne vise port/android. A177 : jonctions de texte compatibles API 24/25 sans changer le contenu ni les échanges. A178 : actualisation au branchement/reprise d’écran et maintien du même port USB lorsqu’il reste présent. Aucun run ni modification de la branche PC.
+- [x] Préparation de la chaîne de packaging APK (A147–A148) : version explicite, script manuel, modèle de workflow non actif, contrôles d’identité, permissions, signature et SHA-256 prévus ; wrapper non généré (Gradle 8.9 installé directement par le runner) ; compilation réelle réussie au run nº 5. A176 : sur choix explicite de Claude, workflow de compilation sur demande enregistré exclusivement dans port/android, déclencheur dédié par fichier de demande non créé. Les 296 workflows hérités ont été examinés : aucun déclencheur push ne vise port/android. A177 : jonctions de texte compatibles API 24/25 sans changer le contenu ni les échanges. A178 : actualisation au branchement/reprise d’écran et maintien du même port USB lorsqu’il reste présent. Run nº 5 vert après corrections de l'installation SDK, de compilation, d'assertion et de lint; branche PC inchangée.
 
 ## ROSCO direct 1.3/1.6 et MEMS 1.9 (12/12, chemins de code identifiés)
 - [x] Connexion directe ROSCO
@@ -95,8 +95,9 @@ Ce tableau représente une **estimation de couverture du code**, par 60 jalons h
 - [ ] Bases documentaires et parité globale hors ligne
 
 ## Validation distincte
-- Compilation : non lancée.
-- Tests unitaires : sources ajoutées ; non exécutés.
-- Validation physique : non réalisée.
-- Premier run : uniquement sur demande explicite de Claude, après communiqué d'avancement. Préparation sur port/android uniquement : commit de demande distinct, pas de workflow installé sur la branche principale.
+- Compilation/assemblage : **réussis** au run nº 5, source `719a329dbaa41da535962843f3806c429f342d1f`, version `0.1.0-test-5.1`, code 501.
+- Tests unitaires : suite complète (327 cas, nombre constaté au run précédent, sources de test identiques) réussie. Lint réussi, avertissements non bloquants restant à traiter.
+- Contrôles APK : identité, permissions réseau/Wi-Fi/Bluetooth interdites, signature de test et SHA-256 réussis. Artefact : [ECU-MEMS-Android-test-5-1](https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/51595033478/artifacts/17772132412), disponible jusqu’au 07/01/2027.
+- Validation physique : non réalisée, première installation et essais sur banc à effectuer.
+- Run déclenché sur demande de Claude, exclusivement port/android. Toute nouvelle compilation reste sur demande ; pas de workflow installé sur la branche principale.
 - Pas de fusion avec la branche PC, modification de DLL, réseau Wi-Fi/Bluetooth ou publication automatique.

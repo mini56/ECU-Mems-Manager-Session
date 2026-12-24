@@ -291,3 +291,6 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 
 - Run Android nº 4 (51594566688), code 401, source A183 : compilation, assemblage APK et 327 tests réussis ; lint bloque la livraison sur une erreur de déclaration du récepteur USB, 147 avertissements. Aucun APK distribué.
 - A184 : enregistrement via AndroidX ContextCompat (Core 1.13.1), RECEIVER_NOT_EXPORTED sur toutes versions prises en charge ; pas de désactivation lint, pas de permission réseau ajoutée. Couverture 91 %.
+
+- Run Android nº 5 (51595033478), code 501 / version 0.1.0-test-5.1, source A184 (719a329dbaa41da535962843f3806c429f342d1f) : **VERT**. Compilation, assemblage, suite unitaire et lint, contrôle de l'APK (identité, aucune permission réseau/Wi-Fi/Bluetooth, certificat debug et SHA-256) et dépôt d'artefact réussis. Aucun résultat de test matériel. Lint et outils peuvent encore émettre des avertissements non bloquants ; le run nº 4 en avait signalé 147 avant correction de l’unique erreur.
+- A185 : résultats consignés sans lancer de nouveau run. Grille code 53/58 = 91 %. Artefact 17772132412 [télécharger le ZIP privé](https://github.com/mini56/ECU-Mems-Manager-Session/actions/runs/51595033478/artifacts/17772132412), échéance 07/01/2027. La branche principale, les sources et DLL Windows, le périmètre MEMS 3 restent inchangés.
