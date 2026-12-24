@@ -52,8 +52,32 @@ public class SessionArchiveTest {
                 zip.closeEntry();
             }
         }
-        assertEquals(Arrays.asList("communication.log","mesures.csv","configuration-5as.json"),names);
+        assertEquals(Arrays.asList("communication.log","mesures.csv","configuration-5as.json",SessionReport.FILE),names);
         assertNotNull(config);assertTrue(config.contains("\"ledPatternArmed\":128"));assertFalse(config.contains("registeredRemoteCount"));
+    }
+    @Test public void reportIncludesLatestActualDataAndIsExported()throws IOException{
+        File root=temp.newFolder();String name;
+        try(SessionJournal journal=new SessionJournal(root,"MEMS_19")){
+            name=journal.directory().getName();
+            journal.identity("ECU test");journal.diagnostic(1000,"DTC 0 : reçu");
+            Map<String,Double> values=new LinkedHashMap<>();values.put("rpm",800.0);values.put("coolant_c",80.0);journal.sample("MEMS_19",1000,values);
+            values.clear();values.put("rpm",810.0);journal.sample("MEMS_19",2000,values);
+            journal.outcome("Commande non confirmée");journal.ending("Arrêt demandé");
+        }
+        String report=SessionReport.read(root,name);
+        assertTrue(report.contains("ECU test"));assertTrue(report.contains("DTC 0 : reçu"));
+        assertTrue(report.contains("Régime (tr/min) : 810"));assertFalse(report.contains("Liquide de refroidissement"));
+        assertTrue(report.contains("Commande non confirmée"));assertTrue(report.contains("Arrêt demandé"));
+        assertTrue(report.contains("pas un certificat"));
+        ByteArrayOutputStream out=new ByteArrayOutputStream();SessionArchive.write(root,name,out);
+        List<String> names=new ArrayList<>();
+        try(ZipInputStream zip=new ZipInputStream(new ByteArrayInputStream(out.toByteArray()))){
+            ZipEntry entry;while((entry=zip.getNextEntry())!=null){names.add(entry.getName());zip.closeEntry();}
+        }
+        assertEquals(Arrays.asList("communication.log","mesures.csv",SessionReport.FILE),names);
+    }
+    @Test(expected=IOException.class) public void reportRejectsTraversal()throws IOException{
+        SessionReport.read(temp.newFolder(),"../other");
     }
     @Test(expected=IOException.class) public void rejectsTraversal()throws IOException{
         SessionArchive.write(temp.newFolder(),"../other",new ByteArrayOutputStream());

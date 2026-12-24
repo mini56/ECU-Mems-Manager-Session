@@ -887,7 +887,7 @@ public final class MainActivity extends Activity {
                                     observe5asStatus.setText(note);if(ended){observe5asWaiting=false;update5asConfiguration();}
                                 });
                             }
-                        }}finally{if(observe5as!=null)journal.accept("OBSERVATION 5AS "+observe5as.describe("interrompue"));}
+                        }}finally{if(observe5as!=null){String interrupted=observe5as.describe("interrompue");journal.accept("OBSERVATION 5AS "+interrupted);journal.outcome("OBSERVATION 5AS "+interrupted);}}
                     }
                 }else{
                     try(Rc5Session ecu=new Rc5Session(link,cancelled::get,journal)){

@@ -48,7 +48,7 @@ public final class SessionPlotView extends View {
         for(int i=0;i<=4;i++){float y=top+(bottom-top)*i/4;canvas.drawLine(left,y,right,y,paint);}
         canvas.drawLine(left,top,left,bottom,paint);
         label(canvas,unit,left,dp(15),Paint.Align.LEFT);
-        label(canvas,number(s.max),left-dp(6),top+dp(4),Paint.Align.RIGHT);
+        label(canvas,number(s.max),left-dp(6),s.max==s.min?(top+bottom)/2+dp(4):top+dp(4),Paint.Align.RIGHT);
         if(s.max!=s.min)label(canvas,number(s.min),left-dp(6),bottom,Paint.Align.RIGHT);
         long duration=s.lastMs-s.firstMs;
         label(canvas,"0 s",left,bottom+dp(18),Paint.Align.LEFT);

@@ -51,7 +51,7 @@ public final class SessionReport {
         StringBuilder b=new StringBuilder("ECU MEMS — Rapport d’atelier Android\n\n");
         b.append("Session : ").append(session).append("\nFamille : ").append(family)
             .append("\nDébut : ").append(date(started)).append("\nFin : ").append(date(ended)).append("\nMotif de fin : ").append(reason)
-            .append("\nIdentification reçue : ").append(identity.isEmpty()?"Non confirmée":identity);
+            .append("\nIdentification / dialogue : ").append(identity.isEmpty()?"Non confirmée":identity);
         if(journalError!=null)b.append("\nErreur journal : ").append(limit(journalError,1000));
         b.append("\n\nDERNIER ÉTAT DE DIAGNOSTIC REÇU — ").append(date(diagnosticAt)).append('\n')
             .append(diagnostic.isEmpty()?"Aucune lecture enregistrée.":diagnostic);
