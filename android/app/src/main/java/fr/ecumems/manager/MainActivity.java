@@ -113,11 +113,12 @@ public final class MainActivity extends Activity {
     private int activeFamily=-1;
     private Button rc5ClearButton;private TextView rc5ClearStatus;
     private boolean rc5ClearReady,rc5ClearWaiting;private AtomicBoolean rc5ClearRequested;
-    private Button config5asButton,config5asEdit;private TextView config5asStatus;
+    private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
+    private TextView reference5asStatus;private Lucas5AsNamedSettings reference5as;private String reference5asName;private TextView config5asStatus;
     private Lucas5AsNamedSettings config5asVerified;private AtomicReference<Named5asChange> config5asApplyRequested;private boolean config5asApplyWaiting;
     private static final class Named5asChange{
-        final Lucas5AsNamedSettings original,target;
-        Named5asChange(Lucas5AsNamedSettings original,Lucas5AsNamedSettings target){this.original=original;this.target=target;}
+        final Lucas5AsNamedSettings original,target;final String source;
+        Named5asChange(Lucas5AsNamedSettings original,Lucas5AsNamedSettings target,String source){this.original=original;this.target=target;this.source=source;}
     }
     private boolean config5asReady,config5asWaiting;private AtomicBoolean config5asRequested;
     private Spinner output5asSelector;private Button output5asStart,output5asStop;private TextView output5asStatus;
@@ -367,6 +368,9 @@ public final class MainActivity extends Activity {
         analysisStatus=label("Mesures enregistrées — lecture hors connexion",14,GREY);margin(root,analysisStatus,-2);
         analyzeSession.setOnClickListener(v->chooseAnalysisSession());
         reportSession=button("Consulter le rapport atelier");margin(root,reportSession,-2);reportSession.setOnClickListener(v->chooseReportSession());
+        reference5asChoose=button("Sélectionner une sauvegarde nommée 5AS");margin(root,reference5asChoose,-2);reference5asChoose.setOnClickListener(v->choose5asReference());
+        reference5asStatus=label("Aucune référence 5AS sélectionnée",14,GREY);margin(root,reference5asStatus,-2);
+        reference5asClear=button("Retirer la référence sélectionnée");margin(root,reference5asClear,-2);reference5asClear.setOnClickListener(v->{reference5as=null;reference5asName=null;reference5asStatus.setText("Aucune référence 5AS sélectionnée");controls(active||pending!=null);});
         exportSession=button("Exporter une session (ZIP)");margin(root,exportSession,-2);
         exportStatus=label("Mesures CSV et journal de communication",14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
@@ -547,6 +551,7 @@ public final class MainActivity extends Activity {
             config5asStatus=label("--",14,WHITE);margin(panel,config5asStatus,-2);
             config5asButton.setOnClickListener(v->ask5asConfiguration());
             config5asEdit=button("Modifier les paramètres nommés");config5asEdit.setEnabled(false);margin(panel,config5asEdit,-2);config5asEdit.setOnClickListener(v->edit5asConfiguration());
+            config5asCompare=button("Comparer avec une sauvegarde sélectionnée");config5asCompare.setEnabled(false);margin(panel,config5asCompare,-2);config5asCompare.setOnClickListener(v->compare5asReference());
             margin(panel,label("Essais de sorties 5AS",16,WHITE),-2);
             output5asSelector=new Spinner(this);output5asSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Lucas5AsOutput.values()));margin(panel,output5asSelector,-2);
             LinearLayout outputs=new LinearLayout(this);
@@ -586,7 +591,7 @@ public final class MainActivity extends Activity {
     private void controls(boolean busy){
         busy=busy||exporting||analysisBusy||pendingExport!=null;
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
-        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);
+        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
@@ -598,7 +603,7 @@ public final class MainActivity extends Activity {
         if(index<4){setStatus(s,color,message);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;observe5asWaiting=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;observe5asWaiting=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;if(rc5ClearButton!=null)rc5ClearButton.setEnabled(false);}}
     private void clearValues(){
         resetLivePlot();if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
@@ -903,7 +908,7 @@ public final class MainActivity extends Activity {
                                         config5asStatus.setText(message);config5asWaiting=false;config5asApplyWaiting=false;config5asReady=true;update5asConfiguration();
                                     });
                                 }else{
-                                    String intent="APPLICATION 5AS demandée ; référence "+backup+"\n"+change5as.original.differencesTo(change5as.target);
+                                    String intent="APPLICATION 5AS demandée ; référence avant écriture "+backup+" ; cible : "+change5as.source+"\n"+change5as.original.differencesTo(change5as.target);
                                     journal.accept(intent);journal.outcome(intent);
                                     post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Application des paramètres nommés");auxData[0].setText("Lecture d’état suspendue");}});
                                     Lucas5AsSession.ApplyConfigurationResult applied;
@@ -1452,7 +1457,7 @@ public final class MainActivity extends Activity {
     private void update5asConfiguration(){
         boolean liveSession=active&&activeFamily==4&&stop!=null&&!stop.get();
         boolean free=liveSession&&config5asReady&&!config5asWaiting&&!output5asWaiting&&!observe5asWaiting;
-        config5asButton.setEnabled(free);config5asEdit.setEnabled(free&&config5asVerified!=null);output5asSelector.setEnabled(free);output5asStart.setEnabled(free);
+        config5asButton.setEnabled(free);config5asEdit.setEnabled(free&&config5asVerified!=null);config5asCompare.setEnabled(free&&config5asVerified!=null&&reference5as!=null);output5asSelector.setEnabled(free);output5asStart.setEnabled(free);
         output5asStop.setEnabled(liveSession&&output5asWaiting&&output5asCancel!=null&&!output5asCancel.get());
         observe5asSelector.setEnabled(free);observe5asStart.setEnabled(free);observe5asFinish.setEnabled(liveSession&&observe5asWaiting&&observe5asStop!=null&&!observe5asStop.get());
     }
@@ -1478,6 +1483,19 @@ public final class MainActivity extends Activity {
                 abort.set(false);output5asWaiting=true;output5asStatus.setText("Test demandé");update5asConfiguration();request.set(output);
             }).show();
     }
+    private void compare5asReference(){
+        if(!config5asCompare.isEnabled()||config5asVerified==null||reference5as==null||stop==null||stop.get())return;
+        final Lucas5AsNamedSettings original=config5asVerified,target=reference5as;final String source=reference5asName;
+        final AtomicBoolean token=stop;final AtomicReference<Named5asChange> request=config5asApplyRequested;
+        android.app.AlertDialog.Builder comparison=new android.app.AlertDialog.Builder(this).setTitle("Comparer les paramètres nommés")
+            .setMessage("Référence locale : "+source+"\n\nActuel → référence :\n"+original.differencesTo(target)+"\n\nComparaison en lecture seule. La sauvegarde ne contient ni identité ECU ni télécommande. La compatibilité du boîtier de remplacement doit être établie séparément.")
+            .setNegativeButton("Fermer",null);
+        if(!original.same(target))comparison.setPositiveButton("Préparer l’application",(d,i)->{
+            if(token==stop&&!token.get()&&request==config5asApplyRequested&&original==config5asVerified&&target==reference5as&&config5asCompare.isEnabled())
+                confirm5asChange(token,request,original,target,source);
+        });
+        comparison.show();
+    }
     private void edit5asConfiguration(){
         if(!config5asEdit.isEnabled()||config5asVerified==null||stop==null||stop.get()||config5asApplyRequested==null)return;
         final Lucas5AsNamedSettings original=config5asVerified;final AtomicBoolean token=stop;final AtomicReference<Named5asChange> request=config5asApplyRequested;
@@ -1502,19 +1520,19 @@ public final class MainActivity extends Activity {
             catch(NumberFormatException ex){armed.setError("Valeur de 0 à 255");return;}
             Lucas5AsNamedSettings target=new Lucas5AsNamedSettings(hazards.isChecked(),lowLed.isChecked(),doublePress.isChecked(),bonnet.isChecked(),off,on);
             edit.dismiss();if(original.same(target)){showHelpText("Configuration 5AS","Aucune différence. Aucune écriture demandée.");return;}
-            confirm5asChange(token,request,original,target);
+            confirm5asChange(token,request,original,target,"édition manuelle");
         }));edit.show();
     }
-    private void confirm5asChange(AtomicBoolean token,AtomicReference<Named5asChange> request,Lucas5AsNamedSettings original,Lucas5AsNamedSettings target){
+    private void confirm5asChange(AtomicBoolean token,AtomicReference<Named5asChange> request,Lucas5AsNamedSettings original,Lucas5AsNamedSettings target,String source){
         CheckBox verified=new CheckBox(this);verified.setText("Je confirme le montage, la compatibilité des réglages, un véhicule immobilisé et une alimentation stable. Je ne coupe pas le contact ni l’USB pendant l’application.");
         android.app.AlertDialog confirmation=new android.app.AlertDialog.Builder(this).setTitle("Confirmer l’application au 5AS")
-            .setMessage(original.differencesTo(target)+"\n\nMotif désarmé cible : "+Lucas5AsConfiguration.ledTiming(target.disarmedPattern).describe()
+            .setMessage("Cible : "+source+"\n\n"+original.differencesTo(target)+"\n\nMotif désarmé cible : "+Lucas5AsConfiguration.ledTiming(target.disarmedPattern).describe()
                 +"\nMotif armé cible : "+Lucas5AsConfiguration.ledTiming(target.armedPattern).describe()
                 +"\n\nUne sauvegarde nommée est créée, la référence est relue deux fois, les bits non concernés sont conservés et chaque écriture est vérifiée. Aucune répétition automatique si une réponse manque. Retour normal et nouvelle lecture avant toute autre modification.")
             .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Appliquer",(d,i)->{
                 if(!verified.isChecked()||token!=stop||token.get()||request!=config5asApplyRequested||original!=config5asVerified||!config5asEdit.isEnabled())return;
                 config5asVerified=null;config5asWaiting=true;config5asApplyWaiting=true;config5asReady=false;config5asStatus.setText("Application demandée — sauvegarde et vérification en attente");
-                update5asConfiguration();request.set(new Named5asChange(original,target));
+                update5asConfiguration();request.set(new Named5asChange(original,target,source));
             }).create();
         confirmation.setOnShowListener(d->{Button positive=confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});confirmation.show();
     }
@@ -1980,6 +1998,47 @@ public final class MainActivity extends Activity {
         StringBuilder text=new StringBuilder("Groupes DTC 0–5 :");
         for(int i=0;i<6;i++)text.append('\n').append("DTC ").append(i).append(" : ").append(sample.dtcGroup(i).description());
         return text.toString();
+    }
+    private void choose5asReference(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.list(sessionsRoot());
+        if(sessions.isEmpty()){reference5asStatus.setText("Aucune session enregistrée");return;}
+        new android.app.AlertDialog.Builder(this).setTitle("Choisir une session 5AS")
+            .setItems(sessions.toArray(new String[0]),(d,i)->list5asReferences(sessions.get(i))).setNegativeButton("Annuler",null).show();
+    }
+    private void list5asReferences(String name){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            List<String> files=null;String error=null;
+            try{files=Lucas5AsNamedSnapshot.list(sessionsRoot(),name);}catch(IOException|RuntimeException ex){error=String.valueOf(ex.getMessage());}
+            final List<String> result=files;final String failure=error;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch)return;
+                if(result==null){showHelpText("Sauvegarde 5AS",failure);return;}
+                if(result.isEmpty()){showHelpText("Sauvegarde 5AS","Aucune sauvegarde nommée exploitable dans cette session.");return;}
+                new android.app.AlertDialog.Builder(this).setTitle("Sauvegarde de référence")
+                    .setItems(result.toArray(new String[0]),(d,i)->load5asReference(name,result.get(i))).setNegativeButton("Annuler",null).show();
+            });
+        });
+    }
+    private void load5asReference(String name,String file){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            Lucas5AsNamedSettings settings=null;String error=null;
+            try{settings=Lucas5AsNamedSnapshot.read(sessionsRoot(),name,file);}catch(IOException|RuntimeException ex){error=String.valueOf(ex.getMessage());}
+            final Lucas5AsNamedSettings result=settings;final String failure=error;
+            post(()->{
+                analysisBusy=false;
+                if(epoch==analysisEpoch){
+                    if(result==null)showHelpText("Sauvegarde 5AS non chargée",failure);
+                    else{reference5as=result;reference5asName=name+" / "+file;reference5asStatus.setText("Référence locale : "+reference5asName+"\nConnecter le boîtier et lire sa configuration pour comparer. Aucune commande envoyée.");}
+                }
+                controls(active||pending!=null);
+            });
+        });
     }
     private void chooseReportSession(){
         if(!analysisAvailable())return;
