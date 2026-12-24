@@ -12,6 +12,7 @@ public final class Rc5Session implements Closeable {
     private final Wire wire;
     private boolean ready,closed;
     private long lastReply=-1;
+    private int variant;
     public Rc5Session(SerialLink link,BooleanSupplier cancelled,Consumer<String> trace){
         this.link=link;wire=new Wire(link,cancelled,trace);
     }
@@ -65,7 +66,7 @@ public final class Rc5Session implements Closeable {
         wire.pause(700);
         if(!Arrays.equals(exchange(0,1100),Hex.bytes(0xc2,0,0x3d)))throw new IOException("Ping RC5 non confirmé");
         ready=true;
-        try{return identity(exchange(0xee,1300));}
+        try{byte[] id=exchange(0xee,1300);variant=Rc5Diagnostic.variant(id);return identity(id);}
         catch(java.net.SocketTimeoutException e){return "Session SRS confirmée ; identification non reçue";}
     }
     public static String identity(byte[] p){
@@ -76,34 +77,20 @@ public final class Rc5Session implements Closeable {
             int id=Hex.u(a[7]);
             text.append("\nType : ").append(id==0x12?"EC5":id==0x13||id==0x23?"RC5":"Non déterminé");
         }
-        if(a.length>=9)text.append("\nConfiguration déclarée : ").append(Hex.of(new byte[]{a[8]}));
+        if(a.length>=9)text.append("\nConfiguration déclarée : ").append(Rc5Diagnostic.configuration(Hex.u(a[8]))).append(" (").append(Hex.of(new byte[]{a[8]})).append(')');
         if(a.length>=13)text.append("\nCode-barres : ").append(Hex.of(Arrays.copyOfRange(a,9,13)));
         return text.toString();
     }
-    public String readFaults()throws IOException{
+    public Rc5Diagnostic.Report readReport()throws IOException{
         if(!ready)throw new IOException("RC5 non connecté");
-        byte[] p=exchange(0x33,1300);
-        StringBuilder text=new StringBuilder("Défauts SRS :\n");
-        int count=(p.length-3)/2;
-        for(int i=0;i<count;i++){
-            int offset=2+2*i;
-            int id=KwpCodec.word(p,offset);
-            text.append(String.format(java.util.Locale.ROOT,"%04X",id));
-            text.append(id>=0x2000&&id<=0x2fff?" — historique":" — état à qualifier").append('\n');
+        byte[] p=exchange(0x33,1300),extra=null;
+        if((p.length-3)%2==0&&p.length>3){
+            try{extra=exchange(0x3c,1300);}
+            catch(java.net.SocketTimeoutException e){/* missing supplement is not a missing primary fault */}
         }
-        boolean complete=(p.length-3)%2==0;
-        if(!complete)text.append("Réponse partielle\n");
-        else if(count==0)text.append("Aucun enregistrement DTC reçu\n");
-        text.append("33 : ").append(Hex.of(p));
-        if(complete&&count>0){
-            try{
-                byte[] extra=exchange(0x3c,1300);
-                text.append("\n3C : ").append(Hex.of(extra));
-                if((extra.length-3)%2!=0||(extra.length-3)/2!=count)text.append(" (non associé)");
-            }catch(java.net.SocketTimeoutException e){text.append("\n3C : non reçu");}
-        }
-        return text.toString();
+        return Rc5Diagnostic.decode(p,extra,variant);
     }
+    public String readFaults()throws IOException{return readReport().describe();}
     @Override public void close()throws IOException{
         if(closed)return;closed=true;ready=false;
         try{link.setBreak(false);}finally{link.close();}

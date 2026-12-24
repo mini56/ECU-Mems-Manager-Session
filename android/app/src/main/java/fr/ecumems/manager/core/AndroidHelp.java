@@ -52,6 +52,7 @@ public final class AndroidHelp {
             default:throw new IllegalArgumentException("Action help");
         }
     }
+    public static String rc5(){return "RC5 / EC5 : liaison indépendante en 2400 8N1 et identification EE (type, code-barres, configuration d’allumeurs déclarée selon TestBook). Lecture 33, code et libellé du catalogue français, historique uniquement pour codes connus 2xxx ; inconnus conservés. Valeur 3C associée uniquement si le paquet et le nombre de records correspondent, unité non établie. Ne jamais sonder les circuits d’allumeurs ni intervenir sur le câblage sous tension. Diagnostic de réception, pas de certification de fonctionnement SRS.";}
     public static String mems3(Mems3Workshop.Mode mode){
         String common="Contact mis, véhicule immobilisé, ventilation suffisante. Lire exclusivement le bloc MEMS 3 sélectionné ; les mesures générales reprennent à la fin. Aucun actionneur commandé. ";
         if(mode==Mems3Workshop.Mode.TPS)return common+"Moteur arrêté. Pédale relâchée, attendre une première mesure de tension et régime nul de la même réponse 61/06. Enfoncer lentement puis relâcher lentement la pédale, confirmer le cycle effectué. Durée maximale 60 s ; trois lectures au minimum sur 500 ms et fraîcheur contrôlée. Pas de seuil constructeur en mV ni de preuve de régularité complète.";
