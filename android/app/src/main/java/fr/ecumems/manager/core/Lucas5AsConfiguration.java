@@ -52,6 +52,13 @@ public final class Lucas5AsConfiguration {
     }
     private static String seconds(int value){return value<0?"Non confirmé":value+" s";}
     private static String yes(boolean value){return value?"Oui":"Non";}
+    /** Same six-name JSON snapshot as PC. Informational values and identity are excluded. */
+    public String namedSettingsSnapshot(){
+        return "{\"format\":\"lucas5as-named-settings\",\"schema\":1,\"settings\":{"
+            +"\"flashHazardsOnAlarm\":"+flashHazards+",\"lowBatteryLedOnUnlock\":"+lowBatteryLed
+            +",\"lowBatteryDoublePressOnUnlock\":"+lowBatteryDoublePress+",\"bonnetGroundedWhenOpen\":"+bonnetGroundedWhenOpen
+            +",\"ledPatternDisarmed\":"+disarmedPattern+",\"ledPatternArmed\":"+armedPattern+"}}\n";
+    }
     public String describe(){
         return "Configuration 5AS — double lecture concordante\n"
             +"Clignotants sur alarme : "+yes(flashHazards)+"\n"

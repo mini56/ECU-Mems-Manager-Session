@@ -792,9 +792,10 @@ public final class MainActivity extends Activity {
                                 post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Lecture exclusive USB");auxData[0].setText("Lecture d’état suspendue");}});
                                 Lucas5AsSession.ConfigurationResult result=ecu.readConfiguration();
                                 journal.accept("CONFIGURATION 5AS "+result.message);
+                                String saved=result.configuration==null?"":journal.save5asSettings(result.configuration)?"\nSauvegarde des six paramètres dans la session.":"\nSauvegarde locale impossible.";
                                 post(()->{
                                     if(cancelled.get()||config5asRequested!=config5asRequest)return;
-                                    config5asStatus.setText(result.message);auxData[0].setText(result.normalStatus);
+                                    config5asStatus.setText(result.message+saved);auxData[0].setText(result.normalStatus);
                                     setFamilyStatus(4,"Connecté",GREEN,"Lucas 5AS / USB — état normal rétabli");
                                     config5asWaiting=false;config5asReady=true;update5asConfiguration();
                                 });

@@ -17,6 +17,8 @@ public class Lucas5AsConfigurationTest {
         assertTrue(result.bonnetGroundedWhenOpen);assertEquals(3,result.registeredRemoteCount);assertEquals(4,result.noIgnitionSeconds);
         assertEquals(40,result.ignitionOnlySeconds);assertEquals(6,result.ignitionAndDoorSeconds);
         assertEquals(Boolean.TRUE,result.complementarySuperlockingFields);
+        String snapshot=result.namedSettingsSnapshot();assertTrue(snapshot.contains("\"format\":\"lucas5as-named-settings\""));
+        assertTrue(snapshot.contains("\"ledPatternArmed\":128"));assertFalse(snapshot.contains("registeredRemoteCount"));
         assertEquals(0,Lucas5AsConfiguration.ledTiming(result.disarmedPattern).onMs);
         assertEquals(1024,Lucas5AsConfiguration.ledTiming(result.armedPattern).onMs);
     }

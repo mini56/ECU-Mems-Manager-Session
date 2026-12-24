@@ -33,9 +33,16 @@ public final class SessionArchive {
             if(!file.isFile()||!file.getCanonicalFile().getParentFile().equals(session.getCanonicalFile()))
                 throw new IOException("Fichier de session manquant : "+filename);
         }
+        List<String> included=new ArrayList<>();Collections.addAll(included,FILES);
+        File config=new File(session,"configuration-5as.json");
+        if(config.exists()){
+            if(!config.isFile()||!config.getCanonicalFile().equals(new File(session.getCanonicalFile(),"configuration-5as.json")))
+                throw new IOException("Fichier de configuration 5AS invalide");
+            included.add(config.getName());
+        }
         try(ZipOutputStream zip=new ZipOutputStream(output)){
             byte[] buffer=new byte[8192];
-            for(String filename:FILES){
+            for(String filename:included){
                 zip.putNextEntry(new ZipEntry(filename));
                 try(InputStream in=new FileInputStream(new File(session,filename))){
                     int length;

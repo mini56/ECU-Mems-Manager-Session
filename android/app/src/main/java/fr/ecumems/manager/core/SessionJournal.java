@@ -45,6 +45,21 @@ public final class SessionJournal implements Closeable, Consumer<String> {
             samples.flush();frames.flush();
         }catch(IOException e){error=e.getMessage();}
     }
+    /** Save the latest fully verified named-settings snapshot for the current 5AS session. */
+    public boolean save5asSettings(Lucas5AsConfiguration configuration){
+        if(configuration==null||error!=null)return false;
+        File temporary=null;
+        try{
+            temporary=File.createTempFile("configuration-5as-",".tmp",directory);
+            try(Writer out=new OutputStreamWriter(new FileOutputStream(temporary),StandardCharsets.UTF_8)){
+                out.write(configuration.namedSettingsSnapshot());
+            }
+            File target=new File(directory,"configuration-5as.json");
+            if(!temporary.renameTo(target))throw new IOException("Remplacement de la sauvegarde 5AS impossible");
+            return true;
+        }catch(IOException e){accept("SAUVEGARDE CONFIGURATION 5AS : "+e.getMessage());return false;}
+        finally{if(temporary!=null&&temporary.exists())temporary.delete();}
+    }
     @Override public void close(){
         try{if(samples!=null)samples.close();}catch(IOException e){error=e.getMessage();}
         try{if(frames!=null)frames.close();}catch(IOException e){error=e.getMessage();}
