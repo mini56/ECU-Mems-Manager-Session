@@ -23,6 +23,7 @@ public final class RoscoMapObservation {
         IDLE_REFERENCES[0]="Référence non établie";
         for(int i=1;i<IDLE_REFERENCES.length;i++)IDLE_REFERENCES[i]=VEHICLES[(i-1)/3]+" "+MILES[(i-1)%3]+(i>12?" (indicatif)":"")+" — "+LOW[i]+"–"+HIGH[i]+(i>12?" brut":" kPa");
     }
+    static int[] referenceLimits(int reference,int band){if(reference<1||reference>VEHICLES.length||band<1||band>3)return null;int index=1+3*(reference-1)+(band-1);return new int[]{LOW[index],HIGH[index]};}
     private final int idleRef,transientRef;
     private RoscoSensorObservation.Range idle=new RoscoSensorObservation.Range(),pressure=new RoscoSensorObservation.Range(),rpm=new RoscoSensorObservation.Range();
     private boolean started,closedNow,storedFault,faultUnknown;

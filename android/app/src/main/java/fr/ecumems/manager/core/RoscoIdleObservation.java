@@ -14,6 +14,7 @@ public final class RoscoIdleObservation {
         {{30,40,55},{20,35,55},{15,30,50}},{{20,30,50},{15,30,45},{10,20,40}},
         {{20,30,55},{15,30,50},{10,20,35}},{{20,30,65},{15,30,60},{10,20,35}},
         {{20,30,65},{15,30,60},{10,20,55}},{{20,30,65},{15,30,60},{10,20,35}},STANDARD};
+    static int[] referenceLimits(int reference,int band){return reference>0&&reference<REFERENCES.length&&band>0&&band<BANDS.length?LIMITS[reference-1][band-1].clone():null;}
     private final int reference,band;
     private final RoscoSensorObservation.Range rpm=new RoscoSensorObservation.Range(),position=new RoscoSensorObservation.Range(),
         hot=new RoscoSensorObservation.Range(),base=new RoscoSensorObservation.Range(),coolant=new RoscoSensorObservation.Range(),

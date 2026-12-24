@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     private Button cycleStart,cycleNext,cycleCancel;
     private TextView cycleStatus;
     private volatile java.io.File cycleLog;
-    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton,currentButton;
+    private Button stepperButton,outputButton,workshopStopButton,releaseAllButton,currentButton,referenceButton;
     private TextView currentStatus;
     private Spinner outputSelector;
     private RoscoWorkshop.Action[] outputActions;
@@ -293,6 +293,7 @@ public final class MainActivity extends Activity {
         cycleStart.setOnClickListener(v->askContactCycle());
         cycleNext.setOnClickListener(v->advanceContactCycle());
         cycleCancel.setOnClickListener(v->{contactCycle.cancel("Annulation opérateur");refreshContactCycle();updateRoscoActions();});
+        referenceButton=button("Références véhicule — DDBC3902");referenceButton.setEnabled(false);margin(workshopPanel,referenceButton,-2);referenceButton.setOnClickListener(v->askRoscoReferences());
         currentButton=button("Courant des actionneurs (pince externe)");currentButton.setEnabled(false);margin(workshopPanel,currentButton,-2);
         currentStatus=label("DDBC6901 — mesures relevées manuellement",14,GREY);margin(workshopPanel,currentStatus,-2);
         currentButton.setOnClickListener(v->askCurrentOutput());
@@ -1195,6 +1196,7 @@ public final class MainActivity extends Activity {
         boolean free=liveSession&&!clearWaiting&&!workshopWaiting&&!observing&&!contactCycle.active();
         if(cycleStart!=null)cycleStart.setEnabled(free&&contactCycle.canStart(Wire.now()));
         if(currentButton!=null)currentButton.setEnabled(free&&roscoSampleReady);
+        if(referenceButton!=null)referenceButton.setEnabled(free&&roscoSampleReady);
         clearRosco.setEnabled(free&&roscoDtcReady);
         stepperButton.setEnabled(free&&workshopReady);
         outputSelector.setEnabled(free);
@@ -1284,6 +1286,25 @@ public final class MainActivity extends Activity {
     }
     private boolean currentSession(RoscoSensorObservation observation,AtomicBoolean token){
         return observation!=null&&sensorObservation==observation&&stop==token&&token!=null&&!token.get()&&currentButton.isEnabled();
+    }
+    private boolean referenceSession(RoscoSensorObservation observation,AtomicBoolean token){
+        return observation!=null&&observation==sensorObservation&&token!=null&&token==stop&&!token.get()&&referenceButton.isEnabled();
+    }
+    private void askRoscoReferences(){
+        RoscoSensorObservation observation=sensorObservation;AtomicBoolean token=stop;
+        if(!referenceSession(observation,token))return;
+        new android.app.AlertDialog.Builder(this).setTitle("Référence exacte du véhicule — DDBC3902")
+            .setItems(RoscoIdleObservation.REFERENCES,(d,ref)->{
+                if(!referenceSession(observation,token))return;
+                if(ref==0){showRoscoReference(observation,token,0,0);return;}
+                new android.app.AlertDialog.Builder(this).setTitle("Tranche du CD : km et miles non équivalents ; en cas de doute, non établie")
+                    .setItems(RoscoIdleObservation.BANDS,(a,band)->showRoscoReference(observation,token,ref,band)).setNegativeButton("Annuler",null).show();
+            }).setNegativeButton("Annuler",null).show();
+    }
+    private void showRoscoReference(RoscoSensorObservation observation,AtomicBoolean token,int ref,int band){
+        if(!referenceSession(observation,token))return;
+        String description=RoscoVehicleReferences.describe(ref,band);
+        if(observation.note("DDBC3902 — "+description))showHelpText("Références véhicule",description);
     }
     private void askCurrentOutput(){
         RoscoSensorObservation observation=sensorObservation;AtomicBoolean token=stop;
