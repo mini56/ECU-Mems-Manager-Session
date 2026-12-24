@@ -76,6 +76,26 @@ public class SessionArchiveTest {
         }
         assertEquals(Arrays.asList("communication.log","mesures.csv",SessionReport.FILE),names);
     }
+    @Test public void namedReferencesAreDistinctAndRecoverable()throws IOException{
+        File root=temp.newFolder();String name,a,b;
+        Lucas5AsNamedSettings first=new Lucas5AsNamedSettings(true,false,false,true,0,128);
+        Lucas5AsNamedSettings second=new Lucas5AsNamedSettings(false,true,true,false,5,129);
+        try(SessionJournal journal=new SessionJournal(root,"LUCAS_5AS")){
+            name=journal.directory().getName();
+            a=journal.save5asReference(first);b=journal.save5asReference(second);
+            assertNotNull(a);assertNotNull(b);assertNotEquals(a,b);
+            assertTrue(journal.save5asNamedSettings(second));
+        }
+        List<String> files=Lucas5AsNamedSnapshot.list(root,name);assertEquals(3,files.size());assertEquals("configuration-5as.json",files.get(0));
+        assertTrue(first.same(Lucas5AsNamedSnapshot.read(root,name,a)));
+        assertTrue(second.same(Lucas5AsNamedSnapshot.read(root,name,b)));
+        ByteArrayOutputStream out=new ByteArrayOutputStream();SessionArchive.write(root,name,out);
+        List<String> names=new ArrayList<>();
+        try(ZipInputStream zip=new ZipInputStream(new ByteArrayInputStream(out.toByteArray()))){
+            ZipEntry entry;while((entry=zip.getNextEntry())!=null){names.add(entry.getName());zip.closeEntry();}
+        }
+        assertTrue(names.contains(a));assertTrue(names.contains(b));assertTrue(names.contains("configuration-5as.json"));assertEquals(6,names.size());
+    }
     @Test(expected=IOException.class) public void reportRejectsTraversal()throws IOException{
         SessionReport.read(temp.newFolder(),"../other");
     }

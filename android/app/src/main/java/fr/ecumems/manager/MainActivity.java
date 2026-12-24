@@ -1516,7 +1516,7 @@ public final class MainActivity extends Activity {
             .setMessage("Attention : les télécommandes déjà associées peuvent toutes être perdues. Contact stable, véhicule immobilisé. Le mode atelier suit la procédure d’apprentissage du logiciel PC ; aucune clé ni aucun code n’est extrait. Les lectures normales sont suspendues. Terminer explicitement avant la déconnexion et vérifier chaque télécommande.")
             .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Démarrer",(d,i)->{
                 if(!verified.isChecked()||request!=learning5asStartRequest||token!=stop||token.get()||!learning5asStart.isEnabled())return;
-                config5asVerified=null;learning5asWaiting=true;learning5asStatus.setText("Démarrage demandé — dialogue normal suspendu");update5asConfiguration();request.set(true);
+                config5asVerified=null;config5asStatus.setText("Configuration à relire après l’apprentissage.");learning5asWaiting=true;learning5asStatus.setText("Démarrage demandé — dialogue normal suspendu");update5asConfiguration();request.set(true);
             }).create();
         confirmation.setOnShowListener(d->{Button positive=confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});confirmation.show();
     }

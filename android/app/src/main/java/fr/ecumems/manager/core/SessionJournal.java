@@ -71,8 +71,14 @@ public final class SessionJournal implements Closeable, Consumer<String> {
         File temporary=null;
         try{
             temporary=File.createTempFile("configuration-5as-",".tmp",directory);
-            try(Writer out=new OutputStreamWriter(new FileOutputStream(temporary),StandardCharsets.UTF_8)){
-                out.write(settings.snapshot());out.flush();
+            byte[] expected=settings.snapshot().getBytes(StandardCharsets.UTF_8);
+            try(FileOutputStream out=new FileOutputStream(temporary)){
+                out.write(expected);out.flush();out.getFD().sync();
+            }
+            if(temporary.length()!=expected.length)throw new IOException("Taille de sauvegarde 5AS incorrecte");
+            try(InputStream in=new FileInputStream(temporary)){
+                for(byte octet:expected)if(in.read()!=(octet&255))throw new IOException("Vérification de sauvegarde 5AS incorrecte");
+                if(in.read()!=-1)throw new IOException("Sauvegarde 5AS trop longue");
             }
             File target=new File(directory,name);
             if(!replace&&target.exists())throw new IOException("Sauvegarde de référence déjà présente");
