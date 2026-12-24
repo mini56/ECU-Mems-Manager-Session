@@ -30,4 +30,5 @@
     <string name="report_session">Werkstattbericht ansehen</string>
     <string name="export_session">Sitzung exportieren (ZIP)</string>
     <string name="instrument_explanation">Die Instrumente zeigen die tatsächlich empfangenen Werte. Fehlt ein Wert, wird der Zeiger ausgeblendet. Die Skalen dienen nur der Anzeige und sind keine Herstellergrenzwerte. Werte außerhalb der Skala werden weiterhin numerisch angezeigt.</string>
+    <string name="instrument_speed_unit">U/min</string>
 </resources>

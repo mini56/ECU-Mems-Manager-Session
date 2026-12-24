@@ -15,7 +15,7 @@ import java.util.Map;
 public final class EngineInstrumentsView extends View {
     private static final int PANEL=0xff222a36,TRACK=0xff3d4c60,VALUE=0xfff0f3f5,MUTED=0xffa4b2c2,ACCENT=0xff60c7dc;
     private static final EngineInstrument[] ITEMS=EngineInstrument.values();
-    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.text.TextPaint paint=new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect=new RectF();
     private Map<String,Double> values=Collections.emptyMap();
     public EngineInstrumentsView(Context context){super(context);setSample(null);}
@@ -29,13 +29,28 @@ public final class EngineInstrumentsView extends View {
     public void setSample(Map<String,Double> sample){
         Map<String,Double> received=new LinkedHashMap<>();
         if(sample!=null)for(EngineInstrument item:ITEMS){Double value=sample.get(item.key);if(value!=null&&Double.isFinite(value))received.put(item.key,value);}
-        values=received;StringBuilder content=new StringBuilder("Instruments moteur. ");
-        for(EngineInstrument item:ITEMS){EngineInstrument.Reading reading=item.reading(values);content.append(item.label).append(" : ").append(reading.present?format(item,reading.value)+" "+item.unit:"non reçu").append(". ");}
+        values=received;StringBuilder content=new StringBuilder(getResources().getString(R.string.instrument_dashboard)+". ");
+        for(EngineInstrument item:ITEMS){EngineInstrument.Reading reading=item.reading(values);content.append(label(item)).append(" : ").append(reading.present?format(item,reading.value)+" "+unit(item):getResources().getString(R.string.instrument_missing)).append(". ");}
         setContentDescription(content.toString());invalidate();
     }
-    private static String format(EngineInstrument item,double value){return String.format(Locale.FRANCE,"%."+item.decimals+"f",value);}
-    private void text(Canvas canvas,String value,float x,float y,float size,int color){
-        paint.setStyle(Paint.Style.FILL);paint.setColor(color);paint.setTextSize(dp(size));paint.setTextAlign(Paint.Align.CENTER);canvas.drawText(value,x,y,paint);
+    private String format(EngineInstrument item,double value){return String.format(getResources().getConfiguration().getLocales().get(0),"%."+item.decimals+"f",value);}
+    private String unit(EngineInstrument item){return item==EngineInstrument.RPM?getResources().getString(R.string.instrument_speed_unit):item.unit;}
+    private String label(EngineInstrument item){
+        int res;
+        switch(item){
+            case RPM:res=R.string.instrument_rpm;break;
+            case COOLANT:res=R.string.instrument_coolant;break;
+            case MAP:res=R.string.instrument_map;break;
+            case BATTERY:res=R.string.instrument_battery;break;
+            case THROTTLE:res=R.string.instrument_throttle;break;
+            default:res=R.string.instrument_lambda;
+        }
+        return getResources().getString(res);
+    }
+    private void text(Canvas canvas,String value,float x,float y,float size,int color,float maxWidth){
+        paint.setStyle(Paint.Style.FILL);paint.setColor(color);paint.setTextSize(dp(size));paint.setTextAlign(Paint.Align.CENTER);
+        float measured=paint.measureText(value);if(measured>maxWidth)paint.setTextSize(Math.max(dp(9),dp(size)*maxWidth/measured));
+        CharSequence fitting=android.text.TextUtils.ellipsize(value,paint,Math.max(1,maxWidth),android.text.TextUtils.TruncateAt.END);canvas.drawText(fitting.toString(),x,y,paint);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
@@ -46,7 +61,7 @@ public final class EngineInstrumentsView extends View {
             EngineInstrument item=ITEMS[i];EngineInstrument.Reading reading=item.reading(values);
             float cx=(left+right)/2;
             paint.setStyle(Paint.Style.FILL);paint.setColor(PANEL);rect.set(left,top,right,bottom);canvas.drawRoundRect(rect,dp(9),dp(9),paint);
-            text(canvas,item.label,cx,top+dp(19),12,VALUE);
+            text(canvas,label(item),cx,top+dp(19),12,VALUE,tile-dp(12));
             float radius=Math.min(tile*.35f,cardHeight*.30f),cy=top+dp(27)+radius;
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeWidth(dp(5));paint.setColor(TRACK);
             rect.set(cx-radius,cy-radius,cx+radius,cy+radius);canvas.drawArc(rect,145,250,false,paint);
@@ -57,9 +72,9 @@ public final class EngineInstrumentsView extends View {
                 canvas.drawLine(cx,cy,cx+(float)(radius*.85*Math.cos(rad)),cy+(float)(radius*.85*Math.sin(rad)),paint);
                 paint.setStyle(Paint.Style.FILL);canvas.drawCircle(cx,cy,dp(3),paint);
             }
-            text(canvas,reading.present?format(item,reading.value)+" "+item.unit:"—",cx,bottom-dp(23),15,reading.present?VALUE:MUTED);
-            String range=reading.outsideDisplayRange?"Hors échelle visuelle":format(item,item.minimum)+" – "+format(item,item.maximum);
-            text(canvas,range,cx,bottom-dp(8),10,MUTED);
+            text(canvas,reading.present?format(item,reading.value)+" "+unit(item):"—",cx,bottom-dp(23),15,reading.present?VALUE:MUTED,tile-dp(12));
+            String range=reading.outsideDisplayRange?getResources().getString(R.string.instrument_outside):format(item,item.minimum)+" – "+format(item,item.maximum);
+            text(canvas,range,cx,bottom-dp(8),10,MUTED,tile-dp(12));
         }
     }
 }

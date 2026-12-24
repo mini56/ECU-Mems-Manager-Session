@@ -30,4 +30,5 @@
     <string name="report_session">View workshop report</string>
     <string name="export_session">Export a session (ZIP)</string>
     <string name="instrument_explanation">Gauges display the values actually received. A missing value hides the needle. The scales are display ranges, not manufacturer thresholds. An out-of-range value is still shown numerically.</string>
+    <string name="instrument_speed_unit">rpm</string>
 </resources>

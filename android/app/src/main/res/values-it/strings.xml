@@ -30,4 +30,5 @@
     <string name="report_session">Visualizza rapporto officina</string>
     <string name="export_session">Esporta una sessione (ZIP)</string>
     <string name="instrument_explanation">Gli strumenti visualizzano i valori effettivamente ricevuti. Se un valore manca, la lancetta è nascosta. Le scale sono intervalli di visualizzazione, non limiti del costruttore. Un valore fuori scala viene comunque mostrato numericamente.</string>
+    <string name="instrument_speed_unit">giri/min</string>
 </resources>

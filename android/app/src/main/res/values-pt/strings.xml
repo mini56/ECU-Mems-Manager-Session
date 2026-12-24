@@ -30,4 +30,5 @@
     <string name="report_session">Consultar relatório de oficina</string>
     <string name="export_session">Exportar uma sessão (ZIP)</string>
     <string name="instrument_explanation">Os instrumentos apresentam os valores realmente recebidos. Quando falta um valor, o ponteiro fica oculto. As escalas são intervalos de apresentação, não limites do fabricante. Um valor fora da escala continua a ser apresentado numericamente.</string>
+    <string name="instrument_speed_unit">rpm</string>
 </resources>

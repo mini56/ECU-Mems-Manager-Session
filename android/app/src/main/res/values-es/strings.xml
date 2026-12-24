@@ -30,4 +30,5 @@
     <string name="report_session">Ver informe de taller</string>
     <string name="export_session">Exportar una sesión (ZIP)</string>
     <string name="instrument_explanation">Los instrumentos muestran los valores realmente recibidos. Si falta un valor, se oculta la aguja. Las escalas son rangos de visualización, no límites del fabricante. Un valor fuera de escala sigue mostrándose numéricamente.</string>
+    <string name="instrument_speed_unit">rpm</string>
 </resources>

@@ -30,4 +30,5 @@
     <string name="report_session">整備レポートを表示</string>
     <string name="export_session">セッションをエクスポート (ZIP)</string>
     <string name="instrument_explanation">メーターには実際に受信した値を表示します。値がない場合は針を非表示にします。目盛りは表示範囲であり、メーカーのしきい値ではありません。範囲外の値も数値で表示されます。</string>
+    <string name="instrument_speed_unit">rpm</string>
 </resources>

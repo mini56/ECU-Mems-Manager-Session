@@ -30,4 +30,5 @@
     <string name="report_session">Consulter le rapport atelier</string>
     <string name="export_session">Exporter une session (ZIP)</string>
     <string name="instrument_explanation">Les cadrans affichent les valeurs réellement reçues. Une valeur absente masque l’aiguille. Les graduations sont des plages d’affichage, pas des seuils constructeur. Une valeur hors échelle reste affichée numériquement.</string>
+    <string name="instrument_speed_unit">tr/min</string>
 </resources>
