@@ -56,7 +56,8 @@ public final class Lucas5AsSession implements Closeable {
         int[] offsets={1,6,9,11};String[] labels={"Capot — niveau bit 7","Contact — niveau bit 7","Portes — niveau bit 7","Coffre possible — niveau bit 7"};
         for(int j=0;j<offsets.length;j++)if(offsets[j]<packet.length)
             out.append(labels[j]).append(" : ").append((Hex.u(packet[offsets[j]])&128)!=0?"haut":"bas").append('\n');
-        for(int i=16;i<=19&&i<packet.length;i++)out.append("Télécommande ").append(i-15).append(" — compteur brut : ").append(Hex.u(packet[i])).append('\n');
+        for(int i=16;i<=19&&i<packet.length;i++)out.append("Télécommande ").append(i-15).append(" — compteur instantané brut : ").append(Hex.u(packet[i])).append('\n');
+        out.append(Lucas5AsInputs.describe(packet)).append('\n');
         out.append("83 : ").append(Hex.of(packet));
         return out.toString();
     }

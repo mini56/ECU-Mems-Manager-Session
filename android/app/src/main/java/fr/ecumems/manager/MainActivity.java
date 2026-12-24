@@ -466,6 +466,7 @@ public final class MainActivity extends Activity {
         buttons.addView(auxDisconnect[index],new LinearLayout.LayoutParams(0,-2,1));
         margin(panel,buttons,-2);
         auxData[index]=label("--",14,WHITE);margin(panel,auxData[index],-2);
+        if(index==0){Button help=button("Aide diagnostic 5AS");margin(panel,help,-2);help.setOnClickListener(v->showHelpText("Lucas 5AS",AndroidHelp.lucas5as()));}
         if(index==1){
             Button help=button("Aide diagnostic SRS");margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",AndroidHelp.rc5()));
             rc5ClearButton=button("Effacer les défauts SRS");rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
