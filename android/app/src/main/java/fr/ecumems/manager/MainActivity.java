@@ -250,7 +250,7 @@ public final class MainActivity extends Activity {
         LinearLayout workspace=new LinearLayout(this);
         shell.addView(workspace,new LinearLayout.LayoutParams(-1,0,1));
         ScrollView navScroll=new ScrollView(this);navScroll.setFillViewport(true);navScroll.setBackgroundColor(palette.panel);
-        LinearLayout navigation=column();navigation.setPadding(dp(6),dp(8),dp(6),dp(8));navScroll.addView(navigation);
+        LinearLayout navigation=column();navigation.setPadding(dp(6),dp(4),dp(6),dp(4));navScroll.addView(navigation);
         int navWidth=Math.max(112,Math.min(190,getResources().getConfiguration().screenWidthDp/5));
         workspace.addView(navScroll,new LinearLayout.LayoutParams(dp(navWidth),-1));
         View separator=new View(this);separator.setBackgroundColor(palette.track);workspace.addView(separator,new LinearLayout.LayoutParams(dp(1),-1));
@@ -260,24 +260,41 @@ public final class MainActivity extends Activity {
         addNavigation(navigation);
         setContentView(shell);
         shell.requestApplyInsets();
-        status=label(getString(R.string.state_disconnected),16,GREY);margin(root,status,-2);
-        bar=new View(this);bar.setBackgroundColor(GREY);margin(root,bar,5);
-        detail=label("USB OTG",14,GREY);margin(root,detail,-2);
+        // Keep the entire offline connection panel visible on short landscape screens.
+        // Status and detail share a row; the USB and ECU selectors share a second row.
+        LinearLayout statusRow=new LinearLayout(this);statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        status=label(getString(R.string.state_disconnected),16,GREY);
+        LinearLayout.LayoutParams stateLayout=new LinearLayout.LayoutParams(-2,-2);stateLayout.rightMargin=dp(12);
+        statusRow.addView(status,stateLayout);
+        detail=label("USB OTG",14,GREY);statusRow.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));
+        bar=new View(this);bar.setBackgroundColor(GREY);
+        LinearLayout.LayoutParams barLayout=new LinearLayout.LayoutParams(-1,dp(5));barLayout.topMargin=dp(4);barLayout.bottomMargin=dp(6);
+        root.addView(bar,barLayout);
         LinearLayout connectionRow=new LinearLayout(this);
         LinearLayout portColumn=column(),familyColumn=column();
         LinearLayout.LayoutParams portLayout=new LinearLayout.LayoutParams(0,-2,1);portLayout.rightMargin=dp(8);
         connectionRow.addView(portColumn,portLayout);connectionRow.addView(familyColumn,new LinearLayout.LayoutParams(0,-2,1));
-        margin(portColumn,label(getString(R.string.adapter_usb),14,WHITE),-2);
-        adapter=new Spinner(this);margin(portColumn,adapter,-2);
-        refresh=button(getString(R.string.refresh_usb));margin(portColumn,refresh,-2);refresh.setOnClickListener(v->refreshAdapters());
-        margin(familyColumn,label(getString(R.string.controller),14,WHITE),-2);
+        portColumn.addView(label(getString(R.string.adapter_usb),14,WHITE),new LinearLayout.LayoutParams(-1,-2));
+        adapter=new Spinner(this);portColumn.addView(adapter,new LinearLayout.LayoutParams(-1,-2));
+        familyColumn.addView(label(getString(R.string.controller),14,WHITE),new LinearLayout.LayoutParams(-1,-2));
         family=new Spinner(this,Spinner.MODE_DIALOG);
         family.setPrompt(getString(R.string.controller));
         family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct","MEMS 2J — K-Line","MEMS 3 — K-Line"}));
-        margin(familyColumn,family,-2);margin(root,connectionRow,-2);
+        familyColumn.addView(family,new LinearLayout.LayoutParams(-1,-2));
+        root.addView(connectionRow,new LinearLayout.LayoutParams(-1,-2));
+        // Place refresh and both connection actions together: no scrolling is
+        // needed simply to verify the USB state or start/stop a connection.
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
+        refresh=button(getString(R.string.refresh_usb));refresh.setOnClickListener(v->refreshAdapters());
         connect=button(getString(R.string.connect));palette.styleButton(connect,true);disconnect=button(getString(R.string.disconnect));
-        buttons.addView(connect,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(disconnect,new LinearLayout.LayoutParams(0,-2,1));
+        for(Button action:new Button[]{refresh,connect,disconnect}){
+            action.setTextSize(13);action.setMinWidth(0);action.setMinimumWidth(0);
+            action.setPadding(dp(6),dp(4),dp(6),dp(4));action.setMinHeight(dp(48));
+            LinearLayout.LayoutParams actionLayout=new LinearLayout.LayoutParams(0,-2,1);
+            if(action!=refresh)actionLayout.leftMargin=dp(4);
+            buttons.addView(action,actionLayout);
+        }
         margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));disconnect.setOnClickListener(v->stopSession(getString(R.string.stop_requested)));
         identity=label(getString(R.string.ecu_identity,"--"),15,WHITE);margin(root,identity,-2);
         engineAnchor=label(getString(R.string.engine_measures),20,WHITE);margin(root,engineAnchor,-2);
@@ -463,7 +480,8 @@ public final class MainActivity extends Activity {
         other.setOnClickListener(v->jumpTo(auxAnchor));sessions.setOnClickListener(v->jumpTo(sessionsAnchor));
         for(Button shortcut:new Button[]{home,measures,workshop,other,sessions}){
             shortcut.setTextSize(13);shortcut.setMinWidth(0);shortcut.setMinimumWidth(0);shortcut.setMinHeight(dp(44));
-            shortcut.setPadding(dp(6),dp(4),dp(6),dp(4));margin(root,shortcut,-2);
+            shortcut.setPadding(dp(6),dp(4),dp(6),dp(4));
+            LinearLayout.LayoutParams navItem=new LinearLayout.LayoutParams(-1,-2);navItem.bottomMargin=dp(2);root.addView(shortcut,navItem);
         }
     }
     private void jumpTo(View anchor){if(mainScroll!=null&&anchor!=null)mainScroll.smoothScrollTo(0,Math.max(0,anchor.getTop()-dp(8)));}
