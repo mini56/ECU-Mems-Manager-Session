@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_page_overview">Panoramica</string>
+    <string name="desktop_page_injection">Iniezione</string>
+    <string name="desktop_page_settings">Impostazioni</string>
+    <string name="desktop_page_actuators">Attuatori</string>
+    <string name="desktop_page_errors">Errori</string>
+    <string name="desktop_page_diagnostic">Diagnostica automatica</string>
+    <string name="desktop_page_ia">IA MEMS</string>
+    <string name="desktop_page_analysis">Analisi</string>
+    <string name="desktop_page_measurements">Tutte le misure</string>
+    <string name="desktop_page_workshop">Test di officina</string>
+    <string name="desktop_page_data">Tutti i dati</string>
+    <string name="desktop_page_database">Banca dati</string>
+    <string name="desktop_page_interactive">Modalità interattiva</string>
+    <string name="desktop_page_usb_cable">Test cavo USB</string>
+    <string name="desktop_page_other_ecus">Altre centraline</string>
+    <string name="desktop_page_connection_tests">Test di connessione</string>
+    <string name="desktop_nav_collapse">Comprimi menu</string>
+    <string name="desktop_nav_expand">Espandi menu</string>
+    <string name="desktop_page_unported">Questa pagina di Windows non è ancora stata portata su Android.</string>
+    <string name="desktop_usb_scope">Inventario effettivo degli adattatori USB seriali rilevati. Non è un test elettrico del cavo.</string>
+    <string name="desktop_measure_scope">Solo valori ricevuti. Per selezionare un gruppo MEMS 2J, aprire Tutte le misure.</string>
+    <string name="desktop_nav_help">Le 16 pagine seguono l’ordine di Windows. Il pulsante superiore comprime o espande il menu; le icone restano disponibili.</string>
+</resources>

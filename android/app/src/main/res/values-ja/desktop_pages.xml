@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_page_overview">概要</string>
+    <string name="desktop_page_injection">燃料噴射</string>
+    <string name="desktop_page_settings">調整</string>
+    <string name="desktop_page_actuators">アクチュエーター</string>
+    <string name="desktop_page_errors">故障</string>
+    <string name="desktop_page_diagnostic">自動診断</string>
+    <string name="desktop_page_ia">IA MEMS</string>
+    <string name="desktop_page_analysis">解析</string>
+    <string name="desktop_page_measurements">全測定値</string>
+    <string name="desktop_page_workshop">整備テスト</string>
+    <string name="desktop_page_data">全データ</string>
+    <string name="desktop_page_database">データベース</string>
+    <string name="desktop_page_interactive">対話モード</string>
+    <string name="desktop_page_usb_cable">USBケーブルテスト</string>
+    <string name="desktop_page_other_ecus">その他のECU</string>
+    <string name="desktop_page_connection_tests">接続テスト</string>
+    <string name="desktop_nav_collapse">メニューを折りたたむ</string>
+    <string name="desktop_nav_expand">メニューを展開</string>
+    <string name="desktop_page_unported">このWindowsページはまだAndroidに移植されていません。</string>
+    <string name="desktop_usb_scope">実際に検出されたUSBシリアルアダプターの一覧です。ケーブルの電気的検査ではありません。</string>
+    <string name="desktop_measure_scope">受信した値のみ表示します。MEMS 2Jグループを選択するには全測定値を開きます。</string>
+    <string name="desktop_nav_help">16ページはWindowsと同じ順序です。サイドバー上部のボタンで開閉し、折りたたんでもアイコンを使用できます。</string>
+</resources>

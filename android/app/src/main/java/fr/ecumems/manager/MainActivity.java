@@ -108,8 +108,24 @@ public final class MainActivity extends Activity {
     private boolean exporting,analysisBusy;
     private long analysisEpoch;
     private Button analyzeSession,reportSession;
-    private EngineInstrumentsView engineInstruments;private ScrollView mainScroll;
-    private View engineAnchor,auxAnchor,sessionsAnchor;
+    private EngineInstrumentsView engineInstruments;
+    // Canonical Windows page order (uishell.cpp kTabs), independent of ECU state.
+    private static final int OVERVIEW=0,INJECTION=1,SETTINGS=2,ACTUATORS=3,ERRORS=4,DIAGNOSTIC=5,IA=6,
+        ANALYSIS=7,MEASUREMENTS=8,WORKSHOP=9,DATA=10,DATABASE=11,INTERACTIVE=12,USB_CABLE=13,OTHER_ECUS=14,CONNECTION_TESTS=15;
+    private static final int[] DESKTOP_TITLES={R.string.desktop_page_overview,R.string.desktop_page_injection,
+        R.string.desktop_page_settings,R.string.desktop_page_actuators,R.string.desktop_page_errors,R.string.desktop_page_diagnostic,
+        R.string.desktop_page_ia,R.string.desktop_page_analysis,R.string.desktop_page_measurements,R.string.desktop_page_workshop,
+        R.string.desktop_page_data,R.string.desktop_page_database,R.string.desktop_page_interactive,R.string.desktop_page_usb_cable,
+        R.string.desktop_page_other_ecus,R.string.desktop_page_connection_tests};
+    private final ScrollView[] desktopPages=new ScrollView[DESKTOP_TITLES.length];
+    private final LinearLayout[] pageRoots=new LinearLayout[DESKTOP_TITLES.length],commandHosts=new LinearLayout[DESKTOP_TITLES.length],
+        navRows=new LinearLayout[DESKTOP_TITLES.length];
+    private final TextView[] navLabels=new TextView[DESKTOP_TITLES.length];
+    private LinearLayout navShell,navToggle;private ScrollView navScroll;
+    private ImageView navToggleIcon;private TextView navToggleLabel;
+    private boolean navCollapsed;private int currentPage=OVERVIEW,expandedNavWidth;
+    private LinearLayout roscoSensorPanel,roscoCyclePanel,roscoDiagnosticPanel,mems3WorkshopPanel,injection2jPanel,actuator2jPanel;
+    private Button refreshCable;private TextView usbTestStatus;
     private LinearLayout livePlotPanel;private Spinner livePlotSelector;private SessionPlotView livePlot;private TextView livePlotStatus;
     private SessionAnalysis.LiveTrace liveTrace;
     private static final String[] LIVE_KEYS={"rpm","coolant_c","intake_c","map_kpa","battery_v","throttle_deg","throttle_mv","lambda_mv","idle_steps","coil_us"};
@@ -183,6 +199,11 @@ public final class MainActivity extends Activity {
         manager=(UsbManager)getSystemService(USB_SERVICE);
         if(b!=null){pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");}
         createUi();
+        if(b!=null){
+            navCollapsed=b.getBoolean("navCollapsed",false);
+            updateNavigationAppearance();
+            showDesktopPage(b.getInt("desktopPage",OVERVIEW));
+        }
         Object retained=getLastNonConfigurationInstance();
         if(retained instanceof ThemeState){
             ThemeState state=(ThemeState)retained;
@@ -220,9 +241,9 @@ public final class MainActivity extends Activity {
         recreate();
     }
     private void createUi(){
-        // Landscape shell: fixed application header and left-hand navigation,
-        // with independently scrollable workspace. Existing diagnostic views
-        // and their listeners remain the sole owners of the actual functions.
+        // Landscape shell: Windows page order, a collapsible icon sidebar,
+        // and independent scrollable pages. Existing diagnostic widgets and
+        // their listeners remain the sole owners of the ECU command paths.
         LinearLayout shell=column();shell.setBackgroundColor(palette.background);
         shell.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){
@@ -249,15 +270,15 @@ public final class MainActivity extends Activity {
         shell.addView(header,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout workspace=new LinearLayout(this);
         shell.addView(workspace,new LinearLayout.LayoutParams(-1,0,1));
-        ScrollView navScroll=new ScrollView(this);navScroll.setFillViewport(true);navScroll.setBackgroundColor(palette.panel);
-        LinearLayout navigation=column();navigation.setPadding(dp(6),dp(4),dp(6),dp(4));navScroll.addView(navigation);
-        int navWidth=Math.max(112,Math.min(190,getResources().getConfiguration().screenWidthDp/5));
-        workspace.addView(navScroll,new LinearLayout.LayoutParams(dp(navWidth),-1));
+        navShell=column();navShell.setBackgroundColor(palette.panel);
+        expandedNavWidth=Math.max(136,Math.min(190,getResources().getConfiguration().screenWidthDp/4));
+        workspace.addView(navShell,new LinearLayout.LayoutParams(dp(expandedNavWidth),-1));
+        addDesktopNavigation();
         View separator=new View(this);separator.setBackgroundColor(palette.track);workspace.addView(separator,new LinearLayout.LayoutParams(dp(1),-1));
-        ScrollView scroll=new ScrollView(this);mainScroll=scroll;scroll.setFillViewport(true);scroll.setBackgroundColor(palette.background);
-        LinearLayout root=column();root.setPadding(dp(12),dp(8),dp(12),dp(12));scroll.addView(root);
-        workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
-        addNavigation(navigation);
+        FrameLayout pageHost=new FrameLayout(this);
+        workspace.addView(pageHost,new LinearLayout.LayoutParams(0,-1,1));
+        createDesktopPages(pageHost);
+        LinearLayout root=pageRoots[OVERVIEW];
         setContentView(shell);
         shell.requestApplyInsets();
         // Keep the entire offline connection panel visible on short landscape screens.
@@ -297,11 +318,12 @@ public final class MainActivity extends Activity {
         }
         margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));disconnect.setOnClickListener(v->stopSession(getString(R.string.stop_requested)));
         identity=label(getString(R.string.ecu_identity,"--"),15,WHITE);margin(root,identity,-2);
-        engineAnchor=label(getString(R.string.engine_measures),20,WHITE);margin(root,engineAnchor,-2);
+        margin(root,label(getString(R.string.engine_measures),20,WHITE),-2);
         CheckBox showInstruments=new CheckBox(this);showInstruments.setText(getString(R.string.instrument_toggle));showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);margin(root,showInstruments,-2);
         engineInstruments=new EngineInstrumentsView(this);margin(root,engineInstruments,-2);
         Button instrumentHelp=button(getString(R.string.instrument_help));margin(root,instrumentHelp,-2);instrumentHelp.setOnClickListener(v->showHelpText(getString(R.string.instrument_help),getString(R.string.instrument_explanation)));
         showInstruments.setOnCheckedChangeListener((v,checked)->engineInstruments.setVisibility(checked?View.VISIBLE:View.GONE));
+        root=pageRoots[MEASUREMENTS];
         addValue(root,"rpm","Régime","tr/min");
         addValue(root,"coolant_c","Liquide de refroidissement","°C");
         addValue(root,"intake_c","Température d'air","°C");
@@ -355,19 +377,22 @@ public final class MainActivity extends Activity {
         mems3Vin=label("VIN : --",14,GREY);margin(mems3Panel,mems3Vin,-2);
         addValue(mems3Panel,"coil1_us","Charge bobine 1","µs");addValue(mems3Panel,"coil2_us","Charge bobine 2","µs");
         addValue(mems3Panel,"rpm_deviation_raw","Écart de régime — mot brut (signe/unité non établis)","");
-        margin(mems3Panel,label(getString(R.string.workshop_3),17,WHITE),-2);
-        workshop3Selector=new Spinner(this);workshop3Selector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Mems3Workshop.Mode.values()));margin(mems3Panel,workshop3Selector,-2);
-        Button workshop3Help=button("Aide contrôle sélectionné");margin(mems3Panel,workshop3Help,-2);
+        mems3WorkshopPanel=column();mems3WorkshopPanel.setVisibility(View.GONE);
+        margin(mems3WorkshopPanel,label(getString(R.string.workshop_3),17,WHITE),-2);
+        workshop3Selector=new Spinner(this);workshop3Selector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Mems3Workshop.Mode.values()));margin(mems3WorkshopPanel,workshop3Selector,-2);
+        Button workshop3Help=button("Aide contrôle sélectionné");margin(mems3WorkshopPanel,workshop3Help,-2);
         workshop3Help.setOnClickListener(v->{Mems3Workshop.Mode mode=(Mems3Workshop.Mode)workshop3Selector.getSelectedItem();if(mode!=null)showHelpText(mode.label,AndroidHelp.mems3(mode));});
-        workshop3Start=button(getString(R.string.start_check));workshop3Start.setEnabled(false);margin(mems3Panel,workshop3Start,-2);
-        workshop3Finish=button("Cycle de pédale effectué");workshop3Finish.setVisibility(View.GONE);workshop3Finish.setEnabled(false);margin(mems3Panel,workshop3Finish,-2);
-        workshop3Stop=button(getString(R.string.control_stop));workshop3Stop.setEnabled(false);margin(mems3Panel,workshop3Stop,-2);
-        workshop3Status=label(getString(R.string.select_check),14,GREY);margin(mems3Panel,workshop3Status,-2);
+        workshop3Start=button(getString(R.string.start_check));workshop3Start.setEnabled(false);margin(mems3WorkshopPanel,workshop3Start,-2);
+        workshop3Finish=button("Cycle de pédale effectué");workshop3Finish.setVisibility(View.GONE);workshop3Finish.setEnabled(false);margin(mems3WorkshopPanel,workshop3Finish,-2);
+        workshop3Stop=button(getString(R.string.control_stop));workshop3Stop.setEnabled(false);margin(mems3WorkshopPanel,workshop3Stop,-2);
+        workshop3Status=label(getString(R.string.select_check),14,GREY);margin(mems3WorkshopPanel,workshop3Status,-2);
         workshop3Start.setOnClickListener(v->askMems3Workshop());
         workshop3Finish.setOnClickListener(v->{if(workshop3Finish.isEnabled()&&workshop3Confirmed!=null){workshop3Confirmed.set(true);update3Controls();}});
         workshop3Stop.setOnClickListener(v->{if(workshop3Stop.isEnabled()&&workshop3Cancel!=null){workshop3Cancel.set(true);workshop3Status.setText(getString(R.string.stop_requested));update3Controls();}});
+        margin(pageRoots[WORKSHOP],mems3WorkshopPanel,-2);
         margin(root,mems3Panel,-2);
         expanded.setOnCheckedChangeListener((button,checked)->roscoDetails.setVisibility(checked?View.VISIBLE:View.GONE));
+        root=pageRoots[ERRORS];
         dtcTitle=label(getString(R.string.dtc_groups),20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
         kwpFaults=label("--",15,GREY);kwpFaults.setVisibility(View.GONE);margin(root,kwpFaults,-2);
@@ -380,6 +405,7 @@ public final class MainActivity extends Activity {
         clear3=button(getString(R.string.clear_mems3));clear3.setVisibility(View.GONE);clear3.setEnabled(false);margin(root,clear3,-2);
         clear3Status=label("--",14,GREY);clear3Status.setVisibility(View.GONE);margin(root,clear3Status,-2);
         clear3.setOnClickListener(v->askMems3Clear());
+        root=pageRoots[SETTINGS];
         settings2jPanel=column();settings2jPanel.setVisibility(View.GONE);
         margin(settings2jPanel,label(getString(R.string.adaptations_2j),17,WHITE),-2);
         settings2jSelector=new Spinner(this);settings2jSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,Mems2jLearnedSettings.Action.values()));margin(settings2jPanel,settings2jSelector,-2);
@@ -400,7 +426,7 @@ public final class MainActivity extends Activity {
             }else workshop2jFinish.set(true);
             workshop2jFinishButton.setEnabled(false);workshop2jStatus.setText("Confirmation reçue · traitement en cours");
         }});
-        margin(root,workshop2jPanel,-2);
+        // The shared panels are attached once the destination pages exist.
         workshopPanel=column();margin(workshopPanel,label(getString(R.string.workshop_1x),20,WHITE),-2);
         stepperButton=button("Test moteur pas à pas");stepperButton.setEnabled(false);margin(workshopPanel,stepperButton,-2);
         outputSelector=new Spinner(this);
@@ -421,15 +447,16 @@ public final class MainActivity extends Activity {
         addMode4LivePanel(workshopPanel);
         stepperButton.setOnClickListener(v->askWorkshop(RoscoWorkshop.Action.STEPPER));
         workshopStopButton.setOnClickListener(v->{if(workshopCancel!=null){workshopCancel.set(true);workshopStopButton.setEnabled(false);workshopStatus.setText("Arrêt demandé · fin sécurisée de la commande en attente");}});
-        margin(workshopPanel,label(getString(R.string.sensor_read_only),17,WHITE),-2);
-        sensorSelector=new Spinner(this);sensorSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,RoscoSensorObservation.Mode.values()));margin(workshopPanel,sensorSelector,-2);
-        Button sensorHelp=button("Aide observation sélectionnée");margin(workshopPanel,sensorHelp,-2);
+        roscoSensorPanel=column();
+        margin(roscoSensorPanel,label(getString(R.string.sensor_read_only),17,WHITE),-2);
+        sensorSelector=new Spinner(this);sensorSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,RoscoSensorObservation.Mode.values()));margin(roscoSensorPanel,sensorSelector,-2);
+        Button sensorHelp=button("Aide observation sélectionnée");margin(roscoSensorPanel,sensorHelp,-2);
         sensorHelp.setOnClickListener(v->{RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();if(mode!=null)showHelpText(mode.label,AndroidHelp.observation(mode));});
-        sensorStart=button("Démarrer l’observation");sensorStart.setEnabled(false);margin(workshopPanel,sensorStart,-2);
-        sensorAdvance=button("Démarrer la mesure transitoire MAP");sensorAdvance.setEnabled(false);sensorAdvance.setVisibility(View.GONE);margin(workshopPanel,sensorAdvance,-2);
-        sensorFinish=button("Cycle ou tentative effectué(e)");sensorFinish.setEnabled(false);margin(workshopPanel,sensorFinish,-2);
-        sensorCancel=button("Annuler l’observation");sensorCancel.setEnabled(false);margin(workshopPanel,sensorCancel,-2);
-        sensorStatus=label(getString(R.string.select_test),14,GREY);margin(workshopPanel,sensorStatus,-2);
+        sensorStart=button("Démarrer l’observation");sensorStart.setEnabled(false);margin(roscoSensorPanel,sensorStart,-2);
+        sensorAdvance=button("Démarrer la mesure transitoire MAP");sensorAdvance.setEnabled(false);sensorAdvance.setVisibility(View.GONE);margin(roscoSensorPanel,sensorAdvance,-2);
+        sensorFinish=button("Cycle ou tentative effectué(e)");sensorFinish.setEnabled(false);margin(roscoSensorPanel,sensorFinish,-2);
+        sensorCancel=button("Annuler l’observation");sensorCancel.setEnabled(false);margin(roscoSensorPanel,sensorCancel,-2);
+        sensorStatus=label(getString(R.string.select_test),14,GREY);margin(roscoSensorPanel,sensorStatus,-2);
         sensorSelector.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){updateRoscoActions();}
             @Override public void onNothingSelected(AdapterView<?> parent){updateRoscoActions();}
@@ -438,53 +465,204 @@ public final class MainActivity extends Activity {
         sensorAdvance.setOnClickListener(v->{if(sensorObservation!=null&&sensorAdvance.isEnabled()){sensorObservation.advance(Wire.now());refreshSensor();}});
         sensorFinish.setOnClickListener(v->finishSensor());
         sensorCancel.setOnClickListener(v->{if(sensorObservation!=null){sensorObservation.interrupt("annulation opérateur");refreshSensor();}});
-        margin(workshopPanel,label("Cycle de contact DDBC4702",17,WHITE),-2);
-        cycleStart=button("Démarrer le cycle de contact");cycleStart.setEnabled(false);margin(workshopPanel,cycleStart,-2);
-        cycleNext=button("Confirmer l’extinction physique");cycleNext.setEnabled(false);margin(workshopPanel,cycleNext,-2);
-        cycleCancel=button("Annuler le cycle");cycleCancel.setEnabled(false);margin(workshopPanel,cycleCancel,-2);
-        cycleStatus=label(contactCycle.status(),14,GREY);margin(workshopPanel,cycleStatus,-2);
+        roscoCyclePanel=column();
+        margin(roscoCyclePanel,label("Cycle de contact DDBC4702",17,WHITE),-2);
+        cycleStart=button("Démarrer le cycle de contact");cycleStart.setEnabled(false);margin(roscoCyclePanel,cycleStart,-2);
+        cycleNext=button("Confirmer l’extinction physique");cycleNext.setEnabled(false);margin(roscoCyclePanel,cycleNext,-2);
+        cycleCancel=button("Annuler le cycle");cycleCancel.setEnabled(false);margin(roscoCyclePanel,cycleCancel,-2);
+        cycleStatus=label(contactCycle.status(),14,GREY);margin(roscoCyclePanel,cycleStatus,-2);
         cycleStart.setOnClickListener(v->askContactCycle());
         cycleNext.setOnClickListener(v->advanceContactCycle());
         cycleCancel.setOnClickListener(v->{contactCycle.cancel("Annulation opérateur");refreshContactCycle();updateRoscoActions();});
-        guidedRoscoButton=button("Diagnostic guidé — DDBC2906");guidedRoscoButton.setEnabled(false);margin(workshopPanel,guidedRoscoButton,-2);guidedRoscoButton.setOnClickListener(v->askRoscoGuided());
-        referenceButton=button("Références véhicule — DDBC3902");referenceButton.setEnabled(false);margin(workshopPanel,referenceButton,-2);referenceButton.setOnClickListener(v->askRoscoReferences());
-        currentButton=button("Courant des actionneurs (pince externe)");currentButton.setEnabled(false);margin(workshopPanel,currentButton,-2);
-        currentStatus=label("DDBC6901 — mesures relevées manuellement",14,GREY);margin(workshopPanel,currentStatus,-2);
+        margin(pageRoots[CONNECTION_TESTS],roscoCyclePanel,-2);
+        roscoDiagnosticPanel=column();
+        guidedRoscoButton=button("Diagnostic guidé — DDBC2906");guidedRoscoButton.setEnabled(false);margin(roscoDiagnosticPanel,guidedRoscoButton,-2);guidedRoscoButton.setOnClickListener(v->askRoscoGuided());
+        referenceButton=button("Références véhicule — DDBC3902");referenceButton.setEnabled(false);margin(roscoDiagnosticPanel,referenceButton,-2);referenceButton.setOnClickListener(v->askRoscoReferences());
+        margin(pageRoots[DIAGNOSTIC],roscoDiagnosticPanel,-2);
+        currentButton=button("Courant des actionneurs (pince externe)");currentButton.setEnabled(false);margin(roscoSensorPanel,currentButton,-2);
+        currentStatus=label("DDBC6901 — mesures relevées manuellement",14,GREY);margin(roscoSensorPanel,currentStatus,-2);
         currentButton.setOnClickListener(v->askCurrentOutput());
-        margin(root,workshopPanel,-2);
+        margin(pageRoots[WORKSHOP],roscoSensorPanel,-2);
+        root=pageRoots[DATA];
         margin(root,label(getString(R.string.diag_frames),17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
-        auxAnchor=label(getString(R.string.aux_heading),21,WHITE);margin(root,auxAnchor,-2);
+        root=pageRoots[OTHER_ECUS];
         addAuxBlock(root,0,"Lucas 5AS");
         addAuxBlock(root,1,"SRS RC5 / EC5");
-        sessionsAnchor=label(getString(R.string.sessions_heading),21,WHITE);margin(root,sessionsAnchor,-2);
+        root=pageRoots[ANALYSIS];
+        margin(root,label(getString(R.string.sessions_heading),21,WHITE),-2);
         analyzeSession=button(getString(R.string.analyze_session));margin(root,analyzeSession,-2);
         analysisStatus=label(getString(R.string.sessions_offline),14,GREY);margin(root,analysisStatus,-2);
         analyzeSession.setOnClickListener(v->chooseAnalysisSession());
         reportSession=button(getString(R.string.report_session));margin(root,reportSession,-2);reportSession.setOnClickListener(v->chooseReportSession());
+        root=pageRoots[OTHER_ECUS];
         reference5asChoose=button(getString(R.string.ref_5as_choose));margin(root,reference5asChoose,-2);reference5asChoose.setOnClickListener(v->choose5asReference());
         reference5asStatus=label(getString(R.string.ref_5as_none),14,GREY);margin(root,reference5asStatus,-2);
         reference5asClear=button(getString(R.string.ref_5as_remove));margin(root,reference5asClear,-2);reference5asClear.setOnClickListener(v->{reference5as=null;reference5asName=null;reference5asStatus.setText(getString(R.string.ref_5as_none));controls(active||pending!=null);});
+        root=pageRoots[ANALYSIS];
         exportSession=button(getString(R.string.export_session));margin(root,exportSession,-2);
         exportStatus=label(getString(R.string.sessions_csv),14,GREY);margin(root,exportStatus,-2);
         exportSession.setOnClickListener(v->chooseSession());
-        Button top=button(getString(R.string.return_connection));margin(root,top,-2);top.setOnClickListener(v->mainScroll.smoothScrollTo(0,0));
+        addDesktopPageLink(pageRoots[ANALYSIS],OVERVIEW,R.string.return_connection);
+        addDesktopProjections();
+        // USB host inventory uses the established enumeration only; it is not
+        // an electrical test, nor does opening the page initiate a session.
+        root=pageRoots[USB_CABLE];
+        margin(root,label(getString(R.string.desktop_usb_scope),14,WHITE),-2);
+        refreshCable=button(getString(R.string.refresh_usb));margin(root,refreshCable,-2);refreshCable.setOnClickListener(v->refreshAdapters());
+        usbTestStatus=label(getString(R.string.usb_no_adapter),14,GREY);margin(root,usbTestStatus,-2);
+        addDesktopPageLink(root,OVERVIEW,R.string.return_connection);
+        addDesktopPageLink(pageRoots[CONNECTION_TESTS],OVERVIEW,R.string.return_connection);
+        margin(pageRoots[IA],label(getString(R.string.desktop_page_unported),15,ORANGE),-2);
+        margin(pageRoots[DATABASE],label(getString(R.string.desktop_page_unported),15,ORANGE),-2);
+        buildCommandHosts();
+        // Selecting an offline ECU changes only the presentation, never a request.
+        family.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
+                if(!active&&pending==null)displayEngineFamily(position);
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent){}
+        });
+        displayEngineFamily(family.getSelectedItemPosition());
+        showDesktopPage(OVERVIEW);
         controls(false);
     }
-    private void addNavigation(LinearLayout root){
-        Button home=button(getString(R.string.nav_connection)),measures=button(getString(R.string.nav_measures)),
-            workshop=button(getString(R.string.nav_workshop)),other=button(getString(R.string.nav_aux)),sessions=button(getString(R.string.nav_sessions));
-        home.setOnClickListener(v->mainScroll.smoothScrollTo(0,0));
-        measures.setOnClickListener(v->jumpTo(engineAnchor));
-        workshop.setOnClickListener(v->jumpTo(activeFamily==3&&mems3Panel!=null&&mems3Panel.getVisibility()==View.VISIBLE?mems3Panel:dtcTitle));
-        other.setOnClickListener(v->jumpTo(auxAnchor));sessions.setOnClickListener(v->jumpTo(sessionsAnchor));
-        for(Button shortcut:new Button[]{home,measures,workshop,other,sessions}){
-            shortcut.setTextSize(13);shortcut.setMinWidth(0);shortcut.setMinimumWidth(0);shortcut.setMinHeight(dp(44));
-            shortcut.setPadding(dp(6),dp(4),dp(6),dp(4));
-            LinearLayout.LayoutParams navItem=new LinearLayout.LayoutParams(-1,-2);navItem.bottomMargin=dp(2);root.addView(shortcut,navItem);
+    private void createDesktopPages(FrameLayout host){
+        for(int i=0;i<DESKTOP_TITLES.length;i++){
+            ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(palette.background);
+            LinearLayout page=column();page.setPadding(dp(12),dp(6),dp(12),dp(10));
+            TextView heading=label(getString(DESKTOP_TITLES[i]),18,palette.heading);
+            heading.setTypeface(null,android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams headingLayout=new LinearLayout.LayoutParams(-1,-2);headingLayout.bottomMargin=dp(4);
+            page.addView(heading,headingLayout);scroll.addView(page);
+            desktopPages[i]=scroll;pageRoots[i]=page;scroll.setVisibility(View.GONE);
+            host.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
         }
     }
-    private void jumpTo(View anchor){if(mainScroll!=null&&anchor!=null)mainScroll.smoothScrollTo(0,Math.max(0,anchor.getTop()-dp(8)));}
+    private LinearLayout newNavRow(int iconRank,String title,Runnable onClick){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(6),0,dp(6),0);row.setMinimumHeight(dp(44));row.setClickable(true);row.setFocusable(true);
+        row.setContentDescription(title);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        ImageView icon=new ImageView(this);icon.setImageDrawable(new DesktopNavIcon(iconRank,0xffff8a1c,dp(24)));
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(icon,new LinearLayout.LayoutParams(dp(24),dp(24)));
+        TextView text=label(title,13,palette.text);text.setMaxLines(2);text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams textLayout=new LinearLayout.LayoutParams(0,-2,1);textLayout.leftMargin=dp(7);
+        row.addView(text,textLayout);row.setOnClickListener(v->onClick.run());
+        return row;
+    }
+    private void addDesktopNavigation(){
+        navToggle=newNavRow(DesktopNavIcon.COLLAPSE,getString(R.string.desktop_nav_collapse),()->{
+            navCollapsed=!navCollapsed;updateNavigationAppearance();
+        });
+        navToggleIcon=(ImageView)navToggle.getChildAt(0);navToggleLabel=(TextView)navToggle.getChildAt(1);
+        LinearLayout.LayoutParams toggleLayout=new LinearLayout.LayoutParams(-1,dp(44));toggleLayout.setMargins(dp(4),dp(4),dp(4),dp(2));
+        navShell.addView(navToggle,toggleLayout);
+        navScroll=new ScrollView(this);navScroll.setFillViewport(true);navScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout navigation=column();navigation.setPadding(dp(4),0,dp(4),dp(4));navScroll.addView(navigation);
+        navShell.addView(navScroll,new LinearLayout.LayoutParams(-1,0,1));
+        for(int i=0;i<DESKTOP_TITLES.length;i++){
+            final int rank=i;LinearLayout row=newNavRow(i,getString(DESKTOP_TITLES[i]),()->showDesktopPage(rank));
+            navRows[i]=row;navLabels[i]=(TextView)row.getChildAt(1);
+            LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-1,dp(46));item.bottomMargin=dp(2);navigation.addView(row,item);
+        }
+        updateNavigationAppearance();
+    }
+    private android.graphics.drawable.GradientDrawable navBackground(boolean selected){
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(selected?palette.plot:palette.panel);bg.setStroke(dp(1),selected?palette.accent:palette.track);bg.setCornerRadius(dp(5));return bg;
+    }
+    private void updateNavigationAppearance(){
+        if(navShell==null)return;
+        android.view.ViewGroup.LayoutParams lp=navShell.getLayoutParams();lp.width=dp(navCollapsed?48:expandedNavWidth);navShell.setLayoutParams(lp);
+        navToggleLabel.setText(getString(navCollapsed?R.string.desktop_nav_expand:R.string.desktop_nav_collapse));
+        navToggle.setContentDescription(navToggleLabel.getText());
+        navToggleIcon.setImageDrawable(new DesktopNavIcon(navCollapsed?DesktopNavIcon.EXPAND:DesktopNavIcon.COLLAPSE,0xffff8a1c,dp(24)));
+        navToggleLabel.setVisibility(navCollapsed?View.GONE:View.VISIBLE);
+        navToggle.setGravity(navCollapsed?Gravity.CENTER:Gravity.CENTER_VERTICAL);navToggle.setBackground(navBackground(false));
+        for(int i=0;i<navRows.length;i++){
+            navLabels[i].setVisibility(navCollapsed?View.GONE:View.VISIBLE);
+            navRows[i].setGravity(navCollapsed?Gravity.CENTER:Gravity.CENTER_VERTICAL);
+            navRows[i].setSelected(i==currentPage);navRows[i].setBackground(navBackground(i==currentPage));
+        }
+    }
+    private void addDesktopPageLink(LinearLayout page,int destination,int title){
+        Button b=button(getString(title));b.setOnClickListener(v->showDesktopPage(destination));margin(page,b,-2);
+    }
+    private void buildCommandHosts(){
+        // A single instance of each command panel, moved only between relevant
+        // pages, preserves selection, confirmation and stop controls. No command
+        // lists or eligibility checks are duplicated or changed.
+        for(int rank:new int[]{INJECTION,SETTINGS,ACTUATORS,DIAGNOSTIC,WORKSHOP,INTERACTIVE,CONNECTION_TESTS}){
+            LinearLayout host=column();commandHosts[rank]=host;margin(pageRoots[rank],host,-2);
+        }
+        moveCommandPanel(workshopPanel,commandHosts[WORKSHOP]);
+        moveCommandPanel(workshop2jPanel,commandHosts[WORKSHOP]);
+    }
+    private void moveCommandPanel(View panel,LinearLayout host){
+        if(panel==null||host==null||panel.getParent()==host)return;
+        if(panel.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)panel.getParent()).removeView(panel);
+        margin(host,panel,-2);
+    }
+    private void showDesktopPage(int rank){
+        if(rank<0||rank>=desktopPages.length||desktopPages[rank]==null)return;
+        currentPage=rank;
+        if(commandHosts[rank]!=null){
+            moveCommandPanel(workshopPanel,commandHosts[rank]);
+            moveCommandPanel(workshop2jPanel,commandHosts[rank]);
+        }
+        for(int i=0;i<desktopPages.length;i++)desktopPages[i].setVisibility(i==rank?View.VISIBLE:View.GONE);
+        updateNavigationAppearance();
+    }
+    private void projectValue(LinearLayout page,Map<String,TextView> source,String key){
+        TextView original=source.get(key);if(original==null)return;
+        // A read-only second view of the same received value, including its
+        // formatted unavailable marker and unit. No independent acquisition.
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(palette.panel);
+        row.addView(label(measurementTitles.getOrDefault(key,key),15,WHITE),new LinearLayout.LayoutParams(0,-2,1));
+        TextView mirror=label(original.getText().toString(),16,WHITE);row.addView(mirror);margin(page,row,-2);
+        original.addTextChangedListener(new android.text.TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence value,int start,int before,int count){mirror.setText(value);}
+            @Override public void afterTextChanged(android.text.Editable value){}
+        });
+    }
+    private void addDesktopProjections(){
+        LinearLayout injection=pageRoots[INJECTION];
+        margin(injection,label(getString(R.string.desktop_measure_scope),14,WHITE),-2);
+        for(String k:new String[]{"rpm","map_kpa","throttle_deg","air_fuel_ratio","injection_correction_us","lambda_feedback_percent"})projectValue(injection,live,k);
+        injection2jPanel=column();
+        for(String k:live2j.keySet())if(k.startsWith("injection_")||k.startsWith("injection_calculated"))projectValue(injection2jPanel,live2j,k);
+        margin(injection,injection2jPanel,-2);addDesktopPageLink(injection,MEASUREMENTS,R.string.desktop_page_measurements);
+        for(String k:new String[]{"ignition_adjustment_deg","idle_base_steps","idle_hot_steps","idle_signed_rpm","learn_voltage_v","learn_count"})projectValue(pageRoots[SETTINGS],live,k);
+        actuator2jPanel=column();
+        for(String k:live2j.keySet())if(k.startsWith("output_request_")||k.equals("purge_requested_percent"))projectValue(actuator2jPanel,live2j,k);
+        margin(pageRoots[ACTUATORS],actuator2jPanel,-2);
+        for(String k:new String[]{"idle_steps","fan_request","canister_duty_percent"})projectValue(pageRoots[ACTUATORS],live,k);
+        addDesktopPageLink(pageRoots[ACTUATORS],WORKSHOP,R.string.desktop_page_workshop);
+        addDesktopPageLink(pageRoots[INTERACTIVE],WORKSHOP,R.string.desktop_page_workshop);
+    }
+    private void displayEngineFamily(int selectedFamily){
+        if(selectedFamily<0||selectedFamily>3)return;
+        boolean rosco=selectedFamily<=1, is2j=selectedFamily==2, is3=selectedFamily==3;
+        mems2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
+        mems3Panel.setVisibility(is3?View.VISIBLE:View.GONE);
+        mems3WorkshopPanel.setVisibility(is3?View.VISIBLE:View.GONE);
+        settings2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
+        workshop2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
+        workshopPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
+        roscoSensorPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
+        roscoCyclePanel.setVisibility(rosco||contactCycle.active()?View.VISIBLE:View.GONE);
+        roscoDiagnosticPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
+        injection2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
+        actuator2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
+        dtcTitle.setText(rosco?getString(R.string.dtc_groups):getString(R.string.dtc_received));
+        for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
+        kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
+        clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
+        clear2j.setVisibility(is2j?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(is2j?View.VISIBLE:View.GONE);
+        clear3.setVisibility(is3?View.VISIBLE:View.GONE);clear3Status.setVisibility(is3?View.VISIBLE:View.GONE);
+    }
     private void addLivePlot(LinearLayout root){
         CheckBox show=new CheckBox(this);show.setText(getString(R.string.live_curve));show.setTextColor(WHITE);margin(root,show,-2);
         livePlotPanel=column();livePlotPanel.setVisibility(View.GONE);
@@ -588,7 +766,7 @@ public final class MainActivity extends Activity {
                 for(int j=0;j<modes.length;j++)labels[j]=modes[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_sensors_title)).setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
             }else if(i==topics.length+2)showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
-            else showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body));
+            else showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body)+"\n\n"+getString(R.string.desktop_nav_help));
         }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
             .setNegativeButton(getString(R.string.help_close),null).show();
     }
@@ -843,7 +1021,7 @@ public final class MainActivity extends Activity {
     }
     private void controls(boolean busy){
         busy=busy||exporting||analysisBusy||pendingExport!=null||pending5asImport;
-        adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);themeButton.setEnabled(!busy&&!changingTheme);
+        adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy);themeButton.setEnabled(!busy&&!changingTheme);
         exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
         for(int i=0;i<2;i++){
@@ -891,6 +1069,7 @@ public final class MainActivity extends Activity {
             }catch(RuntimeException e){setStatus(getString(R.string.state_disconnected),GREY,getString(R.string.usb_enum_error));}
         }
         if(names.isEmpty())names.add(getString(R.string.usb_no_adapter));
+        usbTestStatus.setText(android.text.TextUtils.join("\n",names));
         adapter.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
         if(preferred!=null)for(int i=0;i<ports.size();i++)if(preferred.equals(usbKey(ports.get(i)))){adapter.setSelection(i);break;}
         controls(false);
@@ -943,18 +1122,10 @@ public final class MainActivity extends Activity {
         sensorStatus.setText(observation.status());
         currentStatus.setText("DDBC6901 — mesures relevées manuellement");
         if(selectedFamily==2&&engineSecurityStatus!=null)engineSecurityStatus.setText(getString(R.string.engine_5as_wait));
-        mems2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
-        mems3Panel.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);mems3Vin.setText("VIN : --");workshop3Status.setText(getString(R.string.select_check));
-        clear3.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);clear3Status.setVisibility(selectedFamily==3?View.VISIBLE:View.GONE);clear3Status.setText("--");
-        clear2j.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);
-        clear2jStatus.setText("--");settings2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);settings2jStatus.setText("--");workshop2jPanel.setVisibility(selectedFamily==2?View.VISIBLE:View.GONE);workshop2jStatus.setText("--");
+        if(selectedFamily<4)displayEngineFamily(selectedFamily);
+        mems3Vin.setText("VIN : --");workshop3Status.setText(getString(R.string.select_check));
+        clear3Status.setText("--");clear2jStatus.setText("--");settings2jStatus.setText("--");workshop2jStatus.setText("--");
         if(selectedFamily<4){
-            dtcTitle.setText(rosco?getString(R.string.dtc_groups):getString(R.string.dtc_received));
-            for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
-            kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
-            clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);
-            clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
-            workshopPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
             if(rosco){outputActions=Arrays.stream(RoscoWorkshop.Action.values()).filter(action->action!=RoscoWorkshop.Action.STEPPER&&action!=RoscoWorkshop.Action.RELEASE_ALL&&action.supportedBy(selectedFamily==0)).toArray(RoscoWorkshop.Action[]::new);
                 outputSelector.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,outputActions));}
         }
@@ -2711,6 +2882,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);
+        out.putBoolean("navCollapsed",navCollapsed);out.putInt("desktopPage",currentPage);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);

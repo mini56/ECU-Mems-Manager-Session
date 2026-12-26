@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_page_overview">Overzicht</string>
+    <string name="desktop_page_injection">Injectie</string>
+    <string name="desktop_page_settings">Afstellingen</string>
+    <string name="desktop_page_actuators">Actuatoren</string>
+    <string name="desktop_page_errors">Storingen</string>
+    <string name="desktop_page_diagnostic">Automatische diagnose</string>
+    <string name="desktop_page_ia">IA MEMS</string>
+    <string name="desktop_page_analysis">Analyse</string>
+    <string name="desktop_page_measurements">Alle metingen</string>
+    <string name="desktop_page_workshop">Werkplaatstests</string>
+    <string name="desktop_page_data">Alle gegevens</string>
+    <string name="desktop_page_database">Database</string>
+    <string name="desktop_page_interactive">Interactieve modus</string>
+    <string name="desktop_page_usb_cable">USB-kabeltest</string>
+    <string name="desktop_page_other_ecus">Andere regeleenheden</string>
+    <string name="desktop_page_connection_tests">Verbindingstests</string>
+    <string name="desktop_nav_collapse">Menu inklappen</string>
+    <string name="desktop_nav_expand">Menu uitklappen</string>
+    <string name="desktop_page_unported">Deze Windows-pagina is nog niet overgezet naar Android.</string>
+    <string name="desktop_usb_scope">Werkelijk gedetecteerde USB-seriële adapters. Dit is geen elektrische kabeltest.</string>
+    <string name="desktop_measure_scope">Alleen ontvangen waarden. Open Alle metingen om een MEMS 2J-groep te selecteren.</string>
+    <string name="desktop_nav_help">De 16 pagina’s volgen de Windows-volgorde. De knop bovenaan klapt het menu in of uit; pictogrammen blijven beschikbaar.</string>
+</resources>

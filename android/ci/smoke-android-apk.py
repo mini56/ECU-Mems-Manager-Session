@@ -94,18 +94,134 @@ def workspace_find(names, name, partial=False):
         time.sleep(0.5)
     return None
 
-def navigation_find(names, name):
-    # The side bar is independently scrollable on low-height landscape displays.
-    for attempt in range(5):
-        nodes=ui(name+"-"+str(attempt))
-        node=find(nodes,names)
-        if node is not None:
-            l,t,r,b=map(int,re.findall(r"\d+",node.get("bounds","")))
-            if b-t>=80: return node
-        w,h=screen_size()
-        adb("shell","input","swipe",str(w//10),str(h*4//5),str(w//10),str(h//3),"450")
-        time.sleep(0.5)
+def nav_entry(nodes,names):
+    for n in nodes:
+        if n.get("clickable")=="true" and n.get("content-desc") in names:
+            bounds=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+            if len(bounds)==4 and bounds[2]>bounds[0] and bounds[3]-bounds[1]>=42:
+                return n
     return None
+
+def nav_swipe(nodes,down):
+    # The collapsed icon strip is much narrower than the expanded menu.
+    # Derive the swipe from the actual leftmost scrollable viewport.
+    candidates=[]
+    for n in nodes:
+        if n.get("class")=="android.widget.ScrollView" and n.get("scrollable")=="true":
+            b=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+            if len(b)==4 and b[3]-b[1]>100:candidates.append(b)
+    if not candidates:return False
+    l,t,r,b=min(candidates,key=lambda x:x[0])
+    toggle=nav_entry(nodes,["Collapse menu","Réduire le menu","Expand menu","Développer le menu"])
+    if toggle is None:return False
+    tl,tt,tr,tb=map(int,re.findall(r"\d+",toggle.get("bounds","")))
+    if not (l<=tl<tr<=r):return False
+    y1=t+(b-t)*3//4;y2=t+(b-t)//4
+    if not down:y1,y2=y2,y1
+    adb("shell","input","swipe",str((l+r)//2),str(y1),str((l+r)//2),str(y2),"500")
+    time.sleep(0.35)
+    return True
+
+def nav_signature(nodes):
+    return [(n.get("content-desc"),n.get("bounds")) for n in nodes
+            if n.get("clickable")=="true" and n.get("content-desc")]
+
+def navigation_find(names,name):
+    nodes=ui(name+"-0")
+    for direction in (True,False):
+        for attempt in range(18):
+            entry=nav_entry(nodes,names)
+            if entry is not None:return entry
+            signature=nav_signature(nodes)
+            if not nav_swipe(nodes,direction):break
+            nodes=ui(name+"-"+str(int(direction))+"-"+str(attempt))
+            if nav_signature(nodes)==signature:break
+    return nav_entry(nodes,names)
+
+def desktop_heading(nodes,title):
+    toggle=nav_entry(nodes,["Collapse menu","Réduire le menu","Expand menu","Développer le menu"])
+    if toggle is None:return None
+    right=int(re.findall(r"\d+",toggle.get("bounds"))[2])
+    return find([n for n in nodes if n.get("class")=="android.widget.TextView"
+                 and int(re.findall(r"\d+",n.get("bounds","[0,0][0,0]"))[0])>=right],[title])
+
+DESKTOP_EN=["Overview","Injection","Settings","Actuators","Errors","Automatic diagnostics","IA MEMS",
+            "Analysis","All measurements","Workshop tests","All data","Database","Interactive mode",
+            "USB cable test","Other control units","Connection tests"]
+DESKTOP_FR=["Aperçu","Injection","Réglages","Actionneurs","Erreurs","Diagnostic automatique","IA MEMS",
+            "Analyse","Toutes les mesures","Tests atelier","Toutes les données","Base de données","mode interactif",
+            "Test câble USB","Autres calculateurs","Tests de connexion"]
+
+def scan_nav_order(expected,name):
+    nodes=ui(name+"-0")
+    # Return to the top without depending on the current scroll offset.
+    for i in range(18):
+        if nav_entry(nodes,[expected[0]]) is not None:break
+        sig=nav_signature(nodes)
+        if not nav_swipe(nodes,False):break
+        nodes=ui(name+"-top-"+str(i))
+        if nav_signature(nodes)==sig:break
+    seen=[]
+    for attempt in range(24):
+        visible=[]
+        for title in expected:
+            item=nav_entry(nodes,[title])
+            if item is not None:
+                b=list(map(int,re.findall(r"\d+",item.get("bounds",""))))
+                visible.append((b[1],title))
+        for _,title in sorted(visible):
+            if title not in seen:seen.append(title)
+        if len(seen)==len(expected):break
+        sig=nav_signature(nodes)
+        if not nav_swipe(nodes,True):break
+        nodes=ui(name+"-down-"+str(attempt))
+        if nav_signature(nodes)==sig:break
+    return seen
+
+def verify_desktop_navigation():
+    start()
+    nodes=ui("15-desktop-expanded")
+    collapse=nav_entry(nodes,["Collapse menu","Réduire le menu"])
+    check(collapse is not None,"Commande de réduction du menu latéral accessible")
+    expected=DESKTOP_FR if nav_entry(nodes,["Réduire le menu"]) is not None else DESKTOP_EN
+    check(scan_nav_order(expected,"15-menu-order")==expected,"Les 16 pages du PC sont accessibles dans l’ordre exact")
+    # Open every distinct page, checking its real heading and selection state.
+    for i,title in enumerate(expected):
+        item=navigation_find([title],"16-nav-"+str(i))
+        click(item)
+        nodes=ui("16-page-"+str(i))
+        active=nav_entry(nodes,[title])
+        check(active is not None and active.get("selected")=="true","Entrée active : "+title)
+        heading=desktop_heading(nodes,title)
+        check(heading is not None,"Page distincte affichée : "+title)
+        if i in (0,1,4,8,9,13,14):capture("16-page-"+str(i))
+    # Restart at Overview, then validate icon-only navigation, not just hiding text.
+    start();nodes=ui("17-expanded")
+    expanded=nav_entry(nodes,[expected[0]])
+    check(expanded is not None,"Entrée Aperçu dans le menu développé")
+    expanded_width=int(re.findall(r"\d+",expanded.get("bounds"))[2])-int(re.findall(r"\d+",expanded.get("bounds"))[0])
+    capture("17-expanded")
+    click(nav_entry(nodes,["Collapse menu","Réduire le menu"]))
+    nodes=ui("18-collapsed")
+    check(nav_entry(nodes,["Expand menu","Développer le menu"]) is not None,"Menu rétracté avec commande de réouverture")
+    compact=nav_entry(nodes,[expected[0]])
+    check(compact is not None,"Icône Aperçu accessible en mode réduit")
+    compact_width=int(re.findall(r"\d+",compact.get("bounds"))[2])-int(re.findall(r"\d+",compact.get("bounds"))[0])
+    check(compact_width<expanded_width*0.6,"Menu compact réellement réduit en largeur")
+    capture("18-collapsed")
+    check(scan_nav_order(expected,"18-icon-order")==expected,"Les 16 icônes restent accessibles dans l’ordre en mode réduit")
+    click(navigation_find([expected[4]],"18-icon-errors"))
+    nodes=ui("19-icon-errors")
+    check(desktop_heading(nodes,expected[4]) is not None,
+          "Ouverture de la page Erreurs par son icône seule")
+    check(find(nodes,["DTC 0 : --"]) is not None,"DTC préservé sur sa page dédiée")
+    click(navigation_find([expected[14]],"19-icon-other"))
+    nodes=ui("19-icon-other-page")
+    check(find(nodes,["Lucas 5AS"]) is not None,"Accès 5AS par menu rétracté")
+    click(nav_entry(nodes,["Expand menu","Développer le menu"]))
+    nodes=ui("20-expanded-again")
+    check(nav_entry(nodes,["Collapse menu","Réduire le menu"]) is not None,"Menu développé de nouveau")
+    capture("20-expanded-again")
 
 def dialog_swipe(nodes, down):
     # Use the actual list bounds, not fixed portrait coordinates.
@@ -201,7 +317,7 @@ def main():
     time.sleep(0.6)
     # Relaunch from a fresh screen before testing the section shortcuts.
     start()
-    click(navigation_find(["5AS / SRS"],"06-nav"))
+    click(navigation_find(["Other control units","Autres calculateurs"],"06-nav"))
     aux=ui("06-aux")
     check(find(aux, ["Lucas 5AS"]) is not None, "Navigation 5AS")
     check(find(aux, ["Disconnected", "Déconnecté"]) is not None, "Bloc auxiliaire déconnecté")
@@ -214,7 +330,7 @@ def main():
     capture("06-aux")
 
     start()
-    click(navigation_find(["Sessions"],"07-nav"))
+    click(navigation_find(["Analysis","Analyse"],"07-nav"))
     nodes=ui("07-sessions")
     check(find(nodes, ["Recorded sessions", "Sessions enregistrées"]) is not None, "Navigation sessions")
     click(workspace_find(["Analyse a recorded session", "Analyser une session enregistrée"],"07-session-button"))
@@ -265,6 +381,7 @@ def main():
     time.sleep(0.7)
     w,h=screen_size()
     check(w>h,"Paysage conservé après changement des deux thèmes")
+    verify_desktop_navigation()
     print("SMOKE_ANDROID_APK_OK", flush=True)
 
 try:

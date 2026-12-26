@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_page_overview">Overview</string>
+    <string name="desktop_page_injection">Injection</string>
+    <string name="desktop_page_settings">Settings</string>
+    <string name="desktop_page_actuators">Actuators</string>
+    <string name="desktop_page_errors">Errors</string>
+    <string name="desktop_page_diagnostic">Automatic diagnostics</string>
+    <string name="desktop_page_ia">IA MEMS</string>
+    <string name="desktop_page_analysis">Analysis</string>
+    <string name="desktop_page_measurements">All measurements</string>
+    <string name="desktop_page_workshop">Workshop tests</string>
+    <string name="desktop_page_data">All data</string>
+    <string name="desktop_page_database">Database</string>
+    <string name="desktop_page_interactive">Interactive mode</string>
+    <string name="desktop_page_usb_cable">USB cable test</string>
+    <string name="desktop_page_other_ecus">Other control units</string>
+    <string name="desktop_page_connection_tests">Connection tests</string>
+    <string name="desktop_nav_collapse">Collapse menu</string>
+    <string name="desktop_nav_expand">Expand menu</string>
+    <string name="desktop_page_unported">This Windows page has not yet been ported to Android.</string>
+    <string name="desktop_usb_scope">Actual inventory of detected USB serial adapters. This check is not an electrical cable test.</string>
+    <string name="desktop_measure_scope">Only received values are displayed. To select a MEMS 2J group, open All measurements.</string>
+    <string name="desktop_nav_help">The 16 pages follow the Windows order. Use the button at the top of the sidebar to collapse or expand the menu; icons remain available when collapsed.</string>
+</resources>

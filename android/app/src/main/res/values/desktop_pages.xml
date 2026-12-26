@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_page_overview">Aperçu</string>
+    <string name="desktop_page_injection">Injection</string>
+    <string name="desktop_page_settings">Réglages</string>
+    <string name="desktop_page_actuators">Actionneurs</string>
+    <string name="desktop_page_errors">Erreurs</string>
+    <string name="desktop_page_diagnostic">Diagnostic automatique</string>
+    <string name="desktop_page_ia">IA MEMS</string>
+    <string name="desktop_page_analysis">Analyse</string>
+    <string name="desktop_page_measurements">Toutes les mesures</string>
+    <string name="desktop_page_workshop">Tests atelier</string>
+    <string name="desktop_page_data">Toutes les données</string>
+    <string name="desktop_page_database">Base de données</string>
+    <string name="desktop_page_interactive">mode interactif</string>
+    <string name="desktop_page_usb_cable">Test câble USB</string>
+    <string name="desktop_page_other_ecus">Autres calculateurs</string>
+    <string name="desktop_page_connection_tests">Tests de connexion</string>
+    <string name="desktop_nav_collapse">Réduire le menu</string>
+    <string name="desktop_nav_expand">Développer le menu</string>
+    <string name="desktop_page_unported">Cette page Windows n’est pas encore portée sur Android.</string>
+    <string name="desktop_usb_scope">Inventaire réel des adaptateurs USB série détectés. Ce contrôle ne valide pas électriquement le câble.</string>
+    <string name="desktop_measure_scope">Valeurs réellement reçues. Pour choisir un groupe MEMS 2J, ouvrir Toutes les mesures.</string>
+    <string name="desktop_nav_help">Les 16 pages reprennent l’ordre Windows. Le bouton au sommet de la barre latérale réduit ou développe le menu ; les icônes restent accessibles en mode réduit.</string>
+</resources>
