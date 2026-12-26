@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_button">Over</string>
+    <string name="about_version">Versie %1$s — Android</string>
+    <string name="about_validation">Validatie met echte regeleenheden is nog nodig. MEMS 1.2 is niet opgenomen in Android.</string>
+    <string name="nav_connection">Verbinding</string>
+    <string name="landscape_help_title">Liggende interface en informatie</string>
+    <string name="landscape_help_body">Het scherm staat in liggende stand. De zijbalk opent de secties. Bovenaan staan hulp, thema en Over met de geïnstalleerde versie, compatibiliteit en dankbetuigingen.</string>
+    <string name="about_compatible">Compatibel met:</string>
+    <string name="about_protocol">Protocol:</string>
+    <string name="about_development">Ontwikkeling:</string>
+    <string name="about_title">Over ECU Mems Manager</string>
+    <string name="about_thanks">Bijzondere dank aan:</string>
+    <string name="about_research">Voor hun eerdere werk aan uitlees- en diagnosehulpmiddelen voor Rover MEMS-regeleenheden.</string>
+</resources>

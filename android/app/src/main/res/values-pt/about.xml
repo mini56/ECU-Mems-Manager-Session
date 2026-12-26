@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_button">Acerca de</string>
+    <string name="about_version">Versão %1$s — Android</string>
+    <string name="about_validation">Validação com ECU reais pendente. MEMS 1.2 não está incluído no Android.</string>
+    <string name="nav_connection">Ligação</string>
+    <string name="landscape_help_title">Interface horizontal e informações</string>
+    <string name="landscape_help_body">O ecrã está na horizontal. A barra lateral abre as secções. Em cima encontram-se ajuda, tema e Acerca de com a versão instalada, compatibilidade e créditos.</string>
+    <string name="about_compatible">Compatível com:</string>
+    <string name="about_protocol">Protocolo:</string>
+    <string name="about_development">Desenvolvimento:</string>
+    <string name="about_title">Sobre o ECU Mems Manager</string>
+    <string name="about_thanks">Agradecimentos especiais a:</string>
+    <string name="about_research">Pelos seus trabalhos anteriores em ferramentas de leitura e diagnóstico das unidades Rover MEMS.</string>
+</resources>

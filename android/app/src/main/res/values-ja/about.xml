@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_button">情報</string>
+    <string name="about_version">バージョン %1$s — Android</string>
+    <string name="about_validation">実機による検証が必要です。MEMS 1.2はAndroid版に含まれません。</string>
+    <string name="nav_connection">接続</string>
+    <string name="landscape_help_title">横画面と情報</string>
+    <string name="landscape_help_body">画面は横向きです。サイドバーから各セクションを開けます。上部にヘルプ、テーマ、インストール済みバージョンと対応機種、謝辞を表示する情報があります。</string>
+    <string name="about_compatible">対応機種：</string>
+    <string name="about_protocol">プロトコル：</string>
+    <string name="about_development">開発：</string>
+    <string name="about_title">ECU Mems Managerについて</string>
+    <string name="about_thanks">特別謝辞：</string>
+    <string name="about_research">Rover MEMS ECUの読取・診断ツールに関する先行研究に感謝します。</string>
+</resources>

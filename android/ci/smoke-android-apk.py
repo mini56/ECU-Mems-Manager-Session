@@ -3,6 +3,7 @@
 import pathlib
 import re
 import subprocess
+import struct
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -67,8 +68,26 @@ def start():
     assert "Status: ok" in result and "Error" not in result, result
     time.sleep(1.5)
 
+def screen_size():
+    png=call("adb","exec-out","screencap","-p")
+    assert png[:8]==b"\x89PNG\r\n\x1a\n", "Capture PNG invalide"
+    return struct.unpack(">II",png[16:24])
+
+def workspace_find(names, name, partial=False):
+    for attempt in range(6):
+        node=control(names,name+"-"+str(attempt),partial)
+        if node is not None: return node
+        w,h=screen_size()
+        adb("shell","input","swipe",str(w*3//4),str(h*4//5),str(w*3//4),str(h//3),"450")
+        time.sleep(0.5)
+    return None
+
 def main():
+    adb("shell","settings","put","system","accelerometer_rotation","0")
+    adb("shell","settings","put","system","user_rotation","0")
     start()
+    w,h=screen_size()
+    check(w>h,"Mode paysage imposé même avec rotation système portrait")
     nodes = ui("01-start")
     check(find(nodes, ["ECU MEMS Manager"]) is not None, "Application visible après installation")
     check(find(nodes, ["Disconnected", "Déconnecté"]) is not None, "Etat initial déconnecté")
@@ -125,14 +144,14 @@ def main():
     # The test config uses density 360 (2.25 px/dp); the status bar is at least 24 dp.
     box=list(map(int,re.findall(r"\d+",heading.get("bounds",""))))
     check(len(box)==4 and box[1]>=54, "Titre 5AS sous la barre système")
-    check(find(aux, ["Horn", "Avertisseur sonore"]) is not None, "Libellé de sortie 5AS traduit")
+    check(workspace_find(["Horn", "Avertisseur sonore"],"06-aux-output") is not None, "Libellé de sortie 5AS traduit")
     capture("06-aux")
 
     start()
     click(control(["Sessions"]))
     nodes=ui("07-sessions")
     check(find(nodes, ["Recorded sessions", "Sessions enregistrées"]) is not None, "Navigation sessions")
-    click(find(nodes, ["Analyse a recorded session", "Analyser une session enregistrée"]))
+    click(workspace_find(["Analyse a recorded session", "Analyser une session enregistrée"],"07-session-button"))
     nodes=ui("08-empty-sessions")
     check(find(nodes, ["No saved sessions", "Aucune session enregistrée"]) is not None, "Gestion d'une liste de sessions vide")
     capture("08-empty-sessions")
@@ -167,6 +186,19 @@ def main():
     capture("13-dark-restored")
     start()
     check(control(dark) is not None, "Thème sombre mémorisé")
+    # About is present in the fixed header and reports the installed APK version.
+    version=re.search(r"versionName=([^\s]+)",adb("shell","dumpsys","package",PACKAGE))
+    check(version is not None,"Version de l'APK installée identifiable")
+    click(control(["About","À propos"]))
+    about=ui("14-about")
+    check(find(about,["About ECU Mems Manager","À propos de ECU Mems Manager"]) is not None,"À propos accessible")
+    check(find(about,[version.group(1)],partial=True) is not None,"Version réelle affichée dans À propos")
+    check(find(about,["Claude Lespagnol"],partial=True) is not None,"Crédit développement conservé")
+    capture("14-about")
+    adb("shell","input","keyevent","4")
+    time.sleep(0.7)
+    w,h=screen_size()
+    check(w>h,"Paysage conservé après changement des deux thèmes")
     print("SMOKE_ANDROID_APK_OK", flush=True)
 
 try:

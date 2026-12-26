@@ -220,40 +220,61 @@ public final class MainActivity extends Activity {
         recreate();
     }
     private void createUi(){
-        ScrollView scroll=new ScrollView(this);mainScroll=scroll;scroll.setFillViewport(true);scroll.setBackgroundColor(palette.background);
-        LinearLayout root=column();root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);
-        // Insets belong to the viewport, not to the scrolling document: otherwise
-        // section jumps scroll the safety padding away underneath the system bars.
-        scroll.setClipToPadding(true);
-        scroll.setOnApplyWindowInsetsListener((v,insets)->{
+        // Landscape shell: fixed application header and left-hand navigation,
+        // with independently scrollable workspace. Existing diagnostic views
+        // and their listeners remain the sole owners of the actual functions.
+        LinearLayout shell=column();shell.setBackgroundColor(palette.background);
+        shell.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){
                 android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                scroll.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                shell.setPadding(bars.left,bars.top,bars.right,bars.bottom);
             }return insets;
         });
-        setContentView(scroll);
-        TextView title=label(getString(R.string.app_name),26,palette.heading);title.setTypeface(null,android.graphics.Typeface.BOLD);margin(root,title,-2);
-        LinearLayout utilities=new LinearLayout(this);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(palette.panel);header.setPadding(dp(8),dp(2),dp(8),dp(2));
+        ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.ecu_manager_icon);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        header.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));
+        TextView title=label(getString(R.string.app_name),19,palette.heading);
+        title.setTypeface(null,android.graphics.Typeface.BOLD);title.setMaxLines(2);
+        LinearLayout.LayoutParams titleLayout=new LinearLayout.LayoutParams(0,-2,1);titleLayout.leftMargin=dp(6);
+        header.addView(title,titleLayout);
         Button help=button(getString(R.string.help_android));help.setOnClickListener(v->showHelpIndex());
-        themeButton=button(getString(palette.light?R.string.theme_light:R.string.theme_dark));
-        themeButton.setOnClickListener(v->switchTheme());
-        utilities.addView(help,new LinearLayout.LayoutParams(0,-2,1));
-        utilities.addView(themeButton,new LinearLayout.LayoutParams(0,-2,1));
-        margin(root,utilities,-2);
-        addNavigation(root);
+        themeButton=button(getString(palette.light?R.string.theme_light:R.string.theme_dark));themeButton.setOnClickListener(v->switchTheme());
+        Button about=button(getString(R.string.about_button));about.setOnClickListener(v->showAbout());
+        for(Button utility:new Button[]{help,themeButton,about}){
+            utility.setTextSize(12);utility.setMinWidth(0);utility.setMinimumWidth(0);utility.setPadding(dp(8),0,dp(8),0);
+            LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-2,dp(46));item.leftMargin=dp(4);header.addView(utility,item);
+        }
+        shell.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout workspace=new LinearLayout(this);
+        shell.addView(workspace,new LinearLayout.LayoutParams(-1,0,1));
+        ScrollView navScroll=new ScrollView(this);navScroll.setFillViewport(true);navScroll.setBackgroundColor(palette.panel);
+        LinearLayout navigation=column();navigation.setPadding(dp(6),dp(8),dp(6),dp(8));navScroll.addView(navigation);
+        int navWidth=Math.max(112,Math.min(190,getResources().getConfiguration().screenWidthDp/5));
+        workspace.addView(navScroll,new LinearLayout.LayoutParams(dp(navWidth),-1));
+        View separator=new View(this);separator.setBackgroundColor(palette.track);workspace.addView(separator,new LinearLayout.LayoutParams(dp(1),-1));
+        ScrollView scroll=new ScrollView(this);mainScroll=scroll;scroll.setFillViewport(true);scroll.setBackgroundColor(palette.background);
+        LinearLayout root=column();root.setPadding(dp(12),dp(8),dp(12),dp(12));scroll.addView(root);
+        workspace.addView(scroll,new LinearLayout.LayoutParams(0,-1,1));
+        addNavigation(navigation);
+        setContentView(shell);
+        shell.requestApplyInsets();
         status=label(getString(R.string.state_disconnected),16,GREY);margin(root,status,-2);
         bar=new View(this);bar.setBackgroundColor(GREY);margin(root,bar,5);
         detail=label("USB OTG",14,GREY);margin(root,detail,-2);
-        margin(root,label(getString(R.string.adapter_usb),14,WHITE),-2);
-        adapter=new Spinner(this);margin(root,adapter,-2);
-        refresh=button(getString(R.string.refresh_usb));margin(root,refresh,-2);refresh.setOnClickListener(v->refreshAdapters());
-        margin(root,label(getString(R.string.controller),14,WHITE),-2);
-        // Use the native single-choice dialog rather than an anchored popup: the
-        // latter disappears on the API 37.2 smoke emulator before selection.
+        LinearLayout connectionRow=new LinearLayout(this);
+        LinearLayout portColumn=column(),familyColumn=column();
+        LinearLayout.LayoutParams portLayout=new LinearLayout.LayoutParams(0,-2,1);portLayout.rightMargin=dp(8);
+        connectionRow.addView(portColumn,portLayout);connectionRow.addView(familyColumn,new LinearLayout.LayoutParams(0,-2,1));
+        margin(portColumn,label(getString(R.string.adapter_usb),14,WHITE),-2);
+        adapter=new Spinner(this);margin(portColumn,adapter,-2);
+        refresh=button(getString(R.string.refresh_usb));margin(portColumn,refresh,-2);refresh.setOnClickListener(v->refreshAdapters());
+        margin(familyColumn,label(getString(R.string.controller),14,WHITE),-2);
         family=new Spinner(this,Spinner.MODE_DIALOG);
         family.setPrompt(getString(R.string.controller));
         family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct","MEMS 2J — K-Line","MEMS 3 — K-Line"}));
-        margin(root,family,-2);
+        margin(familyColumn,family,-2);margin(root,connectionRow,-2);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
         connect=button(getString(R.string.connect));palette.styleButton(connect,true);disconnect=button(getString(R.string.disconnect));
         buttons.addView(connect,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(disconnect,new LinearLayout.LayoutParams(0,-2,1));
@@ -434,16 +455,15 @@ public final class MainActivity extends Activity {
         controls(false);
     }
     private void addNavigation(LinearLayout root){
-        Button measures=button(getString(R.string.nav_measures)),workshop=button(getString(R.string.nav_workshop)),other=button(getString(R.string.nav_aux)),sessions=button(getString(R.string.nav_sessions));
+        Button home=button(getString(R.string.nav_connection)),measures=button(getString(R.string.nav_measures)),
+            workshop=button(getString(R.string.nav_workshop)),other=button(getString(R.string.nav_aux)),sessions=button(getString(R.string.nav_sessions));
+        home.setOnClickListener(v->mainScroll.smoothScrollTo(0,0));
         measures.setOnClickListener(v->jumpTo(engineAnchor));
         workshop.setOnClickListener(v->jumpTo(activeFamily==3&&mems3Panel!=null&&mems3Panel.getVisibility()==View.VISIBLE?mems3Panel:dtcTitle));
         other.setOnClickListener(v->jumpTo(auxAnchor));sessions.setOnClickListener(v->jumpTo(sessionsAnchor));
-        Button[] shortcuts={measures,workshop,other,sessions};
-        int columns=getResources().getConfiguration().screenWidthDp>=600?4:2;
-        for(int i=0;i<shortcuts.length;i+=columns){
-            LinearLayout row=new LinearLayout(this);
-            for(int j=i;j<Math.min(i+columns,shortcuts.length);j++)row.addView(shortcuts[j],new LinearLayout.LayoutParams(0,-2,1));
-            margin(root,row,-2);
+        for(Button shortcut:new Button[]{home,measures,workshop,other,sessions}){
+            shortcut.setTextSize(13);shortcut.setMinWidth(0);shortcut.setMinimumWidth(0);shortcut.setMinHeight(dp(44));
+            shortcut.setPadding(dp(6),dp(4),dp(6),dp(4));margin(root,shortcut,-2);
         }
     }
     private void jumpTo(View anchor){if(mainScroll!=null&&anchor!=null)mainScroll.smoothScrollTo(0,Math.max(0,anchor.getTop()-dp(8)));}
@@ -506,17 +526,39 @@ public final class MainActivity extends Activity {
         if(liveTrace.clockResets()>0)text+=" · horloge réinitialisée";
         livePlotStatus.setText(text);
     }
+    private void showAbout(){
+        String version="—";
+        try{String installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName;if(installed!=null)version=installed;}
+        catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+        String text=getString(R.string.about_version,version)+"\n\n"
+            +getString(R.string.about_compatible)+"\nRover MEMS 1.3 / 1.6 / 1.9 / 2J / 3\nLucas 5AS / SRS RC5 / EC5\n"
+            +getString(R.string.about_validation)+"\n\n"
+            +getString(R.string.about_protocol)+" ROSCO / K-Line (USB OTG)\n\n"
+            +getString(R.string.about_development)+" Claude Lespagnol\n\n"
+            +getString(R.string.about_thanks)+"\n"
+            +"Andrew Revill — MEMS Mapper / MEMSTools\n"
+            +"Leopold Gunther — mems-rosco\n"
+            +"Colin Bourassa — memsgauge / memsreader\n"
+            +"haro78 — MEMSScan\n"
+            +"James Portman — rovermems.com\n\n"
+            +getString(R.string.about_research);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle(getString(R.string.about_title)).setIcon(R.drawable.ecu_manager_icon)
+            .setMessage(text).setPositiveButton(android.R.string.ok,null).create();
+        dialog.show();palette.styleButton(dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE),true);
+    }
     private void showHelpText(String title,String content){
         new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(content)
             .setPositiveButton(getString(R.string.help_close),null).show();
     }
     private void showHelpIndex(){
         AndroidHelp.Topic[] topics=AndroidHelp.Topic.values();
-        String[] names=new String[topics.length+3];
+        String[] names=new String[topics.length+4];
         for(int i=0;i<topics.length;i++)names[i]=helpTopicName(topics[i]);
         names[topics.length]=getString(R.string.help_commands_catalog);
         names[topics.length+1]=getString(R.string.help_sensors_catalog);
         names[topics.length+2]=getString(R.string.theme_help_title);
+        names[topics.length+3]=getString(R.string.landscape_help_title);
         new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_index)).setItems(names,(d,i)->{
             if(i<topics.length)showHelpText(helpTopicName(topics[i]),helpTopicContent(topics[i]));
             else if(i==topics.length){
@@ -527,7 +569,8 @@ public final class MainActivity extends Activity {
                 RoscoSensorObservation.Mode[] modes=RoscoSensorObservation.Mode.values();String[] labels=new String[modes.length];
                 for(int j=0;j<modes.length;j++)labels[j]=modes[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_sensors_title)).setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
-            }else showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
+            }else if(i==topics.length+2)showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
+            else showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body));
         }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
             .setNegativeButton(getString(R.string.help_close),null).show();
     }
