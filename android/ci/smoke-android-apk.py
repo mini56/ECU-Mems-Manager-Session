@@ -67,6 +67,18 @@ def start():
     print(result, flush=True)
     assert "Status: ok" in result and "Error" not in result, result
     time.sleep(1.5)
+    # ActivityManager can report a completed launch while another Android
+    # window is still in front. Wait for the real app's accessibility tree,
+    # never dismiss or ignore unexpected dialogs (including app crashes).
+    for attempt in range(5):
+        nodes=ui("startup-ready-"+str(attempt))
+        title=find(nodes,["ECU MEMS Manager"])
+        if title is not None and title.get("package")==PACKAGE:
+            return
+        time.sleep(1)
+    capture("startup-blocked")
+    visible=[(n.get("package"),n.get("text")) for n in nodes if n.get("text")]
+    raise AssertionError("Application non visible après lancement : "+repr(visible))
 
 def screen_size():
     png=call("adb","exec-out","screencap","-p")
