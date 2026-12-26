@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark navigation icons are supported starting at Android 8.1 (API 27). -->
+    <style name="EcuTheme.Dark" parent="EcuTheme.DarkBase">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="EcuTheme.Light" parent="EcuTheme.LightBase">
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

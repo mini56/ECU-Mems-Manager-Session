@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="EcuTheme.Dark" parent="android:style/Theme.Material.NoActionBar">
+    <style name="EcuTheme.DarkBase" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">#FF7A00</item>
         <item name="android:colorControlActivated">#FF7A00</item>
         <item name="android:windowBackground">#070C11</item>
         <item name="android:statusBarColor">#070C11</item>
         <item name="android:navigationBarColor">#070C11</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
     </style>
-    <style name="EcuTheme.Light" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="EcuTheme.LightBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#B35D00</item>
         <item name="android:colorControlActivated">#F07800</item>
         <item name="android:windowBackground">#FFFFFF</item>
         <item name="android:statusBarColor">#FFFFFF</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#070C11</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <!-- API 24–26: system navigation icons remain light, so keep a dark navigation bar. -->
+    <style name="EcuTheme.Dark" parent="EcuTheme.DarkBase"/>
+    <style name="EcuTheme.Light" parent="EcuTheme.LightBase"/>
 </resources>
