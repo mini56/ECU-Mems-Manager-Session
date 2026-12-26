@@ -210,7 +210,10 @@ public final class MainActivity extends Activity {
         adapter=new Spinner(this);margin(root,adapter,-2);
         refresh=button(getString(R.string.refresh_usb));margin(root,refresh,-2);refresh.setOnClickListener(v->refreshAdapters());
         margin(root,label(getString(R.string.controller),14,WHITE),-2);
-        family=new Spinner(this);
+        // Use the native single-choice dialog rather than an anchored popup: the
+        // latter disappears on the API 37.2 smoke emulator before selection.
+        family=new Spinner(this,Spinner.MODE_DIALOG);
+        family.setPrompt(getString(R.string.controller));
         family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct","MEMS 2J — K-Line","MEMS 3 — K-Line"}));
         margin(root,family,-2);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
