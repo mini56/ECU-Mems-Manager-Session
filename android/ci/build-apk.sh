@@ -39,21 +39,8 @@ if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|CHANGE_NETWORK_
 fi
 badging="$("$tools/aapt2" dump badging "$apk")"
 [[ "$badging" == *"package: name='fr.ecumems.manager' versionCode='$code' versionName='$version'"* ]] || { echo 'Identité APK inattendue' >&2; exit 1; }
-# The launcher must use the original Windows application icon.
-unzip -Z1 "$apk" | grep -E '^res/.*ecu_manager_icon\.png
-mkdir -p "$project/dist"
-tmp="$(mktemp -d "$project/dist/.package-XXXXXX")"
-trap 'rm -rf "$tmp"' EXIT
-file="ECU-MEMS-Android-$version-$code-$short.apk"
-cp "$apk" "$tmp/$file"
-(
-  cd "$tmp"
-  if command -v sha256sum >/dev/null; then sha256sum "$file" > SHA256.txt; else shasum -a 256 "$file" > SHA256.txt; fi
-  printf '%s\n' "Source : $sha" "Version : $version ($code)" "Type : APK debug de test" "Validation matérielle : non réalisée" "" "$badging" "" "$permissions" "" "$certificate" > controle-apk.txt
-)
-mv "$tmp" "$destination"
-echo "APK de test enregistré dans $destination"
- >/dev/null
+# Verify that the original application icon is in the APK and declared as launcher icon.
+unzip -Z1 "$apk" | grep -E '^res/.*ecu_manager_icon\.png$' >/dev/null
 grep -E "^application(-icon-[0-9]+)?:.*ecu_manager_icon" <<<"$badging" >/dev/null
 certificate="$("$tools/apksigner" verify --verbose --print-certs "$apk")"
 mkdir -p "$project/dist"

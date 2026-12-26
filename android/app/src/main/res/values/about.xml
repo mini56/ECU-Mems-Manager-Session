@@ -5,7 +5,7 @@
     <string name="about_validation">Validation sur calculateurs réels à effectuer. MEMS 1.2 non intégré à Android.</string>
     <string name="nav_connection">Connexion</string>
     <string name="landscape_help_title">Interface paysage et informations</string>
-    <string name="landscape_help_body">L’écran est en paysage. La barre latérale donne accès aux sections sans masquer les commandes de connexion. En haut : aide, thème et À propos avec la version installée, les compatibilités et les crédits.</string>
+    <string name="landscape_help_body">L’écran est en paysage. La barre latérale reste disponible pour accéder à chaque section, y compris la connexion. En haut : aide, thème et À propos avec la version installée, les compatibilités et les crédits.</string>
     <string name="about_compatible">Compatible avec :</string>
     <string name="about_protocol">Protocole :</string>
     <string name="about_development">Développement :</string>
