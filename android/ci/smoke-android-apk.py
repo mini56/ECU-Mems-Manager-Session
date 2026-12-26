@@ -82,6 +82,60 @@ def workspace_find(names, name, partial=False):
         time.sleep(0.5)
     return None
 
+def navigation_find(names, name):
+    # The side bar is independently scrollable on low-height landscape displays.
+    for attempt in range(5):
+        nodes=ui(name+"-"+str(attempt))
+        node=find(nodes,names)
+        if node is not None:
+            l,t,r,b=map(int,re.findall(r"\d+",node.get("bounds","")))
+            if b-t>=80: return node
+        w,h=screen_size()
+        adb("shell","input","swipe",str(w//10),str(h*4//5),str(w//10),str(h//3),"450")
+        time.sleep(0.5)
+    return None
+
+def dialog_swipe(nodes, down):
+    # Use the actual list bounds, not fixed portrait coordinates.
+    lists=[n for n in nodes if n.get("scrollable")=="true" and n.get("class") in ("android.widget.ListView","android.widget.ScrollView")]
+    for n in lists:
+        bounds=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+        if len(bounds)!=4: continue
+        l,t,r,b=bounds
+        if b-t<100 or r-l<100: continue
+        y1=t+(b-t)*3//4; y2=t+(b-t)//4
+        if not down: y1,y2=y2,y1
+        adb("shell","input","swipe",str((l+r)//2),str(y1),str((l+r)//2),str(y2),"400")
+        time.sleep(0.5)
+        return True
+    return False
+
+def dialog_options(expected, selected, name):
+    # Every family must remain discoverable, even if a small dialog needs scrolling.
+    # Record all choices and return only the selected entry as currently displayed.
+    nodes=ui(name+"-0")
+    seen=set()
+    for attempt in range(5):
+        seen.update(x for x in expected if find(nodes,[x]) is not None)
+        if len(seen)==len(expected): break
+        if not dialog_swipe(nodes,True): break
+        nodes=ui(name+"-down-"+str(attempt))
+    if len(seen)<len(expected):
+        for attempt in range(5):
+            if not dialog_swipe(nodes,False): break
+            nodes=ui(name+"-up-"+str(attempt))
+            seen.update(x for x in expected if find(nodes,[x]) is not None)
+            if len(seen)==len(expected): break
+    for option in expected:
+        check(option in seen,"Famille visible : "+option)
+    for down in (False,True):
+        for attempt in range(5):
+            choice=find(nodes,[selected])
+            if choice is not None: return choice
+            if not dialog_swipe(nodes,down): break
+            nodes=ui(name+"-select-"+str(int(down))+"-"+str(attempt))
+    return find(nodes,[selected])
+
 def main():
     adb("shell","settings","put","system","accelerometer_rotation","0")
     adb("shell","settings","put","system","user_rotation","0")
@@ -93,7 +147,10 @@ def main():
     check(find(nodes, ["Disconnected", "Déconnecté"]) is not None, "Etat initial déconnecté")
     check(find(nodes, ["No USB serial adapter detected", "Aucun adaptateur série USB détecté"]) is not None, "Absence adaptateur signalée")
     connection = find(nodes, ["Connect", "Connecter"])
-    check(connection is not None and connection.get("enabled")=="false", "Connexion interdite sans adaptateur")
+    check(connection is not None and connection.get("enabled")=="false", "Connexion visible et interdite sans adaptateur")
+    disconnection = find(nodes, ["Disconnect", "Déconnecter"])
+    check(disconnection is not None and disconnection.get("enabled")=="false", "Déconnexion visible et inactive hors connexion")
+    check(find(nodes, ["Refresh USB ports", "Actualiser les ports USB"]) is not None, "Actualisation USB visible sans défilement")
     # On a non-French emulator, verify that the newly localised UI is actually English.
     if find(nodes, ["Android help"]) is not None:
         check(find(nodes, ["Disconnected"]) is not None, "État localisé en anglais")
@@ -112,10 +169,7 @@ def main():
         click(control([active]))
         # Preserve a screenshot before accessibility inspection, including on failure.
         capture("03-family-list-"+str(i))
-        listed = ui("03-family-list-"+str(i))
-        for expected in families:
-            check(find(listed, [expected]) is not None, "Famille visible : "+expected)
-        choice = find(listed, [selected])
+        choice = dialog_options(families,selected,"03-family-list-"+str(i))
         click(choice)
         shown = ui("03-family-"+str(i))
         check(find(shown, [selected]) is not None, "Famille sélectionnée : "+selected)
@@ -135,7 +189,7 @@ def main():
     time.sleep(0.6)
     # Relaunch from a fresh screen before testing the section shortcuts.
     start()
-    click(control(["5AS / SRS"]))
+    click(navigation_find(["5AS / SRS"],"06-nav"))
     aux=ui("06-aux")
     check(find(aux, ["Lucas 5AS"]) is not None, "Navigation 5AS")
     check(find(aux, ["Disconnected", "Déconnecté"]) is not None, "Bloc auxiliaire déconnecté")
@@ -148,7 +202,7 @@ def main():
     capture("06-aux")
 
     start()
-    click(control(["Sessions"]))
+    click(navigation_find(["Sessions"],"07-nav"))
     nodes=ui("07-sessions")
     check(find(nodes, ["Recorded sessions", "Sessions enregistrées"]) is not None, "Navigation sessions")
     click(workspace_find(["Analyse a recorded session", "Analyser une session enregistrée"],"07-session-button"))
