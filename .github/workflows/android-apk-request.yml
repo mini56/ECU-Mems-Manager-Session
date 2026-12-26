@@ -112,9 +112,16 @@ jobs:
           mkdir -p android/smoke-results
           sdkmanager --sdk_root="$ANDROID_HOME" --list > android/smoke-results/sdk-packages.txt
           package="system-images;$IMAGE;google_apis;x86_64"
-          if ! grep -F "$package " android/smoke-results/sdk-packages.txt >/dev/null; then
+          # Android 7.0's obsolete Google Messenger has crashed during boot and
+          # put a system modal over the ECU application's accessibility tree.
+          # The USB-only APK does not require Google Play services. Prefer
+          # the stock AOSP image on API 24; keep the modern images unchanged.
+          if [[ "$IMAGE" == android-24 ]] && grep -F "system-images;$IMAGE;default;x86_64 " android/smoke-results/sdk-packages.txt >/dev/null; then
+            package="system-images;$IMAGE;default;x86_64"
+          elif ! grep -F "$package " android/smoke-results/sdk-packages.txt >/dev/null; then
             package="system-images;$IMAGE;default;x86_64"
           fi
+          printf '%s\n' "$package" | tee android/smoke-results/system-image.txt
           grep -F "$package " android/smoke-results/sdk-packages.txt >/dev/null
           set +o pipefail
           yes | sdkmanager --sdk_root="$ANDROID_HOME" platform-tools emulator "$package"
@@ -135,6 +142,13 @@ jobs:
           timeout 600 bash -c 'while [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" != 1 ]]; do sleep 3; done'
           adb shell getprop ro.build.version.release | tee android/smoke-results/android-version.txt
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
+          # Only isolate the exact unrelated third-party package if a fallback
+          # Google image is used. Do not suppress Android system crash dialogs
+          # or change ECU MEMS crash handling.
+          if [[ "$API" == 24 ]] && adb shell pm list packages | tr -d '\r' | grep -Fx 'package:com.google.android.apps.messaging' >/dev/null; then
+            adb shell am force-stop com.google.android.apps.messaging
+            adb shell pm disable-user --user 0 com.google.android.apps.messaging | tee android/smoke-results/messenger-isolation.txt
+          fi
           adb shell input keyevent 82 || true
           adb shell wm dismiss-keyguard || true
           adb shell wm size 1080x1920
