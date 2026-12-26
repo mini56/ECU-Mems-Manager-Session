@@ -28,7 +28,14 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class MainActivity extends Activity {
     private static final int EXPORT_SESSION=401, IMPORT_5AS=402;
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION";
-    private static final int GREY=0xff8493a3, ORANGE=0xffff9a41, GREEN=0xff65d48a, RED=0xffff7373, WHITE=0xfff0f3f5;
+    private UiPalette palette;
+    private int GREY, ORANGE, GREEN, RED, WHITE;
+    private Button themeButton;
+    private boolean changingTheme;
+    private static final class ThemeState {
+        final int family; final Lucas5AsNamedSettings reference; final String name,status;
+        ThemeState(int family,Lucas5AsNamedSettings reference,String name,String status){this.family=family;this.reference=reference;this.name=name;this.status=status;}
+    }
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ArrayList<UsbSerialPort> ports=new ArrayList<>();
     private final LinkedHashMap<String,TextView> live=new LinkedHashMap<>();
@@ -169,10 +176,20 @@ public final class MainActivity extends Activity {
             (UsbDevice)i.getParcelableExtra(UsbManager.EXTRA_DEVICE);
     }
     @Override public void onCreate(Bundle b){
+        palette=new UiPalette(UiPalette.light(this));
+        setTheme(palette.light?R.style.EcuTheme_Light:R.style.EcuTheme_Dark);
+        GREY=palette.grey;ORANGE=palette.warning;GREEN=palette.green;RED=palette.red;WHITE=palette.text;
         super.onCreate(b);
         manager=(UsbManager)getSystemService(USB_SERVICE);
         if(b!=null){pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");}
         createUi();
+        Object retained=getLastNonConfigurationInstance();
+        if(retained instanceof ThemeState){
+            ThemeState state=(ThemeState)retained;
+            family.setSelection(state.family);
+            reference5as=state.reference;reference5asName=state.name;
+            if(state.status!=null)reference5asStatus.setText(state.status);
+        }
         IntentFilter usbEvents=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);usbEvents.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         androidx.core.content.ContextCompat.registerReceiver(this,permissionReceiver,new IntentFilter(USB_PERMISSION),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         androidx.core.content.ContextCompat.registerReceiver(this,detachReceiver,usbEvents,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
@@ -183,12 +200,27 @@ public final class MainActivity extends Activity {
         TextView t=new TextView(this);t.setText(text);t.setTextSize(sp);t.setTextColor(color);return t;
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-    private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);return b;}
+    private Button button(String text){Button b=new Button(this);b.setText(text);b.setAllCaps(false);palette.styleButton(b,false);return b;}
     private void margin(LinearLayout root,View v,int h){
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,h<0?h:dp(h));p.bottomMargin=dp(8);root.addView(v,p);
     }
+    @Override public Object onRetainNonConfigurationInstance(){
+        return changingTheme?new ThemeState(family.getSelectedItemPosition(),reference5as,reference5asName,reference5asStatus.getText().toString()):null;
+    }
+    private void switchTheme(){
+        if(changingTheme||!analysisAvailable()||contactCycle.active()){
+            Toast.makeText(this,R.string.theme_idle_only,Toast.LENGTH_SHORT).show();return;
+        }
+        // Recreate only while offline; native dialogs, spinners and system chrome
+        // must all get the selected theme without disturbing a running ECU session.
+        changingTheme=true;themeButton.setEnabled(false);
+        if(!getSharedPreferences(UiPalette.PREFS,MODE_PRIVATE).edit().putBoolean(UiPalette.KEY,!palette.light).commit()){
+            changingTheme=false;themeButton.setEnabled(true);return;
+        }
+        recreate();
+    }
     private void createUi(){
-        ScrollView scroll=new ScrollView(this);mainScroll=scroll;scroll.setFillViewport(true);scroll.setBackgroundColor(0xff141922);
+        ScrollView scroll=new ScrollView(this);mainScroll=scroll;scroll.setFillViewport(true);scroll.setBackgroundColor(palette.background);
         LinearLayout root=column();root.setPadding(dp(16),dp(12),dp(16),dp(16));scroll.addView(root);
         // Insets belong to the viewport, not to the scrolling document: otherwise
         // section jumps scroll the safety padding away underneath the system bars.
@@ -200,8 +232,14 @@ public final class MainActivity extends Activity {
             }return insets;
         });
         setContentView(scroll);
-        TextView title=label(getString(R.string.app_name),26,WHITE);title.setTypeface(null,android.graphics.Typeface.BOLD);margin(root,title,-2);
-        Button help=button(getString(R.string.help_android));margin(root,help,-2);help.setOnClickListener(v->showHelpIndex());
+        TextView title=label(getString(R.string.app_name),26,palette.heading);title.setTypeface(null,android.graphics.Typeface.BOLD);margin(root,title,-2);
+        LinearLayout utilities=new LinearLayout(this);
+        Button help=button(getString(R.string.help_android));help.setOnClickListener(v->showHelpIndex());
+        themeButton=button(getString(palette.light?R.string.theme_light:R.string.theme_dark));
+        themeButton.setOnClickListener(v->switchTheme());
+        utilities.addView(help,new LinearLayout.LayoutParams(0,-2,1));
+        utilities.addView(themeButton,new LinearLayout.LayoutParams(0,-2,1));
+        margin(root,utilities,-2);
         addNavigation(root);
         status=label(getString(R.string.state_disconnected),16,GREY);margin(root,status,-2);
         bar=new View(this);bar.setBackgroundColor(GREY);margin(root,bar,5);
@@ -217,7 +255,7 @@ public final class MainActivity extends Activity {
         family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct","MEMS 2J — K-Line","MEMS 3 — K-Line"}));
         margin(root,family,-2);
         LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
-        connect=button(getString(R.string.connect));disconnect=button(getString(R.string.disconnect));
+        connect=button(getString(R.string.connect));palette.styleButton(connect,true);disconnect=button(getString(R.string.disconnect));
         buttons.addView(connect,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(disconnect,new LinearLayout.LayoutParams(0,-2,1));
         margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));disconnect.setOnClickListener(v->stopSession(getString(R.string.stop_requested)));
         identity=label(getString(R.string.ecu_identity,"--"),15,WHITE);margin(root,identity,-2);
@@ -474,21 +512,22 @@ public final class MainActivity extends Activity {
     }
     private void showHelpIndex(){
         AndroidHelp.Topic[] topics=AndroidHelp.Topic.values();
-        String[] names=new String[topics.length+2];
+        String[] names=new String[topics.length+3];
         for(int i=0;i<topics.length;i++)names[i]=helpTopicName(topics[i]);
         names[topics.length]=getString(R.string.help_commands_catalog);
         names[topics.length+1]=getString(R.string.help_sensors_catalog);
+        names[topics.length+2]=getString(R.string.theme_help_title);
         new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_index)).setItems(names,(d,i)->{
             if(i<topics.length)showHelpText(helpTopicName(topics[i]),helpTopicContent(topics[i]));
             else if(i==topics.length){
                 RoscoWorkshop.Action[] actions=RoscoWorkshop.Action.values();String[] labels=new String[actions.length];
                 for(int j=0;j<actions.length;j++)labels[j]=actions[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_commands_title)).setItems(labels,(a,j)->showHelpText(actions[j].label,AndroidHelp.action(actions[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
-            }else{
+            }else if(i==topics.length+1){
                 RoscoSensorObservation.Mode[] modes=RoscoSensorObservation.Mode.values();String[] labels=new String[modes.length];
                 for(int j=0;j<modes.length;j++)labels[j]=modes[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_sensors_title)).setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
-            }
+            }else showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
         }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
             .setNegativeButton(getString(R.string.help_close),null).show();
     }
@@ -647,13 +686,13 @@ public final class MainActivity extends Activity {
         return (t==AndroidHelp.Topic.USB?getString(R.string.help_usb_summary)+"\n\n":"")+getString(R.string.aux_detail_fr)+"\n\n"+AndroidHelp.topic(t);
     }
     private void addAuxBlock(LinearLayout root,int index,String name){
-        LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(0xff222a36);
+        LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(palette.panel);
         margin(panel,label(name,19,WHITE),-2);
         auxStatus[index]=label(getString(R.string.state_disconnected),16,GREY);margin(panel,auxStatus[index],-2);
         auxBar[index]=new View(this);auxBar[index].setBackgroundColor(GREY);margin(panel,auxBar[index],5);
         auxDetail[index]=label("USB OTG",14,GREY);margin(panel,auxDetail[index],-2);
         LinearLayout buttons=new LinearLayout(this);
-        auxConnect[index]=button(getString(R.string.connect));auxDisconnect[index]=button(getString(R.string.disconnect));
+        auxConnect[index]=button(getString(R.string.connect));palette.styleButton(auxConnect[index],true);auxDisconnect[index]=button(getString(R.string.disconnect));
         buttons.addView(auxConnect[index],new LinearLayout.LayoutParams(0,-2,1));
         buttons.addView(auxDisconnect[index],new LinearLayout.LayoutParams(0,-2,1));
         margin(panel,buttons,-2);
@@ -737,13 +776,13 @@ public final class MainActivity extends Activity {
     private void addValue(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live);}
     private void addValue(LinearLayout root,String key,String caption,String unit,Map<String,TextView> target){
         measurementTitles.putIfAbsent(key,caption);measurementUnits.putIfAbsent(key,unit);
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(0xff222a36);
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(palette.panel);
         row.addView(label(caption,15,WHITE),new LinearLayout.LayoutParams(0,-2,1));
         TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
         busy=busy||exporting||analysisBusy||pendingExport!=null||pending5asImport;
-        adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);
+        adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);themeButton.setEnabled(!busy&&!changingTheme);
         exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
         for(int i=0;i<2;i++){
@@ -2514,7 +2553,7 @@ public final class MainActivity extends Activity {
                 if(result==null){analysisStatus.setText(failure);return;}
                 analysisStatus.setText("Rapport : "+name);
                 ScrollView scroll=new ScrollView(this);TextView text=label(result,14,WHITE);text.setTextIsSelectable(true);
-                text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setBackgroundColor(0xff1a2230);scroll.addView(text);
+                text.setPadding(dp(16),dp(12),dp(16),dp(12));text.setBackgroundColor(palette.plot);scroll.addView(text);
                 new android.app.AlertDialog.Builder(this).setTitle("Rapport atelier").setView(scroll).setPositiveButton(getString(R.string.help_close),null).show();
             });
         });
@@ -2583,12 +2622,12 @@ public final class MainActivity extends Activity {
         if(!analysisAvailable())return;
         SessionAnalysis.Summary s=timeline.summary;String unit=measurementUnit(s.key);
         ScrollView scroll=new ScrollView(this);LinearLayout content=column();content.setPadding(dp(16),dp(10),dp(16),dp(10));scroll.addView(content);
-        int color=android.graphics.Color.WHITE;content.setBackgroundColor(0xff1a2230);
+        int color=palette.text;content.setBackgroundColor(palette.plot);
         margin(content,label(s.count+" mesures · durée "+formatAnalysis((s.lastMs-s.firstMs)/1000.0)+" s",15,color),-2);
         margin(content,label("Minimum : "+formatAnalysis(s.min)+" "+unit+"\nMaximum : "+formatAnalysis(s.max)+" "+unit
             +"\nMoyenne des valeurs : "+formatAnalysis(s.mean)+" "+unit+"\nDernière valeur lue : "+formatAnalysis(s.last)+" "+unit,16,color),-2);
         SessionPlotView plot=new SessionPlotView(this);plot.setTimeline(timeline,unit);margin(content,plot,245);
-        margin(content,label("Points reçus et étendue min/max par intervalle de temps. Aucun raccordement de données absentes. La moyenne n’est pas pondérée dans le temps.",13,0xffc7d0de),-2);
+        margin(content,label("Points reçus et étendue min/max par intervalle de temps. Aucun raccordement de données absentes. La moyenne n’est pas pondérée dans le temps.",13,palette.muted),-2);
         if(catalog.ignoredRows>0)margin(content,label(catalog.ignoredRows+" ligne(s) de la session ignorée(s) : format, valeur ou nombre de séries non exploitable.",13,ORANGE),-2);
         if(s.clockRegressions>0)margin(content,label("Horloge revenue en arrière "+s.clockRegressions+" fois : axe temporel à interpréter avec prudence.",13,ORANGE),-2);
         new android.app.AlertDialog.Builder(this).setTitle(measurementTitle(s.key)).setView(scroll)

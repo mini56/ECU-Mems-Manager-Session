@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">Design: Dunkel</string>
+    <string name="theme_light">Design: Hell</string>
+    <string name="theme_help_title">Helles und dunkles Design</string>
+    <string name="theme_help_body">Die Design-Schaltfläche oben wechselt die Darstellung und speichert die Auswahl. Wechseln Sie nur ohne Verbindung und ohne laufenden Diagnosezyklus oder Analyse.</string>
+    <string name="theme_idle_only">Design nur ohne Verbindung und laufenden Vorgang ändern.</string>
+</resources>

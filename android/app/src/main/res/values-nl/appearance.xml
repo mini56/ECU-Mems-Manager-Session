@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">Thema: donker</string>
+    <string name="theme_light">Thema: licht</string>
+    <string name="theme_help_title">Licht en donker thema</string>
+    <string name="theme_help_body">De themaknop bovenaan wisselt de weergave en bewaart de keuze. Wissel alleen zonder verbinding en zonder lopende diagnosecyclus of analyse.</string>
+    <string name="theme_idle_only">Wijzig het thema alleen zonder verbinding en lopende handeling.</string>
+</resources>

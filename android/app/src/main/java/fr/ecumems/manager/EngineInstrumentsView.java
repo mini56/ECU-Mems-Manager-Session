@@ -13,12 +13,12 @@ import java.util.Map;
 
 /** Compact native dashboard. The needle is absent when the current frame did not supply the value. */
 public final class EngineInstrumentsView extends View {
-    private static final int PANEL=0xff222a36,TRACK=0xff3d4c60,VALUE=0xfff0f3f5,MUTED=0xffa4b2c2,ACCENT=0xff60c7dc;
+    private final int PANEL,TRACK,VALUE,MUTED,ACCENT;
     private static final EngineInstrument[] ITEMS=EngineInstrument.values();
     private final android.text.TextPaint paint=new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect=new RectF();
     private Map<String,Double> values=Collections.emptyMap();
-    public EngineInstrumentsView(Context context){super(context);setSample(null);}
+    public EngineInstrumentsView(Context context){super(context);UiPalette p=new UiPalette(UiPalette.light(context));PANEL=p.panel;TRACK=p.track;VALUE=p.text;MUTED=p.muted;ACCENT=p.accent;setSample(null);}
     private float dp(float value){return value*getResources().getDisplayMetrics().density;}
     private int columns(int width){return width>=dp(570)?3:2;}
     @Override protected void onMeasure(int widthSpec,int heightSpec){

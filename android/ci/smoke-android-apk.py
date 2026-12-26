@@ -145,6 +145,28 @@ def main():
     errors=adb("logcat", "-d", "-b", "crash")
     (OUT / "crash-buffer.txt").write_text(errors, encoding="utf-8")
     check(PACKAGE not in errors, "Aucun crash du processus dans le journal Android")
+    # Both appearances must be reachable and persist across relaunch.
+    start()
+    dark=["Theme: Dark","Thème : sombre"]
+    light=["Theme: Light","Thème : clair"]
+    check(control(dark,"10-dark") is not None, "Thème sombre initial")
+    capture("10-dark")
+    click(control(dark))
+    for attempt in range(5):
+        if control(light,"11-light") is not None: break
+        time.sleep(1)
+    check(control(light) is not None, "Bascule vers le thème clair")
+    capture("11-light")
+    start()
+    check(control(light,"12-light-restart") is not None, "Thème clair mémorisé")
+    click(control(light))
+    for attempt in range(5):
+        if control(dark,"13-dark-restored") is not None: break
+        time.sleep(1)
+    check(control(dark) is not None, "Retour au thème sombre")
+    capture("13-dark-restored")
+    start()
+    check(control(dark) is not None, "Thème sombre mémorisé")
     print("SMOKE_ANDROID_APK_OK", flush=True)
 
 try:

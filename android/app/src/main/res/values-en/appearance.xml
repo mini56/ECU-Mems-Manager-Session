@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">Theme: Dark</string>
+    <string name="theme_light">Theme: Light</string>
+    <string name="theme_help_title">Light and dark themes</string>
+    <string name="theme_help_body">The Theme button at the top switches the appearance and remembers your choice. Change it while disconnected and with no diagnostic cycle or analysis running, to avoid interrupting an operation.</string>
+    <string name="theme_idle_only">Change the theme only while disconnected and idle.</string>
+</resources>

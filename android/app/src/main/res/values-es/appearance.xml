@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">Tema: oscuro</string>
+    <string name="theme_light">Tema: claro</string>
+    <string name="theme_help_title">Temas claro y oscuro</string>
+    <string name="theme_help_body">El botón Tema de arriba cambia la apariencia y guarda la elección. Cambie solo sin conexión y sin ciclos de diagnóstico ni análisis en curso.</string>
+    <string name="theme_idle_only">Cambie el tema solo sin conexión ni operaciones en curso.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">テーマ：ダーク</string>
+    <string name="theme_light">テーマ：ライト</string>
+    <string name="theme_help_title">ライトとダークのテーマ</string>
+    <string name="theme_help_body">画面上部のテーマボタンで表示を切り替え、選択を保存します。接続、診断サイクル、解析が行われていないときに切り替えてください。</string>
+    <string name="theme_idle_only">未接続かつ操作がないときにテーマを変更してください。</string>
+</resources>

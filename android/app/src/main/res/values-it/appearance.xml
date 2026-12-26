@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">Tema: scuro</string>
+    <string name="theme_light">Tema: chiaro</string>
+    <string name="theme_help_title">Temi chiaro e scuro</string>
+    <string name="theme_help_body">Il pulsante Tema in alto cambia l’aspetto e salva la scelta. Cambiare solo senza connessione e senza cicli diagnostici o analisi in corso.</string>
+    <string name="theme_idle_only">Cambiare tema solo senza connessione e operazioni in corso.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_dark">Thème : sombre</string>
+    <string name="theme_light">Thème : clair</string>
+    <string name="theme_help_title">Thèmes clair et sombre</string>
+    <string name="theme_help_body">Le bouton Thème en haut de l’écran alterne les deux présentations. Le choix est mémorisé. Le changement est possible hors connexion et hors cycle de diagnostic ou analyse en cours, afin de ne pas interrompre une opération.</string>
+    <string name="theme_idle_only">Changer le thème uniquement hors connexion et hors opération.</string>
+</resources>
