@@ -89,11 +89,14 @@ def main():
 
     families = ["MEMS 1.9 — K-Line", "MEMS 1.3 / 1.6 — ROSCO direct", "MEMS 2J — K-Line", "MEMS 3 — K-Line"]
     active = families[0]
-    for i, selected in enumerate(families[1:], 1):
+    for i, selected in enumerate(families[1:]+families[:1], 1):
         click(control([active]))
+        # Preserve a screenshot before accessibility inspection, including on failure.
+        capture("03-family-list-"+str(i))
         listed = ui("03-family-list-"+str(i))
+        for expected in families:
+            check(find(listed, [expected]) is not None, "Famille visible : "+expected)
         choice = find(listed, [selected])
-        check(choice is not None, "Famille visible : "+selected)
         click(choice)
         shown = ui("03-family-"+str(i))
         check(find(shown, [selected]) is not None, "Famille sélectionnée : "+selected)
