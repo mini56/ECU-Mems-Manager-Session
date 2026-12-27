@@ -29,6 +29,6 @@
     <string name="analyze_session">Opgeslagen sessie analyseren</string>
     <string name="report_session">Werkplaatsrapport bekijken</string>
     <string name="export_session">Sessie exporteren (ZIP)</string>
-    <string name="instrument_explanation">De instrumenten tonen de werkelijk ontvangen waarden. Bij een ontbrekende waarde wordt de wijzer verborgen. De schalen zijn weergavebereiken, geen fabrikantgrenzen. Een waarde buiten de schaal blijft numeriek zichtbaar.</string>
+    <string name="instrument_explanation">De instrumenten tonen de werkelijk ontvangen waarden. Zonder verbinding blijven wijzers zichtbaar in ruststand met --. Bij verbinding wordt de wijzer bij een ontbrekende waarde verborgen. De schalen zijn weergavebereiken, geen fabrikantgrenzen. Een waarde buiten de schaal blijft numeriek zichtbaar.</string>
     <string name="instrument_speed_unit">omw/min</string>
 </resources>

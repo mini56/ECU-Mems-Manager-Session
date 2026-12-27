@@ -15,5 +15,6 @@
     <string name="desktop_gauge_unknown">Status niet bevestigd</string>
     <string name="desktop_gauge_backup">Vervangingswaarde actief</string>
     <string name="desktop_gauge_system_hint">ECU-storingsbewaking</string>
-    <string name="desktop_gauge_help">De Windows-overzichtsmeters in dezelfde volgorde. Oranje wijzers volgen ontvangen metingen; ontbrekende waarden blijven -- zonder wijzer. Curven tonen maximaal twee minuten zonder gegevensgaten te verbinden. Kleurzones zijn visuele Windows-referenties. MEMS 2J: gemeten MAP, geschatte lambda, laadtijd 1 en berekende injectie 1; IAC in stappen. MEMS 3: niet-beschikbare meters verborgen zoals in Windows. Geen ECU-opdrachten.</string>
+    <string name="desktop_gauge_help">De Windows-overzichtsmeters in dezelfde volgorde. Oranje wijzers volgen ontvangen metingen. Zonder verbinding blijven ze zichtbaar in ruststand (nul of schaalgrens), met -- en zonder curve. Bij verbinding blijven ontbrekende waarden -- zonder wijzer. Curven tonen maximaal twee minuten zonder gegevensgaten te verbinden. Kleurzones zijn visuele Windows-referenties. MEMS 2J: gemeten MAP, geschatte lambda, laadtijd 1 en berekende injectie 1; IAC in stappen. MEMS 3: niet-beschikbare meters verborgen zoals in Windows. Geen ECU-opdrachten.</string>
+    <string name="desktop_gauge_rest">Wijzers in ruststand</string>
 </resources>

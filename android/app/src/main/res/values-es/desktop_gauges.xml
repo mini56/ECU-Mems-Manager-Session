@@ -15,5 +15,6 @@
     <string name="desktop_gauge_unknown">Estado sin confirmar</string>
     <string name="desktop_gauge_backup">Valor sustitutivo activo</string>
     <string name="desktop_gauge_system_hint">Supervisión de fallos ECU</string>
-    <string name="desktop_gauge_help">Indicadores de la vista general de Windows en el mismo orden. Las agujas naranjas siguen las medidas recibidas; una medida ausente queda -- sin aguja. Las curvas muestran hasta dos minutos sin unir los datos ausentes. Las zonas de color son referencias visuales de Windows. MEMS 2J: MAP adquirido, lambda estimada, carga 1 e inyección calculada 1; IAC en pasos. MEMS 3: se ocultan los indicadores no disponibles como en Windows. No se envían órdenes a la ECU.</string>
+    <string name="desktop_gauge_help">Indicadores de la vista general de Windows en el mismo orden. Las agujas naranjas siguen las medidas recibidas. Sin conexión, permanecen visibles en reposo (cero o límite de la escala), con -- y sin curva. Con conexión, una medida ausente queda -- sin aguja. Las curvas muestran hasta dos minutos sin unir los datos ausentes. Las zonas de color son referencias visuales de Windows. MEMS 2J: MAP adquirido, lambda estimada, carga 1 e inyección calculada 1; IAC en pasos. MEMS 3: se ocultan los indicadores no disponibles como en Windows. No se envían órdenes a la ECU.</string>
+    <string name="desktop_gauge_rest">Agujas en reposo</string>
 </resources>

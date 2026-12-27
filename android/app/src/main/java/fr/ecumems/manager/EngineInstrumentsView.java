@@ -141,9 +141,10 @@ public final class EngineInstrumentsView extends View {
         for(OverviewGauge g:cards()){
             text.append(". ").append(title(g)).append(" : ");
             if(g==OverviewGauge.SYSTEM){text.append(systemText());continue;}
-            Double x=values.get(g);OverviewGauge.Spec spec=g.spec(family,f);
+            Double x=connection==CONNECTED?values.get(g):null;OverviewGauge.Spec spec=g.spec(family,f);
             text.append(x==null?getResources().getString(R.string.instrument_missing):format(x,spec.decimals)+" "+unit(g,spec));
         }
+        if(connection!=CONNECTED)text.append(". ").append(getResources().getString(R.string.desktop_gauge_rest));
         setContentDescription(text.toString());
     }
     private void fill(int color){p.setShader(null);p.setColor(color);p.setStyle(Paint.Style.FILL);}
@@ -168,7 +169,7 @@ public final class EngineInstrumentsView extends View {
         boolean f=AppPreferences.fahrenheit(getContext());
         OverviewGauge.Spec spec=g.spec(family,f);
         double min=Math.min(spec.min,minimums.getOrDefault(g,spec.min)),max=Math.max(spec.max,maximums.getOrDefault(g,spec.max));
-        Double reading=values.get(g);int fg=c(0xffeef2f4,0xff101820);
+        Double reading=connection==CONNECTED?values.get(g):null;int fg=c(0xffeef2f4,0xff101820);
         fill(0xffffffff);p.setShader(new RadialGradient(CX-16,CY-19,DIAL_RADIUS*1.22f,
             light?new int[]{0xfff9fafb,0xff9fa9b3,0xffeef1f4,0xffb0bac3,0xffe9edf1}:new int[]{0xff56616a,0xff252e35,0xff10171c,0xff060a0d,0xff020304},
             new float[]{0,.17f,.55f,.83f,1},Shader.TileMode.CLAMP));
@@ -195,8 +196,9 @@ public final class EngineInstrumentsView extends View {
             String label=rpm?format(v/1000,0):format(v,Math.abs(max-min)<=25?1:0);
             text(canvas,label,CX+(float)(Math.cos(ang)*(DIAL_RADIUS-32)),CY+(float)(Math.sin(ang)*(DIAL_RADIUS-32)),9,fg,35,true);
         }
-        if(reading!=null&&connection==CONNECTED){
-            double angle=Math.toRadians(START+SWEEP*Math.max(0,Math.min(1,(reading-min)/(max-min))));
+        Double needle=OverviewGauge.needleFraction(reading,connection==CONNECTED,min,max);
+        if(needle!=null){
+            double angle=Math.toRadians(START+SWEEP*needle);
             float dx=(float)Math.cos(angle),dy=(float)Math.sin(angle);
             path.reset();path.moveTo(CX+dx*(DIAL_RADIUS-13),CY+dy*(DIAL_RADIUS-13));path.lineTo(CX-dy*3.4f,CY+dx*3.4f);
             path.lineTo(CX-dx*11,CY-dy*11);path.lineTo(CX+dy*3.4f,CY-dx*3.4f);path.close();

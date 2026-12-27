@@ -372,6 +372,8 @@ def verify_overview_gauges():
     check(desc.count("Not received")+desc.count("Non reçu")==11,
           "Hors connexion : aucune mesure inventée dans les cadrans")
     check("Disconnected" in desc or "Déconnecté" in desc,"Carte système déconnectée")
+    check("Needles parked" in desc or "Aiguilles au repos" in desc,
+          "Hors connexion : aiguilles visibles en position de repos, distinctes des mesures")
     capture("26-gauges")
     # Scroll the actual page to expose the remaining rows of the responsive grid.
     for i in range(1,4):

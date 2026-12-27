@@ -41,6 +41,14 @@ public enum OverviewGauge {
             default:return new Spec("",0,1,0);
         }
     }
+    /** A parked needle is geometry only, never a measurement. While connected,
+     * retain the existing absence of a needle for an unavailable reading. */
+    public static Double needleFraction(Double reading,boolean connected,double min,double max){
+        if(!Double.isFinite(min)||!Double.isFinite(max)||max<=min)return null;
+        if(connected&&(reading==null||!Double.isFinite(reading)))return null;
+        double position=connected?reading:0d; // zero when in range, otherwise the nearest scale stop
+        return Math.max(0d,Math.min(1d,(position-min)/(max-min)));
+    }
     private static Double get(Map<String,Double> values,String key){
         Double x=values==null?null:values.get(key);return x!=null&&Double.isFinite(x)?x:null;
     }

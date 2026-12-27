@@ -14,6 +14,26 @@ public class OverviewGaugeTest {
         assertFalse(OverviewGauge.visible(3).contains(OverviewGauge.ADVANCE));
         assertFalse(OverviewGauge.visible(3).contains(OverviewGauge.DWELL));
     }
+    @Test public void parkedNeedlesAreVisibleWithoutInventingMeasurements(){
+        for(int family=0;family<4;family++)for(boolean fahrenheit:new boolean[]{false,true}){
+            for(OverviewGauge g:OverviewGauge.visible(family)){
+                if(g==OverviewGauge.SYSTEM)continue;
+                OverviewGauge.Spec spec=g.spec(family,fahrenheit);
+                assertNull(g.read(family,new HashMap<>()));
+                Double rest=OverviewGauge.needleFraction(null,false,spec.min,spec.max);
+                assertNotNull(rest);
+                assertTrue(rest>=0&&rest<=1);
+                assertEquals(rest,OverviewGauge.needleFraction(spec.max,false,spec.min,spec.max),0);
+                assertNull(OverviewGauge.needleFraction(null,true,spec.min,spec.max));
+            }
+        }
+        assertEquals(0,OverviewGauge.needleFraction(null,false,12,16),0);
+        assertEquals(.5,OverviewGauge.needleFraction(null,false,-20,20),0);
+        assertEquals(0,OverviewGauge.needleFraction(null,false,0,8000),0);
+        assertEquals(.375,OverviewGauge.needleFraction(3000d,true,0,8000),0);
+        assertEquals(1,OverviewGauge.needleFraction(9000d,true,0,8000),0);
+        assertNull(OverviewGauge.needleFraction(Double.NaN,true,0,8000));
+    }
     @Test public void twoJAcquiredMapAndEstimatedLambdaNeverUseFallback(){
         Map<String,Double> values=new HashMap<>();
         values.put("map_kpa",55d);

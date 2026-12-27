@@ -15,5 +15,6 @@
     <string name="desktop_gauge_unknown">Stato non confermato</string>
     <string name="desktop_gauge_backup">Valore sostitutivo attivo</string>
     <string name="desktop_gauge_system_hint">Monitoraggio guasti ECU</string>
-    <string name="desktop_gauge_help">Strumenti della panoramica Windows nello stesso ordine. Le lancette arancioni seguono le misure ricevute; una misura assente resta -- senza lancetta. Le curve mostrano fino a due minuti senza collegare dati mancanti. Le zone colorate sono riferimenti visivi Windows. MEMS 2J: MAP acquisito, lambda stimata, carica 1 e iniezione calcolata 1; IAC in passi. MEMS 3: strumenti non disponibili nascosti come su Windows. Nessun comando ECU.</string>
+    <string name="desktop_gauge_help">Strumenti della panoramica Windows nello stesso ordine. Le lancette arancioni seguono le misure ricevute. Senza connessione restano visibili a riposo (zero o limite della scala), con -- e senza curva. Con connessione, una misura assente resta -- senza lancetta. Le curve mostrano fino a due minuti senza collegare dati mancanti. Le zone colorate sono riferimenti visivi Windows. MEMS 2J: MAP acquisito, lambda stimata, carica 1 e iniezione calcolata 1; IAC in passi. MEMS 3: strumenti non disponibili nascosti come su Windows. Nessun comando ECU.</string>
+    <string name="desktop_gauge_rest">Lancette a riposo</string>
 </resources>

@@ -15,5 +15,6 @@
     <string name="desktop_gauge_unknown">状態未確認</string>
     <string name="desktop_gauge_backup">代替値使用中</string>
     <string name="desktop_gauge_system_hint">ECU故障監視</string>
-    <string name="desktop_gauge_help">Windows概要と同じ順序のメーターです。オレンジ色の針は受信測定値を表示し、欠測値は針なしの--です。グラフは最大2分間の受信データを示し、欠測区間をつなぎません。色の範囲はWindowsの表示基準です。MEMS 2J：取得MAP、推定ラムダ、ドエル1、計算噴射1、IACステップ。MEMS 3：Windowsと同様に利用できないメーターを非表示。ECUコマンドは送信しません。</string>
+    <string name="desktop_gauge_help">Windows概要と同じ順序のメーターです。オレンジ色の針は受信測定値を表示します。未接続時は静止位置（ゼロまたは目盛りの端）に針を表示し、数値は--、グラフは空のままです。接続中の欠測値は針なしの--です。グラフは最大2分間の受信データを示し、欠測区間をつなぎません。色の範囲はWindowsの表示基準です。MEMS 2J：取得MAP、推定ラムダ、ドエル1、計算噴射1、IACステップ。MEMS 3：Windowsと同様に利用できないメーターを非表示。ECUコマンドは送信しません。</string>
+    <string name="desktop_gauge_rest">針は静止位置</string>
 </resources>
