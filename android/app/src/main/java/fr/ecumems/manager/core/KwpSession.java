@@ -333,8 +333,13 @@ public final class KwpSession implements Closeable {
             return result;
         }
         Mems2jWorkshop.Result result=new Mems2jWorkshop.Result(request);
+        Mems2jTimedOutput.Transport outputTransport=outputTransport();
+        result.timedResult=request.action==Mems2jWorkshop.Action.CURRENT_TEST?Mems2jTimedOutput.run(request.channel,1,outputTransport,stop,Wire::now):request.action.instrument()?Mems2jTimedOutput.runCycle(request.action.id,request.channel,outputTransport,stop,Wire::now):Mems2jTimedOutput.run(request.action.id,request.channel,outputTransport,stop,Wire::now);
+        return result;
+    }
+    private Mems2jTimedOutput.Transport outputTransport(){
         int address=Mems2jTimedOutput.maskAddress(identity2j==null?"":identity2j.consistent);
-        Mems2jTimedOutput.Transport outputTransport=new Mems2jTimedOutput.Transport(){
+        return new Mems2jTimedOutput.Transport(){
             private boolean unresolved;
             @Override public byte[] read(byte[] cmd,byte[] expected,int timeout)throws IOException{return explicit2jExchange(cmd,expected,timeout,false);}
             @Override public void prepare()throws IOException{explicit2jReady();}
@@ -362,8 +367,6 @@ public final class KwpSession implements Closeable {
             @Override public boolean unresolved(){return unresolved;}
             @Override public void pause(int ms)throws IOException{wire.pause(ms);}
         };
-        result.timedResult=request.action==Mems2jWorkshop.Action.CURRENT_TEST?Mems2jTimedOutput.run(request.channel,1,outputTransport,stop,Wire::now):request.action.instrument()?Mems2jTimedOutput.runCycle(request.action.id,request.channel,outputTransport,stop,Wire::now):Mems2jTimedOutput.run(request.action.id,request.channel,outputTransport,stop,Wire::now);
-        return result;
     }
     private byte[] iacBounded(byte[] cmd,byte[] expected,long deadline)throws IOException{
         if(deadline<=Wire.now())return null;
