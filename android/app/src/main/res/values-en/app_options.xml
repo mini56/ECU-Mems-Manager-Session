@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">Options</string>
+    <string name="options_auto_usb">Automatic (detected adapter)</string>
+    <string name="options_default_ecu">Default ECU</string>
+    <string name="options_temperature">Temperature units</string>
+    <string name="options_theme">Interface theme</string>
+    <string name="options_device_language">Device language</string>
+    <string name="options_language">Language</string>
+    <string name="options_fault_alarm">Enable audible alarm for a new ECU fault</string>
+    <string name="options_help">Options persist after restart. The default ECU prepares the offline display; no automatic connection. MEMS 1.3 and 1.6 share direct ROSCO mode. Gauges and measurement tables can display °F; logs, graphs and procedures retain °C. The alarm is enabled by default: a new recognised fault triggers a beep without repeating unchanged faults. Faults already received at connection form the baseline; visual indicators and logs remain active when muted. Volume depends on the device. Windows-only options are not offered.</string>
+    <string name="options_idle_only">During a session, only the audible alarm can be changed. Other options require ending the session.</string>
+    <string name="options_reset">Defaults</string>
+    <string name="options_save_failed">Could not save options.</string>
+    <string name="options_new_fault">New ECU fault received</string>
+</resources>

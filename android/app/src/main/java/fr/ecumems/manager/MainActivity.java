@@ -32,6 +32,8 @@ public final class MainActivity extends Activity {
     private int GREY, ORANGE, GREEN, RED, WHITE;
     private Button themeButton;
     private boolean changingTheme;
+    private final FaultAlertHistory faultAlertHistory=new FaultAlertHistory();
+    private android.media.ToneGenerator faultTone;
     private static final class ThemeState {
         final int family; final Lucas5AsNamedSettings reference; final String name,status;
         ThemeState(int family,Lucas5AsNamedSettings reference,String name,String status){this.family=family;this.reference=reference;this.name=name;this.status=status;}
@@ -41,6 +43,9 @@ public final class MainActivity extends Activity {
     private final LinkedHashMap<String,TextView> live=new LinkedHashMap<>();
     private final LinkedHashMap<String,TextView> live2j=new LinkedHashMap<>();
     private final TextView[] dtc=new TextView[6];
+    private final LinearLayout[] dtcRows=new LinearLayout[6];
+    private final View[] dtcLamps=new View[6];
+    private View connectionLamp,faultLamp;
     private UsbManager manager;
     private Spinner adapter, family;
     private Button refresh,connect,disconnect,exportSession,clearRosco,clear2j;
@@ -191,6 +196,7 @@ public final class MainActivity extends Activity {
         return Build.VERSION.SDK_INT>=33?i.getParcelableExtra(UsbManager.EXTRA_DEVICE,UsbDevice.class):
             (UsbDevice)i.getParcelableExtra(UsbManager.EXTRA_DEVICE);
     }
+    @Override protected void attachBaseContext(Context base){super.attachBaseContext(AppPreferences.localized(base));}
     @Override public void onCreate(Bundle b){
         palette=new UiPalette(UiPalette.light(this));
         setTheme(palette.light?R.style.EcuTheme_Light:R.style.EcuTheme_Dark);
@@ -240,6 +246,59 @@ public final class MainActivity extends Activity {
         }
         recreate();
     }
+    private Spinner optionSpinner(LinearLayout root,int title,String[] choices,int selected){
+        TextView caption=label(getString(title),14,WHITE);margin(root,caption,-2);
+        Spinner input=new Spinner(this,Spinner.MODE_DIALOG);
+        input.setContentDescription(getString(title));
+        input.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,choices));
+        input.setSelection(Math.max(0,selected),false);margin(root,input,-2);return input;
+    }
+    private void showOptions(){
+        boolean idle=analysisAvailable()&&!contactCycle.active()&&!changingTheme;
+        android.content.SharedPreferences prefs=AppPreferences.prefs(this);
+        ScrollView scroll=new ScrollView(this);LinearLayout content=column();content.setPadding(dp(16),dp(10),dp(16),dp(10));scroll.addView(content);
+        // Only real, currently enumerated USB adapters; never invent a COM port.
+        String[] usbLabels=new String[ports.size()+1],usbKeys=new String[ports.size()+1];
+        usbLabels[0]=getString(R.string.options_auto_usb);usbKeys[0]="";
+        for(int i=0;i<ports.size();i++){usbLabels[i+1]=usbDescription(ports.get(i));usbKeys[i+1]=usbPreferenceKey(ports.get(i));}
+        Spinner usb=optionSpinner(content,R.string.adapter_usb,usbLabels,AppPreferences.index(usbKeys,AppPreferences.usb(this)));
+        Spinner ecu=optionSpinner(content,R.string.options_default_ecu,new String[]{"MEMS 1.9","MEMS 1.3 / 1.6","MEMS 2J","MEMS 3"},AppPreferences.defaultFamily(this));
+        Spinner units=optionSpinner(content,R.string.options_temperature,new String[]{"Celsius (°C)","Fahrenheit (°F)"},AppPreferences.fahrenheit(this)?1:0);
+        Spinner theme=optionSpinner(content,R.string.options_theme,new String[]{getString(R.string.theme_dark),getString(R.string.theme_light)},palette.light?1:0);
+        String[] languages=AppPreferences.LANGUAGE_LABELS.clone();languages[0]=getString(R.string.options_device_language);
+        Spinner language=optionSpinner(content,R.string.options_language,languages,AppPreferences.index(AppPreferences.LANGUAGES,AppPreferences.language(this)));
+        CheckBox alarm=new CheckBox(this);alarm.setText(R.string.options_fault_alarm);alarm.setChecked(AppPreferences.alarm(this));margin(content,alarm,-2);
+        margin(content,label(getString(R.string.options_help),13,palette.muted),-2);
+        if(!idle)margin(content,label(getString(R.string.options_idle_only),14,ORANGE),-2);
+        for(Spinner input:new Spinner[]{usb,ecu,units,theme,language})input.setEnabled(idle);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.options_title).setView(scroll)
+            .setNegativeButton(android.R.string.cancel,null).setNeutralButton(R.string.options_reset,null)
+            .setPositiveButton(android.R.string.ok,null).create();
+        dialog.show();
+        Button reset=dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL);reset.setEnabled(idle);
+        reset.setOnClickListener(v->{usb.setSelection(0);ecu.setSelection(0);units.setSelection(0);theme.setSelection(0);language.setSelection(0);alarm.setChecked(true);});
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            boolean nowIdle=analysisAvailable()&&!contactCycle.active()&&!changingTheme;
+            if(idle&&!nowIdle){Toast.makeText(this,R.string.options_idle_only,Toast.LENGTH_SHORT).show();return;}
+            android.content.SharedPreferences.Editor edit=prefs.edit().putBoolean(AppPreferences.FAULT_ALARM,alarm.isChecked());
+            boolean recreateUi=false,ecuChanged=false,usbChanged=false;
+            int newFamily=AppPreferences.defaultFamily(this);
+            if(idle&&nowIdle){
+                newFamily=ecu.getSelectedItemPosition();
+                boolean newF=units.getSelectedItemPosition()==1,newLight=theme.getSelectedItemPosition()==1;
+                String newLanguage=AppPreferences.LANGUAGES[language.getSelectedItemPosition()],newUsb=usbKeys[usb.getSelectedItemPosition()];
+                recreateUi=newF!=AppPreferences.fahrenheit(this)||newLight!=palette.light||!newLanguage.equals(AppPreferences.language(this));
+                ecuChanged=newFamily!=AppPreferences.defaultFamily(this);usbChanged=!newUsb.equals(AppPreferences.usb(this));
+                edit.putString(AppPreferences.ECU,AppPreferences.ECUS[newFamily]).putBoolean(AppPreferences.FAHRENHEIT,newF)
+                    .putBoolean(UiPalette.KEY,newLight).putString(AppPreferences.LANGUAGE,newLanguage).putString(AppPreferences.USB,newUsb);
+            }
+            if(!edit.commit()){Toast.makeText(this,R.string.options_save_failed,Toast.LENGTH_SHORT).show();return;}
+            dialog.dismiss();
+            if(ecuChanged){family.setSelection(newFamily,false);displayEngineFamily(newFamily);}
+            if(usbChanged)selectPreferredUsb();
+            if(recreateUi){changingTheme=true;recreate();}
+        });
+    }
     private void createUi(){
         // Landscape shell: Windows page order, a collapsible icon sidebar,
         // and independent scrollable pages. Existing diagnostic widgets and
@@ -262,12 +321,40 @@ public final class MainActivity extends Activity {
         header.addView(title,titleLayout);
         Button help=button(getString(R.string.help_android));help.setOnClickListener(v->showHelpIndex());
         themeButton=button(getString(palette.light?R.string.theme_light:R.string.theme_dark));themeButton.setOnClickListener(v->switchTheme());
+        Button options=button(getString(R.string.options_title));options.setOnClickListener(v->showOptions());
         Button about=button(getString(R.string.about_button));about.setOnClickListener(v->showAbout());
-        for(Button utility:new Button[]{help,themeButton,about}){
+        for(Button utility:new Button[]{help,themeButton,options,about}){
             utility.setTextSize(12);utility.setMinWidth(0);utility.setMinimumWidth(0);utility.setPadding(dp(8),0,dp(8),0);
             LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-2,dp(46));item.leftMargin=dp(4);header.addView(utility,item);
         }
         shell.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        // Fixed connection strip, visible on every page and while the menu is collapsed.
+        LinearLayout connectionStrip=new LinearLayout(this);connectionStrip.setGravity(Gravity.CENTER_VERTICAL);
+        connectionStrip.setBackgroundColor(palette.panel);connectionStrip.setPadding(dp(6),0,dp(6),0);
+        connectionLamp=new View(this);setLamp(connectionLamp,GREY);
+        connectionStrip.addView(connectionLamp,new LinearLayout.LayoutParams(dp(14),dp(14)));
+        LinearLayout stateColumn=column();stateColumn.setPadding(dp(5),0,dp(4),0);
+        status=label(getString(R.string.state_disconnected),13,GREY);status.setMaxLines(1);
+        detail=label("USB OTG",10,GREY);detail.setMaxLines(1);detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        stateColumn.addView(status);stateColumn.addView(detail);
+        connectionStrip.addView(stateColumn,new LinearLayout.LayoutParams(0,-2,1.15f));
+        LinearLayout dtcIndicator=new LinearLayout(this);dtcIndicator.setGravity(Gravity.CENTER_VERTICAL);
+        faultLamp=new View(this);setLamp(faultLamp,GREY);dtcIndicator.addView(faultLamp,new LinearLayout.LayoutParams(dp(13),dp(13)));
+        TextView dtcIndicatorLabel=label("DTC",11,palette.text);dtcIndicatorLabel.setPadding(dp(3),0,dp(5),0);dtcIndicator.addView(dtcIndicatorLabel);
+        dtcIndicator.setOnClickListener(v->showDesktopPage(ERRORS));connectionStrip.addView(dtcIndicator,new LinearLayout.LayoutParams(-2,-2));
+        refresh=button(getString(R.string.refresh_usb));refresh.setOnClickListener(v->refreshAdapters());
+        connect=button(getString(R.string.connect));palette.styleButton(connect,true);disconnect=button(getString(R.string.disconnect));
+        for(Button action:new Button[]{refresh,connect,disconnect}){
+            action.setTextSize(12);action.setMinWidth(0);action.setMinimumWidth(0);action.setMaxLines(2);
+            action.setPadding(dp(3),0,dp(3),0);action.setMinHeight(dp(44));
+            LinearLayout.LayoutParams actionLayout=new LinearLayout.LayoutParams(0,dp(44),1);
+            actionLayout.leftMargin=dp(3);connectionStrip.addView(action,actionLayout);
+        }
+        connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));
+        disconnect.setOnClickListener(v->stopSession(getString(R.string.stop_requested)));
+        shell.addView(connectionStrip,new LinearLayout.LayoutParams(-1,-2));
+        bar=new View(this);bar.setBackgroundColor(GREY);
+        shell.addView(bar,new LinearLayout.LayoutParams(-1,dp(6)));
         LinearLayout workspace=new LinearLayout(this);
         shell.addView(workspace,new LinearLayout.LayoutParams(-1,0,1));
         navShell=column();navShell.setBackgroundColor(palette.panel);
@@ -281,17 +368,7 @@ public final class MainActivity extends Activity {
         LinearLayout root=pageRoots[OVERVIEW];
         setContentView(shell);
         shell.requestApplyInsets();
-        // Keep the entire offline connection panel visible on short landscape screens.
-        // Status and detail share a row; the USB and ECU selectors share a second row.
-        LinearLayout statusRow=new LinearLayout(this);statusRow.setGravity(Gravity.CENTER_VERTICAL);
-        status=label(getString(R.string.state_disconnected),16,GREY);
-        LinearLayout.LayoutParams stateLayout=new LinearLayout.LayoutParams(-2,-2);stateLayout.rightMargin=dp(12);
-        statusRow.addView(status,stateLayout);
-        detail=label("USB OTG",14,GREY);statusRow.addView(detail,new LinearLayout.LayoutParams(0,-2,1));
-        root.addView(statusRow,new LinearLayout.LayoutParams(-1,-2));
-        bar=new View(this);bar.setBackgroundColor(GREY);
-        LinearLayout.LayoutParams barLayout=new LinearLayout.LayoutParams(-1,dp(5));barLayout.topMargin=dp(4);barLayout.bottomMargin=dp(6);
-        root.addView(bar,barLayout);
+        // The adapter and explicit ECU connection choice remain on Aperçu.
         LinearLayout connectionRow=new LinearLayout(this);
         LinearLayout portColumn=column(),familyColumn=column();
         LinearLayout.LayoutParams portLayout=new LinearLayout.LayoutParams(0,-2,1);portLayout.rightMargin=dp(8);
@@ -302,21 +379,9 @@ public final class MainActivity extends Activity {
         family=new Spinner(this,Spinner.MODE_DIALOG);
         family.setPrompt(getString(R.string.controller));
         family.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"MEMS 1.9 — K-Line","MEMS 1.3 / 1.6 — ROSCO direct","MEMS 2J — K-Line","MEMS 3 — K-Line"}));
+        family.setSelection(AppPreferences.defaultFamily(this),false);
         familyColumn.addView(family,new LinearLayout.LayoutParams(-1,-2));
         root.addView(connectionRow,new LinearLayout.LayoutParams(-1,-2));
-        // Place refresh and both connection actions together: no scrolling is
-        // needed simply to verify the USB state or start/stop a connection.
-        LinearLayout buttons=new LinearLayout(this);buttons.setOrientation(LinearLayout.HORIZONTAL);
-        refresh=button(getString(R.string.refresh_usb));refresh.setOnClickListener(v->refreshAdapters());
-        connect=button(getString(R.string.connect));palette.styleButton(connect,true);disconnect=button(getString(R.string.disconnect));
-        for(Button action:new Button[]{refresh,connect,disconnect}){
-            action.setTextSize(13);action.setMinWidth(0);action.setMinimumWidth(0);
-            action.setPadding(dp(6),dp(4),dp(6),dp(4));action.setMinHeight(dp(48));
-            LinearLayout.LayoutParams actionLayout=new LinearLayout.LayoutParams(0,-2,1);
-            if(action!=refresh)actionLayout.leftMargin=dp(4);
-            buttons.addView(action,actionLayout);
-        }
-        margin(root,buttons,-2);connect.setOnClickListener(v->requestConnection(family.getSelectedItemPosition()));disconnect.setOnClickListener(v->stopSession(getString(R.string.stop_requested)));
         identity=label(getString(R.string.ecu_identity,"--"),15,WHITE);margin(root,identity,-2);
         margin(root,label(getString(R.string.engine_measures),20,WHITE),-2);
         CheckBox showInstruments=new CheckBox(this);showInstruments.setText(getString(R.string.instrument_toggle));showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);margin(root,showInstruments,-2);
@@ -394,7 +459,13 @@ public final class MainActivity extends Activity {
         expanded.setOnCheckedChangeListener((button,checked)->roscoDetails.setVisibility(checked?View.VISIBLE:View.GONE));
         root=pageRoots[ERRORS];
         dtcTitle=label(getString(R.string.dtc_groups),20,WHITE);margin(root,dtcTitle,-2);
-        for(int i=0;i<6;i++){dtc[i]=label("DTC "+i+" : --",15,GREY);margin(root,dtc[i],-2);}
+        for(int i=0;i<6;i++){
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+            View lamp=new View(this);setLamp(lamp,GREY);dtcLamps[i]=lamp;
+            LinearLayout.LayoutParams lampLayout=new LinearLayout.LayoutParams(dp(16),dp(16));lampLayout.rightMargin=dp(8);row.addView(lamp,lampLayout);
+            dtc[i]=label("DTC "+i+" : --",15,GREY);row.addView(dtc[i],new LinearLayout.LayoutParams(0,-2,1));
+            dtcRows[i]=row;margin(root,row,-2);
+        }
         kwpFaults=label("--",15,GREY);kwpFaults.setVisibility(View.GONE);margin(root,kwpFaults,-2);
         clearRosco=button(getString(R.string.clear_mems1));clearRosco.setEnabled(false);margin(root,clearRosco,-2);
         clearStatus=label("--",14,GREY);margin(root,clearStatus,-2);
@@ -662,7 +733,7 @@ public final class MainActivity extends Activity {
         injection2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         actuator2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         dtcTitle.setText(rosco?getString(R.string.dtc_groups):getString(R.string.dtc_received));
-        for(TextView t:dtc)t.setVisibility(rosco?View.VISIBLE:View.GONE);
+        for(LinearLayout row:dtcRows)row.setVisibility(rosco?View.VISIBLE:View.GONE);
         kwpFaults.setVisibility(rosco?View.GONE:View.VISIBLE);
         clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
         clear2j.setVisibility(is2j?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(is2j?View.VISIBLE:View.GONE);
@@ -754,12 +825,13 @@ public final class MainActivity extends Activity {
     }
     private void showHelpIndex(){
         AndroidHelp.Topic[] topics=AndroidHelp.Topic.values();
-        String[] names=new String[topics.length+4];
+        String[] names=new String[topics.length+5];
         for(int i=0;i<topics.length;i++)names[i]=helpTopicName(topics[i]);
         names[topics.length]=getString(R.string.help_commands_catalog);
         names[topics.length+1]=getString(R.string.help_sensors_catalog);
         names[topics.length+2]=getString(R.string.theme_help_title);
         names[topics.length+3]=getString(R.string.landscape_help_title);
+        names[topics.length+4]=getString(R.string.options_title);
         new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_index)).setItems(names,(d,i)->{
             if(i<topics.length)showHelpText(helpTopicName(topics[i]),helpTopicContent(topics[i]));
             else if(i==topics.length){
@@ -771,7 +843,8 @@ public final class MainActivity extends Activity {
                 for(int j=0;j<modes.length;j++)labels[j]=modes[j].label;
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_sensors_title)).setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
             }else if(i==topics.length+2)showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
-            else showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body)+"\n\n"+getString(R.string.desktop_nav_help));
+            else if(i==topics.length+3)showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body)+"\n\n"+getString(R.string.desktop_nav_help));
+            else showHelpText(getString(R.string.options_title),getString(R.string.options_help));
         }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
             .setNegativeButton(getString(R.string.help_close),null).show();
     }
@@ -1022,25 +1095,33 @@ public final class MainActivity extends Activity {
         measurementTitles.putIfAbsent(key,caption);measurementUnits.putIfAbsent(key,unit);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setPadding(dp(10),dp(8),dp(10),dp(8));row.setBackgroundColor(palette.panel);
         row.addView(label(caption,15,WHITE),new LinearLayout.LayoutParams(0,-2,1));
-        TextView value=label("-- "+unit,16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
+        TextView value=label("-- "+AppPreferences.displayUnit(unit,AppPreferences.fahrenheit(this)),16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
         busy=busy||exporting||analysisBusy||pendingExport!=null||pending5asImport;
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy);themeButton.setEnabled(!busy&&!changingTheme);
         exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
-        connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0&&activeFamily<=3);
+        connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
             auxDisconnect[i].setEnabled(busy&&activeFamily==i+4);
         }
     }
-    private void setStatus(String s,int color,String message){status.setText(s);status.setTextColor(color);bar.setBackgroundColor(color);detail.setText(message);}
+    private void setLamp(View lamp,int color){
+        if(lamp==null)return;
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
+        d.setShape(android.graphics.drawable.GradientDrawable.OVAL);d.setColor(color);d.setStroke(dp(1),palette.track);lamp.setBackground(d);
+    }
+    private void setDtcColor(int index,int color){dtc[index].setTextColor(color);setLamp(dtcLamps[index],color);}
+    private void setStatus(String s,int color,String message){status.setText(s);status.setTextColor(color);bar.setBackgroundColor(color);detail.setText(message);setLamp(connectionLamp,color);}
     private void setFamilyStatus(int index,String s,int color,String message){
-        if(index<4){setStatus(s,color,message);return;}
+        setStatus(s,color,message);
+        if(index<4)return;
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
     private void clearValues(){
+        faultAlertHistory.reset();setLamp(faultLamp,GREY);if(faultTone!=null)faultTone.stopTone();
         resetLivePlot();resetMode4Plot();if(mode4LivePanel!=null)mode4LivePanel.setVisibility(View.GONE);if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
         if(mems3Vin!=null)mems3Vin.setText("VIN : --");
@@ -1053,9 +1134,9 @@ public final class MainActivity extends Activity {
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
         identity.setText(getString(R.string.ecu_identity,"--"));
-        for(TextView t:live.values())t.setText("-- "+t.getTag());
-        for(TextView t:live2j.values())t.setText("-- "+t.getTag());
-        for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");dtc[i].setTextColor(GREY);}
+        for(TextView t:live.values())t.setText("-- "+AppPreferences.displayUnit(String.valueOf(t.getTag()),AppPreferences.fahrenheit(this)));
+        for(TextView t:live2j.values())t.setText("-- "+AppPreferences.displayUnit(String.valueOf(t.getTag()),AppPreferences.fahrenheit(this)));
+        for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");setDtcColor(i,GREY);}
         raw.setText("--");kwpFaults.setText("--");
     }
     private void refreshAdapters(){
@@ -1068,7 +1149,7 @@ public final class MainActivity extends Activity {
                     List<UsbSerialPort> p=driver.getPorts();
                     for(int i=0;i<p.size();i++){
                         ports.add(p.get(i));UsbDevice d=driver.getDevice();
-                        names.add(String.format(Locale.ROOT,"%s — %04X:%04X / %d",driver.getClass().getSimpleName(),d.getVendorId(),d.getProductId(),i+1));
+                        names.add(usbDescription(p.get(i)));
                     }
                 }
             }catch(RuntimeException e){setStatus(getString(R.string.state_disconnected),GREY,getString(R.string.usb_enum_error));}
@@ -1076,8 +1157,22 @@ public final class MainActivity extends Activity {
         if(names.isEmpty())names.add(getString(R.string.usb_no_adapter));
         usbTestStatus.setText(android.text.TextUtils.join("\n",names));
         adapter.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
-        if(preferred!=null)for(int i=0;i<ports.size();i++)if(preferred.equals(usbKey(ports.get(i)))){adapter.setSelection(i);break;}
+        boolean restored=false;
+        if(preferred!=null)for(int i=0;i<ports.size();i++)if(preferred.equals(usbKey(ports.get(i)))){adapter.setSelection(i);restored=true;break;}
+        if(!restored)selectPreferredUsb();
         controls(false);
+    }
+    private static String usbDescription(UsbSerialPort port){
+        UsbSerialDriver driver=port.getDriver();UsbDevice d=driver.getDevice();
+        return String.format(Locale.ROOT,"%s — %04X:%04X / %d",driver.getClass().getSimpleName(),d.getVendorId(),d.getProductId(),driver.getPorts().indexOf(port)+1);
+    }
+    private static String usbPreferenceKey(UsbSerialPort port){return usbDescription(port);}
+    private void selectPreferredUsb(){
+        if(active||pending!=null||ports.isEmpty())return;
+        String wanted=AppPreferences.usb(this);int match=-1,count=0;
+        for(int i=0;i<ports.size();i++)if(wanted.equals(usbPreferenceKey(ports.get(i)))){match=i;count++;}
+        // Identical adapters cannot be distinguished without stable serial identity.
+        adapter.setSelection(count==1?match:0,false);
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
@@ -1186,7 +1281,7 @@ public final class MainActivity extends Activity {
                                             if(cancelled.get())return;
                                             setFamilyStatus(selectedFamily,"Mode 4",ORANGE,action.mode4Live()?"Lectures normales suspendues · injection en direct":action.mode4Rapid()?"Lectures normales suspendues · capture rapide":"Lectures normales suspendues · lecture RAM sur banc");
                                             for(TextView t:live.values())t.setText("-- "+t.getTag());
-                                            for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : lecture suspendue");dtc[i].setTextColor(GREY);}
+                                            for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : lecture suspendue");setDtcColor(i,GREY);}
                                             if(engineInstruments!=null)engineInstruments.setSample(null);
                                             resetLivePlot();raw.setText("Mode 4 — lecture exclusive");workshopStatus.setText("Mode 4 : acquisition et restauration contrôlée");
                                             if(action.mode4Live()){resetMode4Plot();mode4LivePanel.setVisibility(View.VISIBLE);mode4LiveStatus.setText("Attente des lectures RAM");}
@@ -1590,9 +1685,12 @@ public final class MainActivity extends Activity {
     private void showValues(Map<String,Double> values,Map<String,TextView> target){
         for(Map.Entry<String,TextView> pair:target.entrySet()){
             TextView t=pair.getValue();Double value=values.get(pair.getKey());
+            String canonicalUnit=String.valueOf(t.getTag());boolean fahrenheit=AppPreferences.fahrenheit(this);
+            String unit=AppPreferences.displayUnit(canonicalUnit,fahrenheit);
+            Double shown=value==null?null:AppPreferences.displayValue(value,canonicalUnit,fahrenheit);
             int precision=Mems2jRamMeasurements.precision(pair.getKey());
-            String format=precision>=0?"%."+precision+"f %s":Math.abs(value==null?0:value-Math.rint(value))<1e-8?"%.0f %s":"%.1f %s";
-            t.setText(value==null?"-- "+t.getTag():String.format(Locale.FRANCE,format,value,t.getTag()));
+            String format=precision>=0?"%."+precision+"f %s":Math.abs(shown==null?0:shown-Math.rint(shown))<1e-8?"%.0f %s":"%.1f %s";
+            t.setText(shown==null?"-- "+unit:String.format(Locale.FRANCE,format,shown,unit));
         }
     }
     private void showKwpSample(KwpSample sample){
@@ -1600,7 +1698,12 @@ public final class MainActivity extends Activity {
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText(getString(R.string.ecu_identity,sample.identityReport()));}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());
-        if(activeFamily!=2&&activeFamily!=3||activeFamily==2&&!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)||activeFamily==3&&!clear3Waiting)kwpFaults.setText(sample.faults());
+        if(activeFamily!=2&&activeFamily!=3||activeFamily==2&&!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)||activeFamily==3&&!clear3Waiting){
+            kwpFaults.setText(sample.faults());
+            KwpDtc.Result report=activeFamily==3?KwpDtc.mems3(sample.faultPayload()):KwpDtc.mems2j(sample.faultPayload());
+            setLamp(faultLamp,!report.received?GREY:report.recognized>0?RED:report.complete&&!report.unknown?GREEN:ORANGE);
+            if(activeFamily==2?faultAlertHistory.observeKwp2j(sample.faultPayload()):activeFamily==3&&faultAlertHistory.observeKwp3(sample.faultPayload()))notifyNewFault();
+        }
         if(activeFamily==3){clear3Ready=true;update3Controls();}
         if(activeFamily==2){clear2jReady=Mems2jFaultClear.complete(sample.faultPayload());settings2jReady=!sample.values().isEmpty();workshop2jReady=settings2jReady;update2jControls();if(settings2jWaiting)show2jAdaptations(null);}
     }
@@ -2660,7 +2763,7 @@ public final class MainActivity extends Activity {
             rapidPhase1Ready=false;
             if(!action.mode4Live()&&mode4LivePanel!=null){mode4LivePanel.setVisibility(View.GONE);resetMode4Plot();}
             if(trial!=null){currentStatus.setText("DDBC6901 — essai et relevé en attente");if(sensorObservation!=null)sensorObservation.note("DDBC6901 — I0 réel "+trial.before+" mA ; "+trial.output.label+" ; "+trial.reference.label);}
-            if(action.temperatureRecurrence()){for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : relecture en attente");dtc[i].setTextColor(GREY);}roscoDtcReady=false;}
+            if(action.temperatureRecurrence()){for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : relecture en attente");setDtcColor(i,GREY);}roscoDtcReady=false;}
             workshopStatus.setText("Commande demandée : "+action.label);updateRoscoActions();requested.set(action);
         }).create();
         dialog.setOnShowListener(d->{
@@ -2672,13 +2775,27 @@ public final class MainActivity extends Activity {
         });
         dialog.show();
     }
+    private void notifyNewFault(){
+        Toast.makeText(this,R.string.options_new_fault,Toast.LENGTH_SHORT).show();
+        if(!AppPreferences.alarm(this))return;
+        try{
+            if(faultTone==null)faultTone=new android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION,80);
+            faultTone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP,220);
+        }catch(RuntimeException ignored){/* visual indication remains active if sound is unavailable */}
+    }
     private void showSample(RoscoSample sample){
         showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values());plotLive(sample.receivedAtMs,sample.values());
+        boolean newFault=false,anyDtc=false,anyFault=false,allDtc=true;
         for(int i=0;i<6;i++){
             RoscoDtc.Group result=sample.dtcGroup(i);
+            newFault|=faultAlertHistory.observeRoscoGroup(i,result);
             dtc[i].setText("DTC "+i+" : "+result.description());
-            dtc[i].setTextColor(result.missing||result.notUsed?GREY:result.faultBits!=0?RED:result.verified?GREEN:ORANGE);
+            setDtcColor(i,result.missing||result.notUsed?GREY:result.faultBits!=0?RED:result.verified?GREEN:ORANGE);
+            anyDtc|=!result.missing&&!result.notUsed;anyFault|=result.faultBits!=0;
+            allDtc&=result.notUsed||(!result.missing&&result.verified);
         }
+        setLamp(faultLamp,anyFault?RED:!anyDtc?GREY:allDtc?GREEN:ORANGE);
+        if(newFault)notifyNewFault();
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
         roscoDtcReady=!sample.dtcBytes().isEmpty();
         roscoSampleReady=!sample.frame80.isEmpty();
@@ -2920,6 +3037,7 @@ public final class MainActivity extends Activity {
         destroyed=true;if(stop!=null)stop.set(true);pending=null;
         if(receiversRegistered){unregisterReceiver(permissionReceiver);unregisterReceiver(detachReceiver);}
         // Let the serial owner finish its bounded release and close even if the UI is destroyed.
+        if(faultTone!=null){faultTone.release();faultTone=null;}
         worker.shutdown();super.onDestroy();
     }
 }

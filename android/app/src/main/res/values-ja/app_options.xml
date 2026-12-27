@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">オプション</string>
+    <string name="options_auto_usb">自動（検出したアダプター）</string>
+    <string name="options_default_ecu">既定のECU</string>
+    <string name="options_temperature">温度単位</string>
+    <string name="options_theme">画面テーマ</string>
+    <string name="options_device_language">端末の言語</string>
+    <string name="options_language">言語</string>
+    <string name="options_fault_alarm">新しいECU故障の警報音を有効にする</string>
+    <string name="options_help">設定は再起動後も保持されます。既定のECUはオフライン表示を準備し、自動接続は行いません。MEMS 1.3と1.6は直接ROSCOモードを共用します。メーターと測定表は°F表示が可能ですが、ログ、グラフ、手順は°Cのままです。警報は既定で有効です。新たに認識された故障で音が鳴り、変化のない故障では繰り返しません。接続時に受信した故障を基準とし、消音しても表示とログは有効です。音量は端末に依存します。Windows専用の設定はありません。</string>
+    <string name="options_idle_only">セッション中に変更できるのは警報音だけです。他の設定はセッション終了後に変更してください。</string>
+    <string name="options_reset">既定値</string>
+    <string name="options_save_failed">設定を保存できませんでした。</string>
+    <string name="options_new_fault">新しいECU故障を受信</string>
+</resources>

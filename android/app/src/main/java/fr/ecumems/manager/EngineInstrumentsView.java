@@ -33,8 +33,8 @@ public final class EngineInstrumentsView extends View {
         for(EngineInstrument item:ITEMS){EngineInstrument.Reading reading=item.reading(values);content.append(label(item)).append(" : ").append(reading.present?format(item,reading.value)+" "+unit(item):getResources().getString(R.string.instrument_missing)).append(". ");}
         setContentDescription(content.toString());invalidate();
     }
-    private String format(EngineInstrument item,double value){return String.format(getResources().getConfiguration().getLocales().get(0),"%."+item.decimals+"f",value);}
-    private String unit(EngineInstrument item){return item==EngineInstrument.RPM?getResources().getString(R.string.instrument_speed_unit):item.unit;}
+    private String format(EngineInstrument item,double value){double shown=AppPreferences.displayValue(value,item.unit,AppPreferences.fahrenheit(getContext()));return String.format(getResources().getConfiguration().getLocales().get(0),"%."+item.decimals+"f",shown);}
+    private String unit(EngineInstrument item){return item==EngineInstrument.RPM?getResources().getString(R.string.instrument_speed_unit):AppPreferences.displayUnit(item.unit,AppPreferences.fahrenheit(getContext()));}
     private String label(EngineInstrument item){
         int res;
         switch(item){

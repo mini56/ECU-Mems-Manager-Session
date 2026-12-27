@@ -148,6 +148,23 @@ public final class KwpDtc {
         if(unknown)lines.add("Indicateurs non interprétés : trame conservée");
         return new Result(true,complete,unknown,recognized,TextJoin.join("\n",lines));
     }
+    // Stable identities are the documented byte and bit, not translated labels.
+    static java.util.Map<String,Boolean> alertBits2j(byte[] p){
+        java.util.Map<String,Boolean> bits=new java.util.LinkedHashMap<>();
+        if(p==null||p.length<2||Hex.u(p[0])!=0x61||Hex.u(p[1])!=0x19)return bits;
+        for(Bit bit:TABLE)if(bit.index<p.length)
+            bits.put(bit.index+":"+bit.mask,(Hex.u(p[bit.index])&bit.mask)!=0);
+        return bits;
+    }
+    static java.util.Set<Integer> alertCodes3(byte[] p){
+        java.util.Set<Integer> codes=new java.util.HashSet<>();
+        if(p==null||p.length<1||Hex.u(p[0])!=0x58)return codes;
+        for(int i=2;i+2<p.length;i+=3){
+            int code=KwpCodec.word(p,i);
+            if(description(code)!=null&&state(Hex.u(p[i+2]))!=null)codes.add(code);
+        }
+        return codes;
+    }
     private static String description(int code){
         switch(code){
             case 0x1232:return "Relais pompe carburant, circuit ouvert";

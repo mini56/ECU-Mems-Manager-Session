@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">Opties</string>
+    <string name="options_auto_usb">Automatisch (gedetecteerde adapter)</string>
+    <string name="options_default_ecu">Standaard-ECU</string>
+    <string name="options_temperature">Temperatuureenheden</string>
+    <string name="options_theme">Interfacethema</string>
+    <string name="options_device_language">Apparaattaal</string>
+    <string name="options_language">Taal</string>
+    <string name="options_fault_alarm">Geluidsalarm bij een nieuwe ECU-storing inschakelen</string>
+    <string name="options_help">Opties blijven na herstart bewaard. De standaard-ECU bepaalt de offlineweergave; geen automatische verbinding. MEMS 1.3 en 1.6 delen de directe ROSCO-modus. Meters en meettabellen kunnen °F tonen; logboeken, grafieken en procedures behouden °C. Het alarm staat standaard aan: een nieuwe herkende storing geeft een piep, ongewijzigde storingen niet opnieuw. Bij verbinding ontvangen storingen vormen de referentie; indicaties en logboeken blijven ook zonder geluid actief. Het volume hangt af van het apparaat. Specifieke Windows-opties zijn niet beschikbaar.</string>
+    <string name="options_idle_only">Tijdens een sessie kan alleen het geluidsalarm worden gewijzigd. Andere opties vereisen beëindiging van de sessie.</string>
+    <string name="options_reset">Standaardwaarden</string>
+    <string name="options_save_failed">Opties konden niet worden opgeslagen.</string>
+    <string name="options_new_fault">Nieuwe ECU-storing ontvangen</string>
+</resources>

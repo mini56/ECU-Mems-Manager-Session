@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">Opzioni</string>
+    <string name="options_auto_usb">Automatico (adattatore rilevato)</string>
+    <string name="options_default_ecu">ECU predefinita</string>
+    <string name="options_temperature">Unità di temperatura</string>
+    <string name="options_theme">Tema dell’interfaccia</string>
+    <string name="options_device_language">Lingua del dispositivo</string>
+    <string name="options_language">Lingua</string>
+    <string name="options_fault_alarm">Attiva allarme acustico per un nuovo guasto ECU</string>
+    <string name="options_help">Le opzioni restano memorizzate al riavvio. La ECU predefinita prepara la vista offline; nessuna connessione automatica. MEMS 1.3 e 1.6 condividono la modalità ROSCO diretta. Strumenti e tabelle possono mostrare °F; registri, grafici e procedure conservano °C. L’allarme è attivo per impostazione predefinita: un nuovo guasto riconosciuto genera un segnale senza ripetere i guasti invariati. I guasti ricevuti alla connessione sono il riferimento; indicatori e registri restano attivi senza suono. Il volume dipende dal dispositivo. Le opzioni solo Windows non sono disponibili.</string>
+    <string name="options_idle_only">Durante una sessione si può modificare solo l’allarme acustico. Per le altre opzioni terminare la sessione.</string>
+    <string name="options_reset">Valori predefiniti</string>
+    <string name="options_save_failed">Impossibile salvare le opzioni.</string>
+    <string name="options_new_fault">Nuovo guasto ECU ricevuto</string>
+</resources>

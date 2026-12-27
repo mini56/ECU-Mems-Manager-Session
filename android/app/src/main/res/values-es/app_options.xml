@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">Opciones</string>
+    <string name="options_auto_usb">Automático (adaptador detectado)</string>
+    <string name="options_default_ecu">ECU predeterminada</string>
+    <string name="options_temperature">Unidades de temperatura</string>
+    <string name="options_theme">Tema de interfaz</string>
+    <string name="options_device_language">Idioma del dispositivo</string>
+    <string name="options_language">Idioma</string>
+    <string name="options_fault_alarm">Activar alarma sonora ante un nuevo fallo de la ECU</string>
+    <string name="options_help">Las opciones se conservan al reiniciar. La ECU predeterminada prepara la vista sin conexión; no hay conexión automática. MEMS 1.3 y 1.6 comparten el modo ROSCO directo. Los indicadores y tablas pueden mostrar °F; los registros, gráficos y procedimientos conservan °C. La alarma está activada por defecto: un nuevo fallo reconocido emite un pitido sin repetir los fallos sin cambios. Los fallos recibidos al conectar sirven de referencia; los indicadores y registros siguen activos sin sonido. El volumen depende del dispositivo. No se ofrecen opciones exclusivas de Windows.</string>
+    <string name="options_idle_only">Durante una sesión solo se puede modificar la alarma sonora. Las demás opciones requieren finalizar la sesión.</string>
+    <string name="options_reset">Valores predeterminados</string>
+    <string name="options_save_failed">No se pudieron guardar las opciones.</string>
+    <string name="options_new_fault">Nuevo fallo de ECU recibido</string>
+</resources>

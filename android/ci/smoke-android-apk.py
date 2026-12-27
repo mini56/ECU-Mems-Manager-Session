@@ -269,6 +269,53 @@ def dialog_options(expected, selected, name):
             nodes=ui(name+"-select-"+str(int(down))+"-"+str(attempt))
     return find(nodes,[selected])
 
+def option_control(names,name):
+    nodes=ui(name+"-0")
+    for direction in (True,False):
+        for attempt in range(8):
+            node=find(nodes,names)
+            if node is not None:return node
+            if not dialog_swipe(nodes,direction):break
+            nodes=ui(name+"-"+str(int(direction))+"-"+str(attempt))
+    return find(nodes,names)
+
+def verify_options():
+    start()
+    click(control(["Options"],"21-options-button"))
+    alarm_names=["Enable audible alarm for a new ECU fault","Activer l’alarme sonore en cas de nouveau défaut ECU"]
+    alarm=option_control(alarm_names,"21-alarm-initial")
+    check(alarm is not None and alarm.get("checked")=="true","Alarme sonore activée par défaut")
+    click(alarm)
+    click(control(["OK"],"21-confirm"))
+    start()
+    click(control(["Options"],"22-options-button"))
+    alarm=option_control(alarm_names,"22-alarm-saved")
+    check(alarm is not None and alarm.get("checked")=="false","Alarme désactivée et mémorisée après redémarrage")
+    click(alarm)
+    click(control(["Cancel","Annuler"],"22-cancel"))
+    click(control(["Options"],"23-options-button"))
+    alarm=option_control(alarm_names,"23-alarm-unchanged")
+    check(alarm is not None and alarm.get("checked")=="false","Annuler ne modifie pas la préférence d’alarme")
+    click(control(["Defaults","Valeurs par défaut"],"23-reset"))
+    alarm=option_control(alarm_names,"23-alarm-default")
+    check(alarm is not None and alarm.get("checked")=="true","Valeurs par défaut rétablit l’alarme")
+    click(control(["OK"],"23-confirm"))
+    start()
+    check(control(["MEMS 1.9 — K-Line"],"24-default-ecu") is not None,"Calculateur par défaut MEMS 1.9 au démarrage")
+    click(control(["Options"],"24-options-button"))
+    ecu=option_control(["MEMS 1.9"],"24-default-choice")
+    click(ecu)
+    click(control(["MEMS 2J"],"24-select-2j"))
+    click(control(["OK"],"24-confirm"))
+    start()
+    check(control(["MEMS 2J — K-Line"],"24-restart-2j") is not None,"Calculateur par défaut 2J mémorisé sans connexion automatique")
+    click(control(["Options"],"25-options-button"))
+    click(control(["Defaults","Valeurs par défaut"],"25-reset"))
+    click(control(["OK"],"25-confirm"))
+    start()
+    check(control(["MEMS 1.9 — K-Line"],"25-restored") is not None,"Valeur par défaut MEMS 1.9 restaurée")
+    capture("25-options-restored")
+
 def main():
     adb("shell","settings","put","system","accelerometer_rotation","0")
     adb("shell","settings","put","system","user_rotation","0")
@@ -387,6 +434,7 @@ def main():
     w,h=screen_size()
     check(w>h,"Paysage conservé après changement des deux thèmes")
     verify_desktop_navigation()
+    verify_options()
     print("SMOKE_ANDROID_APK_OK", flush=True)
 
 try:

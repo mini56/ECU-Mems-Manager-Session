@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">Optionen</string>
+    <string name="options_auto_usb">Automatisch (erkannter Adapter)</string>
+    <string name="options_default_ecu">Standard-Steuergerät</string>
+    <string name="options_temperature">Temperatureinheiten</string>
+    <string name="options_theme">Oberflächenmotiv</string>
+    <string name="options_device_language">Gerätesprache</string>
+    <string name="options_language">Sprache</string>
+    <string name="options_fault_alarm">Akustischen Alarm bei neuem ECU-Fehler aktivieren</string>
+    <string name="options_help">Optionen bleiben nach dem Neustart erhalten. Das Standard-Steuergerät legt die Offline-Anzeige fest; keine automatische Verbindung. MEMS 1.3 und 1.6 teilen den direkten ROSCO-Modus. Anzeigen und Messtabellen können °F anzeigen; Protokolle, Kurven und Verfahren behalten °C. Der Alarm ist standardmäßig aktiv: Ein neuer erkannter Fehler löst einen Ton aus, unveränderte Fehler nicht erneut. Beim Verbinden empfangene Fehler bilden die Referenz; Anzeigen und Protokolle bleiben stummgeschaltet aktiv. Die Lautstärke hängt vom Gerät ab. Reine Windows-Optionen entfallen.</string>
+    <string name="options_idle_only">Während einer Sitzung kann nur der akustische Alarm geändert werden. Andere Optionen erfordern das Beenden der Sitzung.</string>
+    <string name="options_reset">Standardwerte</string>
+    <string name="options_save_failed">Optionen konnten nicht gespeichert werden.</string>
+    <string name="options_new_fault">Neuer ECU-Fehler empfangen</string>
+</resources>

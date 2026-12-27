@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="options_title">Options</string>
+    <string name="options_auto_usb">Automatique (adaptateur détecté)</string>
+    <string name="options_default_ecu">Calculateur par défaut</string>
+    <string name="options_temperature">Unités de température</string>
+    <string name="options_theme">Thème de l’interface</string>
+    <string name="options_device_language">Langue de l’appareil</string>
+    <string name="options_language">Langue</string>
+    <string name="options_fault_alarm">Activer l’alarme sonore en cas de nouveau défaut ECU</string>
+    <string name="options_help">Les options sont conservées au redémarrage. Le calculateur par défaut prépare la présentation hors connexion ; aucune connexion automatique. MEMS 1.3 et 1.6 partagent le mode ROSCO direct. Les cadrans et tableaux de mesures peuvent afficher °F ; journaux, courbes et procédures conservent °C. Alarme activée par défaut : un nouveau défaut reconnu déclenche un bip, sans répétition sur un défaut inchangé. Les défauts déjà reçus à la connexion servent de référence ; les voyants et journaux restent actifs sans son. Le volume dépend du téléphone. Les fonctions propres à Windows ne sont pas proposées.</string>
+    <string name="options_idle_only">En cours de session, seule l’alarme sonore peut être modifiée. Les autres options nécessitent la fin de la session.</string>
+    <string name="options_reset">Valeurs par défaut</string>
+    <string name="options_save_failed">Impossible d’enregistrer les options.</string>
+    <string name="options_new_fault">Nouveau défaut ECU reçu</string>
+</resources>
