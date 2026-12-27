@@ -21,5 +21,5 @@
     <string name="desktop_page_unported">Diese Windows-Seite wurde noch nicht auf Android portiert.</string>
     <string name="desktop_usb_scope">Tatsächlich erkannte USB-Seriell-Adapter. Dies ist keine elektrische Kabelprüfung.</string>
     <string name="desktop_measure_scope">Nur empfangene Werte. Zur Auswahl einer MEMS-2J-Gruppe Alle Messwerte öffnen.</string>
-    <string name="desktop_nav_help">Die 15 Seiten folgen der Windows-Reihenfolge. Mit der Schaltfläche oben wird das Menü ein- oder ausgeklappt; die Symbole bleiben verfügbar.</string>
+    <string name="desktop_nav_help">Die 14 Seiten folgen der Windows-Reihenfolge. Mit der Schaltfläche oben wird das Menü ein- oder ausgeklappt; die Symbole bleiben verfügbar.</string>
 </resources>

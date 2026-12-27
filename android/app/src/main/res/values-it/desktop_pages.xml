@@ -21,5 +21,5 @@
     <string name="desktop_page_unported">Questa pagina di Windows non è ancora stata portata su Android.</string>
     <string name="desktop_usb_scope">Inventario effettivo degli adattatori USB seriali rilevati. Non è un test elettrico del cavo.</string>
     <string name="desktop_measure_scope">Solo valori ricevuti. Per selezionare un gruppo MEMS 2J, aprire Tutte le misure.</string>
-    <string name="desktop_nav_help">Le 15 pagine seguono l’ordine di Windows. Il pulsante superiore comprime o espande il menu; le icone restano disponibili.</string>
+    <string name="desktop_nav_help">Le 14 pagine seguono l’ordine di Windows. Il pulsante superiore comprime o espande il menu; le icone restano disponibili.</string>
 </resources>
