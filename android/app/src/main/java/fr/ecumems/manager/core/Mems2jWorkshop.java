@@ -61,7 +61,7 @@ public final class Mems2jWorkshop {
         public Mems2jFaultGuidance.Observation guidance;
         public Mems2jIdleFollowUp.Advice idleAdvice=Mems2jIdleFollowUp.Advice.NONE;
         public boolean sessionGranted,engineStopped,attempted,acknowledged,refused,interrupted,failed;
-        public byte[] ack;public String detail="";
+        public byte[] ack,cleanupReply;public String detail="";
         public Mems2jTimedOutput.Result timedResult;public Mems2jSecurity.Result securityResult;
         public int minMv=Integer.MAX_VALUE,maxMv=Integer.MIN_VALUE,samples,rawSelfTest=-1,coilOpaque=-1,coilChargeRaw,coilChargeUs;
         public long observationMs;

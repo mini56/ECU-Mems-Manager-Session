@@ -45,7 +45,8 @@ public final class SessionAnalysis {
         public final Summary summary;public final List<Bucket> buckets;
         Timeline(Summary summary,List<Bucket> buckets){this.summary=summary;this.buckets=Collections.unmodifiableList(new ArrayList<>(buckets));}
     }
-    private interface Row {boolean accept(long timestamp,Key key,double value);}
+    public interface Row {boolean accept(long timestamp,Key key,double value);}
+    @FunctionalInterface public interface RowSource {long read(Row handler)throws IOException;}
     private static File csv(File root,String name)throws IOException{
         if(name==null||!name.matches("[0-9]{8}-[0-9]{6}-[a-f0-9]{8}"))throw new IOException("Nom de session invalide");
         File session=new File(root,name);
@@ -85,8 +86,11 @@ public final class SessionAnalysis {
         return invalid;
     }
     public static Catalog scan(File root,String session)throws IOException{
+        return scanSource(handler->rows(csv(root,session),handler));
+    }
+    public static Catalog scanSource(RowSource source)throws IOException{
         Map<Key,Accumulator> data=new LinkedHashMap<>();
-        long ignored=rows(csv(root,session),(time,key,value)->{
+        long ignored=source.read((time,key,value)->{
             Accumulator a=data.get(key);
             if(a==null){if(data.size()>=MAX_KEYS)return false;a=new Accumulator();data.put(key,a);}
             a.add(time,value);return true;
@@ -96,11 +100,14 @@ public final class SessionAnalysis {
     }
     /** Time buckets preserve min/max of actual recorded values; empty buckets are absent, never zero. */
     public static Timeline timeline(File root,String session,Summary summary,int maxBuckets)throws IOException{
+        return timelineSource(handler->rows(csv(root,session),handler),summary,maxBuckets);
+    }
+    public static Timeline timelineSource(RowSource source,Summary summary,int maxBuckets)throws IOException{
         if(summary==null||maxBuckets<1||maxBuckets>1024)throw new IllegalArgumentException("Invalid timeline size");
         Accumulator[] buckets=new Accumulator[maxBuckets];Accumulator observed=new Accumulator();
         long duration=summary.lastMs-summary.firstMs;
         boolean[] changed={false};
-        rows(csv(root,session),(time,key,value)->{
+        source.read((time,key,value)->{
             if(!summary.key.equals(key))return true;
             if(time<summary.firstMs||time>summary.lastMs){changed[0]=true;return false;}
             int index=duration==0?0:Math.min(maxBuckets-1,(int)(((double)(time-summary.firstMs)/duration)*maxBuckets));

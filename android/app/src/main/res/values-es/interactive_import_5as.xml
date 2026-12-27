@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fiveas_legacy">MEMS 1.x: solo observación de señal, sin asociación.</string>
+    <string name="fiveas_live">Lectura continua</string>
+    <string name="fiveas_pause">Pausar lectura continua</string>
+    <string name="fiveas_paused">Lectura en pausa (último valor recibido)</string>
+    <string name="fiveas_pending">Lectura solicitada…</string>
+    <string name="fiveas_read">Leer estado</string>
+    <string name="fiveas_resume">Reanudar lectura continua</string>
+    <string name="interactive_cleanup">Respuesta de liberación</string>
+    <string name="interactive_command">Comando hexadecimal</string>
+    <string name="interactive_confirm">Enviar una sola solicitud: %1$s</string>
+    <string name="interactive_finished">Diálogo interactivo finalizado</string>
+    <string name="interactive_interrupted">Diálogo interrumpido; resultado sin confirmar</string>
+    <string name="interactive_invalid">Comando hexadecimal inválido</string>
+    <string name="interactive_negative">Respuesta negativa recibida</string>
+    <string name="interactive_no_reply">Sin respuesta correlacionada</string>
+    <string name="interactive_not_sent">Comando no enviado</string>
+    <string name="interactive_positive">Respuesta positiva recibida</string>
+    <string name="interactive_precaution">Motor parado, vehículo inmovilizado y montaje seguro. Verifique la liberación; no desconecte durante el intercambio.</string>
+    <string name="interactive_reconnect">Diálogo detenido; reconexión manual necesaria.</string>
+    <string name="interactive_requires_secure">Este mantenimiento requiere sesión segura.</string>
+    <string name="interactive_response">Respuesta bruta</string>
+    <string name="interactive_scope">MEMS 2J por USB: solicitud simple o segura. Sin comunicación durante la simulación. Los comandos experimentales pueden interrumpir el diálogo.</string>
+    <string name="interactive_secure">Sesión segura</string>
+    <string name="interactive_send">Enviar solicitud</string>
+    <string name="interactive_topology">Confirmar topología del motor</string>
+    <string name="interactive_unclassified">Respuesta recibida sin calificar</string>
+    <string name="interactive_wait">Intercambio en curso…</string>
+    <string name="windows_help">Importación de solo lectura: tiempos reales de recepción, sin interpolación ni valores inventados.</string>
+    <string name="windows_import">Importar medidas Windows (CSV)</string>
+    <string name="windows_read_error">No se puede leer el CSV</string>
+    <string name="windows_reading">Leyendo medidas Windows…</string>
+    <string name="windows_summary">%1$d series; %2$d filas omitidas</string>
+</resources>

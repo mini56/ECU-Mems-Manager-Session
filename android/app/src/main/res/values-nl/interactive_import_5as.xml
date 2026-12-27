@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fiveas_legacy">MEMS 1.x: alleen signaalobservatie, geen koppeling.</string>
+    <string name="fiveas_live">Live uitlezen</string>
+    <string name="fiveas_pause">Live uitlezen pauzeren</string>
+    <string name="fiveas_paused">Uitlezen gepauzeerd (laatst ontvangen waarde)</string>
+    <string name="fiveas_pending">Uitlezing aangevraagd…</string>
+    <string name="fiveas_read">Status lezen</string>
+    <string name="fiveas_resume">Live uitlezen hervatten</string>
+    <string name="interactive_cleanup">Vrijgaveantwoord</string>
+    <string name="interactive_command">Hexadecimale opdracht</string>
+    <string name="interactive_confirm">Eén verzoek verzenden: %1$s</string>
+    <string name="interactive_finished">Interactieve dialoog beëindigd</string>
+    <string name="interactive_interrupted">Dialoog onderbroken; resultaat niet bevestigd</string>
+    <string name="interactive_invalid">Ongeldige hexadecimale opdracht</string>
+    <string name="interactive_negative">Negatief antwoord ontvangen</string>
+    <string name="interactive_no_reply">Geen gekoppeld antwoord</string>
+    <string name="interactive_not_sent">Opdracht niet verzonden</string>
+    <string name="interactive_positive">Positief antwoord ontvangen</string>
+    <string name="interactive_precaution">Motor uit, voertuig vastgezet en testopstelling veilig. Controleer vrijgave; niet loskoppelen tijdens de uitwisseling.</string>
+    <string name="interactive_reconnect">Dialoog gestopt; handmatig opnieuw verbinden.</string>
+    <string name="interactive_requires_secure">Dit onderhoud vereist een beveiligde sessie.</string>
+    <string name="interactive_response">Ruw antwoord</string>
+    <string name="interactive_scope">MEMS 2J via USB: eenvoudig of beveiligd verzoek. Geen communicatie tijdens simulatie. Experimentele opdrachten kunnen de dialoog beëindigen.</string>
+    <string name="interactive_secure">Beveiligde sessie</string>
+    <string name="interactive_send">Verzoek verzenden</string>
+    <string name="interactive_topology">Motortopologie bevestigen</string>
+    <string name="interactive_unclassified">Ongekwalificeerd antwoord ontvangen</string>
+    <string name="interactive_wait">Uitwisseling bezig…</string>
+    <string name="windows_help">Alleen-lezen import: werkelijke ontvangsttijd, geen interpolatie of verzonnen waarden.</string>
+    <string name="windows_import">Windows-metingen importeren (CSV)</string>
+    <string name="windows_read_error">CSV kan niet worden gelezen</string>
+    <string name="windows_reading">Windows-metingen lezen…</string>
+    <string name="windows_summary">%1$d reeksen; %2$d rijen genegeerd</string>
+</resources>

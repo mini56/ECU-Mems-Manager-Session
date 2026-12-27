@@ -45,6 +45,7 @@ public final class Mems2jTimedOutput {
         void pause(int millis)throws IOException;
     }
     public static final class Result {
+        byte[] response,cleanupResponse;
         boolean attempted,acknowledged,refused,releaseAttempted,releaseAck,ambiguous,interrupted,failed,ramUnresolved;
         State beforeRelease=State.UNKNOWN,afterRelease=State.UNKNOWN,secondState=State.UNKNOWN;
         boolean cycle,secondAttempted,secondAck,secondRefused,cycleComplete;
@@ -120,7 +121,7 @@ public final class Mems2jTimedOutput {
             if(stop.getAsBoolean()){r.interrupted=true;return r;}
             tx.prepare();if(stop.getAsBoolean()){r.interrupted=true;return r;}
             long end=clock.getAsLong()+1000;
-            r.attempted=true;byte[] response=tx.start(command,expected);
+            r.attempted=true;byte[] response=tx.start(command,expected);r.response=response;
             r.acknowledged=Arrays.equals(response,expected);r.refused=Mems2jLearnedSettings.refused(response,0x30);
             r.ambiguous=!r.acknowledged&&!r.refused;
             if(r.acknowledged&&!stop.getAsBoolean()){
@@ -135,7 +136,7 @@ public final class Mems2jTimedOutput {
             // A refused start does not justify changing another existing force.
             if(r.attempted&&!r.refused){
                 r.releaseAttempted=true;
-                try{r.releaseAck=Arrays.equals(tx.release(release(id),expected),expected);}
+                try{r.cleanupResponse=tx.release(release(id),expected);r.releaseAck=Arrays.equals(r.cleanupResponse,expected);}
                 catch(IOException|RuntimeException e){r.releaseAck=false;}
                 if(!tx.unresolved())try{r.afterRelease=tx.logical(id,true);}catch(IOException|RuntimeException e){r.failed=true;}
             }

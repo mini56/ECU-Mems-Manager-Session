@@ -259,7 +259,7 @@ public final class Mems2jIac {
             boolean natural=renewable&&evidence.naturalRelease&&r.acknowledged&&!evidence.ambiguous&&!tx.unresolved();
             if(natural){normal=true;}
             else if(r.attempted&&!r.refused){
-                try{releaseAck=Arrays.equals(tx.release(longRelease(),Hex.bytes(0x70,0xb2)),Hex.bytes(0x70,0xb2))&&!tx.releaseAmbiguous()&&!evidence.ambiguous;}
+                try{r.cleanupReply=tx.release(longRelease(),Hex.bytes(0x70,0xb2));releaseAck=Arrays.equals(r.cleanupReply,Hex.bytes(0x70,0xb2))&&!tx.releaseAmbiguous()&&!evidence.ambiguous;}
                 catch(IOException|RuntimeException e){r.detail+=" · Libération non reçue";}
                 if(!tx.unresolved()&&l!=null)try{
                     State end=decodeState(l,tx.ram(l.flags,l.maskAddress+4-l.flags,true));normal=end!=null&&end.normal()&&end.mask==0;

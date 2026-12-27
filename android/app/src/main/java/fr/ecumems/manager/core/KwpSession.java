@@ -33,6 +33,9 @@ public final class KwpSession implements Closeable {
         return receive(sent,cmd,expected,timeout,explicitPending,false);
     }
     private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout,boolean explicitPending,boolean hard)throws IOException{
+        return receive(sent,cmd,expected,timeout,explicitPending,hard,null);
+    }
+    private byte[] receive(byte[] sent,byte[] cmd,byte[] expected,int timeout,boolean explicitPending,boolean hard,Consumer<byte[]> unmatched)throws IOException{
         long deadline=Wire.now()+timeout;
         boolean pending=false;long pendingCeiling=-1;
         byte[] buffer=new byte[0];
@@ -55,7 +58,7 @@ public final class KwpSession implements Closeable {
                 byte[] payload=KwpCodec.decode(candidate,mems3);
                 if(payload==null){buffer=tail(buffer,1);continue;}
                 buffer=tail(buffer,size);
-                if(KwpCodec.prefix(payload,expected))return payload;
+                if(expected!=null&&KwpCodec.prefix(payload,expected))return payload;
                 if(payload.length>=3&&Hex.u(payload[0])==0x7f&&payload[1]==cmd[0]){
                     if(Hex.u(payload[2])==0x78){
                         if(hard){pending=true;continue;}
@@ -68,6 +71,7 @@ public final class KwpSession implements Closeable {
                     }
                     return payload;
                 }
+                if(unmatched!=null)unmatched.accept(payload.clone());
             }
             try{
                 int value=wire.next(deadline);
@@ -92,7 +96,9 @@ public final class KwpSession implements Closeable {
         if(result==null||!KwpCodec.prefix(result,expected))throw new IOException("Initialisation non confirmée pour "+Hex.of(cmd));
         return result;
     }
-    public String connect()throws IOException{
+    public String connect()throws IOException{return connect(true);}
+    public String connectInteractive(boolean secure)throws IOException{if(mems3)throw new IOException("MEMS 2J only");return connect(secure);}
+    private String connect(boolean authenticate)throws IOException{
         if(closed||ready)throw new IllegalStateException("Session déjà utilisée");
         link.configure(mems3?9600:10400,mems3?SerialLink.Parity.EVEN:SerialLink.Parity.NONE);
         String identity;
@@ -113,12 +119,14 @@ public final class KwpSession implements Closeable {
             identity="Session confirmée ; identification détaillée à porter";
         }
         require(Hex.bytes(0x10,0xa0),Hex.bytes(0x50),900);
+        if(authenticate){
         byte[] seedReply=require(Hex.bytes(0x27,0x01),Hex.bytes(0x67,0x01),900);
         if(seedReply.length<4)throw new IOException("Réponse session incomplète");
         int seed=KwpCodec.word(seedReply,2);
         if(!mems3||seed!=0){
             int key=KwpCodec.key(seed);
             require(Hex.bytes(0x27,0x02,key>>>8,key&255),Hex.bytes(0x67,0x02),900);
+        }
         }
         if(mems3){byte[] ping=exchange(Hex.bytes(0x3e),Hex.bytes(0x7e),350);trace.accept("MEMS3 ping facultatif "+(ping==null?"absent":Hex.of(ping)));}
         ready=true;
@@ -406,6 +414,76 @@ public final class KwpSession implements Closeable {
             }
             @Override public boolean releaseAmbiguous(){return ambiguous;}
         };
+    }
+    public Interactive2j.Result interactive(Interactive2j.Request request){
+        byte[] cmd=request.payload();
+        try{
+            explicit2jReady();
+            if(!Interactive2j.maintenance(request.kind))return interactiveRaw(request,cmd);
+            if(!request.secure)return new Interactive2j.Result(Interactive2j.Status.NOT_SENT,null,null,false,"Secure session required");
+            if(request.kind==Interactive2j.Kind.OUTPUT||request.kind==Interactive2j.Kind.RELEASE_OUTPUT||request.kind==Interactive2j.Kind.IAC||request.kind==Interactive2j.Kind.IAC_RELEASE){
+                if(!identityAttempted){
+                    identityAttempted=true;byte[][] p=new byte[3][];int[] ids={0x0e,0x32,0x33};
+                    for(int i=0;i<ids.length;i++)p[i]=explicit2jExchange(Hex.bytes(0x21,ids[i]),Hex.bytes(0x61,ids[i]),400,false);
+                    identity2j=Mems2jIdentity.compare(p[0],p[1],p[2]);
+                }
+            }
+            if(request.kind==Interactive2j.Kind.OUTPUT){
+                int id=Hex.u(cmd[1]),value=id==0xb1?KwpCodec.word(cmd,3):Hex.u(cmd[2])==255?1:0;
+                Mems2jTimedOutput.Result r=Mems2jTimedOutput.run(id,value,outputTransport(),cancelled,Wire::now);
+                return maintenanceResult(cmd,r.response,r.cleanupResponse,r.attempted,r.uncertain(),r.description());
+            }
+            if(request.kind==Interactive2j.Kind.RELEASE_OUTPUT||request.kind==Interactive2j.Kind.IAC_RELEASE)return interactiveRelease(cmd,request.kind==Interactive2j.Kind.IAC_RELEASE);
+            if(request.kind==Interactive2j.Kind.RESET){
+                Mems2jLearnedSettings.Result r=learnedSettings(Mems2jLearnedSettings.Action.RESET);
+                return maintenanceResult(cmd,r.ack,null,r.attempted,r.uncertain(),r.description());
+            }
+            if(request.kind==Interactive2j.Kind.CLEAR){
+                byte[] before=explicit2jExchange(Hex.bytes(0x21,0x19),Hex.bytes(0x61,0x19),400,false);
+                if(before==null)throw new IOException("Initial fault read unresolved");
+                Mems2jFaultClear.Result r=clearMems2jFaults(before);return maintenanceResult(cmd,r.ack,null,r.attempted,r.uncertain(),r.description());
+            }
+            Mems2jWorkshop.Action action=request.kind==Interactive2j.Kind.IAC?Mems2jWorkshop.Action.IAC_ABSOLUTE:request.kind==Interactive2j.Kind.ROM?Mems2jWorkshop.Action.ROM_TEST:request.kind==Interactive2j.Kind.END?Mems2jWorkshop.Action.RELEASE:Hex.u(cmd[1])==0xc1?Mems2jWorkshop.Action.IGNITION:Mems2jWorkshop.Action.INJECTION;
+            int channel=request.kind==Interactive2j.Kind.IAC?KwpCodec.word(cmd,3):request.kind==Interactive2j.Kind.PULSE?Hex.u(cmd[2]):0;
+            Mems2jWorkshop.Result r=workshop(new Mems2jWorkshop.Request(action,request.topology,channel),cancelled);
+            return maintenanceResult(cmd,r.ack,r.cleanupReply,r.attempted,r.uncertain()||r.mustClose(),r.description());
+        }catch(IOException|RuntimeException e){return new Interactive2j.Result(Interactive2j.Status.NOT_SENT,null,null,true,String.valueOf(e.getMessage()));}
+    }
+    private Interactive2j.Result maintenanceResult(byte[] cmd,byte[] reply,byte[] cleanup,boolean attempted,boolean reconnect,String detail){
+        byte[] expected=Hex.u(cmd[0])==0x20?Hex.bytes(0x60):Hex.bytes(Hex.u(cmd[0])+0x40,Hex.u(cmd[1]));
+        Interactive2j.Status status=!attempted?Interactive2j.Status.NOT_SENT:Interactive2j.status(reply,cmd,expected);
+        if(status==Interactive2j.Status.POSITIVE&&!Arrays.equals(reply,expected))status=Interactive2j.Status.UNCLASSIFIED;
+        return new Interactive2j.Result(status,reply,cleanup,reconnect||attempted&&(status==Interactive2j.Status.NO_RESPONSE||status==Interactive2j.Status.UNCLASSIFIED),detail);
+    }
+    private Interactive2j.Result interactiveRelease(byte[] cmd,boolean iac)throws IOException{
+        byte[] level=explicit2jExchange(Hex.bytes(0x21,0x18),Hex.bytes(0x61,0x18),400,false);
+        if(!Mems2jWorkshop.sessionGranted(level))return new Interactive2j.Result(Interactive2j.Status.NOT_SENT,null,null,level==null,"Session level 3 not confirmed");
+        byte[] expected=Hex.bytes(0x70,Hex.u(cmd[1])),reply=null;boolean attempted=false;
+        try{
+            explicit2jReady();attempted=true;reply=exchange(cmd,expected,400);
+            if(Interactive2j.negative(reply,cmd))return maintenanceResult(cmd,reply,null,true,false,"");
+            if(!Arrays.equals(reply,expected))return maintenanceResult(cmd,reply,null,true,true,"");
+            boolean verified;
+            if(iac){
+                Mems2jIac.Layout layout=Mems2jIac.layout(identity2j==null?"":identity2j.consistent);Mems2jIac.Transport tx=iacTransport();
+                Mems2jIac.State state=layout==null?null:Mems2jIac.state(tx,layout,cancelled);verified=state!=null&&state.normal()&&!tx.unresolved();
+            }else{
+                Mems2jTimedOutput.Transport tx=outputTransport();verified=tx.logical(Hex.u(cmd[1]),false)==Mems2jTimedOutput.State.NORMAL&&!tx.unresolved();
+            }
+            return maintenanceResult(cmd,reply,null,true,!verified,verified?"Logical release confirmed":"Logical release not confirmed");
+        }catch(IOException|RuntimeException e){return maintenanceResult(cmd,reply,null,attempted,true,String.valueOf(e.getMessage()));}
+    }
+    private Interactive2j.Result interactiveRaw(Interactive2j.Request request,byte[] cmd){
+        byte[] expected=request.kind==Interactive2j.Kind.EXPERIMENTAL?Interactive2j.experimentalPrefix(cmd):Interactive2j.readPrefix(cmd);
+        byte[][] unmatched={null};byte[] received=null;boolean attempted=false;
+        try{
+            byte[] frame=KwpCodec.encode(cmd,false);wire.check();attempted=true;wire.send(frame);
+            received=receive(frame,cmd,expected,900,true,false,p->unmatched[0]=p);if(received==null)received=unmatched[0];
+            Interactive2j.Status status=Interactive2j.status(received,cmd,expected);
+            boolean reconnect=status==Interactive2j.Status.NO_RESPONSE||status==Interactive2j.Status.UNCLASSIFIED||unmatched[0]!=null||request.kind==Interactive2j.Kind.EXPERIMENTAL&&status!=Interactive2j.Status.NEGATIVE;
+            trace.accept("INTERACTIVE 2J "+status+" "+Hex.of(cmd)+" -> "+(received==null?"--":Hex.of(received)));
+            wire.pause(50);return new Interactive2j.Result(status,received,null,reconnect,"");
+        }catch(IOException|RuntimeException e){return new Interactive2j.Result(attempted?(received!=null||unmatched[0]!=null?Interactive2j.Status.UNCLASSIFIED:Interactive2j.Status.NO_RESPONSE):Interactive2j.Status.NOT_SENT,received!=null?received:unmatched[0],null,true,String.valueOf(e.getMessage()));}
     }
     public Mems2jLearnedSettings.Result learnedSettings(Mems2jLearnedSettings.Action action){
         return Mems2jLearnedSettings.run(action,this::explicit2jExchange,cancelled);

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fiveas_legacy">MEMS 1.x: nur Signalbeobachtung, keine Kopplung.</string>
+    <string name="fiveas_live">Live-Messung</string>
+    <string name="fiveas_pause">Live-Messung pausieren</string>
+    <string name="fiveas_paused">Messung pausiert (letzter empfangener Wert)</string>
+    <string name="fiveas_pending">Messung angefordert…</string>
+    <string name="fiveas_read">Status lesen</string>
+    <string name="fiveas_resume">Live-Messung fortsetzen</string>
+    <string name="interactive_cleanup">Freigabeantwort</string>
+    <string name="interactive_command">Hexadezimalbefehl</string>
+    <string name="interactive_confirm">Eine Anfrage senden: %1$s</string>
+    <string name="interactive_finished">Interaktiver Dialog beendet</string>
+    <string name="interactive_interrupted">Dialog unterbrochen; Ergebnis unbestätigt</string>
+    <string name="interactive_invalid">Ungültiger Hexadezimalbefehl</string>
+    <string name="interactive_negative">Negative Antwort empfangen</string>
+    <string name="interactive_no_reply">Keine zugeordnete Antwort</string>
+    <string name="interactive_not_sent">Befehl nicht gesendet</string>
+    <string name="interactive_positive">Positive Antwort empfangen</string>
+    <string name="interactive_precaution">Motor aus, Fahrzeug gesichert und Prüfaufbau sicher. Freigabe prüfen; während des Austauschs nicht trennen.</string>
+    <string name="interactive_reconnect">Dialog beendet; manuell neu verbinden.</string>
+    <string name="interactive_requires_secure">Diese Wartung benötigt die sichere Sitzung.</string>
+    <string name="interactive_response">Rohantwort</string>
+    <string name="interactive_scope">MEMS 2J über USB: einfache oder sichere Anfrage. Kein Datenverkehr während der Simulation. Experimentelle Befehle können den Dialog beenden.</string>
+    <string name="interactive_secure">Sichere Sitzung</string>
+    <string name="interactive_send">Anfrage senden</string>
+    <string name="interactive_topology">Motortopologie bestätigen</string>
+    <string name="interactive_unclassified">Nicht qualifizierte Antwort empfangen</string>
+    <string name="interactive_wait">Austausch läuft…</string>
+    <string name="windows_help">Schreibgeschützter Import: tatsächliche Empfangszeitpunkte, keine Interpolation oder erfundene Werte.</string>
+    <string name="windows_import">Windows-Messwerte importieren (CSV)</string>
+    <string name="windows_read_error">CSV konnte nicht gelesen werden</string>
+    <string name="windows_reading">Windows-Messwerte werden gelesen…</string>
+    <string name="windows_summary">%1$d Reihen; %2$d Zeilen ignoriert</string>
+</resources>

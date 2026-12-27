@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fiveas_legacy">MEMS 1.x：信号の観測のみ、ペアリングなし。</string>
+    <string name="fiveas_live">連続読み取り</string>
+    <string name="fiveas_pause">連続読み取りを一時停止</string>
+    <string name="fiveas_paused">読み取り停止中（最後の受信値）</string>
+    <string name="fiveas_pending">読み取り要求中…</string>
+    <string name="fiveas_read">状態を読み取る</string>
+    <string name="fiveas_resume">連続読み取りを再開</string>
+    <string name="interactive_cleanup">解除応答</string>
+    <string name="interactive_command">16進コマンド</string>
+    <string name="interactive_confirm">単一の要求を送信：%1$s</string>
+    <string name="interactive_finished">対話セッション終了</string>
+    <string name="interactive_interrupted">通信中断、結果未確認</string>
+    <string name="interactive_invalid">無効な16進コマンド</string>
+    <string name="interactive_negative">否定応答を受信</string>
+    <string name="interactive_no_reply">対応する応答なし</string>
+    <string name="interactive_not_sent">コマンド未送信</string>
+    <string name="interactive_positive">肯定応答を受信</string>
+    <string name="interactive_precaution">エンジン停止、車両固定、試験装置の安全を確保してください。解除を確認し、通信中は切断しないでください。</string>
+    <string name="interactive_reconnect">通信停止。手動で再接続が必要です。</string>
+    <string name="interactive_requires_secure">この整備操作にはセキュアセッションが必要です。</string>
+    <string name="interactive_response">生の応答</string>
+    <string name="interactive_scope">USB経由のMEMS 2J：通常またはセキュア要求。シミュレーション中は通信しません。実験的コマンドで通信が終了する場合があります。</string>
+    <string name="interactive_secure">セキュアセッション</string>
+    <string name="interactive_send">要求を送信</string>
+    <string name="interactive_topology">エンジン構成を確認</string>
+    <string name="interactive_unclassified">未確認の応答を受信</string>
+    <string name="interactive_wait">通信中…</string>
+    <string name="windows_help">読み取り専用インポート：実際の受信時刻を使用し、補間や欠損値の作成は行いません。</string>
+    <string name="windows_import">Windows測定値をインポート（CSV）</string>
+    <string name="windows_read_error">CSVを読み取れません</string>
+    <string name="windows_reading">Windows測定値を読み取り中…</string>
+    <string name="windows_summary">%1$d 系列、%2$d 行を無視</string>
+</resources>

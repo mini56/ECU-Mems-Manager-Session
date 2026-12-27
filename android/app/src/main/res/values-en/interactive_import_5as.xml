@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fiveas_legacy">MEMS 1.x: signal observation only, no pairing.</string>
+    <string name="fiveas_live">Live readings</string>
+    <string name="fiveas_pause">Pause live readings</string>
+    <string name="fiveas_paused">Readings paused (last received value)</string>
+    <string name="fiveas_pending">Reading requested…</string>
+    <string name="fiveas_read">Read status</string>
+    <string name="fiveas_resume">Resume live readings</string>
+    <string name="interactive_cleanup">Release response</string>
+    <string name="interactive_command">Hex command</string>
+    <string name="interactive_confirm">Send one request: %1$s</string>
+    <string name="interactive_finished">Interactive dialogue ended</string>
+    <string name="interactive_interrupted">Dialogue interrupted; result unconfirmed</string>
+    <string name="interactive_invalid">Invalid hex command</string>
+    <string name="interactive_negative">Negative response received</string>
+    <string name="interactive_no_reply">No correlated response</string>
+    <string name="interactive_not_sent">Command not sent</string>
+    <string name="interactive_positive">Positive response received</string>
+    <string name="interactive_precaution">Engine off, vehicle immobilised and test setup secured. Verify release; do not unplug during the exchange.</string>
+    <string name="interactive_reconnect">Dialogue stopped; manual reconnection needed.</string>
+    <string name="interactive_requires_secure">This maintenance requires the secure session.</string>
+    <string name="interactive_response">Raw response</string>
+    <string name="interactive_scope">MEMS 2J over USB: simple or secure request. No traffic during simulation. Experimental commands may end the dialogue.</string>
+    <string name="interactive_secure">Secure session</string>
+    <string name="interactive_send">Send request</string>
+    <string name="interactive_topology">Confirm engine topology</string>
+    <string name="interactive_unclassified">Unqualified response received</string>
+    <string name="interactive_wait">Exchange in progress…</string>
+    <string name="windows_help">Read-only import: actual receipt timestamps, no interpolation or invented missing values.</string>
+    <string name="windows_import">Import Windows measurements (CSV)</string>
+    <string name="windows_read_error">Unable to read CSV</string>
+    <string name="windows_reading">Reading Windows measurements…</string>
+    <string name="windows_summary">%1$d series; %2$d rows ignored</string>
+</resources>
