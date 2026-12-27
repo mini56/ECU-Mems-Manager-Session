@@ -85,13 +85,40 @@ def screen_size():
     assert png[:8]==b"\x89PNG\r\n\x1a\n", "Capture PNG invalide"
     return struct.unpack(">II",png[16:24])
 
+def workspace_swipe(nodes, down=True):
+    # Screencap can be scaled by the emulator/runner; input coordinates are
+    # those of the accessibility tree. Target only the actual page viewport,
+    # never the fixed connection strip or the scrollable left navigation.
+    toggle=nav_entry(nodes,["Collapse menu","Réduire le menu","Expand menu","Développer le menu"])
+    if toggle is None:return False
+    menu_right=int(re.findall(r"\d+",toggle.get("bounds",""))[2])
+    candidates=[]
+    for n in nodes:
+        if n.get("package")==PACKAGE and n.get("class")=="android.widget.ScrollView" and n.get("scrollable")=="true":
+            bounds=list(map(int,re.findall(r"\d+",n.get("bounds",""))))
+            if len(bounds)==4:
+                l,t,r,bt=bounds
+                if l>=menu_right and r-l>=80 and bt-t>=80:
+                    candidates.append(bounds)
+    if not candidates:return False
+    l,t,r,bt=max(candidates,key=lambda b:(b[2]-b[0])*(b[3]-b[1]))
+    x=l+(r-l)*3//4
+    y1=t+(bt-t)*5//6;y2=t+(bt-t)//6
+    if not down:y1,y2=y2,y1
+    adb("shell","input","swipe",str(x),str(y1),str(x),str(y2),"450")
+    time.sleep(0.5)
+    return True
+
 def workspace_find(names, name, partial=False):
-    for attempt in range(6):
-        node=control(names,name+"-"+str(attempt),partial)
-        if node is not None: return node
-        w,h=screen_size()
-        adb("shell","input","swipe",str(w*3//4),str(h*4//5),str(w*3//4),str(h//3),"450")
-        time.sleep(0.5)
+    last_signature=None
+    for attempt in range(24):
+        nodes=ui(name+"-"+str(attempt))
+        node=find(nodes,names,partial)
+        if node is not None:return node
+        signature=[(n.get("text"),n.get("content-desc"),n.get("bounds")) for n in nodes]
+        if signature==last_signature:break
+        last_signature=signature
+        if not workspace_swipe(nodes):break
     return None
 
 def nav_entry(nodes,names):
@@ -332,9 +359,7 @@ def verify_overview_gauges():
         nodes=ui("26-gauges-"+str(i))
         gauge=overview_gauge_node(nodes)
         if gauge is not None:break
-        w,h=screen_size()
-        adb("shell","input","swipe",str(w*3//4),str(h*4//5),str(w*3//4),str(h//3),"450")
-        time.sleep(0.5)
+        if not workspace_swipe(nodes):break
     check(gauge is not None,"Ensemble des cadrans Windows accessible depuis Aperçu")
     desc=gauge.get("content-desc","")
     labels=[("Engine speed","Régime"),("Coolant","Liquide moteur"),("MAP pressure","Pression MAP"),
@@ -349,10 +374,10 @@ def verify_overview_gauges():
     check("Disconnected" in desc or "Déconnecté" in desc,"Carte système déconnectée")
     capture("26-gauges")
     # Scroll the actual page to expose the remaining rows of the responsive grid.
-    w,h=screen_size()
     for i in range(1,4):
-        adb("shell","input","swipe",str(w*3//4),str(h*4//5),str(w*3//4),str(h//3),"450")
-        time.sleep(0.5);capture("26-gauges-row-"+str(i))
+        nodes=ui("26-gauges-scroll-"+str(i))
+        if not workspace_swipe(nodes):break
+        capture("26-gauges-row-"+str(i))
 
 def main():
     adb("shell","settings","put","system","accelerometer_rotation","0")
