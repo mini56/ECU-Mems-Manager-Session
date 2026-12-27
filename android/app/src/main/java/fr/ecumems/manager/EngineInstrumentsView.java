@@ -22,7 +22,7 @@ import java.util.Map;
  * Reflows on small landscape viewports instead of shrinking the labels to illegibility.
  */
 public final class EngineInstrumentsView extends View {
-    private static final float W=188,H=226,CX=94,CY=106,R=75,ARC=64.5f,START=135,SWEEP=270;
+    private static final float W=188,H=226,CX=94,CY=106,DIAL_RADIUS=75,ARC=64.5f,START=135,SWEEP=270;
     private static final long WINDOW_MS=120_000L;
     private static final int CAP=600,ORANGE=0xffff7a00,RED=0xffff3d32,GREEN=0xff63d64b;
     private static final int DISCONNECTED=0,CONNECTING=1,CONNECTED=2;
@@ -169,12 +169,12 @@ public final class EngineInstrumentsView extends View {
         OverviewGauge.Spec spec=g.spec(family,f);
         double min=Math.min(spec.min,minimums.getOrDefault(g,spec.min)),max=Math.max(spec.max,maximums.getOrDefault(g,spec.max));
         Double reading=values.get(g);int fg=c(0xffeef2f4,0xff101820);
-        fill(0xffffffff);p.setShader(new RadialGradient(CX-16,CY-19,R*1.22f,
+        fill(0xffffffff);p.setShader(new RadialGradient(CX-16,CY-19,DIAL_RADIUS*1.22f,
             light?new int[]{0xfff9fafb,0xff9fa9b3,0xffeef1f4,0xffb0bac3,0xffe9edf1}:new int[]{0xff56616a,0xff252e35,0xff10171c,0xff060a0d,0xff020304},
             new float[]{0,.17f,.55f,.83f,1},Shader.TileMode.CLAMP));
-        canvas.drawCircle(CX,CY,R,p);stroke(c(0xff66727a,0xff87939d),1.35f);canvas.drawCircle(CX,CY,R,p);
-        fill(c(0xff05090c,0xffffffff));canvas.drawCircle(CX,CY,R-5.8f,p);
-        stroke(c(0xff151d22,0xffd5dce2),5.8f);canvas.drawCircle(CX,CY,R-5.8f,p);
+        canvas.drawCircle(CX,CY,DIAL_RADIUS,p);stroke(c(0xff66727a,0xff87939d),1.35f);canvas.drawCircle(CX,CY,DIAL_RADIUS,p);
+        fill(c(0xff05090c,0xffffffff));canvas.drawCircle(CX,CY,DIAL_RADIUS-5.8f,p);
+        stroke(c(0xff151d22,0xffd5dce2),5.8f);canvas.drawCircle(CX,CY,DIAL_RADIUS-5.8f,p);
         stroke(c(0xff3d4a53,0xffacb8c2),1.2f);canvas.drawCircle(CX,CY,ARC,p);
         arc(canvas,min,max,min,max,c(0xff38434a,0xff9aa7b2),2.1f);
         if(g==OverviewGauge.RPM){arc(canvas,6000,6500,min,max,0xffff9a20,3.8f);arc(canvas,6500,8000,min,max,RED,4.2f);}
@@ -186,19 +186,19 @@ public final class EngineInstrumentsView extends View {
         for(int i=0;i<=ticks;i++){
             boolean major=i%(rpm?8:10)==0,medium=!major&&i%(rpm?4:5)==0;
             double angle=Math.toRadians(START+SWEEP*i/ticks),cos=Math.cos(angle),sin=Math.sin(angle);
-            float outer=R-8,inner=outer-(major?13.5f:medium?8.2f:4.5f);
+            float outer=DIAL_RADIUS-8,inner=outer-(major?13.5f:medium?8.2f:4.5f);
             stroke(major?fg:medium?c(0xffb4bec5,0xff344250):c(0xff707d85,0xff6c7781),major?1.55f:medium?1:.68f);
             canvas.drawLine(CX+(float)(cos*inner),CY+(float)(sin*inner),CX+(float)(cos*outer),CY+(float)(sin*outer),p);
         }
         for(int i=0;i<=labels;i++){
             double v=min+(max-min)*i/labels,ang=Math.toRadians(START+SWEEP*i/labels);
             String label=rpm?format(v/1000,0):format(v,Math.abs(max-min)<=25?1:0);
-            text(canvas,label,CX+(float)(Math.cos(ang)*(R-32)),CY+(float)(Math.sin(ang)*(R-32)),9,fg,35,true);
+            text(canvas,label,CX+(float)(Math.cos(ang)*(DIAL_RADIUS-32)),CY+(float)(Math.sin(ang)*(DIAL_RADIUS-32)),9,fg,35,true);
         }
         if(reading!=null&&connection==CONNECTED){
             double angle=Math.toRadians(START+SWEEP*Math.max(0,Math.min(1,(reading-min)/(max-min))));
             float dx=(float)Math.cos(angle),dy=(float)Math.sin(angle);
-            path.reset();path.moveTo(CX+dx*(R-13),CY+dy*(R-13));path.lineTo(CX-dy*3.4f,CY+dx*3.4f);
+            path.reset();path.moveTo(CX+dx*(DIAL_RADIUS-13),CY+dy*(DIAL_RADIUS-13));path.lineTo(CX-dy*3.4f,CY+dx*3.4f);
             path.lineTo(CX-dx*11,CY-dy*11);path.lineTo(CX+dy*3.4f,CY-dx*3.4f);path.close();
             fill(0xffff7417);canvas.drawPath(path,p);
         }
