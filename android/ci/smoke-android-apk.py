@@ -145,10 +145,10 @@ def desktop_heading(nodes,title):
     return find([n for n in nodes if n.get("class")=="android.widget.TextView"
                  and int(re.findall(r"\d+",n.get("bounds","[0,0][0,0]"))[0])>=right],[title])
 
-DESKTOP_EN=["Overview","Injection","Settings","Actuators","Errors","Automatic diagnostics","IA MEMS",
+DESKTOP_EN=["Overview","Injection","Settings","Actuators","Errors","Automatic diagnostics",
             "Analysis","All measurements","Workshop tests","All data","Database","Interactive mode",
             "USB cable test","Other control units","Connection tests"]
-DESKTOP_FR=["Aperçu","Injection","Réglages","Actionneurs","Erreurs","Diagnostic automatique","IA MEMS",
+DESKTOP_FR=["Aperçu","Injection","Réglages","Actionneurs","Erreurs","Diagnostic automatique",
             "Analyse","Toutes les mesures","Tests atelier","Toutes les données","Base de données","mode interactif",
             "Test câble USB","Autres calculateurs","Tests de connexion"]
 
@@ -184,7 +184,10 @@ def verify_desktop_navigation():
     collapse=nav_entry(nodes,["Collapse menu","Réduire le menu"])
     check(collapse is not None,"Commande de réduction du menu latéral accessible")
     expected=DESKTOP_FR if nav_entry(nodes,["Réduire le menu"]) is not None else DESKTOP_EN
-    check(scan_nav_order(expected,"15-menu-order")==expected,"Les 16 pages du PC sont accessibles dans l’ordre exact")
+    # Scan for the hidden title as well: filtering it out of the scan would not catch a regression.
+    scanned_titles=expected[:6]+["IA MEMS"]+expected[6:]
+    check(scan_nav_order(scanned_titles,"15-menu-order")==expected,
+          "Les 15 pages visibles suivent l’ordre Windows ; IA MEMS est masquée")
     # Open every distinct page, checking its real heading and selection state.
     for i,title in enumerate(expected):
         item=navigation_find([title],"16-nav-"+str(i))
@@ -194,7 +197,7 @@ def verify_desktop_navigation():
         check(active is not None and active.get("selected")=="true","Entrée active : "+title)
         heading=desktop_heading(nodes,title)
         check(heading is not None,"Page distincte affichée : "+title)
-        if i in (0,1,4,8,9,13,14):capture("16-page-"+str(i))
+        if i in (0,1,4,7,8,12,13):capture("16-page-"+str(i))
     # Restart at Overview, then validate icon-only navigation, not just hiding text.
     start();nodes=ui("17-expanded")
     expanded=nav_entry(nodes,[expected[0]])
@@ -209,13 +212,14 @@ def verify_desktop_navigation():
     compact_width=int(re.findall(r"\d+",compact.get("bounds"))[2])-int(re.findall(r"\d+",compact.get("bounds"))[0])
     check(compact_width<expanded_width*0.6,"Menu compact réellement réduit en largeur")
     capture("18-collapsed")
-    check(scan_nav_order(expected,"18-icon-order")==expected,"Les 16 icônes restent accessibles dans l’ordre en mode réduit")
+    check(scan_nav_order(scanned_titles,"18-icon-order")==expected,
+          "Les 15 icônes visibles gardent leur ordre en mode réduit ; IA MEMS reste masquée")
     click(navigation_find([expected[4]],"18-icon-errors"))
     nodes=ui("19-icon-errors")
     check(desktop_heading(nodes,expected[4]) is not None,
           "Ouverture de la page Erreurs par son icône seule")
     check(find(nodes,["DTC 0 : --"]) is not None,"DTC préservé sur sa page dédiée")
-    click(navigation_find([expected[14]],"19-icon-other"))
+    click(navigation_find([expected[13]],"19-icon-other"))
     nodes=ui("19-icon-other-page")
     check(find(nodes,["Lucas 5AS"]) is not None,"Accès 5AS par menu rétracté")
     click(nav_entry(nodes,["Expand menu","Développer le menu"]))

@@ -562,6 +562,8 @@ public final class MainActivity extends Activity {
         LinearLayout navigation=column();navigation.setPadding(dp(4),0,dp(4),dp(4));navScroll.addView(navigation);
         navShell.addView(navScroll,new LinearLayout.LayoutParams(-1,0,1));
         for(int i=0;i<DESKTOP_TITLES.length;i++){
+            // Android hides IA MEMS until its functionality is ported; keep all Windows ranks stable.
+            if(i==IA)continue;
             final int rank=i;LinearLayout row=newNavRow(i,getString(DESKTOP_TITLES[i]),()->showDesktopPage(rank));
             navRows[i]=row;navLabels[i]=(TextView)row.getChildAt(1);
             LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-1,dp(46));item.bottomMargin=dp(2);navigation.addView(row,item);
@@ -581,6 +583,7 @@ public final class MainActivity extends Activity {
         navToggleLabel.setVisibility(navCollapsed?View.GONE:View.VISIBLE);
         navToggle.setGravity(navCollapsed?Gravity.CENTER:Gravity.CENTER_VERTICAL);navToggle.setBackground(navBackground(false));
         for(int i=0;i<navRows.length;i++){
+            if(navRows[i]==null)continue;
             navLabels[i].setVisibility(navCollapsed?View.GONE:View.VISIBLE);
             navRows[i].setGravity(navCollapsed?Gravity.CENTER:Gravity.CENTER_VERTICAL);
             navRows[i].setSelected(i==currentPage);navRows[i].setBackground(navBackground(i==currentPage));
@@ -605,6 +608,8 @@ public final class MainActivity extends Activity {
         margin(host,panel,-2);
     }
     private void showDesktopPage(int rank){
+        // A saved selection from an earlier build must not reopen the hidden page.
+        if(rank==IA)rank=OVERVIEW;
         if(rank<0||rank>=desktopPages.length||desktopPages[rank]==null)return;
         currentPage=rank;
         if(commandHosts[rank]!=null){
