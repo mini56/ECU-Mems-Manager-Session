@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">Simulatie</string>
+    <string name="simulation_stop">Simulatie stoppen</string>
+    <string name="simulation_notice">SIMULATIE — geen ECU verbonden</string>
+    <string name="simulation_connecting">Gesimuleerde verbinding…</string>
+    <string name="simulation_connected">Verbonden (simulatie)</string>
+    <string name="simulation_identity">Gesimuleerde ECU: %1$s</string>
+    <string name="simulation_no_fault">Geen gesimuleerde fout</string>
+    <string name="simulation_fault">Gesimuleerde fout (voorbeeld)</string>
+    <string name="simulation_no_frames">Gesimuleerde data — geen USB-frames.</string>
+    <string name="simulation_help">Selecteer een ECU en druk bovenaan op Simulatie. De oranje verbinding wordt groen; meters, metingen en curven volgen een fictieve motor. Een voorbeeldfout verandert de lampjes tijdens de cyclus. De SIMULATIE-melding blijft op elke pagina zichtbaar. Geen adapter, ECU-opdrachten, echt foutalarm of sessieopname. Druk opnieuw op Simulatie of Verbreken om offline te gaan. Op de achtergrond stopt de simulatie.</string>
+</resources>

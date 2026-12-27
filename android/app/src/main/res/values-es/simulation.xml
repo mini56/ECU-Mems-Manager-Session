@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">Simulación</string>
+    <string name="simulation_stop">Detener simulación</string>
+    <string name="simulation_notice">SIMULACIÓN — ninguna ECU conectada</string>
+    <string name="simulation_connecting">Conexión simulada…</string>
+    <string name="simulation_connected">Conectado (simulación)</string>
+    <string name="simulation_identity">ECU simulada: %1$s</string>
+    <string name="simulation_no_fault">Sin fallo simulado</string>
+    <string name="simulation_fault">Fallo simulado (ejemplo)</string>
+    <string name="simulation_no_frames">Datos simulados — sin tramas USB.</string>
+    <string name="simulation_help">Seleccione una ECU y pulse Simulación arriba. La conexión naranja pasa a verde y los indicadores, medidas y curvas siguen un motor ficticio. Un fallo de ejemplo cambia los testigos durante el ciclo. El aviso SIMULACIÓN permanece visible en todas las páginas. No se utilizan adaptadores, órdenes ECU, alarmas reales ni registros de sesión. Pulse Simulación de nuevo o Desconectar para volver al modo desconectado. Al pasar al segundo plano, la simulación se detiene.</string>
+</resources>

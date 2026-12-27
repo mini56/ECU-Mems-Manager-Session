@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">Simulation</string>
+    <string name="simulation_stop">Arrêter la simulation</string>
+    <string name="simulation_notice">SIMULATION — aucun ECU connecté</string>
+    <string name="simulation_connecting">Connexion simulée…</string>
+    <string name="simulation_connected">Connecté (simulation)</string>
+    <string name="simulation_identity">ECU simulé : %1$s</string>
+    <string name="simulation_no_fault">Aucun défaut simulé</string>
+    <string name="simulation_fault">Défaut simulé (exemple)</string>
+    <string name="simulation_no_frames">Données simulées — aucune trame USB.</string>
+    <string name="simulation_help">Sélectionner un calculateur puis appuyer sur Simulation en haut de la fenêtre. La connexion orange devient verte et les cadrans, mesures et courbes évoluent avec un moteur fictif. Un exemple de défaut change les voyants pendant le cycle. Le bandeau SIMULATION reste visible sur toutes les pages. Aucun adaptateur, commande ECU, alarme réelle ni enregistrement de session ne sont utilisés. Appuyer à nouveau sur Simulation ou sur Déconnecter pour revenir hors connexion. Le retour en arrière-plan arrête la simulation.</string>
+</resources>

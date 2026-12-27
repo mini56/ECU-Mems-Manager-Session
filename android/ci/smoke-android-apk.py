@@ -381,6 +381,70 @@ def verify_overview_gauges():
         if not workspace_swipe(nodes):break
         capture("26-gauges-row-"+str(i))
 
+def verify_simulation():
+    start()
+    button=control(["Simulation"],"27-sim-button")
+    check(button is not None and button.get("enabled")=="true",
+          "Simulation disponible sans dispositif USB")
+    click(button)
+    notices=["SIMULATION — no ECU connected","SIMULATION — aucun ECU connecté"]
+    statuses=["Connected (simulation)","Connecté (simulation)"]
+    for i in range(6):
+        nodes=ui("27-sim-connected-"+str(i))
+        if find(nodes,statuses) is not None:break
+        time.sleep(1)
+    check(find(nodes,statuses) is not None,"Connexion simulée établie")
+    check(find(nodes,notices) is not None,"Bandeau permanent de simulation explicite")
+    check(find(nodes,["Connect","Connecter"]).get("enabled")=="false",
+          "Connexion matérielle interdite en simulation")
+    check(find(nodes,["Refresh USB ports","Actualiser les ports USB"]).get("enabled")=="false",
+          "Actualisation USB désactivée en simulation")
+    check(find(nodes,["Disconnect","Déconnecter"]).get("enabled")=="true",
+          "Déconnexion de la simulation accessible")
+    collapse=nav_entry(nodes,["Collapse menu","Réduire le menu"])
+    if collapse is not None:click(collapse)
+    gauge=None
+    for i in range(12):
+        nodes=ui("27-sim-gauges-"+str(i))
+        gauge=overview_gauge_node(nodes)
+        if gauge is not None:break
+        if not workspace_swipe(nodes):break
+    check(gauge is not None,"Cadrans accessibles pendant simulation")
+    desc=gauge.get("content-desc","")
+    check(any(notice in desc for notice in notices),"Données des cadrans étiquetées simulation")
+    check("Not received" not in desc and "Non reçu" not in desc,"11 mesures fictives affichées")
+    rpm=re.search(r"(?:Engine speed|Régime) : ([0-9.,]+)",desc)
+    check(rpm is not None and float(rpm.group(1).replace(",","."))>0,"Régime fictif moteur en marche")
+    changed=False
+    for i in range(5):
+        time.sleep(1.7)
+        current=overview_gauge_node(ui("27-sim-moving-"+str(i)))
+        reading=re.search(r"(?:Engine speed|Régime) : ([0-9.,]+)",current.get("content-desc","")) if current is not None else None
+        if reading and reading.group(1)!=rpm.group(1):changed=True;break
+    check(changed,"Aiguilles et régime de simulation évolutifs")
+    capture("27-sim-gauges")
+    click(navigation_find(["Errors","Erreurs"],"28-sim-errors"))
+    nodes=ui("28-sim-errors")
+    check(find(nodes,notices) is not None,"Bandeau simulation maintenu sur Erreurs")
+    check(workspace_find(["DTC 0 : No simulated fault","DTC 0 : Aucun défaut simulé"],"28-sim-dtc") is not None,
+          "DTC fictif clairement distingué d’un défaut réel")
+    capture("28-sim-errors")
+    click(control(["Disconnect","Déconnecter"],"29-sim-stop"))
+    nodes=ui("29-sim-stopped")
+    check(find(nodes,notices) is None and find(nodes,["Disconnected","Déconnecté"]) is not None,
+          "Déconnexion arrête la simulation et efface le bandeau")
+    check(find(nodes,["Disconnect","Déconnecter"]).get("enabled")=="false",
+          "Contrôles revenus à l’état déconnecté")
+    click(find(nodes,["Simulation"]))
+    time.sleep(2)
+    click(control(["Simulation"],"29-sim-toggle-off"))
+    nodes=ui("29-sim-off")
+    check(find(nodes,notices) is None,"Deuxième pression sur Simulation arrête la démonstration")
+    click(navigation_find(["Analysis","Analyse"],"29-sim-analysis"))
+    click(workspace_find(["Analyse a recorded session","Analyser une session enregistrée"],"29-sim-sessions"))
+    check(control(["No saved sessions","Aucune session enregistrée"],"29-sim-no-archive") is not None,
+          "Aucune session de diagnostic créée par la simulation")
+
 def main():
     adb("shell","settings","put","system","accelerometer_rotation","0")
     adb("shell","settings","put","system","user_rotation","0")
@@ -501,6 +565,7 @@ def main():
     verify_desktop_navigation()
     verify_options()
     verify_overview_gauges()
+    verify_simulation()
     print("SMOKE_ANDROID_APK_OK", flush=True)
 
 try:

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">Simulation</string>
+    <string name="simulation_stop">Stop simulation</string>
+    <string name="simulation_notice">SIMULATION — no ECU connected</string>
+    <string name="simulation_connecting">Simulated connecting…</string>
+    <string name="simulation_connected">Connected (simulation)</string>
+    <string name="simulation_identity">Simulated ECU: %1$s</string>
+    <string name="simulation_no_fault">No simulated fault</string>
+    <string name="simulation_fault">Simulated fault (example)</string>
+    <string name="simulation_no_frames">Simulated data — no USB frames.</string>
+    <string name="simulation_help">Select an ECU and press Simulation in the header. The orange connection turns green and the gauges, measurements and traces change with a fictional engine. An example fault changes the lamps during the cycle. The SIMULATION banner stays visible on every page. No adapter, ECU commands, real fault alarm or session recording are used. Press Simulation again or Disconnect to return offline. Leaving the app in the background stops the simulation.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">Simulazione</string>
+    <string name="simulation_stop">Interrompi simulazione</string>
+    <string name="simulation_notice">SIMULAZIONE — nessuna ECU collegata</string>
+    <string name="simulation_connecting">Connessione simulata…</string>
+    <string name="simulation_connected">Collegato (simulazione)</string>
+    <string name="simulation_identity">ECU simulata: %1$s</string>
+    <string name="simulation_no_fault">Nessun guasto simulato</string>
+    <string name="simulation_fault">Guasto simulato (esempio)</string>
+    <string name="simulation_no_frames">Dati simulati — nessun frame USB.</string>
+    <string name="simulation_help">Selezionare una ECU e premere Simulazione in alto. La connessione arancione diventa verde e strumenti, misure e curve seguono un motore fittizio. Un guasto di esempio cambia le spie durante il ciclo. Il banner SIMULAZIONE resta visibile in ogni pagina. Nessun adattatore, comando ECU, allarme reale o registrazione della sessione. Premere di nuovo Simulazione o Disconnetti. La simulazione termina quando si passa in background.</string>
+</resources>

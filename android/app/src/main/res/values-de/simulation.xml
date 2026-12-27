@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">Simulation</string>
+    <string name="simulation_stop">Simulation beenden</string>
+    <string name="simulation_notice">SIMULATION — kein ECU verbunden</string>
+    <string name="simulation_connecting">Simulierte Verbindung…</string>
+    <string name="simulation_connected">Verbunden (Simulation)</string>
+    <string name="simulation_identity">Simuliertes ECU: %1$s</string>
+    <string name="simulation_no_fault">Kein simulierter Fehler</string>
+    <string name="simulation_fault">Simulierter Fehler (Beispiel)</string>
+    <string name="simulation_no_frames">Simulierte Daten — keine USB-Frames.</string>
+    <string name="simulation_help">ECU auswählen und oben auf Simulation drücken. Die orange Verbindung wird grün, Instrumente, Messwerte und Kurven folgen einem fiktiven Motor. Ein Beispielfehler ändert die Anzeigen im Zyklus. Der SIMULATION-Hinweis bleibt auf allen Seiten sichtbar. Kein Adapter, keine ECU-Befehle, kein echter Fehleralarm und keine Sitzungsaufzeichnung. Erneut Simulation oder Trennen drücken. Im Hintergrund endet die Simulation.</string>
+</resources>

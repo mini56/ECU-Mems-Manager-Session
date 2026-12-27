@@ -30,8 +30,26 @@ public final class MainActivity extends Activity {
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION";
     private UiPalette palette;
     private int GREY, ORANGE, GREEN, RED, WHITE;
-    private Button themeButton;
-    private boolean changingTheme;
+    private Button themeButton,simulationButton;
+    private TextView simulationBanner;
+    private CheckBox showInstruments;
+    private boolean changingTheme,simulationActive;
+    private int simulationFamily=-1;
+    private long simulationConnectedAt=-1;
+    private final android.os.Handler simulationHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable simulationTimer=new Runnable(){
+        @Override public void run(){
+            if(!simulationActive||destroyed)return;
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(simulationConnectedAt<0){
+                simulationConnectedAt=now;
+                setFamilyStatus(simulationFamily,getString(R.string.simulation_connected),GREEN,getString(R.string.simulation_notice));
+                identity.setText(getString(R.string.ecu_identity,getString(R.string.simulation_identity,family.getSelectedItem().toString())));
+            }
+            renderSimulation(now-simulationConnectedAt);
+            simulationHandler.postDelayed(this,1500L);
+        }
+    };
     private final FaultAlertHistory faultAlertHistory=new FaultAlertHistory();
     private android.media.ToneGenerator faultTone;
     private static final class ThemeState {
@@ -324,7 +342,8 @@ public final class MainActivity extends Activity {
         themeButton=button(getString(palette.light?R.string.theme_light:R.string.theme_dark));themeButton.setOnClickListener(v->switchTheme());
         Button options=button(getString(R.string.options_title));options.setOnClickListener(v->showOptions());
         Button about=button(getString(R.string.about_button));about.setOnClickListener(v->showAbout());
-        for(Button utility:new Button[]{help,themeButton,options,about}){
+        simulationButton=button(getString(R.string.simulation_button));simulationButton.setOnClickListener(v->toggleSimulation());
+        for(Button utility:new Button[]{help,themeButton,simulationButton,options,about}){
             utility.setTextSize(12);utility.setMinWidth(0);utility.setMinimumWidth(0);utility.setPadding(dp(8),0,dp(8),0);
             LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-2,dp(46));item.leftMargin=dp(4);header.addView(utility,item);
         }
@@ -356,6 +375,11 @@ public final class MainActivity extends Activity {
         shell.addView(connectionStrip,new LinearLayout.LayoutParams(-1,-2));
         bar=new View(this);bar.setBackgroundColor(GREY);
         shell.addView(bar,new LinearLayout.LayoutParams(-1,dp(6)));
+        simulationBanner=label(getString(R.string.simulation_notice),13,ORANGE);
+        simulationBanner.setTypeface(null,android.graphics.Typeface.BOLD);simulationBanner.setGravity(Gravity.CENTER);
+        simulationBanner.setBackgroundColor(palette.plot);simulationBanner.setPadding(dp(6),dp(3),dp(6),dp(3));
+        simulationBanner.setVisibility(View.GONE);
+        shell.addView(simulationBanner,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout workspace=new LinearLayout(this);
         shell.addView(workspace,new LinearLayout.LayoutParams(-1,0,1));
         navShell=column();navShell.setBackgroundColor(palette.panel);
@@ -386,7 +410,7 @@ public final class MainActivity extends Activity {
         LinearLayout gaugeHeader=new LinearLayout(this);gaugeHeader.setGravity(Gravity.CENTER_VERTICAL);
         identity=label(getString(R.string.ecu_identity,"--"),13,WHITE);identity.setMaxLines(2);
         gaugeHeader.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
-        CheckBox showInstruments=new CheckBox(this);showInstruments.setText(getString(R.string.instrument_toggle));showInstruments.setTextSize(12);showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);
+        showInstruments=new CheckBox(this);showInstruments.setText(getString(R.string.instrument_toggle));showInstruments.setTextSize(12);showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);
         gaugeHeader.addView(showInstruments,new LinearLayout.LayoutParams(-2,-2));margin(root,gaugeHeader,-2);
         engineInstruments=new EngineInstrumentsView(this);margin(root,engineInstruments,-2);
         Button instrumentHelp=button(getString(R.string.instrument_help));margin(root,instrumentHelp,-2);instrumentHelp.setOnClickListener(v->showHelpText(getString(R.string.instrument_help),getString(R.string.desktop_gauge_help)));
@@ -593,7 +617,7 @@ public final class MainActivity extends Activity {
         // Selecting an offline ECU changes only the presentation, never a request.
         family.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
-                if(!active&&pending==null)displayEngineFamily(position);
+                if(!active&&pending==null&&!simulationActive)displayEngineFamily(position);
             }
             @Override public void onNothingSelected(AdapterView<?> parent){}
         });
@@ -791,16 +815,17 @@ public final class MainActivity extends Activity {
         liveTrace=null;if(livePlot!=null){livePlot.setTimeline(null,"");livePlotStatus.setText("Attente d’une mesure fraîche");}
     }
     private void plotLive(long receivedAt,Map<String,Double> values){
-        if(livePlotPanel==null||livePlotPanel.getVisibility()!=View.VISIBLE||activeFamily<0||activeFamily>3)return;
+        int plottedFamily=simulationActive?simulationFamily:activeFamily;
+        if(livePlotPanel==null||livePlotPanel.getVisibility()!=View.VISIBLE||plottedFamily<0||plottedFamily>3)return;
         int n=livePlotSelector.getSelectedItemPosition();if(n<0||n>=LIVE_KEYS.length)return;
         String key=LIVE_KEYS[n];
-        if(liveTrace==null)liveTrace=new SessionAnalysis.LiveTrace(new SessionAnalysis.Key(new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3"}[activeFamily],key));
+        if(liveTrace==null)liveTrace=new SessionAnalysis.LiveTrace(new SessionAnalysis.Key(simulationActive?"SIMULATION":new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3"}[plottedFamily],key));
         liveTrace.observe(receivedAt,values.get(key));SessionAnalysis.Timeline data=liveTrace.snapshot();
         livePlot.setTimeline(data,measurementUnits.getOrDefault(key,""));
         String text=liveTrace.fresh()&&data!=null?"Dernière mesure : "+formatAnalysis(data.summary.last)+" "+measurementUnits.getOrDefault(key,""):"Aucune valeur fraîche pour cette mesure";
         if(data!=null)text+=" · "+data.summary.count+" point(s)";
         if(liveTrace.clockResets()>0)text+=" · horloge réinitialisée";
-        livePlotStatus.setText(text);
+        livePlotStatus.setText(simulationActive?getString(R.string.simulation_button)+" — "+text:text);
     }
     private void showAbout(){
         String version="—";
@@ -829,13 +854,14 @@ public final class MainActivity extends Activity {
     }
     private void showHelpIndex(){
         AndroidHelp.Topic[] topics=AndroidHelp.Topic.values();
-        String[] names=new String[topics.length+5];
+        String[] names=new String[topics.length+6];
         for(int i=0;i<topics.length;i++)names[i]=helpTopicName(topics[i]);
         names[topics.length]=getString(R.string.help_commands_catalog);
         names[topics.length+1]=getString(R.string.help_sensors_catalog);
         names[topics.length+2]=getString(R.string.theme_help_title);
         names[topics.length+3]=getString(R.string.landscape_help_title);
         names[topics.length+4]=getString(R.string.options_title);
+        names[topics.length+5]=getString(R.string.simulation_button);
         new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_index)).setItems(names,(d,i)->{
             if(i<topics.length)showHelpText(helpTopicName(topics[i]),helpTopicContent(topics[i]));
             else if(i==topics.length){
@@ -848,7 +874,8 @@ public final class MainActivity extends Activity {
                 new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_sensors_title)).setItems(labels,(a,j)->showHelpText(modes[j].label,AndroidHelp.observation(modes[j]))).setNegativeButton(getString(R.string.help_back),(a,j)->showHelpIndex()).show();
             }else if(i==topics.length+2)showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
             else if(i==topics.length+3)showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body)+"\n\n"+getString(R.string.desktop_nav_help));
-            else showHelpText(getString(R.string.options_title),getString(R.string.options_help));
+            else if(i==topics.length+4)showHelpText(getString(R.string.options_title),getString(R.string.options_help));
+            else showHelpText(getString(R.string.simulation_button),getString(R.string.simulation_help));
         }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
             .setNegativeButton(getString(R.string.help_close),null).show();
     }
@@ -869,6 +896,7 @@ public final class MainActivity extends Activity {
         for(RoscoSensorObservation.Mode m:RoscoSensorObservation.Mode.values())entries.add(new OfflineHelpSearch.Entry(m.label,AndroidHelp.observation(m),""));
         entries.add(new OfflineHelpSearch.Entry("Lucas 5AS",auxHelp(false),"configuration télécommande plip"));
         entries.add(new OfflineHelpSearch.Entry("SRS RC5 / EC5",auxHelp(true),""));
+        entries.add(new OfflineHelpSearch.Entry(getString(R.string.simulation_button),getString(R.string.simulation_help),"demo simulation"));
         List<OfflineHelpSearch.Entry> result=OfflineHelpSearch.find(entries,query);
         android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_search))
             .setNegativeButton(getString(R.string.help_back),(d,i)->showHelpIndex())
@@ -1102,14 +1130,68 @@ public final class MainActivity extends Activity {
         TextView value=label("-- "+AppPreferences.displayUnit(unit,AppPreferences.fahrenheit(this)),16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
-        busy=busy||exporting||analysisBusy||pendingExport!=null||pending5asImport;
+        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport;
+        if(simulationButton!=null)simulationButton.setEnabled(simulationActive||!busy&&!changingTheme&&!contactCycle.active());
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy);themeButton.setEnabled(!busy&&!changingTheme);
         exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
-        connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(busy&&activeFamily>=0);
+        connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(simulationActive||busy&&activeFamily>=0);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
             auxDisconnect[i].setEnabled(busy&&activeFamily==i+4);
         }
+    }
+    // A simulation owns only the screen. It never sets active/activeFamily,
+    // opens USB, creates protocol samples, invokes ECU actions or creates journals.
+    private void toggleSimulation(){
+        if(simulationActive){stopSimulation();return;}
+        if(!analysisAvailable()||contactCycle.active()||changingTheme||activeFamily>=0)return;
+        int selected=family.getSelectedItemPosition();
+        if(selected<0||selected>3)return;
+        clearValues();
+        simulationFamily=selected;simulationConnectedAt=-1;simulationActive=true;
+        simulationBanner.setVisibility(View.VISIBLE);
+        palette.styleButton(simulationButton,true);
+        simulationButton.setSelected(true);
+        simulationButton.setContentDescription(getString(R.string.simulation_stop));
+        engineInstruments.setFamily(selected);
+        engineInstruments.setSimulation(true);
+        showInstruments.setChecked(true);
+        showDesktopPage(OVERVIEW);desktopPages[OVERVIEW].scrollTo(0,0);
+        setFamilyStatus(selected,getString(R.string.simulation_connecting),ORANGE,getString(R.string.simulation_notice));
+        raw.setText(getString(R.string.simulation_no_frames));
+        controls(true);updateRoscoActions();update2jControls();update3Controls();
+        simulationHandler.removeCallbacks(simulationTimer);
+        simulationHandler.postDelayed(simulationTimer,900L);
+    }
+    private void renderSimulation(long elapsed){
+        if(!simulationActive||destroyed)return;
+        Map<String,Double> values=EcuSimulation.sample(simulationFamily,elapsed);
+        long now=System.currentTimeMillis();
+        showValues(values);if(simulationFamily==2)showValues(values,live2j);
+        engineInstruments.setSample(values,now);
+        plotLive(now,values);
+        boolean fault=EcuSimulation.exampleFault(elapsed);
+        for(int i=0;i<6;i++){
+            boolean example=fault&&i==2;
+            dtc[i].setText("DTC "+i+" : "+getString(example?R.string.simulation_fault:R.string.simulation_no_fault));
+            setDtcColor(i,example?RED:GREEN);
+        }
+        kwpFaults.setText(getString(fault?R.string.simulation_fault:R.string.simulation_no_fault));
+        setFaultIndicator(fault?RED:GREEN);
+        // No real DTC decoder, no fault alarm, no command enablement and no archive.
+    }
+    private void stopSimulation(){
+        if(!simulationActive)return;
+        int selected=simulationFamily;
+        simulationActive=false;simulationFamily=-1;simulationConnectedAt=-1;
+        simulationHandler.removeCallbacks(simulationTimer);
+        clearValues();engineInstruments.setSimulation(false);
+        setFamilyStatus(selected,getString(R.string.state_disconnected),GREY,"USB OTG");
+        simulationBanner.setVisibility(View.GONE);
+        palette.styleButton(simulationButton,false);
+        simulationButton.setSelected(false);
+        simulationButton.setContentDescription(getString(R.string.simulation_button));
+        refreshAdapters();updateRoscoActions();update2jControls();update3Controls();
     }
     private void setLamp(View lamp,int color){
         if(lamp==null)return;
@@ -1148,7 +1230,7 @@ public final class MainActivity extends Activity {
         raw.setText("--");kwpFaults.setText("--");
     }
     private void refreshAdapters(){
-        if(active||pending!=null)return;
+        if(active||pending!=null||simulationActive)return;
         int previous=adapter.getSelectedItemPosition();String preferred=previous>=0&&previous<ports.size()?usbKey(ports.get(previous)):null;
         ports.clear();ArrayList<String> names=new ArrayList<>();
         if(manager!=null){
@@ -1176,7 +1258,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbPreferenceKey(UsbSerialPort port){return usbDescription(port);}
     private void selectPreferredUsb(){
-        if(active||pending!=null||ports.isEmpty())return;
+        if(active||pending!=null||simulationActive||ports.isEmpty())return;
         String wanted=AppPreferences.usb(this);int match=-1,count=0;
         for(int i=0;i<ports.size();i++)if(wanted.equals(usbPreferenceKey(ports.get(i)))){match=i;count++;}
         // Identical adapters cannot be distinguished without stable serial identity.
@@ -1184,7 +1266,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||exporting||analysisBusy||pendingExport!=null||pending5asImport||ports.isEmpty())return;
+        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
@@ -1198,7 +1280,7 @@ public final class MainActivity extends Activity {
         catch(RuntimeException e){pending=null;activeDevice=-1;setFamilyStatus(selectedFamily,getString(R.string.state_disconnected),GREY,getString(R.string.usb_permission_error));activeFamily=-1;controls(false);}
     }
     private void begin(UsbSerialPort selected,int selectedFamily){
-        if(active||destroyed)return;
+        if(active||destroyed||simulationActive)return;
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
         boolean rosco=selectedFamily<=1;
         AtomicBoolean request=new AtomicBoolean(false);clearRequested=request;
@@ -2449,6 +2531,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void refreshContactCycle(){
+        if(simulationButton!=null)simulationButton.setEnabled(simulationActive||analysisAvailable()&&!changingTheme&&!contactCycle.active());
         if(cycleStatus==null)return;
         cycleStatus.setText(contactCycle.status());
         RoscoContactCycle.Phase phase=contactCycle.phase();
@@ -2921,7 +3004,7 @@ public final class MainActivity extends Activity {
             });
         });
     }
-    private boolean analysisAvailable(){return !active&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!destroyed;}
+    private boolean analysisAvailable(){return !active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
         return (title==null?key.measurement:title+" ("+key.measurement+")")+" — "+key.family;
@@ -3035,6 +3118,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void stopSession(String reason){
+        if(simulationActive){stopSimulation();return;}
         contactCycle.cancel(reason);refreshContactCycle();
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,getString(R.string.state_disconnected),GREY,reason);activeFamily=-1;refreshAdapters();return;}
         if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,getString(R.string.state_disconnecting),GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
@@ -3042,6 +3126,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(adapter!=null&&!active&&pending==null)refreshAdapters();}
     @Override protected void onStop(){super.onStop();analysisEpoch++;stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){
+        simulationActive=false;simulationHandler.removeCallbacks(simulationTimer);
         contactCycle.cancel("Application fermée");if(cycleStatus!=null)cycleStatus.removeCallbacks(cycleTimer);
         destroyed=true;if(stop!=null)stop.set(true);pending=null;
         if(receiversRegistered){unregisterReceiver(permissionReceiver);unregisterReceiver(detachReceiver);}

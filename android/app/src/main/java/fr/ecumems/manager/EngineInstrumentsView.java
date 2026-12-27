@@ -36,7 +36,7 @@ public final class EngineInstrumentsView extends View {
     private final EnumMap<OverviewGauge,Double> minimums=new EnumMap<>(OverviewGauge.class),maximums=new EnumMap<>(OverviewGauge.class);
     private int family=0,connection=DISCONNECTED,fault=FAULT_UNKNOWN;
     private long timestamp=-1;
-    private boolean airBackup,mapBackup;
+    private boolean airBackup,mapBackup,simulation;
     private static final class Point {
         final long at;final Double value;
         Point(long at,Double value){this.at=at;this.value=value;}
@@ -102,6 +102,7 @@ public final class EngineInstrumentsView extends View {
         if(connection!=next||next!=CONNECTED){connection=next;updateDescription();invalidate();}
     }
     public void setFaultState(int next){if(fault!=next){fault=next;updateDescription();invalidate();}}
+    public void setSimulation(boolean enabled){if(simulation!=enabled){simulation=enabled;updateDescription();invalidate();}}
     private String title(OverviewGauge g){
         int res;
         switch(g){
@@ -129,6 +130,11 @@ public final class EngineInstrumentsView extends View {
         return String.format(getResources().getConfiguration().getLocales().get(0),"%."+decimals+"f",value);
     }
     private String systemText(){
+        if(simulation){
+            if(connection!=CONNECTED)return getResources().getString(R.string.simulation_connecting);
+            return getResources().getString(fault==FAULT_PRESENT?R.string.simulation_fault:
+                    fault==FAULT_CLEAR?R.string.simulation_no_fault:R.string.desktop_gauge_unknown);
+        }
         if(connection==DISCONNECTED)return getResources().getString(R.string.state_disconnected);
         if(connection==CONNECTING)return getResources().getString(R.string.state_connecting);
         return getResources().getString(fault==FAULT_PRESENT?R.string.desktop_gauge_fault:
@@ -145,6 +151,7 @@ public final class EngineInstrumentsView extends View {
             text.append(x==null?getResources().getString(R.string.instrument_missing):format(x,spec.decimals)+" "+unit(g,spec));
         }
         if(connection!=CONNECTED)text.append(". ").append(getResources().getString(R.string.desktop_gauge_rest));
+        if(simulation)text.append(". ").append(getResources().getString(R.string.simulation_notice));
         setContentDescription(text.toString());
     }
     private void fill(int color){p.setShader(null);p.setColor(color);p.setStyle(Paint.Style.FILL);}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="simulation_button">シミュレーション</string>
+    <string name="simulation_stop">シミュレーションを停止</string>
+    <string name="simulation_notice">シミュレーション — ECU未接続</string>
+    <string name="simulation_connecting">模擬接続中…</string>
+    <string name="simulation_connected">接続済み（模擬）</string>
+    <string name="simulation_identity">模擬ECU：%1$s</string>
+    <string name="simulation_no_fault">模擬故障なし</string>
+    <string name="simulation_fault">模擬故障（例）</string>
+    <string name="simulation_no_frames">模擬データ — USBフレームなし。</string>
+    <string name="simulation_help">ECUを選択し、上部のシミュレーションを押します。接続表示がオレンジから緑に変わり、架空のエンジンに合わせてメーター、測定値、グラフが変化します。例示の故障によってランプも変化します。全ページにシミュレーションの表示が残ります。アダプター、ECUコマンド、実際の故障アラーム、セッション記録は使用しません。再度シミュレーションまたは切断を押すと終了します。アプリがバックグラウンドに移ると停止します。</string>
+</resources>
