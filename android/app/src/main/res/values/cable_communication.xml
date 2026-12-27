@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">Inventaire USB (pilote, VID/PID, port), détection pendant 15 secondes et ouverture série à 9 600 bauds. Aucun envoi ECU ; ne vérifie pas les niveaux électriques K/L.</string>
+    <string name="cable_monitor">Surveiller un branchement (15 s)</string>
+    <string name="cable_open">Tester l’ouverture du port</string>
+    <string name="cable_confirm">Débranchez le câble du calculateur avant de poursuivre. Le port sélectionné sera ouvert à 9 600 bauds puis refermé, sans envoyer de données.</string>
+    <string name="cable_detected">Adaptateur détecté : %1$s</string>
+    <string name="cable_none">Aucun nouvel adaptateur détecté pendant 15 s.</string>
+    <string name="cable_countdown">Branchez l’adaptateur USB : %1$d s restantes</string>
+    <string name="cable_cancelled">Surveillance ou demande annulée.</string>
+    <string name="cable_removed">Adaptateur retiré.</string>
+    <string name="cable_failure">Échec du test %1$s : %2$s</string>
+    <string name="cable_success">Ouverture, configuration et fermeture réussies : %1$s. Communication ECU non testée.</string>
+    <string name="comm_view">Journaux de communication</string>
+    <string name="comm_external">Ouvrir un journal externe (TXT / LOG)</string>
+    <string name="comm_read_error">Journal inaccessible ou texte UTF-8 invalide.</string>
+    <string name="comm_page">%1$s — caractères %2$d à %3$d</string>
+    <string name="comm_start">Début</string>
+    <string name="comm_next">Suite</string>
+    <string name="comm_help">Analyse : ouvrez les journaux de communication Android ou un fichier texte Windows (UTF-8). Lecture seule, par pages, sans nouvelle connexion.</string>
+</resources>

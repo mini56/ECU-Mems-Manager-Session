@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">USB一覧（ドライバー、VID/PID、ポート）、15秒間の検出、9600ボーでのシリアルポート開放。ECUへのデータ送信やK/L電気レベルの検査は行いません。</string>
+    <string name="cable_monitor">接続を監視（15秒）</string>
+    <string name="cable_open">ポート開放テスト</string>
+    <string name="cable_confirm">続行する前にケーブルをECUから外してください。選択したポートを9600ボーで開き、データを送信せずに閉じます。</string>
+    <string name="cable_detected">アダプター検出：%1$s</string>
+    <string name="cable_none">15秒以内に新しいアダプターは検出されませんでした。</string>
+    <string name="cable_countdown">USBアダプターを接続してください：残り%1$d秒</string>
+    <string name="cable_cancelled">監視または要求をキャンセルしました。</string>
+    <string name="cable_removed">アダプターが取り外されました。</string>
+    <string name="cable_failure">%1$s のテスト失敗：%2$s</string>
+    <string name="cable_success">開放、設定、閉鎖に成功：%1$s。ECU通信は未検証です。</string>
+    <string name="comm_view">通信ログ</string>
+    <string name="comm_external">外部ログを開く（TXT / LOG）</string>
+    <string name="comm_read_error">ログにアクセスできないか、無効なUTF-8テキストです。</string>
+    <string name="comm_page">%1$s — 文字 %2$d ～ %3$d</string>
+    <string name="comm_start">先頭</string>
+    <string name="comm_next">次へ</string>
+    <string name="comm_help">分析：Android通信ログまたはWindowsテキストファイル（UTF-8）を開きます。読み取り専用、ページ単位、新規接続なし。</string>
+</resources>

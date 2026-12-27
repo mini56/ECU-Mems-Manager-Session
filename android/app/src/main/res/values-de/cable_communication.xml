@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">USB-Inventar (Treiber, VID/PID, Port), Erkennung für 15 Sekunden und serielles Öffnen bei 9600 Baud. Keine ECU-Daten gesendet; K/L-Pegel werden nicht geprüft.</string>
+    <string name="cable_monitor">Anschluss überwachen (15 s)</string>
+    <string name="cable_open">Portöffnung testen</string>
+    <string name="cable_confirm">Trennen Sie das Kabel vom Steuergerät. Der ausgewählte Port wird mit 9600 Baud geöffnet und ohne Datenübertragung geschlossen.</string>
+    <string name="cable_detected">Adapter erkannt: %1$s</string>
+    <string name="cable_none">In 15 s wurde kein neuer Adapter erkannt.</string>
+    <string name="cable_countdown">USB-Adapter anschließen: noch %1$d s</string>
+    <string name="cable_cancelled">Überwachung oder Anfrage abgebrochen.</string>
+    <string name="cable_removed">Adapter entfernt.</string>
+    <string name="cable_failure">Test fehlgeschlagen für %1$s: %2$s</string>
+    <string name="cable_success">Öffnen, Konfiguration und Schließen erfolgreich: %1$s. ECU-Kommunikation nicht geprüft.</string>
+    <string name="comm_view">Kommunikationsprotokolle</string>
+    <string name="comm_external">Externes Protokoll öffnen (TXT / LOG)</string>
+    <string name="comm_read_error">Protokoll nicht verfügbar oder ungültiger UTF-8-Text.</string>
+    <string name="comm_page">%1$s — Zeichen %2$d bis %3$d</string>
+    <string name="comm_start">Anfang</string>
+    <string name="comm_next">Weiter</string>
+    <string name="comm_help">Analyse: Android-Kommunikationsprotokolle oder eine Windows-Textdatei (UTF-8) öffnen. Nur lesend, seitenweise, ohne neue Verbindung.</string>
+</resources>

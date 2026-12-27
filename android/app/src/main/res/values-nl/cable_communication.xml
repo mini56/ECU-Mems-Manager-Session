@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">USB-inventaris (stuurprogramma, VID/PID, poort), detectie gedurende 15 seconden en seriële opening op 9600 baud. Geen ECU-gegevens verzonden; elektrische K/L-niveaus niet getest.</string>
+    <string name="cable_monitor">Aansluiting bewaken (15 s)</string>
+    <string name="cable_open">Poortopening testen</string>
+    <string name="cable_confirm">Koppel de kabel los van de ECU voordat u verdergaat. De geselecteerde poort wordt op 9600 baud geopend en zonder gegevensoverdracht gesloten.</string>
+    <string name="cable_detected">Adapter gedetecteerd: %1$s</string>
+    <string name="cable_none">Geen nieuwe adapter gedetecteerd in 15 s.</string>
+    <string name="cable_countdown">Sluit de USB-adapter aan: nog %1$d s</string>
+    <string name="cable_cancelled">Bewaking of aanvraag geannuleerd.</string>
+    <string name="cable_removed">Adapter verwijderd.</string>
+    <string name="cable_failure">Test mislukt voor %1$s: %2$s</string>
+    <string name="cable_success">Openen, configureren en sluiten gelukt: %1$s. ECU-communicatie niet getest.</string>
+    <string name="comm_view">Communicatielogboeken</string>
+    <string name="comm_external">Extern logboek openen (TXT / LOG)</string>
+    <string name="comm_read_error">Logboek niet toegankelijk of ongeldige UTF-8-tekst.</string>
+    <string name="comm_page">%1$s — tekens %2$d tot %3$d</string>
+    <string name="comm_start">Begin</string>
+    <string name="comm_next">Volgende</string>
+    <string name="comm_help">Analyse: open Android-communicatielogboeken of een Windows-tekstbestand (UTF-8). Alleen lezen, per pagina, zonder nieuwe verbinding.</string>
+</resources>

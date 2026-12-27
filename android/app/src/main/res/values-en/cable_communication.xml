@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">USB inventory (driver, VID/PID, port), 15-second detection and serial opening at 9600 baud. No ECU data sent; K/L electrical levels are not tested.</string>
+    <string name="cable_monitor">Monitor attachment (15 s)</string>
+    <string name="cable_open">Test port opening</string>
+    <string name="cable_confirm">Disconnect the cable from the ECU before proceeding. The selected port will be opened at 9600 baud and closed without sending data.</string>
+    <string name="cable_detected">Adapter detected: %1$s</string>
+    <string name="cable_none">No new adapter detected in 15 s.</string>
+    <string name="cable_countdown">Connect the USB adapter: %1$d s remaining</string>
+    <string name="cable_cancelled">Monitoring or request cancelled.</string>
+    <string name="cable_removed">Adapter removed.</string>
+    <string name="cable_failure">Test failed for %1$s: %2$s</string>
+    <string name="cable_success">Open, configure and close successful: %1$s. ECU communication not tested.</string>
+    <string name="comm_view">Communication logs</string>
+    <string name="comm_external">Open external log (TXT / LOG)</string>
+    <string name="comm_read_error">Log unavailable or invalid UTF-8 text.</string>
+    <string name="comm_page">%1$s — characters %2$d to %3$d</string>
+    <string name="comm_start">Start</string>
+    <string name="comm_next">Next</string>
+    <string name="comm_help">Analysis: open Android communication logs or a Windows text file (UTF-8). Read-only, paginated, with no new connection.</string>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">Inventario USB (driver, VID/PID, porta), rilevamento per 15 secondi e apertura seriale a 9600 baud. Nessun dato inviato alla centralina; livelli elettrici K/L non verificati.</string>
+    <string name="cable_monitor">Monitora collegamento (15 s)</string>
+    <string name="cable_open">Prova apertura porta</string>
+    <string name="cable_confirm">Scollegare il cavo dalla centralina prima di procedere. La porta selezionata verrà aperta a 9600 baud e chiusa senza inviare dati.</string>
+    <string name="cable_detected">Adattatore rilevato: %1$s</string>
+    <string name="cable_none">Nessun nuovo adattatore rilevato in 15 s.</string>
+    <string name="cable_countdown">Collegare l’adattatore USB: %1$d s rimanenti</string>
+    <string name="cable_cancelled">Monitoraggio o richiesta annullati.</string>
+    <string name="cable_removed">Adattatore rimosso.</string>
+    <string name="cable_failure">Test fallito per %1$s: %2$s</string>
+    <string name="cable_success">Apertura, configurazione e chiusura riuscite: %1$s. Comunicazione ECU non verificata.</string>
+    <string name="comm_view">Registri di comunicazione</string>
+    <string name="comm_external">Apri registro esterno (TXT / LOG)</string>
+    <string name="comm_read_error">Registro non accessibile o testo UTF-8 non valido.</string>
+    <string name="comm_page">%1$s — caratteri da %2$d a %3$d</string>
+    <string name="comm_start">Inizio</string>
+    <string name="comm_next">Avanti</string>
+    <string name="comm_help">Analisi: aprire i registri di comunicazione Android o un file di testo Windows (UTF-8). Sola lettura, a pagine, senza una nuova connessione.</string>
+</resources>

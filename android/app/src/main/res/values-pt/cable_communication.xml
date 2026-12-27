@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cable_scope">Inventário USB (controlador, VID/PID, porta), deteção durante 15 segundos e abertura série a 9600 baud. Sem envio de dados à ECU; os níveis elétricos K/L não são testados.</string>
+    <string name="cable_monitor">Monitorizar ligação (15 s)</string>
+    <string name="cable_open">Testar abertura da porta</string>
+    <string name="cable_confirm">Desligue o cabo da ECU antes de continuar. A porta selecionada será aberta a 9600 baud e fechada sem enviar dados.</string>
+    <string name="cable_detected">Adaptador detetado: %1$s</string>
+    <string name="cable_none">Nenhum novo adaptador detetado em 15 s.</string>
+    <string name="cable_countdown">Ligue o adaptador USB: faltam %1$d s</string>
+    <string name="cable_cancelled">Monitorização ou pedido cancelado.</string>
+    <string name="cable_removed">Adaptador removido.</string>
+    <string name="cable_failure">Teste falhou para %1$s: %2$s</string>
+    <string name="cable_success">Abertura, configuração e fecho bem-sucedidos: %1$s. Comunicação ECU não testada.</string>
+    <string name="comm_view">Registos de comunicação</string>
+    <string name="comm_external">Abrir registo externo (TXT / LOG)</string>
+    <string name="comm_read_error">Registo inacessível ou texto UTF-8 inválido.</string>
+    <string name="comm_page">%1$s — caracteres %2$d a %3$d</string>
+    <string name="comm_start">Início</string>
+    <string name="comm_next">Seguinte</string>
+    <string name="comm_help">Análise: abra registos de comunicação Android ou um ficheiro de texto Windows (UTF-8). Só leitura, por páginas, sem nova ligação.</string>
+</resources>

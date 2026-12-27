@@ -26,8 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
-    private static final int EXPORT_SESSION=401, IMPORT_5AS=402;
-    private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION";
+    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403;
+    private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION", CABLE_PERMISSION="fr.ecumems.manager.CABLE_PERMISSION";
     private UiPalette palette;
     private int GREY, ORANGE, GREEN, RED, WHITE;
     private Button themeButton,simulationButton;
@@ -127,10 +127,10 @@ public final class MainActivity extends Activity {
     private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady,workshopHotReady,rapidPhase1Ready;
     private TextView exportStatus;
     private String pendingExport;
-    private boolean pending5asImport;
+    private boolean pending5asImport,pendingCommunicationImport;
     private boolean exporting,analysisBusy;
     private long analysisEpoch;
-    private Button analyzeSession,reportSession;
+    private Button analyzeSession,reportSession,communicationSession;
     private EngineInstrumentsView engineInstruments;
     private final AtomicBoolean overviewSelected=new AtomicBoolean(true), overviewEnabled=new AtomicBoolean(true);
     // Canonical Windows page order (uishell.cpp kTabs), independent of ECU state.
@@ -149,7 +149,28 @@ public final class MainActivity extends Activity {
     private ImageView navToggleIcon;private TextView navToggleLabel;
     private boolean navCollapsed;private int currentPage=OVERVIEW,expandedNavWidth;
     private LinearLayout roscoSensorPanel,roscoCyclePanel,roscoDiagnosticPanel,mems3WorkshopPanel,injection2jPanel,actuator2jPanel;
-    private Button refreshCable;private TextView usbTestStatus;
+    private Button refreshCable,cableMonitorButton,cableOpenButton;private TextView usbTestStatus,cableResult;
+    private UsbSerialPort cablePending;
+    private boolean cableTesting,cableMonitoring,cableForeground,cableApproved;
+    private long cableStarted;
+    private final Set<String> initialCablePorts=new HashSet<>();
+    private final android.os.Handler cableHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable cableTick=new Runnable(){
+        @Override public void run(){
+            if(!cableMonitoring||destroyed)return;
+            refreshAdapters();
+            for(int i=0;i<ports.size();i++)if(!initialCablePorts.contains(usbKey(ports.get(i)))){
+                adapter.setSelection(i,false);
+                finishCableMonitor(getString(R.string.cable_detected,cableDescription(ports.get(i))));
+                return;
+            }
+            long remaining=15000-(android.os.SystemClock.elapsedRealtime()-cableStarted);
+            if(remaining<=0){finishCableMonitor(getString(R.string.cable_none));return;}
+            cableResult.setText(getString(R.string.cable_countdown,(remaining+999)/1000));
+            cableHandler.postDelayed(this,Math.min(300,remaining));
+        }
+    };
+    private boolean cableBusy(){return cableMonitoring||cableTesting||cablePending!=null;}
     private LinearLayout livePlotPanel;private Spinner livePlotSelector;private SessionPlotView livePlot;private TextView livePlotStatus;
     private SessionAnalysis.LiveTrace liveTrace;
     private static final String[] LIVE_KEYS={"rpm","coolant_c","intake_c","map_kpa","battery_v","throttle_deg","throttle_mv","lambda_mv","idle_steps","coil_us"};
@@ -190,6 +211,16 @@ public final class MainActivity extends Activity {
     private long lastClosed=-1; // accessed only on worker
     private final BroadcastReceiver permissionReceiver=new BroadcastReceiver(){
         @Override public void onReceive(Context c,Intent intent){
+            if(CABLE_PERMISSION.equals(intent.getAction())){
+                if(cablePending==null)return;
+                UsbDevice d=device(intent);
+                if(d==null||d.getDeviceId()!=cablePending.getDriver().getDevice().getDeviceId())return;
+                if(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED,false)&&manager.hasPermission(d)){
+                    cableApproved=true;
+                    if(cableForeground)finishCablePermission();
+                }else{cablePending=null;cableApproved=false;cableResult.setText(getString(R.string.usb_denied));refreshAdapters();}
+                return;
+            }
             if(!USB_PERMISSION.equals(intent.getAction())||pending==null)return;
             UsbDevice device=device(intent);
             if(device==null||device.getDeviceId()!=pending.getDriver().getDevice().getDeviceId())return;
@@ -208,6 +239,9 @@ public final class MainActivity extends Activity {
             UsbDevice d=device(intent);
             if(d!=null&&contactCycle.sameDevice(d.getDeviceId())){contactCycle.cancel("Adaptateur USB retiré");refreshContactCycle();}
             if(d!=null&&d.getDeviceId()==activeDevice)stopSession("Adaptateur USB retiré");
+            if(d!=null&&cablePending!=null&&d.getDeviceId()==cablePending.getDriver().getDevice().getDeviceId()){
+                cablePending=null;cableApproved=false;cableResult.setText(getString(R.string.cable_removed));
+            }
             if(!active&&pending==null)refreshAdapters();
         }
     };
@@ -222,7 +256,7 @@ public final class MainActivity extends Activity {
         GREY=palette.grey;ORANGE=palette.warning;GREEN=palette.green;RED=palette.red;WHITE=palette.text;
         super.onCreate(b);
         manager=(UsbManager)getSystemService(USB_SERVICE);
-        if(b!=null){pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");}
+        if(b!=null){pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");}
         createUi();
         if(b!=null){
             navCollapsed=b.getBoolean("navCollapsed",false);
@@ -237,7 +271,8 @@ public final class MainActivity extends Activity {
             if(state.status!=null)reference5asStatus.setText(state.status);
         }
         IntentFilter usbEvents=new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED);usbEvents.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
-        androidx.core.content.ContextCompat.registerReceiver(this,permissionReceiver,new IntentFilter(USB_PERMISSION),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+        IntentFilter permissionEvents=new IntentFilter(USB_PERMISSION);permissionEvents.addAction(CABLE_PERMISSION);
+        androidx.core.content.ContextCompat.registerReceiver(this,permissionReceiver,permissionEvents,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         androidx.core.content.ContextCompat.registerReceiver(this,detachReceiver,usbEvents,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
         receiversRegistered=true;refreshAdapters();
     }
@@ -593,6 +628,7 @@ public final class MainActivity extends Activity {
         analysisStatus=label(getString(R.string.sessions_offline),14,GREY);margin(root,analysisStatus,-2);
         analyzeSession.setOnClickListener(v->chooseAnalysisSession());
         reportSession=button(getString(R.string.report_session));margin(root,reportSession,-2);reportSession.setOnClickListener(v->chooseReportSession());
+        communicationSession=button(getString(R.string.comm_view));margin(root,communicationSession,-2);communicationSession.setOnClickListener(v->chooseCommunication());
         root=pageRoots[OTHER_ECUS];
         reference5asChoose=button(getString(R.string.ref_5as_choose));margin(root,reference5asChoose,-2);reference5asChoose.setOnClickListener(v->choose5asReference());
         reference5asStatus=label(getString(R.string.ref_5as_none),14,GREY);margin(root,reference5asStatus,-2);
@@ -603,12 +639,15 @@ public final class MainActivity extends Activity {
         exportSession.setOnClickListener(v->chooseSession());
         addDesktopPageLink(pageRoots[ANALYSIS],OVERVIEW,R.string.return_connection);
         addDesktopProjections();
-        // USB host inventory uses the established enumeration only; it is not
-        // an electrical test, nor does opening the page initiate a session.
+        // Windows cable diagnostic parity: enumeration, 15 s monitoring,
+        // and explicit serial open/configure/close. Never transmit ECU data.
         root=pageRoots[USB_CABLE];
-        margin(root,label(getString(R.string.desktop_usb_scope),14,WHITE),-2);
-        refreshCable=button(getString(R.string.refresh_usb));margin(root,refreshCable,-2);refreshCable.setOnClickListener(v->refreshAdapters());
+        margin(root,label(getString(R.string.cable_scope),14,WHITE),-2);
+        refreshCable=button(getString(R.string.refresh_usb));margin(root,refreshCable,-2);refreshCable.setOnClickListener(v->{if(cableMonitoring)finishCableMonitor(getString(R.string.cable_cancelled));refreshAdapters();});
         usbTestStatus=label(getString(R.string.usb_no_adapter),14,GREY);margin(root,usbTestStatus,-2);
+        cableMonitorButton=button(getString(R.string.cable_monitor));margin(root,cableMonitorButton,-2);cableMonitorButton.setOnClickListener(v->startCableMonitor());
+        cableOpenButton=button(getString(R.string.cable_open));margin(root,cableOpenButton,-2);cableOpenButton.setOnClickListener(v->requestCableTest());
+        cableResult=label("--",14,GREY);margin(root,cableResult,-2);
         addDesktopPageLink(root,OVERVIEW,R.string.return_connection);
         addDesktopPageLink(pageRoots[CONNECTION_TESTS],OVERVIEW,R.string.return_connection);
         margin(pageRoots[IA],label(getString(R.string.desktop_page_unported),15,ORANGE),-2);
@@ -1031,8 +1070,9 @@ public final class MainActivity extends Activity {
         }
     }
     private String helpTopicContent(AndroidHelp.Topic t){
-        if("fr".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()))return AndroidHelp.topic(t);
-        return (t==AndroidHelp.Topic.USB?getString(R.string.help_usb_summary)+"\n\n":"")+getString(R.string.aux_detail_fr)+"\n\n"+AndroidHelp.topic(t);
+        String cableHelp=t==AndroidHelp.Topic.USB?getString(R.string.cable_scope)+"\n"+getString(R.string.cable_confirm)+"\n\n":t==AndroidHelp.Topic.EXPORT?getString(R.string.comm_help)+"\n\n":"";
+        if("fr".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()))return cableHelp+AndroidHelp.topic(t);
+        return cableHelp+(t==AndroidHelp.Topic.USB?getString(R.string.help_usb_summary)+"\n\n":"")+getString(R.string.aux_detail_fr)+"\n\n"+AndroidHelp.topic(t);
     }
     private void addAuxBlock(LinearLayout root,int index,String name){
         LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(palette.panel);
@@ -1130,10 +1170,12 @@ public final class MainActivity extends Activity {
         TextView value=label("-- "+AppPreferences.displayUnit(unit,AppPreferences.fahrenheit(this)),16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
     private void controls(boolean busy){
-        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport;
+        boolean cableIdle=!busy&&!simulationActive&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!pendingCommunicationImport&&!contactCycle.active();
+        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport||pendingCommunicationImport||cableBusy();
         if(simulationButton!=null)simulationButton.setEnabled(simulationActive||!busy&&!changingTheme&&!contactCycle.active());
-        adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy);themeButton.setEnabled(!busy&&!changingTheme);
-        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
+        adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy||cableMonitoring);themeButton.setEnabled(!busy&&!changingTheme);
+        cableMonitorButton.setEnabled(cableIdle&&!cableBusy());cableOpenButton.setEnabled(cableIdle&&!cableBusy()&&!ports.isEmpty());
+        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);communicationSession.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(simulationActive||busy&&activeFamily>=0);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
@@ -1230,7 +1272,7 @@ public final class MainActivity extends Activity {
         raw.setText("--");kwpFaults.setText("--");
     }
     private void refreshAdapters(){
-        if(active||pending!=null||simulationActive)return;
+        if(active||pending!=null||simulationActive||cablePending!=null||cableTesting)return;
         int previous=adapter.getSelectedItemPosition();String preferred=previous>=0&&previous<ports.size()?usbKey(ports.get(previous)):null;
         ports.clear();ArrayList<String> names=new ArrayList<>();
         if(manager!=null){
@@ -1245,12 +1287,76 @@ public final class MainActivity extends Activity {
             }catch(RuntimeException e){setStatus(getString(R.string.state_disconnected),GREY,getString(R.string.usb_enum_error));}
         }
         if(names.isEmpty())names.add(getString(R.string.usb_no_adapter));
-        usbTestStatus.setText(android.text.TextUtils.join("\n",names));
+        ArrayList<String> cableNames=new ArrayList<>();
+        for(UsbSerialPort p:ports)cableNames.add(cableDescription(p));
+        usbTestStatus.setText(android.text.TextUtils.join("\n",cableNames.isEmpty()?names:cableNames));
         adapter.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
         boolean restored=false;
         if(preferred!=null)for(int i=0;i<ports.size();i++)if(preferred.equals(usbKey(ports.get(i)))){adapter.setSelection(i);restored=true;break;}
         if(!restored)selectPreferredUsb();
         controls(false);
+    }
+    private void startCableMonitor(){
+        if(!analysisAvailable()||contactCycle.active())return;
+        refreshAdapters();initialCablePorts.clear();
+        for(UsbSerialPort p:ports)initialCablePorts.add(usbKey(p));
+        cableStarted=android.os.SystemClock.elapsedRealtime();cableMonitoring=true;
+        controls(false);cableTick.run();
+    }
+    private void finishCableMonitor(String message){
+        cableMonitoring=false;cableHandler.removeCallbacks(cableTick);
+        cableResult.setText(message);controls(active||pending!=null);
+    }
+    private void requestCableTest(){
+        if(!analysisAvailable()||contactCycle.active())return;
+        int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
+        UsbSerialPort selected=ports.get(n);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.cable_open).setMessage(R.string.cable_confirm)
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                if(!analysisAvailable()||contactCycle.active())return;
+                UsbSerialPort current=null;
+                for(UsbSerialPort p:ports)if(usbKey(p).equals(usbKey(selected))){current=p;break;}
+                if(current==null){cableResult.setText(getString(R.string.cable_removed));return;}
+                UsbDevice usb=current.getDriver().getDevice();
+                if(manager.hasPermission(usb)){beginCableTest(current);return;}
+                cablePending=current;cableApproved=false;controls(false);cableResult.setText(getString(R.string.usb_opening));
+                PendingIntent permission=PendingIntent.getBroadcast(this,2,new Intent(CABLE_PERMISSION).setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+                try{manager.requestPermission(usb,permission);}
+                catch(RuntimeException e){cablePending=null;cableResult.setText(getString(R.string.usb_permission_error));refreshAdapters();}
+            }).show();
+    }
+    private void finishCablePermission(){
+        if(!cableForeground||!cableApproved||cablePending==null)return;
+        UsbSerialPort selected=cablePending;cablePending=null;cableApproved=false;
+        if(!analysisAvailable()||contactCycle.active()){refreshAdapters();return;}
+        beginCableTest(selected);
+    }
+    private void beginCableTest(UsbSerialPort selected){
+        if(!analysisAvailable()||contactCycle.active())return;
+        cableTesting=true;controls(false);cableResult.setText(getString(R.string.usb_opening));
+        worker.execute(()->{
+            String description=cableDescription(selected);
+            String message;
+            try{
+                CableDiagnostic.probe(UsbSerialLink.open(manager,selected));
+            }catch(IOException|RuntimeException e){
+                lastClosed=Wire.now();
+                message=getString(R.string.cable_failure,description,String.valueOf(e.getMessage()));
+                final String failure=message;
+                post(()->{cableTesting=false;cableResult.setText(failure);refreshAdapters();});
+                return;
+            }
+            lastClosed=Wire.now();
+            message=getString(R.string.cable_success,description);
+            final String result=message;
+            post(()->{cableTesting=false;cableResult.setText(result);refreshAdapters();});
+        });
+    }
+    private static String cableDescription(UsbSerialPort port){
+        UsbDevice d=port.getDriver().getDevice();
+        return CableDiagnostic.chipName(d.getVendorId(),d.getProductId(),port.getDriver().getClass().getSimpleName())
+            +" — "+String.format(Locale.ROOT,"%04X:%04X / %d",d.getVendorId(),d.getProductId(),port.getDriver().getPorts().indexOf(port)+1)
+            +" — "+d.getDeviceName();
     }
     private static String usbDescription(UsbSerialPort port){
         UsbSerialDriver driver=port.getDriver();UsbDevice d=driver.getDevice();
@@ -1266,7 +1372,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport||ports.isEmpty())return;
+        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport||pendingCommunicationImport||cableBusy()||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
@@ -3004,13 +3110,62 @@ public final class MainActivity extends Activity {
             });
         });
     }
-    private boolean analysisAvailable(){return !active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!destroyed;}
+    private boolean analysisAvailable(){return !active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!pendingCommunicationImport&&!cableBusy()&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
         return (title==null?key.measurement:title+" ("+key.measurement+")")+" — "+key.family;
     }
     private String measurementUnit(SessionAnalysis.Key key){return key.family.equals("LUCAS_5AS")?(Lucas5AsStatusSample.isPlipKey(key.measurement)?"octet brut":"0/1"):key.measurement.startsWith("ram_")?"valeur brute":measurementUnits.getOrDefault(key.measurement,"");}
     private String formatAnalysis(double value){return String.format(Locale.FRANCE,"%.5g",value);}
+    private void chooseCommunication(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.list(sessionsRoot());
+        ArrayList<String> choices=new ArrayList<>();choices.add(getString(R.string.comm_external));choices.addAll(sessions);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.comm_view)
+            .setItems(choices.toArray(new String[0]),(d,i)->{
+                if(!analysisAvailable())return;
+                if(i==0){startCommunicationImport();return;}
+                String name=sessions.get(i-1);
+                showCommunicationPage(name,()->CommunicationText.openSession(sessionsRoot(),name),0);
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void startCommunicationImport(){
+        if(!analysisAvailable())return;
+        pendingCommunicationImport=true;controls(false);
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*"); // Read only; the UTF-8 parser, not MIME, checks document contents.
+        try{startActivityForResult(intent,IMPORT_COMMUNICATION);}
+        catch(RuntimeException e){pendingCommunicationImport=false;controls(false);analysisStatus.setText(getString(R.string.comm_read_error));}
+    }
+    private void finishCommunicationImport(int resultCode,Intent data){
+        boolean requested=pendingCommunicationImport;pendingCommunicationImport=false;controls(active||pending!=null);
+        if(!requested||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable())return;
+        android.net.Uri uri=data.getData();
+        showCommunicationPage(getString(R.string.comm_external),()->getContentResolver().openInputStream(uri),0);
+    }
+    private void showCommunicationPage(String name,CommunicationText.Source source,long offset){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            CommunicationText.Page page=null;
+            try{page=CommunicationText.read(source,offset);}catch(IOException|RuntimeException e){/* Unreadable or non-text document. */}
+            final CommunicationText.Page result=page;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch)return;
+                if(result==null){analysisStatus.setText(getString(R.string.comm_read_error));return;}
+                ScrollView scroll=new ScrollView(this);
+                TextView text=label(result.text,14,palette.text);text.setTypeface(android.graphics.Typeface.MONOSPACE);
+                text.setTextIsSelectable(true);text.setPadding(dp(12),dp(10),dp(12),dp(10));scroll.addView(text);
+                android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this)
+                    .setTitle(getString(R.string.comm_page,name,offset,result.end))
+                    .setView(scroll).setPositiveButton(R.string.help_close,null);
+                if(offset>0)dialog.setNeutralButton(R.string.comm_start,(d,i)->showCommunicationPage(name,source,0));
+                if(result.more)dialog.setNegativeButton(R.string.comm_next,(d,i)->showCommunicationPage(name,source,result.end));
+                dialog.show();
+            });
+        });
+    }
     private void chooseAnalysisSession(){
         if(!analysisAvailable())return;
         List<String> sessions=SessionArchive.list(sessionsRoot());
@@ -3095,12 +3250,13 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);
+        super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);
         out.putBoolean("navCollapsed",navCollapsed);out.putInt("desktopPage",currentPage);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==IMPORT_5AS){finish5asImport(resultCode,data);return;}
+        if(requestCode==IMPORT_COMMUNICATION){finishCommunicationImport(resultCode,data);return;}
         if(requestCode!=EXPORT_SESSION)return;
         String session=pendingExport;pendingExport=null;
         if(session==null||resultCode!=RESULT_OK||data==null||data.getData()==null){controls(active||pending!=null);return;}
@@ -3123,10 +3279,10 @@ public final class MainActivity extends Activity {
         if(pending!=null){pending=null;activeDevice=-1;clearFamily(pendingFamily);setFamilyStatus(pendingFamily,getString(R.string.state_disconnected),GREY,reason);activeFamily=-1;refreshAdapters();return;}
         if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,getString(R.string.state_disconnecting),GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
     }
-    @Override protected void onResume(){super.onResume();if(adapter!=null&&!active&&pending==null)refreshAdapters();}
-    @Override protected void onStop(){super.onStop();analysisEpoch++;stopSession("Application en arrière-plan");}
+    @Override protected void onResume(){super.onResume();cableForeground=true;finishCablePermission();if(adapter!=null&&!active&&pending==null)refreshAdapters();}
+    @Override protected void onStop(){super.onStop();cableForeground=false;analysisEpoch++;if(cableMonitoring)finishCableMonitor(getString(R.string.cable_cancelled));stopSession("Application en arrière-plan");}
     @Override protected void onDestroy(){
-        simulationActive=false;simulationHandler.removeCallbacks(simulationTimer);
+        simulationActive=false;simulationHandler.removeCallbacks(simulationTimer);cableMonitoring=false;cableHandler.removeCallbacks(cableTick);cablePending=null;cableApproved=false;
         contactCycle.cancel("Application fermée");if(cycleStatus!=null)cycleStatus.removeCallbacks(cycleTimer);
         destroyed=true;if(stop!=null)stop.set(true);pending=null;
         if(receiversRegistered){unregisterReceiver(permissionReceiver);unregisterReceiver(detachReceiver);}
