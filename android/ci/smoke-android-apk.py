@@ -198,6 +198,10 @@ def verify_desktop_navigation():
         check(active is not None and active.get("selected")=="true","Entrée active : "+title)
         heading=desktop_heading(nodes,title)
         check(heading is not None,"Page distincte affichée : "+title)
+        global_connect=find(nodes,["Connect","Connecter"])
+        global_disconnect=find(nodes,["Disconnect","Déconnecter"])
+        check(global_connect is not None and global_disconnect is not None,
+              "Bandeau Connecter/Déconnecter visible : "+title)
         if i in (0,1,4,7,8,11,12):capture("16-page-"+str(i))
     # Restart at Overview, then validate icon-only navigation, not just hiding text.
     start();nodes=ui("17-expanded")
@@ -292,11 +296,11 @@ def verify_options():
     alarm=option_control(alarm_names,"22-alarm-saved")
     check(alarm is not None and alarm.get("checked")=="false","Alarme désactivée et mémorisée après redémarrage")
     click(alarm)
-    click(control(["Cancel","Annuler"],"22-cancel"))
+    click(control(["Cancel","Annuler","CANCEL","ANNULER"],"22-cancel"))
     click(control(["Options"],"23-options-button"))
     alarm=option_control(alarm_names,"23-alarm-unchanged")
     check(alarm is not None and alarm.get("checked")=="false","Annuler ne modifie pas la préférence d’alarme")
-    click(control(["Defaults","Valeurs par défaut"],"23-reset"))
+    click(control(["Defaults","Valeurs par défaut","DEFAULTS","VALEURS PAR DÉFAUT"],"23-reset"))
     alarm=option_control(alarm_names,"23-alarm-default")
     check(alarm is not None and alarm.get("checked")=="true","Valeurs par défaut rétablit l’alarme")
     click(control(["OK"],"23-confirm"))
@@ -310,11 +314,45 @@ def verify_options():
     start()
     check(control(["MEMS 2J — K-Line"],"24-restart-2j") is not None,"Calculateur par défaut 2J mémorisé sans connexion automatique")
     click(control(["Options"],"25-options-button"))
-    click(control(["Defaults","Valeurs par défaut"],"25-reset"))
+    click(control(["Defaults","Valeurs par défaut","DEFAULTS","VALEURS PAR DÉFAUT"],"25-reset"))
     click(control(["OK"],"25-confirm"))
     start()
     check(control(["MEMS 1.9 — K-Line"],"25-restored") is not None,"Valeur par défaut MEMS 1.9 restaurée")
     capture("25-options-restored")
+
+def overview_gauge_node(nodes):
+    return next((n for n in nodes if n.get("content-desc","").startswith(("Engine instruments","Instruments moteur"))),None)
+
+def verify_overview_gauges():
+    start()
+    nodes=ui("26-dashboard-start")
+    collapse=nav_entry(nodes,["Collapse menu","Réduire le menu"])
+    click(collapse)
+    for i in range(10):
+        nodes=ui("26-gauges-"+str(i))
+        gauge=overview_gauge_node(nodes)
+        if gauge is not None:break
+        w,h=screen_size()
+        adb("shell","input","swipe",str(w*3//4),str(h*4//5),str(w*3//4),str(h//3),"450")
+        time.sleep(0.5)
+    check(gauge is not None,"Ensemble des cadrans Windows accessible depuis Aperçu")
+    desc=gauge.get("content-desc","")
+    labels=[("Engine speed","Régime"),("Coolant","Liquide moteur"),("MAP pressure","Pression MAP"),
+            ("Throttle","Papillon"),("Battery","Batterie"),("Lambda correction","Correction lambda"),
+            ("Lambda","Lambda"),("Dwell","Dwell"),("Air temperature","Température air"),
+            ("Stepper position","Position pas à pas"),("Ignition advance","Avance allumage"),
+            ("System status","État système")]
+    check(all(any(label+" :" in desc for label in pair) for pair in labels),
+          "Les 11 cadrans et la carte système du PC sont présents")
+    check(desc.count("Not received")+desc.count("Non reçu")==11,
+          "Hors connexion : aucune mesure inventée dans les cadrans")
+    check("Disconnected" in desc or "Déconnecté" in desc,"Carte système déconnectée")
+    capture("26-gauges")
+    # Scroll the actual page to expose the remaining rows of the responsive grid.
+    w,h=screen_size()
+    for i in range(1,4):
+        adb("shell","input","swipe",str(w*3//4),str(h*4//5),str(w*3//4),str(h//3),"450")
+        time.sleep(0.5);capture("26-gauges-row-"+str(i))
 
 def main():
     adb("shell","settings","put","system","accelerometer_rotation","0")
@@ -435,6 +473,7 @@ def main():
     check(w>h,"Paysage conservé après changement des deux thèmes")
     verify_desktop_navigation()
     verify_options()
+    verify_overview_gauges()
     print("SMOKE_ANDROID_APK_OK", flush=True)
 
 try:

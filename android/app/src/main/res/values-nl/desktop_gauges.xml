@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_gauge_throttle_voltage">Gasklepspanning</string>
+    <string name="desktop_gauge_trim">Lambda-correctie</string>
+    <string name="desktop_gauge_lambda_estimate">Geschatte lambda</string>
+    <string name="desktop_gauge_dwell">Laadtijd</string>
+    <string name="desktop_gauge_air">Luchttemperatuur</string>
+    <string name="desktop_gauge_iac">Stappenmotorpositie</string>
+    <string name="desktop_gauge_injection">Berekende injectie 1</string>
+    <string name="desktop_gauge_advance">Ontstekingsvervroeging</string>
+    <string name="desktop_gauge_system">Systeemstatus</string>
+    <string name="desktop_gauge_steps">stappen</string>
+    <string name="desktop_gauge_fault">ECU-storing gemeld</string>
+    <string name="desktop_gauge_clear">Geen storing vastgesteld</string>
+    <string name="desktop_gauge_unknown">Status niet bevestigd</string>
+    <string name="desktop_gauge_backup">Vervangingswaarde actief</string>
+    <string name="desktop_gauge_system_hint">ECU-storingsbewaking</string>
+    <string name="desktop_gauge_help">De Windows-overzichtsmeters in dezelfde volgorde. Oranje wijzers volgen ontvangen metingen; ontbrekende waarden blijven -- zonder wijzer. Curven tonen maximaal twee minuten zonder gegevensgaten te verbinden. Kleurzones zijn visuele Windows-referenties. MEMS 2J: gemeten MAP, geschatte lambda, laadtijd 1 en berekende injectie 1; IAC in stappen. MEMS 3: niet-beschikbare meters verborgen zoals in Windows. Geen ECU-opdrachten.</string>
+</resources>

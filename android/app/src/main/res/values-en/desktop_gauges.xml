@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_gauge_throttle_voltage">Throttle voltage</string>
+    <string name="desktop_gauge_trim">Lambda correction</string>
+    <string name="desktop_gauge_lambda_estimate">Estimated lambda</string>
+    <string name="desktop_gauge_dwell">Dwell</string>
+    <string name="desktop_gauge_air">Air temperature</string>
+    <string name="desktop_gauge_iac">Stepper position</string>
+    <string name="desktop_gauge_injection">Calculated injection 1</string>
+    <string name="desktop_gauge_advance">Ignition advance</string>
+    <string name="desktop_gauge_system">System status</string>
+    <string name="desktop_gauge_steps">steps</string>
+    <string name="desktop_gauge_fault">ECU fault reported</string>
+    <string name="desktop_gauge_clear">No fault identified</string>
+    <string name="desktop_gauge_unknown">Status not confirmed</string>
+    <string name="desktop_gauge_backup">Substitute value active</string>
+    <string name="desktop_gauge_system_hint">ECU fault monitoring</string>
+    <string name="desktop_gauge_help">Windows Overview gauges in the same order. Orange needles follow received measurements; a missing value remains -- without a needle. Traces show up to two minutes of receipts without joining gaps. Coloured ranges are the Windows visual references, not universal limits. MEMS 2J: acquired MAP, estimated lambda from the internal word, dwell 1 and calculated injection 1; IAC in steps. MEMS 3: unavailable gauges hidden as on Windows. The gauges send no ECU command.</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_gauge_throttle_voltage">Tensione farfalla</string>
+    <string name="desktop_gauge_trim">Correzione lambda</string>
+    <string name="desktop_gauge_lambda_estimate">Lambda stimata</string>
+    <string name="desktop_gauge_dwell">Tempo di carica</string>
+    <string name="desktop_gauge_air">Temperatura aria</string>
+    <string name="desktop_gauge_iac">Posizione passo-passo</string>
+    <string name="desktop_gauge_injection">Iniezione calcolata 1</string>
+    <string name="desktop_gauge_advance">Anticipo accensione</string>
+    <string name="desktop_gauge_system">Stato del sistema</string>
+    <string name="desktop_gauge_steps">passi</string>
+    <string name="desktop_gauge_fault">Guasto ECU segnalato</string>
+    <string name="desktop_gauge_clear">Nessun guasto identificato</string>
+    <string name="desktop_gauge_unknown">Stato non confermato</string>
+    <string name="desktop_gauge_backup">Valore sostitutivo attivo</string>
+    <string name="desktop_gauge_system_hint">Monitoraggio guasti ECU</string>
+    <string name="desktop_gauge_help">Strumenti della panoramica Windows nello stesso ordine. Le lancette arancioni seguono le misure ricevute; una misura assente resta -- senza lancetta. Le curve mostrano fino a due minuti senza collegare dati mancanti. Le zone colorate sono riferimenti visivi Windows. MEMS 2J: MAP acquisito, lambda stimata, carica 1 e iniezione calcolata 1; IAC in passi. MEMS 3: strumenti non disponibili nascosti come su Windows. Nessun comando ECU.</string>
+</resources>

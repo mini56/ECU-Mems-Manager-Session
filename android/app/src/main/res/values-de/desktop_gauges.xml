@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_gauge_throttle_voltage">Drosselklappenspannung</string>
+    <string name="desktop_gauge_trim">Lambda-Korrektur</string>
+    <string name="desktop_gauge_lambda_estimate">Geschätzte Lambda-Spannung</string>
+    <string name="desktop_gauge_dwell">Schließzeit</string>
+    <string name="desktop_gauge_air">Lufttemperatur</string>
+    <string name="desktop_gauge_iac">Schrittmotorposition</string>
+    <string name="desktop_gauge_injection">Berechnete Einspritzung 1</string>
+    <string name="desktop_gauge_advance">Zündvorverstellung</string>
+    <string name="desktop_gauge_system">Systemstatus</string>
+    <string name="desktop_gauge_steps">Schritte</string>
+    <string name="desktop_gauge_fault">ECU-Fehler gemeldet</string>
+    <string name="desktop_gauge_clear">Kein Fehler erkannt</string>
+    <string name="desktop_gauge_unknown">Status nicht bestätigt</string>
+    <string name="desktop_gauge_backup">Ersatzwert aktiv</string>
+    <string name="desktop_gauge_system_hint">ECU-Fehlerüberwachung</string>
+    <string name="desktop_gauge_help">Die Windows-Übersichtsinstrumente in derselben Reihenfolge. Orange Zeiger folgen empfangenen Messwerten; fehlende Werte bleiben -- ohne Zeiger. Kurven zeigen bis zu zwei Minuten ohne Verbindung über Datenlücken. Farbbereiche sind visuelle Windows-Referenzen, keine universellen Grenzwerte. MEMS 2J: gemessener MAP, geschätzte Lambda-Spannung, Schließzeit 1, berechnete Einspritzung 1 und IAC in Schritten. MEMS 3: nicht verfügbare Instrumente wie unter Windows ausgeblendet. Keine ECU-Steuerbefehle.</string>
+</resources>

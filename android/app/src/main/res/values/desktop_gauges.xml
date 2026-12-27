@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_gauge_throttle_voltage">Tension papillon</string>
+    <string name="desktop_gauge_trim">Correction lambda</string>
+    <string name="desktop_gauge_lambda_estimate">Lambda estimée</string>
+    <string name="desktop_gauge_dwell">Dwell</string>
+    <string name="desktop_gauge_air">Température air</string>
+    <string name="desktop_gauge_iac">Position pas à pas</string>
+    <string name="desktop_gauge_injection">Injection calculée 1</string>
+    <string name="desktop_gauge_advance">Avance allumage</string>
+    <string name="desktop_gauge_system">État système</string>
+    <string name="desktop_gauge_steps">pas</string>
+    <string name="desktop_gauge_fault">Défaut ECU signalé</string>
+    <string name="desktop_gauge_clear">Aucun défaut identifié</string>
+    <string name="desktop_gauge_unknown">État non confirmé</string>
+    <string name="desktop_gauge_backup">Valeur de secours utilisée</string>
+    <string name="desktop_gauge_system_hint">Surveillance des défauts ECU</string>
+    <string name="desktop_gauge_help">Cadrans de la page Aperçu Windows repris dans le même ordre. Les aiguilles orange utilisent les mesures reçues ; une valeur absente reste --, sans aiguille. Les courbes affichent au maximum deux minutes de réceptions, sans interpolation entre données manquantes. Les zones de couleur reprennent les repères visuels Windows, pas des limites universelles. MEMS 2J : MAP acquis, lambda estimée à partir du mot interne, Dwell 1 et injection calculée 1 ; position IAC en pas. MEMS 3 : cadrans non disponibles masqués comme sur Windows. Aucun envoi de commande par les cadrans.</string>
+</resources>

@@ -114,6 +114,7 @@ public final class MainActivity extends Activity {
     private long analysisEpoch;
     private Button analyzeSession,reportSession;
     private EngineInstrumentsView engineInstruments;
+    private final AtomicBoolean overviewSelected=new AtomicBoolean(true), overviewEnabled=new AtomicBoolean(true);
     // Canonical Windows page order (uishell.cpp kTabs), independent of ECU state.
     private static final int OVERVIEW=0,INJECTION=1,SETTINGS=2,ACTUATORS=3,ERRORS=4,DIAGNOSTIC=5,IA=6,
         ANALYSIS=7,MEASUREMENTS=8,WORKSHOP=9,DATA=10,DATABASE=11,INTERACTIVE=12,USB_CABLE=13,OTHER_ECUS=14,CONNECTION_TESTS=15;
@@ -382,12 +383,14 @@ public final class MainActivity extends Activity {
         family.setSelection(AppPreferences.defaultFamily(this),false);
         familyColumn.addView(family,new LinearLayout.LayoutParams(-1,-2));
         root.addView(connectionRow,new LinearLayout.LayoutParams(-1,-2));
-        identity=label(getString(R.string.ecu_identity,"--"),15,WHITE);margin(root,identity,-2);
-        margin(root,label(getString(R.string.engine_measures),20,WHITE),-2);
-        CheckBox showInstruments=new CheckBox(this);showInstruments.setText(getString(R.string.instrument_toggle));showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);margin(root,showInstruments,-2);
+        LinearLayout gaugeHeader=new LinearLayout(this);gaugeHeader.setGravity(Gravity.CENTER_VERTICAL);
+        identity=label(getString(R.string.ecu_identity,"--"),13,WHITE);identity.setMaxLines(2);
+        gaugeHeader.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
+        CheckBox showInstruments=new CheckBox(this);showInstruments.setText(getString(R.string.instrument_toggle));showInstruments.setTextSize(12);showInstruments.setTextColor(WHITE);showInstruments.setChecked(true);
+        gaugeHeader.addView(showInstruments,new LinearLayout.LayoutParams(-2,-2));margin(root,gaugeHeader,-2);
         engineInstruments=new EngineInstrumentsView(this);margin(root,engineInstruments,-2);
-        Button instrumentHelp=button(getString(R.string.instrument_help));margin(root,instrumentHelp,-2);instrumentHelp.setOnClickListener(v->showHelpText(getString(R.string.instrument_help),getString(R.string.instrument_explanation)));
-        showInstruments.setOnCheckedChangeListener((v,checked)->engineInstruments.setVisibility(checked?View.VISIBLE:View.GONE));
+        Button instrumentHelp=button(getString(R.string.instrument_help));margin(root,instrumentHelp,-2);instrumentHelp.setOnClickListener(v->showHelpText(getString(R.string.instrument_help),getString(R.string.desktop_gauge_help)));
+        showInstruments.setOnCheckedChangeListener((v,checked)->{overviewEnabled.set(checked);engineInstruments.setVisibility(checked?View.VISIBLE:View.GONE);});
         root=pageRoots[MEASUREMENTS];
         addValue(root,"rpm","Régime","tr/min");
         addValue(root,"coolant_c","Liquide de refroidissement","°C");
@@ -682,7 +685,7 @@ public final class MainActivity extends Activity {
         // A saved selection from an earlier build must not reopen a hidden page.
         if(rank==IA||rank==DATABASE)rank=OVERVIEW;
         if(rank<0||rank>=desktopPages.length||desktopPages[rank]==null)return;
-        currentPage=rank;
+        currentPage=rank;overviewSelected.set(rank==OVERVIEW);
         if(commandHosts[rank]!=null){
             moveCommandPanel(workshopPanel,commandHosts[rank]);
             moveCommandPanel(workshop2jPanel,commandHosts[rank]);
@@ -720,6 +723,7 @@ public final class MainActivity extends Activity {
     }
     private void displayEngineFamily(int selectedFamily){
         if(selectedFamily<0||selectedFamily>3)return;
+        if(engineInstruments!=null)engineInstruments.setFamily(selectedFamily);
         boolean rosco=selectedFamily<=1, is2j=selectedFamily==2, is3=selectedFamily==3;
         mems2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         mems3Panel.setVisibility(is3?View.VISIBLE:View.GONE);
@@ -1113,15 +1117,19 @@ public final class MainActivity extends Activity {
         d.setShape(android.graphics.drawable.GradientDrawable.OVAL);d.setColor(color);d.setStroke(dp(1),palette.track);lamp.setBackground(d);
     }
     private void setDtcColor(int index,int color){dtc[index].setTextColor(color);setLamp(dtcLamps[index],color);}
+    private void setFaultIndicator(int color){
+        setLamp(faultLamp,color);
+        if(engineInstruments!=null)engineInstruments.setFaultState(color==RED?EngineInstrumentsView.FAULT_PRESENT:color==GREEN?EngineInstrumentsView.FAULT_CLEAR:EngineInstrumentsView.FAULT_UNKNOWN);
+    }
     private void setStatus(String s,int color,String message){status.setText(s);status.setTextColor(color);bar.setBackgroundColor(color);detail.setText(message);setLamp(connectionLamp,color);}
     private void setFamilyStatus(int index,String s,int color,String message){
         setStatus(s,color,message);
-        if(index<4)return;
+        if(index<4){if(engineInstruments!=null)engineInstruments.setConnection(color==GREEN,color==ORANGE);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
     private void clearValues(){
-        faultAlertHistory.reset();setLamp(faultLamp,GREY);if(faultTone!=null)faultTone.stopTone();
+        faultAlertHistory.reset();setFaultIndicator(GREY);if(faultTone!=null)faultTone.stopTone();
         resetLivePlot();resetMode4Plot();if(mode4LivePanel!=null)mode4LivePanel.setVisibility(View.GONE);if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
         if(ram2jStatus!=null)ram2jStatus.setText("--");
         if(mems3Vin!=null)mems3Vin.setText("VIN : --");
@@ -1383,7 +1391,8 @@ public final class MainActivity extends Activity {
                         String id=ecu.connect();journal.identity(id);
                         connected(cancelled,selectedFamily,id,is3?"MEMS 3 / K-Line USB":"MEMS 2J / K-Line USB");
                         while(!cancelled.get()){
-                            KwpSample sample=ecu.readSample(is3?Mems2jMeasurements.Group.BASIC:mems2jGroup.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,sample.faults());
+                            boolean overview=!is3&&overviewSelected.get();
+                            KwpSample sample=ecu.readSample(is3||overview?Mems2jMeasurements.Group.BASIC:mems2jGroup.get(),overview&&overviewEnabled.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,sample.faults());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             if(is3&&!cancelled.get()&&request3.getAndSet(false)){
                                 Mems3FaultClear.Result result=ecu.clearMems3Faults();String message=result.description();journal.accept(message);journal.outcome(message);
@@ -1694,14 +1703,14 @@ public final class MainActivity extends Activity {
         }
     }
     private void showKwpSample(KwpSample sample){
-        showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values());plotLive(sample.receivedAtMs,sample.values());
+        showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values(),sample.receivedAtMs);plotLive(sample.receivedAtMs,sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText(getString(R.string.ecu_identity,sample.identityReport()));}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());
         if(activeFamily!=2&&activeFamily!=3||activeFamily==2&&!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)||activeFamily==3&&!clear3Waiting){
             kwpFaults.setText(sample.faults());
             KwpDtc.Result report=activeFamily==3?KwpDtc.mems3(sample.faultPayload()):KwpDtc.mems2j(sample.faultPayload());
-            setLamp(faultLamp,!report.received?GREY:report.recognized>0?RED:report.complete&&!report.unknown?GREEN:ORANGE);
+            setFaultIndicator(!report.received?GREY:report.recognized>0?RED:report.complete&&!report.unknown?GREEN:ORANGE);
             if(activeFamily==2?faultAlertHistory.observeKwp2j(sample.faultPayload()):activeFamily==3&&faultAlertHistory.observeKwp3(sample.faultPayload()))notifyNewFault();
         }
         if(activeFamily==3){clear3Ready=true;update3Controls();}
@@ -2784,7 +2793,7 @@ public final class MainActivity extends Activity {
         }catch(RuntimeException ignored){/* visual indication remains active if sound is unavailable */}
     }
     private void showSample(RoscoSample sample){
-        showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values());plotLive(sample.receivedAtMs,sample.values());
+        showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values(),sample.receivedAtMs);plotLive(sample.receivedAtMs,sample.values());
         boolean newFault=false,anyDtc=false,anyFault=false,allDtc=true;
         for(int i=0;i<6;i++){
             RoscoDtc.Group result=sample.dtcGroup(i);
@@ -2794,7 +2803,7 @@ public final class MainActivity extends Activity {
             anyDtc|=!result.missing&&!result.notUsed;anyFault|=result.faultBits!=0;
             allDtc&=result.notUsed||(!result.missing&&result.verified);
         }
-        setLamp(faultLamp,anyFault?RED:!anyDtc?GREY:allDtc?GREEN:ORANGE);
+        setFaultIndicator(anyFault?RED:!anyDtc?GREY:allDtc?GREEN:ORANGE);
         if(newFault)notifyNewFault();
         raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
         roscoDtcReady=!sample.dtcBytes().isEmpty();

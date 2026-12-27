@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_gauge_throttle_voltage">Tensión mariposa</string>
+    <string name="desktop_gauge_trim">Corrección lambda</string>
+    <string name="desktop_gauge_lambda_estimate">Lambda estimada</string>
+    <string name="desktop_gauge_dwell">Tiempo de carga</string>
+    <string name="desktop_gauge_air">Temperatura del aire</string>
+    <string name="desktop_gauge_iac">Posición paso a paso</string>
+    <string name="desktop_gauge_injection">Inyección calculada 1</string>
+    <string name="desktop_gauge_advance">Avance de encendido</string>
+    <string name="desktop_gauge_system">Estado del sistema</string>
+    <string name="desktop_gauge_steps">pasos</string>
+    <string name="desktop_gauge_fault">Fallo ECU notificado</string>
+    <string name="desktop_gauge_clear">Ningún fallo identificado</string>
+    <string name="desktop_gauge_unknown">Estado sin confirmar</string>
+    <string name="desktop_gauge_backup">Valor sustitutivo activo</string>
+    <string name="desktop_gauge_system_hint">Supervisión de fallos ECU</string>
+    <string name="desktop_gauge_help">Indicadores de la vista general de Windows en el mismo orden. Las agujas naranjas siguen las medidas recibidas; una medida ausente queda -- sin aguja. Las curvas muestran hasta dos minutos sin unir los datos ausentes. Las zonas de color son referencias visuales de Windows. MEMS 2J: MAP adquirido, lambda estimada, carga 1 e inyección calculada 1; IAC en pasos. MEMS 3: se ocultan los indicadores no disponibles como en Windows. No se envían órdenes a la ECU.</string>
+</resources>
