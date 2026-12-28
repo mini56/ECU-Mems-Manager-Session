@@ -382,3 +382,8 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - Réglages : cinq cadrans dont régime central, quatre voyants, quatre lignes de correction −/+, sauvegarde/remise à zéro/réinitialisation. Boutons raccordés aux actions et confirmations existantes ; non disponibles hors connexion, en simulation ou si non prises en charge (dont décroissance 2J et commandes MEMS 3).
 - 2J : acquisition séquentielle des seules lectures 21 / fenêtres RAM utiles aux pages. Aucun changement de DLL, de protocole d’écriture, de branche Windows ou de périmètre MEMS 3. Simulation explicitement fictive ; aucune écriture ni journal ECU.
 - Contrôle matériel USB et comparaison visuelle sur appareil à effectuer après compilation.
+
+## 28/12/2026 — Fidélité des cadrans Injection et Réglages, agrandissement
+- Rendu Android séparé des deux modèles Windows existants : InjectionGaugeCard (188×210) de mappedinjection_runtime_part1.inc et SettingsGauge (petits 176×166, compte-tours central 310×300) de settingspage.cpp. Anneaux, graduations, aiguille polygonale et affichage numérique reprennent les coordonnées et couleurs de ces sources, en thèmes sombre et clair.
+- Réglages : proportions Windows 10:18:10 ; hauteur recalculée suivant la largeur réellement disponible (minimum 280 dp au lieu de 210), défilement vertical préservé pour les commandes, menu rétractable inchangé. Échelles usuelles d'avance et lambda rétablies, plages adaptées au 2J conservées.
+- Aucune nouvelle commande ni modification du transport, de la DLL ou des sources Windows. Vérification visuelle sur appareil encore nécessaire.

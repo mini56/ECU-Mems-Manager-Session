@@ -24,9 +24,9 @@ final class DesktopEnginePages {
     interface Command { void run(int index,Button button); }
     DesktopEnginePages(Context c,LinearLayout ip,LinearLayout sp,Command command,Runnable stop){
         context=c;palette=new UiPalette(UiPalette.light(c));
-        LinearLayout gauges=row();
-        for(int i=0;i<4;i++){injection[i]=new Dial(c);weighted(gauges,injection[i],1,dp(166));}
-        ip.addView(gauges);
+        LinearLayout gauges=new GaugeRow(c,true);
+        for(int i=0;i<4;i++){injection[i]=new Dial(c,DialKind.INJECTION);weighted(gauges,injection[i],1,dp(210));}
+        ip.addView(gauges,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout under=row();history=new History(c);weighted(under,history,3,dp(175));
         LinearLayout data=column();data.setPadding(dp(8),dp(4),dp(8),dp(4));data.setBackgroundColor(palette.panel);
         String[] names={"Firmware",tr(R.string.engpage_base_raw),tr(R.string.engpage_trans_raw),tr(R.string.engpage_counter_raw),tr(R.string.engpage_read_mode)};
@@ -36,13 +36,15 @@ final class DesktopEnginePages {
         weighted(controls,startMode4,1,-2);weighted(controls,stopMode4,1,-2);ip.addView(controls);
         startMode4.setOnClickListener(v->command.run(11,startMode4));stopMode4.setOnClickListener(v->stop.run());
         injectionResult=text("--",13,palette.muted);ip.addView(injectionResult);
-        LinearLayout upper=row(),left=column(),right=column();
-        for(int i=0;i<5;i++)settings[i]=new Dial(c);
-        left.addView(settings[0],new LinearLayout.LayoutParams(-1,dp(105)));
-        left.addView(settings[1],new LinearLayout.LayoutParams(-1,dp(105)));
-        right.addView(settings[3],new LinearLayout.LayoutParams(-1,dp(105)));
-        right.addView(settings[4],new LinearLayout.LayoutParams(-1,dp(105)));
-        weighted(upper,left,1,dp(210));weighted(upper,settings[2],1.6f,dp(210));weighted(upper,right,1,dp(210));sp.addView(upper);
+        LinearLayout upper=new GaugeRow(c,false),left=column(),right=column();
+        settings[0]=new Dial(c,DialKind.IDLE);settings[1]=new Dial(c,DialKind.ADVANCE);
+        settings[2]=new Dial(c,DialKind.RPM);settings[3]=new Dial(c,DialKind.TRIM);settings[4]=new Dial(c,DialKind.LAMBDA);
+        left.addView(settings[0],new LinearLayout.LayoutParams(-1,dp(166)));
+        left.addView(settings[1],new LinearLayout.LayoutParams(-1,dp(166)));
+        right.addView(settings[3],new LinearLayout.LayoutParams(-1,dp(166)));
+        right.addView(settings[4],new LinearLayout.LayoutParams(-1,dp(166)));
+        weighted(upper,left,10,dp(332));weighted(upper,settings[2],18,dp(332));weighted(upper,right,10,dp(332));
+        sp.addView(upper,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout lights=row();String[] lampNames={tr(R.string.engpage_idle_contact),tr(R.string.engpage_closed_loop),tr(R.string.engpage_iac_min),tr(R.string.engpage_lambda_valid)};
         for(int i=0;i<4;i++){lamps[i]=text("● "+lampNames[i],12,palette.grey);lamps[i].setTag(lampNames[i]);lamps[i].setGravity(Gravity.CENTER);weighted(lights,lamps[i],1,-2);}
         sp.addView(lights);
@@ -72,11 +74,11 @@ final class DesktopEnginePages {
         injection[1].config(tr(R.string.engpage_base_inj),"ms",0,20);
         injection[2].config(tr(R.string.engpage_trans_inj),f==2?"%":"ms",f==2?-100:0,f==2?100:5);
         injection[3].config(tr(R.string.engpage_trans_state),"brut",0,40);
-        settings[0].config(tr(R.string.engpage_idle_error),"tr/min",f==2?-200:0,200);
-        settings[1].config(tr(R.string.engpage_advance),"°",-20,60);
+        settings[0].config(tr(R.string.engpage_idle_error),"tr/min",f>=2?-200:0,200);
+        settings[1].config(tr(R.string.engpage_advance),"°",0,40);
         settings[2].config(tr(R.string.engpage_rpm),"tr/min",0,2000);
         settings[3].config(tr(R.string.engpage_lambda_correction),"%",f<=1?-20:0,f<=1?20:200);
-        settings[4].config(f==2?tr(R.string.engpage_lambda_estimated):tr(R.string.engpage_lambda_sensor),"mV",0,1000);
+        settings[4].config(f==2?tr(R.string.engpage_lambda_estimated):tr(R.string.engpage_lambda_sensor),"mV",0,f==2?1000:900);
         startMode4.setVisibility(f<=1?View.VISIBLE:View.GONE);stopMode4.setVisibility(f<=1?View.VISIBLE:View.GONE);
     }
     void clear(){
@@ -133,24 +135,149 @@ final class DesktopEnginePages {
         for(Dial d:settings)d.value(null);for(int i=0;i<4;i++)lamp(i,null);for(TextView t:corrections)t.setText("--");
     }
     private void drawInjection(long at,Double a,Double b,Double c,Double d){injection[0].value(a);injection[1].value(b);injection[2].value(c);injection[3].value(d);history.add(at,a,b);}
+    /** Preserve Windows' four equal Injection cards and 10:18:10 Settings grid.
+     * Measurement follows the actual available page width, including a collapsed
+     * navigation rail. Leave the existing vertical page scroll available. */
+    private final class GaugeRow extends LinearLayout {
+        final boolean injectionRow;
+        GaugeRow(Context c,boolean injectionRow){super(c);this.injectionRow=injectionRow;setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int width=MeasureSpec.getSize(widthSpec),n=getChildCount();
+            if(width>0&&n>0){
+                int useful=Math.max(1,width-dp(4)*n);
+                int h=injectionRow?Math.max(dp(150),Math.round(useful/4f*210f/188f)):
+                    Math.max(dp(280),Math.round(useful*332f/662f));
+                if(!injectionRow)h=(h+1)&~1;
+                for(int i=0;i<n;i++){
+                    View child=getChildAt(i);child.getLayoutParams().height=h;
+                    if(!injectionRow&&child instanceof LinearLayout){
+                        LinearLayout side=(LinearLayout)child;
+                        for(int j=0;j<side.getChildCount();j++)side.getChildAt(j).getLayoutParams().height=h/2;
+                    }
+                }
+            }
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+    private enum DialKind { INJECTION, IDLE, ADVANCE, RPM, TRIM, LAMBDA }
+
+    /** Direct Canvas port of the project's Windows InjectionGaugeCard
+     * (mappedinjection_runtime_part1.inc) and SettingsGauge (settingspage.cpp).
+     * Keep each original design coordinate system, including the bezel,
+     * graduated scale, filled orange needle and internal digital readout.
+     * Only the rendering and available screen area change. */
     private final class Dial extends View {
-        final Paint p=new Paint(3);String title="",unit="";double min=0,max=100;Double number;
-        Dial(Context c){super(c);}
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+        final RectF rect=new RectF();final Path path=new Path();
+        final DialKind kind;String title="",unit="";double min=0,max=100;Double number;
+        Dial(Context c,DialKind k){super(c);kind=k;}
         void config(String t,String u,double low,double high){title=t;unit=u;min=low;max=high;value(null);}
         void value(Double n){number=n;setContentDescription(title+" : "+display(n,unit));invalidate();}
-        void color(int c){p.setColor(c);p.setStyle(Paint.Style.FILL);p.setShader(null);}
-        void line(Canvas c,String s,float x,float y,float size,int col){color(col);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(size);c.drawText(s,x,y,p);}
+        int theme(int dark,int light){return palette.light?light:dark;}
+        void fill(int col){p.setShader(null);p.setColor(col);p.setStyle(Paint.Style.FILL);}
+        void stroke(int col,float thickness){p.setShader(null);p.setColor(col);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(thickness);p.setStrokeCap(Paint.Cap.ROUND);}
+        void circle(Canvas c,float cx,float cy,float radius,int color){fill(color);c.drawCircle(cx,cy,radius,p);}
+        void border(Canvas c,float cx,float cy,float radius,int color,float width){stroke(color,width);c.drawCircle(cx,cy,radius,p);}
+        String fmt(double v,int precision){return String.format(getResources().getConfiguration().getLocales().get(0),"%."+precision+"f",v);}
+        void line(Canvas c,String s,float x,float y,float size,int col,float maxWidth,boolean bold){
+            fill(col);p.setTypeface(bold?Typeface.create(Typeface.DEFAULT,Typeface.BOLD):Typeface.DEFAULT);
+            p.setTextAlign(Paint.Align.CENTER);p.setTextSize(size);float measured=p.measureText(s);
+            if(measured>maxWidth&&measured>0)p.setTextSize(size*maxWidth/measured);
+            c.drawText(s,x,y-(p.ascent()+p.descent())/2,p);
+        }
+        String heading(){return title.toUpperCase(getResources().getConfiguration().getLocales().get(0));}
+        // All instruments in one page share the same screen-space heading size.
+        float headingPx(){
+            float size=dp(12);Dial[] peers=kind==DialKind.INJECTION?injection:settings;
+            p.setTypeface(Typeface.create(Typeface.DEFAULT,Typeface.BOLD));p.setTextSize(size);
+            for(Dial d:peers)if(d!=null&&d.getWidth()>0){
+                float text=p.measureText(d.heading());
+                if(text>0)size=Math.min(size,dp(12)*Math.max(1,d.getWidth()-dp(12))/text);
+                if(kind!=DialKind.INJECTION&&d.getHeight()>0){
+                    boolean large=d.kind==DialKind.RPM;
+                    float peerScale=Math.min(d.getWidth()/(large?310f:176f),Math.max(1,d.getHeight()-(large?dp(30):0))/(large?300f:166f));
+                    size=Math.min(size,14*peerScale);
+                }
+            }
+            return size;
+        }
+        void arc(Canvas c,float cx,float cy,float radius,double low,double high,double lo,double hi,int col,float width){
+            lo=Math.max(lo,low);hi=Math.min(hi,high);if(hi<=lo||high<=low)return;
+            rect.set(cx-radius,cy-radius,cx+radius,cy+radius);stroke(col,width);
+            c.drawArc(rect,135+270*(float)((lo-low)/(high-low)),270*(float)((hi-lo)/(high-low)),false,p);
+        }
+        void tick(Canvas c,float cx,float cy,float outer,float inner,double fraction,int col,float width){
+            double a=Math.toRadians(135+270*fraction);float dx=(float)Math.cos(a),dy=(float)Math.sin(a);
+            stroke(col,width);p.setStrokeCap(Paint.Cap.BUTT);c.drawLine(cx+dx*inner,cy+dy*inner,cx+dx*outer,cy+dy*outer,p);
+        }
+        void needle(Canvas c,float cx,float cy,float r,double low,double high,float tipInset,float halfWidth,float tail,int col){
+            double fraction=Math.max(0,Math.min(1,((number==null?0:number)-low)/(high-low)));
+            double a=Math.toRadians(135+270*fraction);float dx=(float)Math.cos(a),dy=(float)Math.sin(a);
+            path.reset();path.moveTo(cx+dx*(r-tipInset),cy+dy*(r-tipInset));
+            path.lineTo(cx-dy*halfWidth,cy+dx*halfWidth);path.lineTo(cx-dx*tail,cy-dy*tail);
+            path.lineTo(cx+dy*halfWidth,cy-dx*halfWidth);path.close();fill(col);c.drawPath(path,p);
+        }
+        double upper(){return number!=null&&number>max?Math.ceil(number/Math.max(1,max))*Math.max(1,max):max;}
+        double lower(){return number!=null&&number<min?Math.floor(number/Math.max(1,Math.abs(min)))*Math.max(1,Math.abs(min)):min;}
+        String reading(boolean inj,double low,double high){return number==null?"--":fmt(number,inj?("ms".equals(unit)?2:0):(Math.abs(high-low)<=50?1:0));}
         @Override protected void onDraw(Canvas c){
-            super.onDraw(c);float w=getWidth(),h=getHeight(),cx=w/2,cy=h*.49f,r=Math.min(w*.44f,h*.39f);if(r<8)return;
-            color(palette.panel);c.drawRoundRect(new RectF(0,0,w,h),dp(5),dp(5),p);
-            line(c,title,cx,dp(14),Math.min(dp(12),w/(Math.max(1,title.length())*.55f)),palette.text);
-            p.setShader(new RadialGradient(cx,cy,r,new int[]{palette.plot,palette.panel,palette.track,0xff77838d,palette.track},new float[]{0,.78f,.88f,.95f,1},Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r,p);p.setShader(null);
-            double upper=number!=null&&number>max?Math.ceil(number/max)*max:max;double lower=number!=null&&number<min?Math.floor(number/Math.max(1,Math.abs(min)))*Math.max(1,Math.abs(min)):min;
-            for(int i=0;i<=20;i++){double a=Math.toRadians(135+270*i/20.0);float inner=r*(i%5==0?.79f:.85f);color(i%5==0?palette.text:palette.muted);p.setStrokeWidth(i%5==0?dp(1.7f):dp(1));c.drawLine(cx+(float)Math.cos(a)*inner,cy+(float)Math.sin(a)*inner,cx+(float)Math.cos(a)*r*.91f,cy+(float)Math.sin(a)*r*.91f,p);
-                if(i%5==0){String n=String.format(Locale.ROOT,"%.0f",lower+(upper-lower)*i/20);line(c,n,cx+(float)Math.cos(a)*r*.64f,cy+(float)Math.sin(a)*r*.64f+r*.04f,Math.min(dp(10),r*.16f),palette.muted);}}
-            double fraction=Math.max(0,Math.min(1,((number==null?0:number)-lower)/(upper-lower)));double angle=Math.toRadians(135+270*fraction);
-            color(palette.accent);p.setStrokeWidth(dp(2.5f));p.setStrokeCap(Paint.Cap.ROUND);c.drawLine(cx-(float)Math.cos(angle)*r*.15f,cy-(float)Math.sin(angle)*r*.15f,cx+(float)Math.cos(angle)*r*.76f,cy+(float)Math.sin(angle)*r*.76f,p);c.drawCircle(cx,cy,dp(4),p);
-            line(c,display(number,unit),cx,h-dp(8),Math.min(dp(16),w*.14f),palette.text);
+            super.onDraw(c);if(getWidth()<=0||getHeight()<=0)return;
+            if(kind==DialKind.INJECTION)drawInjectionCard(c);else drawSettingsGauge(c);
+        }
+        void drawInjectionCard(Canvas c){
+            final float bw=188,bh=210,cx=94,cy=105,r=70;
+            final float scale=Math.min(getWidth()/bw,getHeight()/bh);if(scale<=0)return;
+            final float headingSize=headingPx()/scale;int fg=theme(0xffeef2f4,0xff101820);
+            final double low=lower(),high=upper();
+            c.save();c.translate((getWidth()-bw*scale)/2,(getHeight()-bh*scale)/2);c.scale(scale,scale);
+            rect.set(.5f,.5f,187.5f,209.5f);fill(theme(0xff0c1217,0xffffffff));c.drawRoundRect(rect,5,5,p);
+            stroke(theme(0xff34414a,0xffc5cfd7),1);c.drawRoundRect(rect,5,5,p);
+            line(c,heading(),cx,15,Math.min(12,headingSize),fg,176,true);
+            stroke(theme(0xff27333b,0xffcbd5dd),1);c.drawLine(8,26,180,26,p);
+            if(palette.light){
+                fill(0xffffffff);p.setShader(new RadialGradient(cx-12,cy-16,r*1.25f,new int[]{0xfff9fafb,0xffa1aab3,0xffeef1f4,0xffadb7c0,0xffe5eaee},new float[]{0,.22f,.52f,.83f,1},Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r,p);
+                border(c,cx,cy,r,0xff8996a0,1.2f);circle(c,cx,cy,r-5,0xffffffff);border(c,cx,cy,r-5,0xffcdd4da,5);
+            }else{circle(c,cx,cy,r,0xff060a0d);border(c,cx,cy,r,0xff66727a,1.2f);}
+            arc(c,cx,cy,58,low,high,low,high,theme(0xff38434a,0xffa4afb9),2);
+            for(int i=0;i<=40;i++){boolean major=i%10==0;tick(c,cx,cy,r-8,r-(major?20:14),i/40d,major?fg:theme(0xff74818a,0xff56636e),major?1.4f:.7f);}
+            for(int i=0;i<=4;i++){double v=low+(high-low)*i/4,a=Math.toRadians(135+270*i/4d);
+                line(c,fmt(v,high<=6&&Math.abs(v-Math.rint(v))>=.01?1:0),cx+(float)Math.cos(a)*(r-31),cy+(float)Math.sin(a)*(r-31),8,fg,36,true);}
+            needle(c,cx,cy,r,low,high,14,3.2f,10,0xffff7417);circle(c,cx,cy,6,0xff293239);
+            line(c,reading(true,low,high),cx,144,24,theme(0xffffffff,0xff101820),108,true);
+            line(c,unit,cx,165,11,theme(0xffd0d8dc,0xff101820),98,true);c.restore();
+        }
+        void drawSettingsGauge(Canvas c){
+            final boolean large=kind==DialKind.RPM;final float bw=large?310:176,bh=large?300:166;
+            final float usableHeight=Math.max(1,getHeight()-(large?dp(30):0));
+            final float scale=Math.min(getWidth()/bw,usableHeight/bh);if(scale<=0)return;
+            final float offX=(getWidth()-bw*scale)/2,offY=(usableHeight-bh*scale)/2;
+            final float cx=bw/2,cy=large?151:87,r=large?126:68;
+            double low=lower(),high=upper();if(kind==DialKind.IDLE&&family>=2){high=Math.max(high,Math.abs(low));low=-high;}
+            int fg=theme(0xffeef2f4,0xff101820);
+            line(c,heading(),getWidth()/2f,offY+10*scale,headingPx(),theme(0xffedf2f4,0xff101820),getWidth()-dp(12),true);
+            c.save();c.translate(offX,offY);c.scale(scale,scale);
+            fill(0xffffffff);p.setShader(new RadialGradient(cx-r*.18f,cy-r*.22f,r*1.15f,palette.light?
+                new int[]{0xfff9fafb,0xff9fa9b3,0xffeef1f4,0xffb0bac3,0xffe9edf1}:
+                new int[]{0xff5b646b,0xff2c343a,0xff11181d,0xff070b0e,0xff020304},
+                new float[]{0,.18f,.58f,.86f,1},Shader.TileMode.CLAMP));c.drawCircle(cx,cy,r,p);
+            border(c,cx,cy,r,theme(0xff6c7479,0xff87939d),large?2:1.35f);
+            circle(c,cx,cy,r-6,theme(0xff05090c,0xffffffff));border(c,cx,cy,r-6,theme(0xff11191e,0xffd5dce2),large?8:5);
+            border(c,cx,cy,r-12,theme(0xff3b474f,0xffacb8c2),large?1.5f:1);
+            arc(c,cx,cy,r-10,low,high,low,high,theme(0xff3a454d,0xff9aa7b2),large?2.8f:1.8f);
+            if(kind==DialKind.RPM)arc(c,cx,cy,r-10,low,high,high>=1900?1750:low+(high-low)*.875,high,0xffff3d32,7);
+            else if(kind==DialKind.IDLE&&family<=1)arc(c,cx,cy,r-10,low,high,high>=180?100:low+(high-low)*.6,high,0xffff3d32,4.5f);
+            int majors=kind==DialKind.LAMBDA?6:8,ticks=majors*5;
+            for(int i=0;i<=ticks;i++){boolean major=i%5==0;float outer=r-(large?9:6.5f),length=major?(large?15:9):(large?7:4);
+                tick(c,cx,cy,outer,outer-length,i/(double)ticks,major?fg:theme(0xff89949b,0xff53606b),major?(large?2:1.2f):(large?1:.62f));}
+            float labelR=r-(large?38:25);
+            for(int i=0;i<=majors;i++){double v=low+(high-low)*i/majors,a=Math.toRadians(135+270*i/(double)majors);
+                line(c,fmt(v,0),cx+(float)Math.cos(a)*labelR,cy+(float)Math.sin(a)*labelR,large?12.3f:9.7f,fg,large?56:36,false);}
+            needle(c,cx,cy,r,low,high,large?24:14,large?4.2f:2.8f,large?14:8,0xffff7a00);
+            circle(c,cx,cy,large?10:6,0xff273038);border(c,cx,cy,large?10:6,0xff707980,large?1.3f:1);
+            circle(c,cx,cy,large?6:3.5f,0xff11171b);
+            line(c,reading(false,low,high),cx,cy+(large?74:37),large?30.7f:19.3f,theme(0xffffffff,0xff101820),large?124:80,true);
+            line(c,unit,cx,cy+(large?108.5f:51.5f),large?12.3f:10.1f,theme(0xffd4dbe0,0xff101820),large?110:86,true);
+            c.restore();
         }
     }
     private final class History extends View{
