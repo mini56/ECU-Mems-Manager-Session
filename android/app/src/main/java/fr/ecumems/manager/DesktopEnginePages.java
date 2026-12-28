@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.*;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.*;
 import fr.ecumems.manager.core.RoscoMode4Live;
 import java.util.*;
@@ -36,18 +37,19 @@ final class DesktopEnginePages {
         weighted(controls,startMode4,1,-2);weighted(controls,stopMode4,1,-2);ip.addView(controls);
         startMode4.setOnClickListener(v->command.run(11,startMode4));stopMode4.setOnClickListener(v->stop.run());
         injectionResult=text("--",13,palette.muted);ip.addView(injectionResult);
-        LinearLayout upper=new GaugeRow(c,false),left=column(),right=column();
+        GaugeRow upper=new GaugeRow(c,false);LinearLayout left=column(),right=column();
         settings[0]=new Dial(c,DialKind.IDLE);settings[1]=new Dial(c,DialKind.ADVANCE);
         settings[2]=new Dial(c,DialKind.RPM);settings[3]=new Dial(c,DialKind.TRIM);settings[4]=new Dial(c,DialKind.LAMBDA);
         left.addView(settings[0],new LinearLayout.LayoutParams(-1,dp(166)));
         left.addView(settings[1],new LinearLayout.LayoutParams(-1,dp(166)));
         right.addView(settings[3],new LinearLayout.LayoutParams(-1,dp(166)));
         right.addView(settings[4],new LinearLayout.LayoutParams(-1,dp(166)));
-        weighted(upper,left,10,dp(332));weighted(upper,settings[2],18,dp(332));weighted(upper,right,10,dp(332));
-        sp.addView(upper,new LinearLayout.LayoutParams(-1,-2));
+        weighted(upper,left,10,dp(220));weighted(upper,settings[2],18,dp(220));weighted(upper,right,10,dp(220));
+        // Reserve the space used by the real buttons before sizing the gauges.
+        LinearLayout lower=column();SettingsRows adjustments=new SettingsRows(c);
         LinearLayout lights=row();String[] lampNames={tr(R.string.engpage_idle_contact),tr(R.string.engpage_closed_loop),tr(R.string.engpage_iac_min),tr(R.string.engpage_lambda_valid)};
         for(int i=0;i<4;i++){lamps[i]=text("● "+lampNames[i],12,palette.grey);lamps[i].setTag(lampNames[i]);lamps[i].setGravity(Gravity.CENTER);weighted(lights,lamps[i],1,-2);}
-        sp.addView(lights);
+        lower.addView(lights,new LinearLayout.LayoutParams(-1,-2));
         String[] names2={tr(R.string.engpage_inj_correction),tr(R.string.engpage_idle_decay),tr(R.string.engpage_rpm_correction),tr(R.string.engpage_advance_correction)};
         for(int i=0;i<4;i++){
             LinearLayout r=row();TextView name=text(names2[i],14,palette.text);weighted(r,name,2,-2);
@@ -55,11 +57,14 @@ final class DesktopEnginePages {
             actions[minus]=button("−");actions[plus]=button("+");
             actions[minus].setContentDescription(names2[i]+" −");actions[plus].setContentDescription(names2[i]+" +");
             actions[minus].setOnClickListener(v->command.run(minus,actions[minus]));actions[plus].setOnClickListener(v->command.run(plus,actions[plus]));
-            weighted(r,actions[minus],0.65f,-2);corrections[i]=text("--",15,palette.text);corrections[i].setGravity(Gravity.CENTER);weighted(r,corrections[i],1.3f,-2);weighted(r,actions[plus],0.65f,-2);sp.addView(r);
+            weighted(r,actions[minus],0.65f,-2);corrections[i]=text("--",15,palette.text);corrections[i].setGravity(Gravity.CENTER);weighted(r,corrections[i],1.3f,-2);weighted(r,actions[plus],0.65f,-2);adjustments.addView(r);
         }
+        lower.addView(adjustments,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout end=row();String[] endNames={tr(R.string.engpage_save_correction),tr(R.string.engpage_zero_correction),tr(R.string.engpage_reset_ecu)};
         for(int i=8;i<11;i++){final int index=i;actions[i]=button(endNames[i-8]);actions[i].setOnClickListener(v->command.run(index,actions[index]));weighted(end,actions[i],1,-2);}
-        sp.addView(end);correctionResult=text("--",13,palette.muted);sp.addView(correctionResult);setFamily(0);
+        lower.addView(end,new LinearLayout.LayoutParams(-1,-2));correctionResult=text("--",13,palette.muted);lower.addView(correctionResult);
+        SettingsPanel panel=new SettingsPanel(c,sp,upper,lower,adjustments);
+        sp.addView(panel,new LinearLayout.LayoutParams(-1,-2));setFamily(0);
     }
     private String tr(int res){return context.getString(res);}
     private int dp(float v){return Math.round(v*context.getResources().getDisplayMetrics().density);}
@@ -135,18 +140,89 @@ final class DesktopEnginePages {
         for(Dial d:settings)d.value(null);for(int i=0;i<4;i++)lamp(i,null);for(TextView t:corrections)t.setText("--");
     }
     private void drawInjection(long at,Double a,Double b,Double c,Double d){injection[0].value(a);injection[1].value(b);injection[2].value(c);injection[3].value(d);history.add(at,a,b);}
+
+    /**
+     * Keep the four adjustment groups in the Windows order. Only on a compact
+     * landscape screen and with enough width, arrange them two per line, so
+     * the save/reset buttons do not end up below an unnecessarily tall panel.
+     */
+    private final class SettingsRows extends ViewGroup {
+        private boolean compact;private final int[] rowHeight=new int[4];
+        SettingsRows(Context c){super(c);}
+        boolean compact(boolean enabled){if(compact==enabled)return false;compact=enabled;forceLayout();return true;}
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int width=MeasureSpec.getSize(widthSpec),columns=compact?2:1;
+            int gap=columns==2?dp(6):0,colWidth=Math.max(1,(width-gap)/columns),total=0;
+            Arrays.fill(rowHeight,0);
+            for(int i=0;i<getChildCount();i++){
+                View child=getChildAt(i);
+                child.measure(MeasureSpec.makeMeasureSpec(colWidth,MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+                rowHeight[i/columns]=Math.max(rowHeight[i/columns],child.getMeasuredHeight());
+            }
+            for(int i=0;i<(getChildCount()+columns-1)/columns;i++)total+=rowHeight[i];
+            setMeasuredDimension(resolveSize(width,widthSpec),resolveSize(total,heightSpec));
+        }
+        @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
+            int columns=compact?2:1,gap=columns==2?dp(6):0;
+            int width=Math.max(1,(r-l-gap)/columns),y=0;
+            for(int i=0;i<getChildCount();i++){
+                View child=getChildAt(i);int x=(i%columns)*(width+gap);
+                int h=child.getMeasuredHeight(),top=y+(rowHeight[i/columns]-h)/2;
+                child.layout(x,top,x+width,top+h);
+                if(i%columns==columns-1)y+=rowHeight[i/columns];
+            }
+        }
+        @Override protected ViewGroup.LayoutParams generateDefaultLayoutParams(){return new ViewGroup.LayoutParams(-1,-2);}
+    }
+    private final class SettingsPanel extends LinearLayout {
+        final LinearLayout page,controls;final GaugeRow gauges;final SettingsRows rows;
+        final ScrollView viewport;
+        SettingsPanel(Context c,LinearLayout page,GaugeRow gauges,LinearLayout controls,SettingsRows rows){
+            super(c);setOrientation(VERTICAL);this.page=page;this.gauges=gauges;this.controls=controls;this.rows=rows;
+            viewport=page.getParent() instanceof ScrollView?(ScrollView)page.getParent():null;
+            addView(gauges,new LinearLayout.LayoutParams(-1,-2));addView(controls,new LinearLayout.LayoutParams(-1,-2));
+            if(viewport!=null)viewport.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(b-t!=ob-ot||r-l!=or-ol)requestLayout();
+            });
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec){
+            int w=MeasureSpec.getSize(widthSpec);
+            int ideal=Math.max(dp(170),Math.min(dp(224),Math.round(Math.max(1,w-dp(12))*332f/662f)));
+            int available=viewport==null?0:viewport.getHeight();
+            if(available>0){
+                available-=page.getPaddingTop()+page.getPaddingBottom()+viewport.getPaddingTop()+viewport.getPaddingBottom();
+                for(int i=0;i<page.getChildCount();i++){
+                    View sibling=page.getChildAt(i);
+                    if(sibling==this||sibling.getVisibility()==View.GONE)continue;
+                    available-=sibling.getMeasuredHeight();
+                    if(sibling.getLayoutParams() instanceof ViewGroup.MarginLayoutParams){
+                        ViewGroup.MarginLayoutParams margins=(ViewGroup.MarginLayoutParams)sibling.getLayoutParams();
+                        available-=margins.topMargin+margins.bottomMargin;
+                    }
+                }
+            }
+            if(rows.compact(w>=dp(360)&&available>0&&available<dp(430)))controls.forceLayout();
+            // Measure actual translated labels and command buttons before deciding how much space remains.
+            controls.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
+            int wanted=available>0?Math.max(dp(150),Math.min(ideal,available-controls.getMeasuredHeight()-dp(4))):ideal;
+            if(gauges.settingsHeight!=wanted){gauges.settingsHeight=wanted;gauges.forceLayout();}
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+
     /** Preserve Windows' four equal Injection cards and 10:18:10 Settings grid.
      * Measurement follows the actual available page width, including a collapsed
      * navigation rail. Leave the existing vertical page scroll available. */
     private final class GaugeRow extends LinearLayout {
-        final boolean injectionRow;
+        final boolean injectionRow;int settingsHeight;
         GaugeRow(Context c,boolean injectionRow){super(c);this.injectionRow=injectionRow;setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);}
         @Override protected void onMeasure(int widthSpec,int heightSpec){
             int width=MeasureSpec.getSize(widthSpec),n=getChildCount();
             if(width>0&&n>0){
                 int useful=Math.max(1,width-dp(4)*n);
                 int h=injectionRow?Math.max(dp(150),Math.round(useful/4f*210f/188f)):
-                    Math.max(dp(280),Math.round(useful*332f/662f));
+                    (settingsHeight>0?settingsHeight:dp(220));
                 if(!injectionRow)h=(h+1)&~1;
                 for(int i=0;i<n;i++){
                     View child=getChildAt(i);child.getLayoutParams().height=h;

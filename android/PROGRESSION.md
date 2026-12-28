@@ -387,3 +387,8 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - Rendu Android séparé des deux modèles Windows existants : InjectionGaugeCard (188×210) de mappedinjection_runtime_part1.inc et SettingsGauge (petits 176×166, compte-tours central 310×300) de settingspage.cpp. Anneaux, graduations, aiguille polygonale et affichage numérique reprennent les coordonnées et couleurs de ces sources, en thèmes sombre et clair.
 - Réglages : proportions Windows 10:18:10 ; hauteur recalculée suivant la largeur réellement disponible (minimum 280 dp au lieu de 210), défilement vertical préservé pour les commandes, menu rétractable inchangé. Échelles usuelles d'avance et lambda rétablies, plages adaptées au 2J conservées.
 - Aucune nouvelle commande ni modification du transport, de la DLL ou des sources Windows. Vérification visuelle sur appareil encore nécessaire.
+
+## 28/12/2026 — Réglages : accès aux commandes en paysage
+- Cadrans Windows conservés ; hauteur réduite et calculée après mesure de la zone de commandes visible. Maximum 224 dp (ancien minimum 280 dp), adaptation à la hauteur disponible et maintien du défilement pour les plus petits écrans.
+- Les quatre groupes de correction gardent leur ordre Windows ; deux groupes par ligne uniquement lorsque la hauteur est limitée et la largeur suffisante. Les boutons sauvegarde, remise à zéro et réinitialisation restent présents et raccordés aux mêmes actions.
+- Suppression du seul raccourci Tests atelier de l'onglet Réglages. Onglet Tests atelier et toutes ses fonctions conservés. Aucun changement de DLL, de commandes ECU ou d'acquisition.

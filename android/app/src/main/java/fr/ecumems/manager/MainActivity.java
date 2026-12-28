@@ -786,7 +786,6 @@ public final class MainActivity extends Activity {
         mirrorEngineStatus(workshopStatus,false);mirrorEngineStatus(settings2jStatus,true);
         addDesktopPageLink(pageRoots[INJECTION],MEASUREMENTS,R.string.desktop_page_measurements);
         addDesktopPageLink(pageRoots[INJECTION],WORKSHOP,R.string.desktop_page_workshop);
-        addDesktopPageLink(pageRoots[SETTINGS],WORKSHOP,R.string.desktop_page_workshop);
         actuator2jPanel=column();
         for(String k:live2j.keySet())if(k.startsWith("output_request_")||k.equals("purge_requested_percent"))projectValue(actuator2jPanel,live2j,k);
         margin(pageRoots[ACTUATORS],actuator2jPanel,-2);
