@@ -376,3 +376,9 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - 32 chaînes dans huit langues et sept tests unitaires source. Vérification statique avant commit, compilation et exécution des tests sur autorisation explicite. Cadrans, Simulation, quatorze pages visibles, Windows, DLL et périmètre MEMS 3 inchangés. Validation physique et visuelle à réaliser.
 
 - Run Android 19 (52127766853) : compilation Java interrompue par deux appels à `outputTransport()` sans méthode correspondante. Correctif : extraction du transport déjà employé par les tests atelier, réutilisé sans modifier les échanges, puis nouveau run demandé. Aucun changement de présentation, protocole MEMS 3 ou DLL.
+
+## 28/12/2026 — Parité des onglets Injection / Réglages
+- Injection : quatre cadrans permanents, historique des durées finale/base des 120 dernières secondes, données brutes et mode de lecture ; démarrage/arrêt Mode 4 explicites par la procédure existante.
+- Réglages : cinq cadrans dont régime central, quatre voyants, quatre lignes de correction −/+, sauvegarde/remise à zéro/réinitialisation. Boutons raccordés aux actions et confirmations existantes ; non disponibles hors connexion, en simulation ou si non prises en charge (dont décroissance 2J et commandes MEMS 3).
+- 2J : acquisition séquentielle des seules lectures 21 / fenêtres RAM utiles aux pages. Aucun changement de DLL, de protocole d’écriture, de branche Windows ou de périmètre MEMS 3. Simulation explicitement fictive ; aucune écriture ni journal ECU.
+- Contrôle matériel USB et comparaison visuelle sur appareil à effectuer après compilation.

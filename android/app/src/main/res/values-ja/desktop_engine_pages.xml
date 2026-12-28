@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engpage_base_raw">ベース生値</string>
+    <string name="engpage_trans_raw">過渡生値</string>
+    <string name="engpage_counter_raw">カウンター / 状態生値</string>
+    <string name="engpage_read_mode">読み取りモード</string>
+    <string name="engpage_start_mode4">モード4開始</string>
+    <string name="engpage_stop_mode4">モード4停止</string>
+    <string name="engpage_idle_contact">アイドル接点</string>
+    <string name="engpage_closed_loop">閉ループ</string>
+    <string name="engpage_iac_min">IAC 最小</string>
+    <string name="engpage_lambda_valid">ラムダ有効</string>
+    <string name="engpage_inj_correction">噴射補正</string>
+    <string name="engpage_idle_decay">アイドル減衰</string>
+    <string name="engpage_rpm_correction">回転数補正</string>
+    <string name="engpage_advance_correction">点火時期補正</string>
+    <string name="engpage_save_correction">補正を保存</string>
+    <string name="engpage_zero_correction">補正をリセット</string>
+    <string name="engpage_reset_ecu">ECU リセット</string>
+    <string name="engpage_final_inj">最終噴射</string>
+    <string name="engpage_base_inj">基本噴射</string>
+    <string name="engpage_trans_inj">過渡補正</string>
+    <string name="engpage_trans_state">過渡状態</string>
+    <string name="engpage_idle_error">アイドル偏差</string>
+    <string name="engpage_advance">点火時期</string>
+    <string name="engpage_rpm">エンジン回転数</string>
+    <string name="engpage_lambda_correction">ラムダ補正</string>
+    <string name="engpage_lambda_estimated">ラムダ推定値</string>
+    <string name="engpage_lambda_sensor">ラムダセンサー</string>
+    <string name="engpage_normal">通常モード</string>
+    <string name="engpage_normal_start4">通常 — モード4開始</string>
+    <string name="engpage_unavailable">利用不可</string>
+    <string name="engpage_simulation">シミュレーション</string>
+    <string name="engpage_yes">はい</string>
+    <string name="engpage_no">いいえ</string>
+    <string name="engpage_final_legend">● 最終</string>
+    <string name="engpage_base_legend">● 基本</string>
+    <string name="engpage_history">最終・基本噴射 — 120秒</string>
+</resources>

@@ -38,6 +38,12 @@ public final class EcuSimulation {
         v.put("lambda_mv",family==2?lambda*4.5:lambda);
         if(family!=3){
             v.put("battery_v",battery);v.put("idle_steps",iac);
+            v.put("throttle_closed",load<.02?1d:0d);v.put("closed_loop",1d);
+            v.put("injection_calculated1_ms",injection);v.put("injection_base1_ms",injection/(1+.08*load));
+            v.put("injection_transient_state",load>.05?2d:0d);
+            if(family==2){v.put("rpm_error",rpm-850);v.put("ignition_advance_deg",advance);v.put("injection_transient_percent",8*load);
+                v.put("injection_adaptation_us",trim*35);v.put("idle_learned_base_steps",35d);v.put("idle_target_correction_rpm",trim*4);v.put("ignition_correction_deg",trim*.45);}
+            else{v.put("idle_deviation_rpm",Math.abs(rpm-850));v.put("idle_switch_raw",load<.02?0d:1d);v.put("crank_signal_raw",16d);v.put("lambda_status_raw",1d);v.put("mode4_injection_transient_ms",injection-injection/(1+.08*load));}
             if(family<2){
                 v.put("coil_us",dwell*1000);v.put("ignition_advance_deg",advance);
                 v.put("ignition_adjustment_deg",trim*.45);

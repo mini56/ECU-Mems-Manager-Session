@@ -229,6 +229,7 @@ public final class Mems2jRamMeasurements {
         for(int i=0;i<banks;i++){
             int b=i+1;fuel.add(f("injection_corrected"+b+"_ms","Injection corrigée banc "+b,"ms",corrected+4*i,4,0.001));
             fuel.add(f("injection_base"+b+"_ms","Injection de base banc "+b,"ms",base+4*i,4,0.001));
+            if(b==1)fuel.add(raw("injection_base1_received","Injection de base 1 brute",base,4));
             fuel.add(f("injection_minimum"+b+"_ms","Injection minimale banc "+b,"ms",corrected+4*banks+4*i,4,0.001));
         }
         windows.add(new Window(corrected,base-corrected+4*banks,fuel.toArray(new Field[0])));
@@ -239,12 +240,12 @@ public final class Mems2jRamMeasurements {
             f("injection_cranking_battery_ms","Durée démarrage corrigée batterie","ms",async-8,4,0.001),
             f("injection_cranking_decayed_ms","Durée démarrage après décroissance","ms",async-4,4,0.001),
             f("injection_async_ms","Injection asynchrone","ms",async,4,0.001),
-            f("injection_transient_percent","Correction transitoire","%",m[3],4,0.01)));
+            f("injection_transient_percent","Correction transitoire","%",m[3],4,0.01),raw("injection_transient_received","Correction transitoire brute",m[3],4)));
         windows.add(new Window(advance,10,
             f("ignition_advance_deg","Avance allumage","°",advance,2,0.1),
             f("ignition_base_or_idle_deg","Avance de base ou ralenti","°",advance+4,2,0.1),
             f("ignition_base_advance_deg","Avance de base","°",m[5],2,0.1)));
-        windows.add(new Window(m[6]-1,2,f("injection_async_state","État injection asynchrone","",m[6]-1,1,1),f("injection_transient_state","État injection transitoire","",m[6],1,1)));
+        windows.add(new Window(m[6]-1,2,f("injection_async_state","État injection asynchrone","",m[6]-1,1,1),raw("injection_transient_state","État injection transitoire",m[6],1)));
         windows.add(new Window(count-10,30,
             f("injection_transient_throttle_percent","Correction transitoire papillon","%",count-10,2,0.01),
             f("injection_transient_map_fast_percent","Correction MAP rapide","%",count-8,2,0.01),

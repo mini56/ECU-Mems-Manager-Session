@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engpage_base_raw">Base raw</string>
+    <string name="engpage_trans_raw">Transient raw</string>
+    <string name="engpage_counter_raw">Raw counter / state</string>
+    <string name="engpage_read_mode">Read mode</string>
+    <string name="engpage_start_mode4">Start Mode 4</string>
+    <string name="engpage_stop_mode4">Stop Mode 4</string>
+    <string name="engpage_idle_contact">Idle switch</string>
+    <string name="engpage_closed_loop">Closed loop</string>
+    <string name="engpage_iac_min">IAC minimum</string>
+    <string name="engpage_lambda_valid">Lambda valid</string>
+    <string name="engpage_inj_correction">Injection correction</string>
+    <string name="engpage_idle_decay">Idle decay</string>
+    <string name="engpage_rpm_correction">RPM correction</string>
+    <string name="engpage_advance_correction">Advance correction</string>
+    <string name="engpage_save_correction">Save corrections</string>
+    <string name="engpage_zero_correction">Reset corrections</string>
+    <string name="engpage_reset_ecu">Reset ECU</string>
+    <string name="engpage_final_inj">Final injection</string>
+    <string name="engpage_base_inj">Base injection</string>
+    <string name="engpage_trans_inj">Transient correction</string>
+    <string name="engpage_trans_state">Transient state</string>
+    <string name="engpage_idle_error">Idle deviation</string>
+    <string name="engpage_advance">Ignition advance</string>
+    <string name="engpage_rpm">Engine speed</string>
+    <string name="engpage_lambda_correction">Lambda correction</string>
+    <string name="engpage_lambda_estimated">Estimated lambda</string>
+    <string name="engpage_lambda_sensor">Lambda sensor</string>
+    <string name="engpage_normal">Normal mode</string>
+    <string name="engpage_normal_start4">Normal — start Mode 4</string>
+    <string name="engpage_unavailable">Unavailable</string>
+    <string name="engpage_simulation">Simulation</string>
+    <string name="engpage_yes">Yes</string>
+    <string name="engpage_no">No</string>
+    <string name="engpage_final_legend">● Final</string>
+    <string name="engpage_base_legend">● Base</string>
+    <string name="engpage_history">Final and base injection — 120 seconds</string>
+</resources>

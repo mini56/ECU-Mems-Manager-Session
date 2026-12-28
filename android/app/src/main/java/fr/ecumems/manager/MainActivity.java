@@ -151,7 +151,10 @@ public final class MainActivity extends Activity {
     private LinearLayout navShell,navToggle;private ScrollView navScroll;
     private ImageView navToggleIcon;private TextView navToggleLabel;
     private boolean navCollapsed;private int currentPage=OVERVIEW,expandedNavWidth;
-    private LinearLayout roscoSensorPanel,roscoCyclePanel,roscoDiagnosticPanel,mems3WorkshopPanel,injection2jPanel,actuator2jPanel;
+    private LinearLayout roscoSensorPanel,roscoCyclePanel,roscoDiagnosticPanel,mems3WorkshopPanel,actuator2jPanel;
+    private DesktopEnginePages desktopEnginePages;
+    private final java.util.concurrent.atomic.AtomicInteger acquiredPage=new java.util.concurrent.atomic.AtomicInteger(OVERVIEW);
+    private boolean desktopMode4Requested;
     private Button refreshCable,cableMonitorButton,cableOpenButton;private TextView usbTestStatus,cableResult;
     private UsbSerialPort cablePending;
     private boolean cableTesting,cableMonitoring,cableForeground,cableApproved;
@@ -738,7 +741,7 @@ public final class MainActivity extends Activity {
         // A single instance of each command panel, moved only between relevant
         // pages, preserves selection, confirmation and stop controls. No command
         // lists or eligibility checks are duplicated or changed.
-        for(int rank:new int[]{INJECTION,SETTINGS,ACTUATORS,DIAGNOSTIC,WORKSHOP,INTERACTIVE,CONNECTION_TESTS}){
+        for(int rank:new int[]{ACTUATORS,DIAGNOSTIC,WORKSHOP,INTERACTIVE,CONNECTION_TESTS}){
             LinearLayout host=column();commandHosts[rank]=host;margin(pageRoots[rank],host,-2);
         }
         moveCommandPanel(workshopPanel,commandHosts[WORKSHOP]);
@@ -753,7 +756,7 @@ public final class MainActivity extends Activity {
         // A saved selection from an earlier build must not reopen a hidden page.
         if(rank==IA||rank==DATABASE)rank=OVERVIEW;
         if(rank<0||rank>=desktopPages.length||desktopPages[rank]==null)return;
-        currentPage=rank;overviewSelected.set(rank==OVERVIEW);
+        currentPage=rank;acquiredPage.set(rank);overviewSelected.set(rank==OVERVIEW);
         if(commandHosts[rank]!=null){
             moveCommandPanel(workshopPanel,commandHosts[rank]);
             moveCommandPanel(workshop2jPanel,commandHosts[rank]);
@@ -775,13 +778,15 @@ public final class MainActivity extends Activity {
         });
     }
     private void addDesktopProjections(){
-        LinearLayout injection=pageRoots[INJECTION];
-        margin(injection,label(getString(R.string.desktop_measure_scope),14,WHITE),-2);
-        for(String k:new String[]{"rpm","map_kpa","throttle_deg","air_fuel_ratio","injection_correction_us","lambda_feedback_percent"})projectValue(injection,live,k);
-        injection2jPanel=column();
-        for(String k:live2j.keySet())if(k.startsWith("injection_")||k.startsWith("injection_calculated"))projectValue(injection2jPanel,live2j,k);
-        margin(injection,injection2jPanel,-2);addDesktopPageLink(injection,MEASUREMENTS,R.string.desktop_page_measurements);
-        for(String k:new String[]{"ignition_adjustment_deg","idle_base_steps","idle_hot_steps","idle_signed_rpm","learn_voltage_v","learn_count"})projectValue(pageRoots[SETTINGS],live,k);
+        desktopEnginePages=new DesktopEnginePages(this,pageRoots[INJECTION],pageRoots[SETTINGS],this::desktopEngineCommand,()->{
+            if(desktopMode4Requested&&workshopStopButton.isEnabled()&&workshopCancel!=null){workshopStopButton.performClick();desktopEnginePages.stopMode4.setEnabled(false);}
+        });
+        // Keep the existing confirmed command paths and status, but not a second selector UI.
+        settings2jPanel.setVisibility(View.GONE);
+        mirrorEngineStatus(workshopStatus,false);mirrorEngineStatus(settings2jStatus,true);
+        addDesktopPageLink(pageRoots[INJECTION],MEASUREMENTS,R.string.desktop_page_measurements);
+        addDesktopPageLink(pageRoots[INJECTION],WORKSHOP,R.string.desktop_page_workshop);
+        addDesktopPageLink(pageRoots[SETTINGS],WORKSHOP,R.string.desktop_page_workshop);
         actuator2jPanel=column();
         for(String k:live2j.keySet())if(k.startsWith("output_request_")||k.equals("purge_requested_percent"))projectValue(actuator2jPanel,live2j,k);
         margin(pageRoots[ACTUATORS],actuator2jPanel,-2);
@@ -789,6 +794,38 @@ public final class MainActivity extends Activity {
         addDesktopPageLink(pageRoots[ACTUATORS],WORKSHOP,R.string.desktop_page_workshop);
         addInteractivePage(pageRoots[INTERACTIVE]);
         addDesktopPageLink(pageRoots[INTERACTIVE],WORKSHOP,R.string.desktop_page_workshop);
+    }
+    private void mirrorEngineStatus(TextView source,boolean twoJ){
+        source.addTextChangedListener(new android.text.TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence value,int start,int before,int count){
+                if(desktopEnginePages!=null&&(twoJ?activeFamily==2:activeFamily>=0&&activeFamily<=1))
+                    desktopEnginePages.result(value.toString(),!twoJ&&desktopMode4Requested);
+            }
+            @Override public void afterTextChanged(android.text.Editable value){}
+        });
+    }
+    private void desktopEngineCommand(int index,Button button){
+        if(!button.isEnabled()||simulationActive)return;
+        if(activeFamily==2){
+            Mems2jLearnedSettings.Action[] a={Mems2jLearnedSettings.Action.LEANER,Mems2jLearnedSettings.Action.RICHER,null,null,
+                Mems2jLearnedSettings.Action.RPM_DOWN,Mems2jLearnedSettings.Action.RPM_UP,Mems2jLearnedSettings.Action.ADVANCE_DOWN,Mems2jLearnedSettings.Action.ADVANCE_UP,
+                Mems2jLearnedSettings.Action.SAVE,Mems2jLearnedSettings.Action.RESET_CORRECTIONS,Mems2jLearnedSettings.Action.RESET};
+            if(index<a.length&&a[index]!=null)askMems2jSettings(a[index]);
+        }else if(activeFamily>=0&&activeFamily<=1){
+            RoscoWorkshop.Action[] a={RoscoWorkshop.Action.FUEL_TRIM_MINUS,RoscoWorkshop.Action.FUEL_TRIM_PLUS,RoscoWorkshop.Action.HOT_DECREMENT,RoscoWorkshop.Action.HOT_INCREMENT,
+                RoscoWorkshop.Action.IDLE_SPEED_MINUS,RoscoWorkshop.Action.IDLE_SPEED_PLUS,RoscoWorkshop.Action.IGNITION_ADVANCE_MINUS,RoscoWorkshop.Action.IGNITION_ADVANCE_PLUS,
+                RoscoWorkshop.Action.SAVE_ADAPTATIONS,RoscoWorkshop.Action.RESET_ADAPTATIONS,RoscoWorkshop.Action.RESTART_ECU,RoscoWorkshop.Action.MODE4_LIVE};
+            if(index<a.length)confirmRoscoWorkshop(a[index],null,-1,button);
+        }
+    }
+    private void refreshDesktopEngineActions(){
+        if(desktopEnginePages==null)return;
+        boolean rosco=active&&!simulationActive&&activeFamily>=0&&activeFamily<=1&&stop!=null&&!stop.get();
+        boolean free=rosco&&!clearWaiting&&!workshopWaiting&&!(sensorObservation!=null&&sensorObservation.active())&&!contactCycle.active();
+        desktopEnginePages.setControls(free&&workshopStationary,free&&workshopHotReady,
+            !simulationActive&&activeFamily==2&&settings2jButton.isEnabled(),free&&roscoSampleReady,
+            rosco&&desktopMode4Requested&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
     }
     private void addInteractivePage(LinearLayout page){
         margin(page,label(getString(R.string.interactive_scope),14,WHITE),-2);
@@ -847,17 +884,17 @@ public final class MainActivity extends Activity {
     private void displayEngineFamily(int selectedFamily){
         if(selectedFamily<0||selectedFamily>3)return;
         if(engineInstruments!=null)engineInstruments.setFamily(selectedFamily);
+        if(desktopEnginePages!=null)desktopEnginePages.setFamily(selectedFamily);
         boolean rosco=selectedFamily<=1, is2j=selectedFamily==2, is3=selectedFamily==3;
         mems2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         mems3Panel.setVisibility(is3?View.VISIBLE:View.GONE);
         mems3WorkshopPanel.setVisibility(is3?View.VISIBLE:View.GONE);
-        settings2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
+        settings2jPanel.setVisibility(View.GONE);
         workshop2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         workshopPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
         roscoSensorPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
         roscoCyclePanel.setVisibility(rosco||contactCycle.active()?View.VISIBLE:View.GONE);
         roscoDiagnosticPanel.setVisibility(rosco?View.VISIBLE:View.GONE);
-        injection2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         actuator2jPanel.setVisibility(is2j?View.VISIBLE:View.GONE);
         dtcTitle.setText(rosco?getString(R.string.dtc_groups):getString(R.string.dtc_received));
         for(LinearLayout row:dtcRows)row.setVisibility(rosco?View.VISIBLE:View.GONE);
@@ -903,6 +940,7 @@ public final class MainActivity extends Activity {
     }
     private void resetMode4Plot(){mode4Trace=null;if(mode4LivePlot!=null)mode4LivePlot.setTimeline(null,"");}
     private void displayMode4(RoscoMode4Live.Sample sample,String familyName){
+        if(desktopEnginePages!=null)desktopEnginePages.mode4(sample);
         if(mode4LivePanel==null||mode4LivePanel.getVisibility()!=View.VISIBLE)return;
         mode4LiveStatus.setText(sample.describe());
         int n=mode4LiveSelector.getSelectedItemPosition();if(n<0||n>=MODE4_KEYS.length)return;
@@ -1277,6 +1315,7 @@ public final class MainActivity extends Activity {
         long now=System.currentTimeMillis();
         showValues(values);if(simulationFamily==2)showValues(values,live2j);
         engineInstruments.setSample(values,now);
+        if(desktopEnginePages!=null)desktopEnginePages.sample(values,now,"",true,true,true);
         plotLive(now,values);
         boolean fault=EcuSimulation.exampleFault(elapsed);
         for(int i=0;i<6;i++){
@@ -1319,6 +1358,7 @@ public final class MainActivity extends Activity {
     }
     private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){manual5asWaiting=false;if(manual5asRead!=null){manual5asRead.setEnabled(false);live5asToggle.setEnabled(false);live5asStatus.setText(getString(R.string.state_disconnected));}config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
     private void clearValues(){
+        desktopMode4Requested=false;if(desktopEnginePages!=null)desktopEnginePages.clear();
         legacy5asRunning=false;
         faultAlertHistory.reset();setFaultIndicator(GREY);if(faultTone!=null)faultTone.stopTone();
         resetLivePlot();resetMode4Plot();if(mode4LivePanel!=null)mode4LivePanel.setVisibility(View.GONE);if(engineInstruments!=null)engineInstruments.setSample(null);closePulsePrompt();
@@ -1627,7 +1667,7 @@ public final class MainActivity extends Activity {
                                     }
                                     journal.accept("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));journal.outcome("ATELIER "+message+(askVisual?" · Observation physique ou acoustique à renseigner":""));
                                     final boolean visual=askVisual;
-                                    post(()->{workshopStatus.setText(message);if(action.legacySignal()){legacy5asRunning=false;engineSecurityStatus.setText(message);}workshopWaiting=false;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;updateRoscoActions();
+                                    post(()->{workshopStatus.setText(message);if(action.legacySignal()){legacy5asRunning=false;engineSecurityStatus.setText(message);}workshopWaiting=false;desktopMode4Requested=false;if(desktopEnginePages!=null)desktopEnginePages.endMode4();workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;updateRoscoActions();
                                         RoscoCurrentMeasurement.Trial trial=pendingRoscoCurrent;pendingRoscoCurrent=null;
                                         if(trial!=null&&trial.action==action){
                                             if(visual&&!cancelled.get())askRoscoCurrentAfter(observation,cancelled,trial);
@@ -1654,7 +1694,8 @@ public final class MainActivity extends Activity {
                             Interactive2j.Request rawRequest=interactiveRequests.getAndSet(null);
                             if(!is3&&rawRequest!=null){Interactive2j.Result result=ecu.interactive(rawRequest);journal.outcome("INTERACTIVE "+result.status+" "+result.detail);publishInteractive(rawRequest,result,cancelled,false);if(result.reconnect){reason=getString(R.string.interactive_reconnect);break;}}
                             boolean overview=!is3&&overviewSelected.get();
-                            KwpSample sample=ecu.readSample(is3||overview?Mems2jMeasurements.Group.BASIC:mems2jGroup.get(),overview&&overviewEnabled.get());journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,sample.faults());
+                            int page=acquiredPage.get();
+                            KwpSample sample=ecu.readSample(is3||overview?Mems2jMeasurements.Group.BASIC:mems2jGroup.get(),overview&&overviewEnabled.get(),!is3&&page==INJECTION,!is3&&page==SETTINGS);journal.accept("DTC "+sample.faults().replace('\n','|'));journal.sample(familyName,sample.receivedAtMs,sample.values());journal.diagnostic(sample.receivedAtMs,sample.faults());
                             post(()->{if(!cancelled.get())showKwpSample(sample);});
                             if(is3&&!cancelled.get()&&request3.getAndSet(false)){
                                 Mems3FaultClear.Result result=ecu.clearMems3Faults();String message=result.description();journal.accept(message);journal.outcome(message);
@@ -1966,6 +2007,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void showKwpSample(KwpSample sample){
+        if(desktopEnginePages!=null)desktopEnginePages.sample(sample.values(),sample.receivedAtMs,sample.identityReport(),false,currentPage==SETTINGS,currentPage==INJECTION);
         showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values(),sample.receivedAtMs);plotLive(sample.receivedAtMs,sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText(getString(R.string.ecu_identity,sample.identityReport()));}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
@@ -1990,10 +2032,12 @@ public final class MainActivity extends Activity {
         boolean finishing=active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.operatorFinish()&&(workshop2jRunning!=Mems2jWorkshop.Action.WARM_GUIDED||workshop2jRunningRequest!=null&&Mems2jWarmGuided.b5(workshop2jRunningRequest.channel));
         workshop2jFinishButton.setText(workshop2jRunning!=null&&workshop2jRunning.restartLink()?(workshop2jRunningRequest!=null&&workshop2jRunningRequest.restartGate.stage()==1?"Contact OFF confirmé":"Contact II confirmé — réinitialiser"):workshop2jRunning==Mems2jWorkshop.Action.CRANK?"Rotation réelle confirmée — terminer":workshop2jRunning==Mems2jWorkshop.Action.AC_SWITCH?"Climatisation coupée — confirmer":workshop2jRunning==Mems2jWorkshop.Action.LAMBDA?"Terminer l’observation":workshop2jRunning==Mems2jWorkshop.Action.IDLE_B5||workshop2jRunning==Mems2jWorkshop.Action.WARM_GUIDED?"Terminer le réglage":getString(R.string.cycle_done));
         workshop2jFinishButton.setVisibility(finishing?View.VISIBLE:View.GONE);workshop2jFinishButton.setEnabled(finishing&&workshop2jFinishReady&&workshop2jFinish!=null&&!workshop2jFinish.get()&&!workshop2jCancel.get());
+        refreshDesktopEngineActions();
     }
     private void show2jAdaptations(byte[] payload){
         Map<String,Double> values=new LinkedHashMap<>();
         Mems2jMeasurements.decode(0x3a,payload,values);
+        if(desktopEnginePages!=null)desktopEnginePages.adaptations(values);
         for(String key:new String[]{"ignition_correction_deg","idle_target_correction_rpm","injection_adaptation_us","injection_adaptation2_us"}){
             TextView target=live2j.get(key);if(target==null)continue;Double value=values.get(key);
             target.setText(value==null?"-- "+target.getTag():String.format(Locale.FRANCE,"%.1f %s",value,target.getTag()));
@@ -2438,10 +2482,9 @@ public final class MainActivity extends Activity {
             }).create();
         dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }
-    private void askMems2jSettings(){
-        if(!settings2jButton.isEnabled()||settings2jRequested==null||stop==null||stop.get())return;
-        Mems2jLearnedSettings.Action action=(Mems2jLearnedSettings.Action)settings2jSelector.getSelectedItem();
-        if(action==null)return;
+    private void askMems2jSettings(){askMems2jSettings((Mems2jLearnedSettings.Action)settings2jSelector.getSelectedItem());}
+    private void askMems2jSettings(Mems2jLearnedSettings.Action action){
+        if(!settings2jButton.isEnabled()||settings2jRequested==null||stop==null||stop.get()||action==null)return;
         AtomicReference<Mems2jLearnedSettings.Action> request=settings2jRequested;AtomicBoolean sessionStop=stop;
         new android.app.AlertDialog.Builder(this).setTitle(action.label)
             .setMessage(action.precautions())
@@ -2701,6 +2744,7 @@ public final class MainActivity extends Activity {
         if(engineSecurityButton!=null&&activeFamily>=0&&activeFamily<=1){engineSecurityButton.setEnabled(free&&workshopStationary&&RoscoWorkshop.Action.LEGACY_5AS_SIGNAL.supportedBy(activeFamily==0));enginePairButton.setEnabled(false);engineSecurityStop.setEnabled(liveSession&&legacy5asRunning&&workshopCancel!=null&&!workshopCancel.get());}
         releaseAllButton.setEnabled(free&&roscoSampleReady);
         workshopStopButton.setEnabled(liveSession&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
+        refreshDesktopEngineActions();
         if(sensorSelector!=null){
             sensorSelector.setEnabled(free);
             RoscoSensorObservation.Mode mode=(RoscoSensorObservation.Mode)sensorSelector.getSelectedItem();
@@ -3015,10 +3059,11 @@ public final class MainActivity extends Activity {
         }
         confirmRoscoWorkshop(action,trial,-1);
     }
-    private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target){
+    private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target){confirmRoscoWorkshop(action,trial,target,null);}
+    private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target,Button directButton){
         if(trial!=null&&trial.action!=action)return;
         boolean stepper=action==RoscoWorkshop.Action.STEPPER;
-        Button selectedButton=stepper?stepperButton:action==RoscoWorkshop.Action.RELEASE_ALL?releaseAllButton:action.legacySignal()?engineSecurityButton:outputButton;
+        Button selectedButton=directButton!=null?directButton:stepper?stepperButton:action==RoscoWorkshop.Action.RELEASE_ALL?releaseAllButton:action.legacySignal()?engineSecurityButton:outputButton;
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
         AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
         AtomicBoolean cancel=workshopCancel,sessionStop=stop;
@@ -3035,7 +3080,7 @@ public final class MainActivity extends Activity {
         android.app.AlertDialog dialog=builder.setPositiveButton(action==RoscoWorkshop.Action.RELEASE_ALL?"Libérer":action.adjustment()?"Confirmer":"Démarrer",(d,which)->{
             if(requiresConfirmation&&!verified.isChecked())return;
             if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
-            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;if(action.legacySignal()){legacy5asRunning=true;engineSecurityStatus.setText(getString(R.string.fiveas_pending));}roscoIacTarget.set(target);
+            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;desktopMode4Requested=action.mode4Live();if(desktopMode4Requested&&desktopEnginePages!=null)desktopEnginePages.prepareMode4();if(action.legacySignal()){legacy5asRunning=true;engineSecurityStatus.setText(getString(R.string.fiveas_pending));}roscoIacTarget.set(target);
             rapidPhase1Ready=false;
             if(!action.mode4Live()&&mode4LivePanel!=null){mode4LivePanel.setVisibility(View.GONE);resetMode4Plot();}
             if(trial!=null){currentStatus.setText("DDBC6901 — essai et relevé en attente");if(sensorObservation!=null)sensorObservation.note("DDBC6901 — I0 réel "+trial.before+" mA ; "+trial.output.label+" ; "+trial.reference.label);}
@@ -3060,6 +3105,7 @@ public final class MainActivity extends Activity {
         }catch(RuntimeException ignored){/* visual indication remains active if sound is unavailable */}
     }
     private void showSample(RoscoSample sample){
+        if(desktopEnginePages!=null)desktopEnginePages.sample(sample.values(),sample.receivedAtMs,sample.firmwareName,false,currentPage==SETTINGS,currentPage==INJECTION);
         showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values(),sample.receivedAtMs);plotLive(sample.receivedAtMs,sample.values());
         boolean newFault=false,anyDtc=false,anyFault=false,allDtc=true;
         for(int i=0;i<6;i++){

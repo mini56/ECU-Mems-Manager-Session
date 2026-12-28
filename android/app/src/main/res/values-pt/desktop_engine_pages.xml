@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engpage_base_raw">Base bruta</string>
+    <string name="engpage_trans_raw">Transitório bruto</string>
+    <string name="engpage_counter_raw">Contador / estado bruto</string>
+    <string name="engpage_read_mode">Modo de leitura</string>
+    <string name="engpage_start_mode4">Iniciar modo 4</string>
+    <string name="engpage_stop_mode4">Parar modo 4</string>
+    <string name="engpage_idle_contact">Contacto ralenti</string>
+    <string name="engpage_closed_loop">Malha fechada</string>
+    <string name="engpage_iac_min">IAC mínimo</string>
+    <string name="engpage_lambda_valid">Lambda válida</string>
+    <string name="engpage_inj_correction">Correção injeção</string>
+    <string name="engpage_idle_decay">Decaimento ralenti</string>
+    <string name="engpage_rpm_correction">Correção regime</string>
+    <string name="engpage_advance_correction">Correção avanço</string>
+    <string name="engpage_save_correction">Guardar correções</string>
+    <string name="engpage_zero_correction">Repor correções</string>
+    <string name="engpage_reset_ecu">Reiniciar ECU</string>
+    <string name="engpage_final_inj">Injeção final</string>
+    <string name="engpage_base_inj">Injeção base</string>
+    <string name="engpage_trans_inj">Correção transitória</string>
+    <string name="engpage_trans_state">Estado transitório</string>
+    <string name="engpage_idle_error">Desvio ralenti</string>
+    <string name="engpage_advance">Avanço ignição</string>
+    <string name="engpage_rpm">Regime motor</string>
+    <string name="engpage_lambda_correction">Correção lambda</string>
+    <string name="engpage_lambda_estimated">Lambda estimada</string>
+    <string name="engpage_lambda_sensor">Sonda lambda</string>
+    <string name="engpage_normal">Modo normal</string>
+    <string name="engpage_normal_start4">Normal — iniciar modo 4</string>
+    <string name="engpage_unavailable">Indisponível</string>
+    <string name="engpage_simulation">Simulação</string>
+    <string name="engpage_yes">Sim</string>
+    <string name="engpage_no">Não</string>
+    <string name="engpage_final_legend">● Final</string>
+    <string name="engpage_base_legend">● Base</string>
+    <string name="engpage_history">Injeção final e base — 120 segundos</string>
+</resources>

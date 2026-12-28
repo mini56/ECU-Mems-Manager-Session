@@ -134,7 +134,8 @@ public final class KwpSession implements Closeable {
     }
     public KwpSample readSample()throws IOException{return readSample(Mems2jMeasurements.Group.BASIC);}
     public KwpSample readSample(Mems2jMeasurements.Group group)throws IOException{return readSample(group,false);}
-    public KwpSample readSample(Mems2jMeasurements.Group group,boolean overview)throws IOException{
+    public KwpSample readSample(Mems2jMeasurements.Group group,boolean overview)throws IOException{return readSample(group,overview,false,false);}
+    public KwpSample readSample(Mems2jMeasurements.Group group,boolean overview,boolean injectionPage,boolean settingsPage)throws IOException{
         if(!ready)throw new IOException("ECU non connecté");
         KwpSample result=new KwpSample(mems3);
         int responses=0;
@@ -156,7 +157,10 @@ public final class KwpSession implements Closeable {
                 if(readBlock(result,0x0c))responses++;
                 if(readBlock(result,0x12))responses++;
             }
-            if(group!=null)for(int id:group.requests())if(readBlock(result,id))responses++;
+            if(injectionPage||settingsPage){
+                // Only page-relevant, established 21 blocks; never parallelize with RAM.
+                for(int id:injectionPage?new int[]{0x0c,0x0d}:new int[]{0x11,0x12,0x13,0x21,0x3a})if(readBlock(result,id))responses++;
+            }else if(group!=null)for(int id:group.requests())if(readBlock(result,id))responses++;
         }
         if(responses==0)throw new IOException("Aucune réponse ECU pendant le cycle");
         if(mems3){
@@ -177,13 +181,19 @@ public final class KwpSession implements Closeable {
                 identity2j=Mems2jIdentity.compare(p[0],p[1],p[2]);trace.accept(identity2j.description());
             }
             result.apply2jIdentity(identity2j);
-            if(group!=null&&group.ram())readRamGroup(result,group);
+            if(injectionPage||settingsPage){
+                readRamGroup(result,Mems2jMeasurements.Group.RAM_POWERTRAIN,injectionPage?new String[]{"injection_base1_ms","injection_transient_percent","injection_transient_state","injection_async_count"}:new String[]{"ignition_advance_deg"});
+                if(settingsPage)readRamGroup(result,Mems2jMeasurements.Group.RAM_IDLE,new String[]{"idle_learned_base_steps"});
+            }
+            else if(group!=null&&group.ram())readRamGroup(result,group);
         }
         return result;
     }
-    private void readRamGroup(KwpSample sample,Mems2jMeasurements.Group group)throws IOException{
+    private void readRamGroup(KwpSample sample,Mems2jMeasurements.Group group)throws IOException{readRamGroup(sample,group,null);}
+    private void readRamGroup(KwpSample sample,Mems2jMeasurements.Group group,String[] selectedFields)throws IOException{
         String rom=identity2j==null?"":identity2j.consistent;
         java.util.List<Mems2jRamMeasurements.Window> windows=Mems2jRamMeasurements.windows(rom,group);
+        if(selectedFields!=null)windows.removeIf(w->{for(Mems2jRamMeasurements.Field f:w.fields)for(String selected:selectedFields)if(selected.equals(f.key))return false;return true;});
         if(windows.isEmpty()){sample.ramStatus(group,"Disposition mémoire non corroborée : aucune demande 23. Le dialogue normal reste disponible.");return;}
         Mems2jIac.Transport ram=iacTransport();int received=0,refused=0;
         if(group==Mems2jMeasurements.Group.RAM_STRATEGIES)startupSnapshot=null;

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engpage_base_raw">Basis roh</string>
+    <string name="engpage_trans_raw">Transient roh</string>
+    <string name="engpage_counter_raw">Zähler / Status roh</string>
+    <string name="engpage_read_mode">Lesemodus</string>
+    <string name="engpage_start_mode4">Modus 4 starten</string>
+    <string name="engpage_stop_mode4">Modus 4 stoppen</string>
+    <string name="engpage_idle_contact">Leerlaufkontakt</string>
+    <string name="engpage_closed_loop">Regelkreis geschlossen</string>
+    <string name="engpage_iac_min">IAC Minimum</string>
+    <string name="engpage_lambda_valid">Lambda gültig</string>
+    <string name="engpage_inj_correction">Einspritzkorrektur</string>
+    <string name="engpage_idle_decay">Leerlauf-Absenkung</string>
+    <string name="engpage_rpm_correction">Drehzahlkorrektur</string>
+    <string name="engpage_advance_correction">Zündkorrektur</string>
+    <string name="engpage_save_correction">Korrekturen speichern</string>
+    <string name="engpage_zero_correction">Korrekturen zurücksetzen</string>
+    <string name="engpage_reset_ecu">ECU zurücksetzen</string>
+    <string name="engpage_final_inj">Endeinspritzung</string>
+    <string name="engpage_base_inj">Basiseinspritzung</string>
+    <string name="engpage_trans_inj">Transientenkorrektur</string>
+    <string name="engpage_trans_state">Transientenstatus</string>
+    <string name="engpage_idle_error">Leerlaufabweichung</string>
+    <string name="engpage_advance">Zündwinkel</string>
+    <string name="engpage_rpm">Motordrehzahl</string>
+    <string name="engpage_lambda_correction">Lambda-Korrektur</string>
+    <string name="engpage_lambda_estimated">Lambda geschätzt</string>
+    <string name="engpage_lambda_sensor">Lambdasonde</string>
+    <string name="engpage_normal">Normalmodus</string>
+    <string name="engpage_normal_start4">Normal — Modus 4 starten</string>
+    <string name="engpage_unavailable">Nicht verfügbar</string>
+    <string name="engpage_simulation">Simulation</string>
+    <string name="engpage_yes">Ja</string>
+    <string name="engpage_no">Nein</string>
+    <string name="engpage_final_legend">● Ende</string>
+    <string name="engpage_base_legend">● Basis</string>
+    <string name="engpage_history">End- und Basiseinspritzung — 120 Sekunden</string>
+</resources>

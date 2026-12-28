@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="engpage_base_raw">Basis ruw</string>
+    <string name="engpage_trans_raw">Transiënt ruw</string>
+    <string name="engpage_counter_raw">Teller / status ruw</string>
+    <string name="engpage_read_mode">Leesmodus</string>
+    <string name="engpage_start_mode4">Start modus 4</string>
+    <string name="engpage_stop_mode4">Stop modus 4</string>
+    <string name="engpage_idle_contact">Stationairschakelaar</string>
+    <string name="engpage_closed_loop">Gesloten lus</string>
+    <string name="engpage_iac_min">IAC minimum</string>
+    <string name="engpage_lambda_valid">Lambda geldig</string>
+    <string name="engpage_inj_correction">Injectiecorrectie</string>
+    <string name="engpage_idle_decay">Stationair afbouw</string>
+    <string name="engpage_rpm_correction">Toerentalcorrectie</string>
+    <string name="engpage_advance_correction">Vervroegingscorrectie</string>
+    <string name="engpage_save_correction">Correcties opslaan</string>
+    <string name="engpage_zero_correction">Correcties resetten</string>
+    <string name="engpage_reset_ecu">ECU resetten</string>
+    <string name="engpage_final_inj">Eindinjectie</string>
+    <string name="engpage_base_inj">Basisinjectie</string>
+    <string name="engpage_trans_inj">Transiëntcorrectie</string>
+    <string name="engpage_trans_state">Transiëntstatus</string>
+    <string name="engpage_idle_error">Stationair afwijking</string>
+    <string name="engpage_advance">Ontstekingsvervroeging</string>
+    <string name="engpage_rpm">Motortoerental</string>
+    <string name="engpage_lambda_correction">Lambdacorrectie</string>
+    <string name="engpage_lambda_estimated">Lambda geschat</string>
+    <string name="engpage_lambda_sensor">Lambdasonde</string>
+    <string name="engpage_normal">Normale modus</string>
+    <string name="engpage_normal_start4">Normaal — start modus 4</string>
+    <string name="engpage_unavailable">Niet beschikbaar</string>
+    <string name="engpage_simulation">Simulatie</string>
+    <string name="engpage_yes">Ja</string>
+    <string name="engpage_no">Nee</string>
+    <string name="engpage_final_legend">● Eind</string>
+    <string name="engpage_base_legend">● Basis</string>
+    <string name="engpage_history">Eind- en basisinjectie — 120 seconden</string>
+</resources>
