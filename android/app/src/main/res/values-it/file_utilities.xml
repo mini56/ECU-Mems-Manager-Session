@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Avvia registrazione</string>
+    <string name="file_record_stop">Arresta registrazione</string>
+    <string name="file_capture">Cattura schermo</string>
+    <string name="file_gallery">Visualizza catture</string>
+    <string name="file_record_error">Registrazione non riuscita; controllare lo spazio.</string>
+    <string name="file_record_active">Registrazione in corso</string>
+    <string name="file_record_saved">Registrazione salvata: %1$s</string>
+    <string name="file_capture_error">Cattura o esportazione non riuscita.</string>
+    <string name="file_capture_saved">Cattura salvata: %1$s</string>
+    <string name="file_gallery_empty">Nessuna cattura salvata.</string>
+    <string name="file_export_capture">Esporta cattura</string>
+    <string name="file_capture_exported">Cattura esportata</string>
+    <string name="file_help_title">Registrazioni e catture</string>
+    <string name="file_help_body">Nella barra superiore dopo Guida Android: cerchio avvia la registrazione, quadrato la arresta, fotocamera cattura la finestra dell’app, immagine apre la galleria. Disponibile dopo la conferma della connessione ECU; indicatore verde. Solo le misure ricevute durante l’intervallo vengono salvate in un CSV separato, senza modificare letture o registro automatico. La disconnessione chiude il file. Nessuna registrazione di dati simulati. Le catture PNG funzionano offline; quelle simulate sono identificate. Le catture durante una connessione confermata appartengono alla sessione. Nella galleria visualizzare ed esportare dopo la disconnessione. Analisi → Esporta sessione (ZIP) include registrazioni e catture.</string>
+    <string name="file_pages_help_title">Panoramica, Iniezione e Regolazioni</string>
+    <string name="file_pages_help_body">Il menu laterale richiudibile apre le pagine Windows. Panoramica: strumenti e indicatori adatti alla ECU; lancette a riposo offline, valori assenti --. Iniezione: quattro strumenti, cronologia 120 secondi e dati grezzi; avviare e arrestare esplicitamente la modalità 4 su MEMS 1.x. MEMS 2J usa blocchi 61 noti e RAM documentata. Regolazioni: cinque strumenti, quattro indicatori, correzioni −/+ e pulsanti salva, azzera correzioni e reimposta ECU. Solo azioni supportate dopo connessione reale e conferme esistenti. Strumenti adattati allo spazio. I test officina hanno una scheda dedicata.</string>
+</resources>

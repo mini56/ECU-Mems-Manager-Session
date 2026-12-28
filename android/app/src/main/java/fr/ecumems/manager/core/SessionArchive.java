@@ -50,6 +50,17 @@ public final class SessionArchive {
                 included.add(filename);
             }
         }
+        // Explicit recordings and captures are local files in this same session.
+        String[] userFiles=session.list((dir,filename)->ManualRecording.validName(filename)||CaptureFiles.validName(filename));
+        if(userFiles!=null){
+            java.util.Arrays.sort(userFiles);
+            for(String filename:userFiles){
+                File file=new File(session,filename);
+                if(!file.isFile()||!file.getCanonicalFile().equals(new File(session.getCanonicalFile(),filename)))
+                    throw new IOException("Fichier de session invalide : "+filename);
+                included.add(filename);
+            }
+        }
         File report=new File(session,SessionReport.FILE);
         if(report.exists()){
             if(!report.isFile()||!report.getCanonicalFile().equals(new File(session.getCanonicalFile(),SessionReport.FILE)))

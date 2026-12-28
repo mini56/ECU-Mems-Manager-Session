@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Démarrer l’enregistrement</string>
+    <string name="file_record_stop">Arrêter l’enregistrement</string>
+    <string name="file_capture">Capture d’écran</string>
+    <string name="file_gallery">Voir les captures</string>
+    <string name="file_record_error">Échec de l’enregistrement ; vérifier le stockage.</string>
+    <string name="file_record_active">Enregistrement en cours</string>
+    <string name="file_record_saved">Enregistrement sauvegardé : %1$s</string>
+    <string name="file_capture_error">Capture ou export impossible.</string>
+    <string name="file_capture_saved">Capture sauvegardée : %1$s</string>
+    <string name="file_gallery_empty">Aucune capture enregistrée.</string>
+    <string name="file_export_capture">Exporter la capture</string>
+    <string name="file_capture_exported">Capture exportée</string>
+    <string name="file_help_title">Enregistrements et captures</string>
+    <string name="file_help_body">Dans la barre supérieure, après Aide Android : cercle = démarrer l’enregistrement des mesures, carré = arrêter, appareil photo = capture de la fenêtre du programme, image = consulter les captures. L’enregistrement volontaire est disponible après confirmation de la connexion ECU ; l’indicateur devient vert. Seules les mesures réellement reçues pendant l’intervalle sont écrites dans un CSV distinct, sans modifier les lectures ni le journal automatique. La déconnexion arrête et ferme le fichier. Pas d’enregistrement de mesures simulées. Les captures PNG sont possibles même hors connexion ; les captures simulées sont identifiées. Une capture réalisée pendant une connexion confirmée est rangée dans sa session, les autres dans les captures locales. Dans la galerie, choisir une image pour la voir ou l’exporter après déconnexion. Analyse → Exporter une session (ZIP) inclut les enregistrements et captures de la session.</string>
+    <string name="file_pages_help_title">Aperçu, Injection et Réglages</string>
+    <string name="file_pages_help_body">Le menu latéral rétractable ouvre les pages du programme Windows. Aperçu : cadrans et voyants adaptés au calculateur sélectionné ; aiguilles au repos hors connexion, valeur non reçue « -- ». Injection : quatre cadrans, historique des durées sur 120 secondes, données brutes ; démarrer puis arrêter explicitement Mode 4 sur MEMS 1.x. MEMS 2J : blocs 61 et RAM documentée, aucune adresse supposée. Réglages : cinq cadrans, quatre voyants, corrections −/+ et boutons de sauvegarde, remise à zéro et réinitialisation. Seules les actions prises en charge sont accessibles après connexion réelle ; les confirmations atelier sont conservées. Les cadrans s’adaptent à l’espace disponible. Tests atelier possède son propre onglet.</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Start recording</string>
+    <string name="file_record_stop">Stop recording</string>
+    <string name="file_capture">Screenshot</string>
+    <string name="file_gallery">View captures</string>
+    <string name="file_record_error">Recording failed; check storage.</string>
+    <string name="file_record_active">Recording in progress</string>
+    <string name="file_record_saved">Recording saved: %1$s</string>
+    <string name="file_capture_error">Capture or export failed.</string>
+    <string name="file_capture_saved">Capture saved: %1$s</string>
+    <string name="file_gallery_empty">No saved captures.</string>
+    <string name="file_export_capture">Export capture</string>
+    <string name="file_capture_exported">Capture exported</string>
+    <string name="file_help_title">Recordings and captures</string>
+    <string name="file_help_body">In the top bar after Android Help: circle starts recording measurements, square stops it, camera captures the app window, image opens the capture gallery. Manual recording is available after ECU connection is confirmed; its indicator turns green. Only received measurements within that interval are written to a separate CSV, without changing ECU reads or the automatic journal. Disconnecting closes the file. Simulated measurements are not recorded. PNG captures work offline; simulated captures are identified. Captures during a confirmed connection are stored in that session; others are stored locally. In the gallery select an image to view it or export it after disconnecting. Analysis → Export session (ZIP) includes the session recordings and captures.</string>
+    <string name="file_pages_help_title">Overview, Injection and Settings</string>
+    <string name="file_pages_help_body">The collapsible sidebar opens the Windows program pages. Overview: gauges and indicators adapted to the selected ECU; resting needles offline, missing values shown as --. Injection: four gauges, 120-second duration history and raw data; explicitly start and stop Mode 4 on MEMS 1.x. MEMS 2J uses established 61 blocks and documented RAM only. Settings: five gauges, four indicators, −/+ adjustments and save, reset corrections and ECU reset buttons. Only supported actions are available after a real connection; existing workshop confirmations remain. Gauges fit the available space. Workshop tests have their own tab.</string>
+</resources>

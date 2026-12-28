@@ -26,11 +26,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
-    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403, IMPORT_MEASUREMENTS=404;
+    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403, IMPORT_MEASUREMENTS=404, EXPORT_CAPTURE=405;
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION", CABLE_PERMISSION="fr.ecumems.manager.CABLE_PERMISSION";
     private UiPalette palette;
     private int GREY, ORANGE, GREEN, RED, WHITE;
-    private Button themeButton,simulationButton;
+    private Button themeButton,simulationButton,recordStart,recordStop,captureScreen,captureGallery;
+    private View captureRoot;
+    private final ExecutorService fileWorker=Executors.newSingleThreadExecutor();
+    private volatile SessionJournal currentJournal;
+    private boolean recordingReady,recordingBusy,captureBusy;
+    private String pendingCaptureExport;
+    private String reportedRecordingError;
+    private final android.os.Handler fileUi=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable recordingTick=new Runnable(){@Override public void run(){if(destroyed)return;refreshFileToolbar();SessionJournal j=currentJournal;if(j!=null&&j.recording().active())fileUi.postDelayed(this,500);}};
     private TextView simulationBanner;
     private CheckBox showInstruments;
     private boolean changingTheme,simulationActive;
@@ -263,7 +271,7 @@ public final class MainActivity extends Activity {
         GREY=palette.grey;ORANGE=palette.warning;GREEN=palette.green;RED=palette.red;WHITE=palette.text;
         super.onCreate(b);
         manager=(UsbManager)getSystemService(USB_SERVICE);
-        if(b!=null){pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
+        if(b!=null){pendingCaptureExport=b.getString("pendingCaptureExport");pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
         createUi();
         if(b!=null){
             navCollapsed=b.getBoolean("navCollapsed",false);
@@ -364,7 +372,7 @@ public final class MainActivity extends Activity {
         // Landscape shell: Windows page order, a collapsible icon sidebar,
         // and independent scrollable pages. Existing diagnostic widgets and
         // their listeners remain the sole owners of the ECU command paths.
-        LinearLayout shell=column();shell.setBackgroundColor(palette.background);
+        LinearLayout shell=column();captureRoot=shell;shell.setBackgroundColor(palette.background);
         shell.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){
                 android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -385,10 +393,28 @@ public final class MainActivity extends Activity {
         Button options=button(getString(R.string.options_title));options.setOnClickListener(v->showOptions());
         Button about=button(getString(R.string.about_button));about.setOnClickListener(v->showAbout());
         simulationButton=button(getString(R.string.simulation_button));simulationButton.setOnClickListener(v->toggleSimulation());
-        for(Button utility:new Button[]{help,themeButton,simulationButton,options,about}){
-            utility.setTextSize(12);utility.setMinWidth(0);utility.setMinimumWidth(0);utility.setPadding(dp(8),0,dp(8),0);
-            LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-2,dp(46));item.leftMargin=dp(4);header.addView(utility,item);
+        recordStart=fileButton(R.string.file_record_start,FileToolbarIcon.RECORD,()->recordingAction(true));
+        recordStop=fileButton(R.string.file_record_stop,FileToolbarIcon.STOP,()->recordingAction(false));
+        captureScreen=fileButton(R.string.file_capture,FileToolbarIcon.CAMERA,this::takeAppCapture);
+        captureGallery=fileButton(R.string.file_gallery,FileToolbarIcon.GALLERY,this::showCaptures);
+        HorizontalScrollView utilityScroll=new HorizontalScrollView(this){
+            @Override protected void onMeasure(int widthSpec,int heightSpec){
+                int max=Math.max(dp(180),getResources().getDisplayMetrics().widthPixels-dp(96));
+                super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getMode(widthSpec)==MeasureSpec.UNSPECIFIED?max:Math.min(max,MeasureSpec.getSize(widthSpec)),MeasureSpec.AT_MOST),heightSpec);
+            }
+        };
+        utilityScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout utilityStrip=new LinearLayout(this);utilityStrip.setGravity(Gravity.CENTER_VERTICAL);
+        boolean compactHeader=getResources().getConfiguration().screenWidthDp<760;
+        for(Button utility:new Button[]{help,recordStart,recordStop,captureScreen,captureGallery,themeButton,simulationButton,options,about}){
+            boolean icon=utility==recordStart||utility==recordStop||utility==captureScreen||utility==captureGallery;
+            utility.setTextSize(compactHeader?11:12);utility.setMinWidth(0);utility.setMinimumWidth(0);
+            boolean iconOnly=icon&&utility.getText().length()==0;int padding=compactHeader?5:iconOnly?9:8;
+            utility.setPadding(dp(padding),0,dp(padding),0);
+            LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(iconOnly?dp(compactHeader?36:42):-2,dp(46));item.leftMargin=dp(compactHeader?2:4);utilityStrip.addView(utility,item);
         }
+        utilityScroll.addView(utilityStrip,new HorizontalScrollView.LayoutParams(-2,-2));
+        header.addView(utilityScroll,new LinearLayout.LayoutParams(-2,-2));
         shell.addView(header,new LinearLayout.LayoutParams(-1,-2));
         // Fixed connection strip, visible on every page and while the menu is collapsed.
         LinearLayout connectionStrip=new LinearLayout(this);connectionStrip.setGravity(Gravity.CENTER_VERTICAL);
@@ -990,7 +1016,7 @@ public final class MainActivity extends Activity {
     }
     private void showHelpIndex(){
         AndroidHelp.Topic[] topics=AndroidHelp.Topic.values();
-        String[] names=new String[topics.length+6];
+        String[] names=new String[topics.length+8];
         for(int i=0;i<topics.length;i++)names[i]=helpTopicName(topics[i]);
         names[topics.length]=getString(R.string.help_commands_catalog);
         names[topics.length+1]=getString(R.string.help_sensors_catalog);
@@ -998,6 +1024,8 @@ public final class MainActivity extends Activity {
         names[topics.length+3]=getString(R.string.landscape_help_title);
         names[topics.length+4]=getString(R.string.options_title);
         names[topics.length+5]=getString(R.string.simulation_button);
+        names[topics.length+6]=getString(R.string.file_help_title);
+        names[topics.length+7]=getString(R.string.file_pages_help_title);
         new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_index)).setItems(names,(d,i)->{
             if(i<topics.length)showHelpText(helpTopicName(topics[i]),helpTopicContent(topics[i]));
             else if(i==topics.length){
@@ -1011,7 +1039,9 @@ public final class MainActivity extends Activity {
             }else if(i==topics.length+2)showHelpText(getString(R.string.theme_help_title),getString(R.string.theme_help_body));
             else if(i==topics.length+3)showHelpText(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body)+"\n\n"+getString(R.string.desktop_nav_help));
             else if(i==topics.length+4)showHelpText(getString(R.string.options_title),getString(R.string.options_help));
-            else showHelpText(getString(R.string.simulation_button),getString(R.string.simulation_help));
+            else if(i==topics.length+5)showHelpText(getString(R.string.simulation_button),getString(R.string.simulation_help));
+            else if(i==topics.length+6)showHelpText(getString(R.string.file_help_title),getString(R.string.file_help_body));
+            else showHelpText(getString(R.string.file_pages_help_title),getString(R.string.file_pages_help_body));
         }).setNeutralButton(getString(R.string.help_search),(d,i)->showHelpSearch())
             .setNegativeButton(getString(R.string.help_close),null).show();
     }
@@ -1033,6 +1063,11 @@ public final class MainActivity extends Activity {
         entries.add(new OfflineHelpSearch.Entry("Lucas 5AS",auxHelp(false),"configuration télécommande plip"));
         entries.add(new OfflineHelpSearch.Entry("SRS RC5 / EC5",auxHelp(true),""));
         entries.add(new OfflineHelpSearch.Entry(getString(R.string.simulation_button),getString(R.string.simulation_help),"demo simulation"));
+        entries.add(new OfflineHelpSearch.Entry(getString(R.string.file_help_title),getString(R.string.file_help_body),"capture screenshot record recording csv png export enregistrement"));
+        entries.add(new OfflineHelpSearch.Entry(getString(R.string.file_pages_help_title),getString(R.string.file_pages_help_body),"Injection Réglages Settings gauges dials cadrans"));
+        entries.add(new OfflineHelpSearch.Entry(getString(R.string.theme_help_title),getString(R.string.theme_help_body),""));
+        entries.add(new OfflineHelpSearch.Entry(getString(R.string.landscape_help_title),getString(R.string.landscape_help_body)+"\n\n"+getString(R.string.desktop_nav_help),"sidebar menu navigation"));
+        entries.add(new OfflineHelpSearch.Entry(getString(R.string.options_title),getString(R.string.options_help),"options settings"));
         List<OfflineHelpSearch.Entry> result=OfflineHelpSearch.find(entries,query);
         android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.help_search))
             .setNegativeButton(getString(R.string.help_back),(d,i)->showHelpIndex())
@@ -1167,7 +1202,7 @@ public final class MainActivity extends Activity {
         }
     }
     private String helpTopicContent(AndroidHelp.Topic t){
-        String cableHelp=t==AndroidHelp.Topic.USB?getString(R.string.cable_scope)+"\n"+getString(R.string.cable_confirm)+"\n\n":t==AndroidHelp.Topic.EXPORT?getString(R.string.comm_help)+"\n"+getString(R.string.windows_help)+"\n\n":"";
+        String cableHelp=t==AndroidHelp.Topic.USB?getString(R.string.cable_scope)+"\n"+getString(R.string.cable_confirm)+"\n\n":t==AndroidHelp.Topic.EXPORT?getString(R.string.file_help_body)+"\n\n"+getString(R.string.comm_help)+"\n"+getString(R.string.windows_help)+"\n\n":t==AndroidHelp.Topic.MEASURES?getString(R.string.file_pages_help_body)+"\n\n":"";
         if("fr".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()))return cableHelp+AndroidHelp.topic(t);
         return cableHelp+(t==AndroidHelp.Topic.USB?getString(R.string.help_usb_summary)+"\n\n":"")+getString(R.string.aux_detail_fr)+"\n\n"+AndroidHelp.topic(t);
     }
@@ -1271,9 +1306,127 @@ public final class MainActivity extends Activity {
         row.addView(label(caption,15,WHITE),new LinearLayout.LayoutParams(0,-2,1));
         TextView value=label("-- "+AppPreferences.displayUnit(unit,AppPreferences.fahrenheit(this)),16,WHITE);value.setTag(unit);row.addView(value);target.put(key,value);margin(root,row,-2);
     }
+    private Button fileButton(int label,int kind,Runnable action){
+        String title=getString(label);Button b=button(getResources().getConfiguration().screenWidthDp>=1100?title:"");b.setContentDescription(title);b.setCompoundDrawablePadding(dp(5));
+        if(Build.VERSION.SDK_INT>=26)b.setTooltipText(title);
+        b.setGravity(Gravity.CENTER);setFileIcon(b,kind,palette.accent);b.setOnClickListener(v->action.run());return b;
+    }
+    private void setFileIcon(Button b,int kind,int color){
+        FileToolbarIcon icon=new FileToolbarIcon(kind,color);icon.setBounds(0,0,dp(24),dp(24));
+        b.setCompoundDrawables(icon,null,null,null);
+    }
+    private void refreshFileToolbar(){
+        if(recordStart==null)return;
+        SessionJournal j=currentJournal;boolean recording=j!=null&&j.recording().active();
+        boolean ready=recordingReady&&!simulationActive&&j!=null&&!recordingBusy&&!destroyed;
+        recordStart.setEnabled(ready&&!recording);recordStop.setEnabled(ready&&recording);
+        setFileIcon(recordStart,FileToolbarIcon.RECORD,recording?GREEN:ready?palette.accent:GREY);
+        setFileIcon(recordStop,FileToolbarIcon.STOP,ready&&recording?palette.accent:GREY);
+        captureScreen.setEnabled(!captureBusy&&!destroyed);captureGallery.setEnabled(!destroyed);
+        if(j!=null&&j.recording().error()!=null&&!Objects.equals(reportedRecordingError,j.recording().error())){
+            reportedRecordingError=j.recording().error();Toast.makeText(this,getString(R.string.file_record_error),Toast.LENGTH_LONG).show();
+        }
+    }
+    private void recordingAction(boolean start){
+        final SessionJournal journal=currentJournal;final AtomicBoolean token=stop;
+        if(!recordingReady||simulationActive||journal==null||recordingBusy||token==null||token.get())return;
+        if(journal.recording().active()==start)return;
+        recordingBusy=true;if(!start)journal.recording().requestStop();reportedRecordingError=null;refreshFileToolbar();
+        fileWorker.execute(()->{
+            java.io.File file=null;String error=null;
+            try{
+                if(start&&(currentJournal!=journal||token.get()))throw new IOException("Session fermée");
+                file=start?journal.recording().start():journal.recording().stop();
+            }catch(IOException|RuntimeException e){error=String.valueOf(e.getMessage());}
+            final java.io.File result=file;final String failure=error;
+            post(()->{
+                recordingBusy=false;if(failure!=null)reportedRecordingError=journal.recording().error();refreshFileToolbar();
+                if(failure!=null)Toast.makeText(this,getString(R.string.file_record_error),Toast.LENGTH_LONG).show();
+                else if(start&&journal.recording().active())Toast.makeText(this,R.string.file_record_active,Toast.LENGTH_SHORT).show();
+                else if(result!=null)Toast.makeText(this,getString(R.string.file_record_saved,result.getName()),Toast.LENGTH_LONG).show();
+                fileUi.removeCallbacks(recordingTick);if(journal.recording().active())fileUi.postDelayed(recordingTick,500);
+            });
+        });
+    }
+    private void takeAppCapture(){
+        if(captureBusy||captureRoot==null||captureRoot.getWidth()==0||captureRoot.getHeight()==0)return;
+        final boolean simulated=simulationActive;
+        final SessionJournal journal=currentJournal;
+        final java.io.File directory=!simulated&&recordingReady&&journal!=null?journal.directory():new java.io.File(getFilesDir(),"captures");
+        android.graphics.Bitmap image;
+        try{
+            int w=captureRoot.getWidth(),h=captureRoot.getHeight();
+            double scale=Math.min(1,Math.sqrt(10000000d/((double)w*h)));
+            image=android.graphics.Bitmap.createBitmap(Math.max(1,(int)Math.round(w*scale)),Math.max(1,(int)Math.round(h*scale)),android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas=new android.graphics.Canvas(image);canvas.scale((float)scale,(float)scale);captureRoot.draw(canvas);
+        }catch(RuntimeException|OutOfMemoryError e){Toast.makeText(this,R.string.file_capture_error,Toast.LENGTH_LONG).show();return;}
+        captureBusy=true;refreshFileToolbar();
+        final android.graphics.Bitmap bitmap=image;fileWorker.execute(()->{
+            java.io.File target=null,temp=null;String error=null;
+            try{
+                target=CaptureFiles.newFile(directory,simulated);temp=java.io.File.createTempFile("capture-",".tmp",directory);
+                try(java.io.OutputStream out=new java.io.FileOutputStream(temp)){if(!bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))throw new IOException("PNG incomplet");}
+                if(target.exists()||!temp.renameTo(target))throw new IOException("Écriture impossible");
+            }catch(IOException|RuntimeException e){error=String.valueOf(e.getMessage());}
+            finally{bitmap.recycle();if(temp!=null&&temp.exists())temp.delete();}
+            final java.io.File result=target;final String failure=error;
+            post(()->{captureBusy=false;refreshFileToolbar();Toast.makeText(this,failure==null?getString(R.string.file_capture_saved,result.getName()):getString(R.string.file_capture_error),Toast.LENGTH_LONG).show();});
+        });
+    }
+    private void showCaptures(){
+        fileWorker.execute(()->{
+            List<java.io.File> files;try{files=CaptureFiles.list(getFilesDir());}catch(IOException|RuntimeException e){post(()->Toast.makeText(this,R.string.file_capture_error,Toast.LENGTH_LONG).show());return;}
+            post(()->{
+                if(files.isEmpty()){showHelpText(getString(R.string.file_gallery),getString(R.string.file_gallery_empty));return;}
+                String[] names=new String[files.size()];for(int i=0;i<names.length;i++){java.io.File f=files.get(i);names[i]=f.getName()+"\n"+f.getParentFile().getName();}
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.file_gallery).setItems(names,(d,i)->previewCapture(files.get(i))).setNegativeButton(android.R.string.cancel,null).show();
+            });
+        });
+    }
+    private void previewCapture(java.io.File file){
+        fileWorker.execute(()->{
+            android.graphics.Bitmap bitmap=null;
+            try{
+                java.io.File safe=CaptureFiles.resolve(getFilesDir(),file.getPath());
+                android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();options.inJustDecodeBounds=true;android.graphics.BitmapFactory.decodeFile(safe.getPath(),options);
+                int sample=1;while(options.outWidth/sample>2048||options.outHeight/sample>2048)sample*=2;
+                options.inJustDecodeBounds=false;options.inSampleSize=sample;bitmap=android.graphics.BitmapFactory.decodeFile(safe.getPath(),options);
+            }catch(IOException|RuntimeException|OutOfMemoryError e){/* Cannot decode a missing/invalid capture. */}
+            final android.graphics.Bitmap image=bitmap;
+            if(destroyed){if(image!=null)image.recycle();return;}
+            post(()->{
+                if(image==null){Toast.makeText(this,R.string.file_capture_error,Toast.LENGTH_LONG).show();return;}
+                ImageView preview=new ImageView(this);preview.setImageBitmap(image);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                LinearLayout container=column();container.addView(preview,new LinearLayout.LayoutParams(-1,Math.max(dp(140),Math.min(dp(320),getResources().getDisplayMetrics().heightPixels*2/3))));
+                android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(file.getName()).setView(container)
+                    .setNegativeButton(R.string.help_back,(d,i)->showCaptures()).setPositiveButton(R.string.file_export_capture,(d,i)->exportCapture(file)).create();
+                dialog.setOnDismissListener(d->{preview.setImageDrawable(null);image.recycle();});dialog.show();
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setEnabled(analysisAvailable());
+            });
+        });
+    }
+    private void exportCapture(java.io.File file){
+        if(!analysisAvailable())return;
+        try{pendingCaptureExport=CaptureFiles.resolve(getFilesDir(),file.getPath()).getPath();controls(false);
+            Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("image/png");intent.putExtra(Intent.EXTRA_TITLE,file.getName());startActivityForResult(intent,EXPORT_CAPTURE);
+        }catch(IOException|RuntimeException e){pendingCaptureExport=null;controls(false);Toast.makeText(this,R.string.file_capture_error,Toast.LENGTH_LONG).show();}
+    }
+    private void finishCaptureExport(int resultCode,Intent data){
+        String source=pendingCaptureExport;pendingCaptureExport=null;
+        if(source==null||resultCode!=RESULT_OK||data==null||data.getData()==null){controls(active||pending!=null);return;}
+        final android.net.Uri uri=data.getData();exporting=true;controls(false);
+        fileWorker.execute(()->{
+            boolean ok=false;
+            try(java.io.InputStream in=new java.io.FileInputStream(CaptureFiles.resolve(getFilesDir(),source));java.io.OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                if(out==null)throw new IOException("Destination inaccessible");byte[] bytes=new byte[8192];int count;while((count=in.read(bytes))!=-1)out.write(bytes,0,count);out.flush();ok=true;
+            }catch(IOException|RuntimeException e){/* Do not claim successful export. */}
+            final boolean saved=ok;post(()->{exporting=false;controls(active||pending!=null);Toast.makeText(this,saved?R.string.file_capture_exported:R.string.file_capture_error,Toast.LENGTH_LONG).show();});
+        });
+    }
     private void controls(boolean busy){
-        boolean cableIdle=!busy&&!simulationActive&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!pendingCommunicationImport&&!pendingMeasurementImport&&!contactCycle.active();
-        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport||pendingCommunicationImport||pendingMeasurementImport||cableBusy();
+        refreshFileToolbar();
+        boolean cableIdle=!busy&&!simulationActive&&!exporting&&!analysisBusy&&pendingExport==null&&pendingCaptureExport==null&&!pending5asImport&&!pendingCommunicationImport&&!pendingMeasurementImport&&!contactCycle.active();
+        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pendingCaptureExport!=null||pending5asImport||pendingCommunicationImport||pendingMeasurementImport||cableBusy();
         if(simulationButton!=null)simulationButton.setEnabled(simulationActive||!busy&&!changingTheme&&!contactCycle.active());
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy||cableMonitoring);themeButton.setEnabled(!busy&&!changingTheme);
         cableMonitorButton.setEnabled(cableIdle&&!cableBusy());cableOpenButton.setEnabled(cableIdle&&!cableBusy()&&!ports.isEmpty());
@@ -1478,7 +1631,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pending5asImport||pendingCommunicationImport||pendingMeasurementImport||cableBusy()||ports.isEmpty())return;
+        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pendingCaptureExport!=null||pending5asImport||pendingCommunicationImport||pendingMeasurementImport||cableBusy()||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
@@ -1538,7 +1691,7 @@ public final class MainActivity extends Activity {
         worker.execute(()->{
             String reason=getString(R.string.state_disconnecting);boolean dialogueLoss=false;
             String familyName=new String[]{"MEMS_19","ROSCO_DIRECT","MEMS_2J","MEMS_3","LUCAS_5AS","SRS_RC5"}[selectedFamily];
-            SessionJournal journal=new SessionJournal(new java.io.File(getFilesDir(),"sessions"),familyName);
+            SessionJournal journal=new SessionJournal(new java.io.File(getFilesDir(),"sessions"),familyName);currentJournal=journal;
             if(rosco){cycleLog=new java.io.File(journal.directory(),"communication.log");for(String note:contactCycle.drainNotes())journal.accept(note);}
             try(UsbSerialLink link=UsbSerialLink.open(manager,selected)){
                 if(rosco){
@@ -1984,13 +2137,14 @@ public final class MainActivity extends Activity {
                 if(rosco){contactCycle.closed(dialogueLoss,lastClosed);for(String note:contactCycle.drainNotes())journal.accept(note);}
                 observation.close();for(String note:observation.drainNotes())journal.accept("CAPTEURS "+note);
                 journal.accept(reason);journal.ending(reason);journal.close();
+                currentJournal=null;
                 final String result=reason+(journal.error()==null?" · Journal "+journal.directory().getName():" · Erreur journal : "+journal.error());
-                post(()->{active=false;activeDevice=-1;resetInteractiveOnClose();if(selectedFamily==2&&workshop2jWaiting){workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(workshop2jRunning!=null&&workshop2jRunning.security())engineSecurityStatus.setText(getString(R.string.engine_5as_interrupted));}if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&(learning5asActive||learning5asWaiting))learning5asStatus.setText("Cycle interrompu ; état final et association non confirmés. Vérifier le boîtier et les télécommandes.");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText(config5asApplyWaiting?"Application interrompue ; état final non confirmé. Reconnecter et relire, sans répétition automatique.":"Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,getString(R.string.state_disconnected),GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
+                post(()->{recordingReady=false;recordingBusy=false;refreshFileToolbar();active=false;activeDevice=-1;resetInteractiveOnClose();if(selectedFamily==2&&workshop2jWaiting){workshop2jStatus.setText("Test interrompu ; état final non confirmé");if(workshop2jRunning!=null&&workshop2jRunning.security())engineSecurityStatus.setText(getString(R.string.engine_5as_interrupted));}if(selectedFamily==2&&settings2jWaiting)settings2jStatus.setText("Demande interrompue ; état final non confirmé");if(selectedFamily==2&&clear2jWaiting)clear2jStatus.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&clear3Waiting)clear3Status.setText("Demande interrompue ; effacement non confirmé");if(selectedFamily==3&&workshop3Waiting)workshop3Status.setText("Observation interrompue");if(selectedFamily==4&&(learning5asActive||learning5asWaiting))learning5asStatus.setText("Cycle interrompu ; état final et association non confirmés. Vérifier le boîtier et les télécommandes.");if(selectedFamily==4&&observe5asWaiting)observe5asStatus.setText("Observation interrompue ; voir journal");if(selectedFamily==4&&output5asWaiting)output5asStatus.setText("Essai interrompu ; état physique et arrêt non confirmés");if(selectedFamily==4&&config5asWaiting)config5asStatus.setText(config5asApplyWaiting?"Application interrompue ; état final non confirmé. Reconnecter et relire, sans répétition automatique.":"Lecture interrompue ; configuration non confirmée");if(selectedFamily==5&&rc5ClearWaiting)rc5ClearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&clearWaiting)clearStatus.setText("Demande interrompue ; effacement non confirmé");if(rosco&&workshopWaiting)workshopStatus.setText("Test interrompu ; état final non confirmé");clearFamily(selectedFamily);if(rosco)sensorStatus.setText(observation.status());setFamilyStatus(selectedFamily,getString(R.string.state_disconnected),GREY,result);activeFamily=-1;refreshAdapters();refreshContactCycle();updateRoscoActions();});
             }
         });
     }
     private void connected(AtomicBoolean cancelled,int selectedFamily,String id,String name){
-        post(()->{if(!cancelled.get()){if(selectedFamily<4)identity.setText(getString(R.string.ecu_identity,id));else auxData[selectedFamily-4].setText(id);setFamilyStatus(selectedFamily,getString(R.string.state_connected),GREEN,name);if(selectedFamily==2){interactiveSessionReady=true;updateInteractiveControls();}}});
+        post(()->{if(!cancelled.get()){recordingReady=true;refreshFileToolbar();if(selectedFamily<4)identity.setText(getString(R.string.ecu_identity,id));else auxData[selectedFamily-4].setText(id);setFamilyStatus(selectedFamily,getString(R.string.state_connected),GREEN,name);if(selectedFamily==2){interactiveSessionReady=true;updateInteractiveControls();}}});
     }
     private void post(Runnable action){runOnUiThread(()->{if(!destroyed)action.run();});}
     private void showValues(Map<String,Double> values){showValues(values,live);}
@@ -3233,7 +3387,7 @@ public final class MainActivity extends Activity {
             });
         });
     }
-    private boolean analysisAvailable(){return !active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&!pending5asImport&&!pendingCommunicationImport&&!pendingMeasurementImport&&!cableBusy()&&!destroyed;}
+    private boolean analysisAvailable(){return !captureBusy&&!active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&pendingCaptureExport==null&&!pending5asImport&&!pendingCommunicationImport&&!pendingMeasurementImport&&!cableBusy()&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
         if(key.family.startsWith("WINDOWS_"))return key.measurement+" — "+key.family;
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
@@ -3394,11 +3548,12 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        super.onSaveInstanceState(out);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);out.putBoolean("pendingMeasurementImport",pendingMeasurementImport);
+        super.onSaveInstanceState(out);out.putString("pendingCaptureExport",pendingCaptureExport);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);out.putBoolean("pendingMeasurementImport",pendingMeasurementImport);
         out.putBoolean("navCollapsed",navCollapsed);out.putInt("desktopPage",currentPage);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==EXPORT_CAPTURE){finishCaptureExport(resultCode,data);return;}
         if(requestCode==IMPORT_5AS){finish5asImport(resultCode,data);return;}
         if(requestCode==IMPORT_COMMUNICATION){finishCommunicationImport(resultCode,data);return;}
         if(requestCode==IMPORT_MEASUREMENTS){finishMeasurementImport(resultCode,data);return;}
@@ -3419,6 +3574,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void stopSession(String reason){
+        recordingReady=false;SessionJournal closing=currentJournal;if(closing!=null)closing.recording().requestStop();refreshFileToolbar();
         if(simulationActive){stopSimulation();return;}
         contactCycle.cancel(reason);refreshContactCycle();
         if(pending!=null){pending=null;activeDevice=-1;resetInteractiveOnClose();clearFamily(pendingFamily);setFamilyStatus(pendingFamily,getString(R.string.state_disconnected),GREY,reason);activeFamily=-1;refreshAdapters();return;}
@@ -3433,6 +3589,6 @@ public final class MainActivity extends Activity {
         if(receiversRegistered){unregisterReceiver(permissionReceiver);unregisterReceiver(detachReceiver);}
         // Let the serial owner finish its bounded release and close even if the UI is destroyed.
         if(faultTone!=null){faultTone.release();faultTone=null;}
-        worker.shutdown();super.onDestroy();
+        fileUi.removeCallbacks(recordingTick);fileWorker.shutdown();worker.shutdown();super.onDestroy();
     }
 }

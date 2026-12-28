@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">記録開始</string>
+    <string name="file_record_stop">記録停止</string>
+    <string name="file_capture">スクリーンショット</string>
+    <string name="file_gallery">キャプチャを見る</string>
+    <string name="file_record_error">記録に失敗しました。保存領域を確認してください。</string>
+    <string name="file_record_active">記録中</string>
+    <string name="file_record_saved">記録を保存しました：%1$s</string>
+    <string name="file_capture_error">キャプチャまたはエクスポートに失敗しました。</string>
+    <string name="file_capture_saved">キャプチャを保存しました：%1$s</string>
+    <string name="file_gallery_empty">保存されたキャプチャはありません。</string>
+    <string name="file_export_capture">キャプチャをエクスポート</string>
+    <string name="file_capture_exported">キャプチャをエクスポートしました</string>
+    <string name="file_help_title">記録とキャプチャ</string>
+    <string name="file_help_body">Android ヘルプの右にある丸は測定記録の開始、四角は停止、カメラはアプリ画面のキャプチャ、画像はギャラリーです。ECU 接続確認後に記録でき、表示が緑になります。指定期間に実際に受信した測定値のみ別の CSV に保存され、ECU 読み取りや自動ログは変更されません。切断時にファイルが閉じられます。シミュレーション測定値は記録しません。PNG キャプチャはオフラインでも可能で、シミュレーションは識別されます。接続確認中のキャプチャはセッションに保存されます。ギャラリーで閲覧し、切断後にエクスポートできます。分析からセッション ZIP をエクスポートすると、記録とキャプチャも含まれます。</string>
+    <string name="file_pages_help_title">概要、噴射、調整</string>
+    <string name="file_pages_help_body">折りたたみ可能なサイドメニューから Windows 版の各ページを開きます。概要では ECU に合わせたメーターと状態表示を使用し、未接続時は針が静止し、未受信値は -- です。噴射は4つのメーター、120秒の履歴、生データを表示します。MEMS 1.x はモード4を明示的に開始・停止します。MEMS 2J は確認済み61ブロックと文書化されたRAMのみ使用します。調整は5つのメーター、4つの表示、−/+ 補正、保存、補正リセット、ECUリセットです。実際の接続後に対応する操作のみ有効になり、既存の確認手順は維持されます。メーターは画面に合わせて調整されます。整備テストは専用タブにあります。</string>
+</resources>

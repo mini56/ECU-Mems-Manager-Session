@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Iniciar gravação</string>
+    <string name="file_record_stop">Parar gravação</string>
+    <string name="file_capture">Captura de ecrã</string>
+    <string name="file_gallery">Ver capturas</string>
+    <string name="file_record_error">Falha na gravação; verifique o armazenamento.</string>
+    <string name="file_record_active">Gravação em curso</string>
+    <string name="file_record_saved">Gravação guardada: %1$s</string>
+    <string name="file_capture_error">Falha na captura ou exportação.</string>
+    <string name="file_capture_saved">Captura guardada: %1$s</string>
+    <string name="file_gallery_empty">Sem capturas guardadas.</string>
+    <string name="file_export_capture">Exportar captura</string>
+    <string name="file_capture_exported">Captura exportada</string>
+    <string name="file_help_title">Gravações e capturas</string>
+    <string name="file_help_body">Na barra superior após Ajuda Android: círculo inicia a gravação, quadrado para, câmara captura a janela da aplicação e imagem abre a galeria. Disponível após confirmação da ligação à ECU; indicador verde. Apenas medições recebidas durante o intervalo são guardadas num CSV separado, sem alterar leituras nem o registo automático. Desligar fecha o ficheiro. Não são gravadas medições simuladas. Capturas PNG funcionam sem ligação; as simuladas são identificadas. Capturas durante ligação confirmada pertencem à sessão. Na galeria veja e exporte após desligar. Análise → Exportar sessão (ZIP) inclui gravações e capturas.</string>
+    <string name="file_pages_help_title">Visão geral, Injeção e Ajustes</string>
+    <string name="file_pages_help_body">O menu lateral retrátil abre as páginas Windows. Visão geral: instrumentos e indicadores adaptados à ECU; ponteiros em repouso sem ligação, valores ausentes --. Injeção: quatro instrumentos, histórico de 120 segundos e dados brutos; iniciar e parar explicitamente modo 4 em MEMS 1.x. MEMS 2J usa blocos 61 conhecidos e RAM documentada. Ajustes: cinco instrumentos, quatro indicadores, correções −/+ e botões guardar, repor correções e reiniciar ECU. Só ações suportadas após ligação real e confirmações existentes. Instrumentos adaptados ao espaço. Testes de oficina têm separador próprio.</string>
+</resources>

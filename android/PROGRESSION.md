@@ -397,3 +397,10 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - D'après la capture du run 23, plafond de la zone de cadrans porté de 224 à 316 dp (jusqu'à +41 % de hauteur) sans toucher au dessin ni au placement des cinq cadrans.
 - Conservation du calcul de l'espace réellement disponible après les commandes et réserve supplémentaire de 16 dp ; adaptation aux écrans plus petits inchangée. Aucun retour du raccourci Tests atelier.
 - Validation visuelle sur appareil après prochain run.
+
+## 28/12/2026 — Utilitaires Windows en haut de la fenêtre Android
+- Quatre commandes immédiatement après Aide Android : début et fin d'enregistrement volontaire, capture PNG de la fenêtre de l'application, galerie des captures avec aperçu et export SAF hors connexion. Icônes Windows adaptées, avec libellés sur écrans larges et info-bulles/accessibilité sur les plus petits ; barre défilable si nécessaire.
+- Un enregistrement volontaire produit un CSV distinct, horodaté, des mesures effectivement reçues pendant l'intervalle ; ouverture après connexion confirmée, arrêt manuel ou automatique à la fermeture de session. Le journal de diagnostic automatique, les lectures et la simulation restent indépendants. Aucun échantillon simulé dans une session réelle et aucune lecture ECU supplémentaire. Captures PNG possibles hors connexion et en simulation (nom marqué).
+- Export de session ZIP : inclut les CSV volontaires et captures PNG de la session ; les captures hors connexion restent dans la galerie locale et sont exportables séparément. Pas de nouvelle permission de stockage ou d'accès USB.
+- Aide : correction du texte obsolète des anciens six cadrans, mise à jour des instructions Injection / Réglages, ajout des nouveaux outils dans l'index et la recherche, huit langues pour ces fiches et boutons. Les fiches techniques historiques restent disponibles en français comme précédemment.
+- Test JVM ajouté pour les limites de l'enregistrement, l'arrêt sur fermeture et les fichiers inclus dans le ZIP. Compilation et tests à lancer sur demande ; validation matérielle et visuelle encore requise.

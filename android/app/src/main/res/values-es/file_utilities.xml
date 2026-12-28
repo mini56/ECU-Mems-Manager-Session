@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Iniciar grabación</string>
+    <string name="file_record_stop">Detener grabación</string>
+    <string name="file_capture">Captura de pantalla</string>
+    <string name="file_gallery">Ver capturas</string>
+    <string name="file_record_error">Error de grabación; compruebe el almacenamiento.</string>
+    <string name="file_record_active">Grabación en curso</string>
+    <string name="file_record_saved">Grabación guardada: %1$s</string>
+    <string name="file_capture_error">Error de captura o exportación.</string>
+    <string name="file_capture_saved">Captura guardada: %1$s</string>
+    <string name="file_gallery_empty">No hay capturas guardadas.</string>
+    <string name="file_export_capture">Exportar captura</string>
+    <string name="file_capture_exported">Captura exportada</string>
+    <string name="file_help_title">Grabaciones y capturas</string>
+    <string name="file_help_body">En la barra superior después de Ayuda Android: círculo inicia la grabación, cuadrado la detiene, cámara captura la ventana de la aplicación e imagen abre la galería. Disponible tras confirmar la conexión ECU; el indicador se vuelve verde. Solo se guardan las medidas recibidas durante el intervalo en un CSV separado, sin cambiar las lecturas ni el registro automático. La desconexión cierra el archivo. No se graban medidas simuladas. Las capturas PNG funcionan sin conexión; las simuladas están identificadas. Las capturas durante una conexión confirmada pertenecen a la sesión. En la galería puede ver imágenes y exportarlas tras desconectar. Análisis → Exportar sesión (ZIP) incluye grabaciones y capturas.</string>
+    <string name="file_pages_help_title">Vista general, Inyección y Ajustes</string>
+    <string name="file_pages_help_body">El menú lateral plegable abre las páginas de Windows. Vista general: instrumentos e indicadores según la ECU; agujas en reposo sin conexión, datos ausentes --. Inyección: cuatro instrumentos, historial de 120 segundos y datos brutos; iniciar y detener modo 4 explícitamente en MEMS 1.x. MEMS 2J usa bloques 61 conocidos y RAM documentada. Ajustes: cinco instrumentos, cuatro indicadores, correcciones −/+ y botones guardar, restablecer correcciones y reiniciar ECU. Solo acciones compatibles con conexión real y confirmaciones existentes. Los instrumentos se adaptan al espacio. Pruebas de taller tiene su propia pestaña.</string>
+</resources>

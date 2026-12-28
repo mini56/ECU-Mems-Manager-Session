@@ -19,9 +19,11 @@ public final class SessionJournal implements Closeable, Consumer<String> {
     private String error;
     private final SessionReport report;
     private boolean closed;
+    private final ManualRecording recording;
     public SessionJournal(File root,String family){
         report=new SessionReport(family,System.currentTimeMillis());
         directory=new File(root,new SimpleDateFormat("yyyyMMdd-HHmmss",Locale.ROOT).format(new Date())+"-"+UUID.randomUUID().toString().substring(0,8));
+        recording=new ManualRecording(directory);
         try{
             if(!directory.mkdirs())throw new IOException("Création du dossier impossible");
             frames=writer("communication.log");
@@ -32,6 +34,7 @@ public final class SessionJournal implements Closeable, Consumer<String> {
     }
     private BufferedWriter writer(String name)throws IOException{return new BufferedWriter(new OutputStreamWriter(new FileOutputStream(new File(directory,name)),StandardCharsets.UTF_8));}
     public File directory(){return directory;}
+    public ManualRecording recording(){return recording;}
     public String error(){return error;}
     @Override public void accept(String line){
         if(frames==null||error!=null)return;
@@ -43,6 +46,7 @@ public final class SessionJournal implements Closeable, Consumer<String> {
     public void outcome(String result){report.event(System.currentTimeMillis(),result);}
     public void ending(String reason){report.reason(reason);}
     public void sample(String family,long time,Map<String,Double> values){
+        recording.sample(family,time,values);
         report.measures(time,values);
         if(samples==null||error!=null)return;
         try{
@@ -88,7 +92,7 @@ public final class SessionJournal implements Closeable, Consumer<String> {
         finally{if(temporary!=null&&temporary.exists())temporary.delete();}
     }
     @Override public void close(){
-        if(closed)return;closed=true;
+        if(closed)return;closed=true;recording.end();
         try{if(samples!=null)samples.close();}catch(IOException e){error=e.getMessage();}
         try{if(frames!=null)frames.close();}catch(IOException e){error=e.getMessage();}
         if(directory.isDirectory()){

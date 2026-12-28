@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Aufzeichnung starten</string>
+    <string name="file_record_stop">Aufzeichnung stoppen</string>
+    <string name="file_capture">Bildschirmfoto</string>
+    <string name="file_gallery">Aufnahmen ansehen</string>
+    <string name="file_record_error">Aufzeichnung fehlgeschlagen; Speicher prüfen.</string>
+    <string name="file_record_active">Aufzeichnung läuft</string>
+    <string name="file_record_saved">Aufzeichnung gespeichert: %1$s</string>
+    <string name="file_capture_error">Aufnahme oder Export fehlgeschlagen.</string>
+    <string name="file_capture_saved">Aufnahme gespeichert: %1$s</string>
+    <string name="file_gallery_empty">Keine gespeicherten Aufnahmen.</string>
+    <string name="file_export_capture">Aufnahme exportieren</string>
+    <string name="file_capture_exported">Aufnahme exportiert</string>
+    <string name="file_help_title">Aufzeichnungen und Bildschirmfotos</string>
+    <string name="file_help_body">Oben nach der Android-Hilfe: Kreis startet die Messwertaufzeichnung, Quadrat beendet sie, Kamera erfasst das App-Fenster, Bild öffnet die Galerie. Bei bestätigter ECU-Verbindung wird die Aufzeichnung verfügbar; die Anzeige wird grün. Nur tatsächlich empfangene Werte des Zeitraums werden in einer separaten CSV gespeichert; ECU-Lesevorgänge und automatisches Protokoll bleiben unverändert. Trennen schließt die Datei. Keine simulierten Messwerte werden aufgezeichnet. PNG-Aufnahmen sind auch offline möglich; Simulationen sind gekennzeichnet. Bei bestätigter Verbindung gehören Aufnahmen zur Sitzung, sonst zur lokalen Galerie. Bilder in der Galerie anzeigen und nach Trennen exportieren. Analyse → Sitzung exportieren (ZIP) enthält die Aufzeichnungen und Aufnahmen.</string>
+    <string name="file_pages_help_title">Übersicht, Einspritzung und Einstellungen</string>
+    <string name="file_pages_help_body">Über das einklappbare Seitenmenü öffnen Sie die Windows-Programmseiten. Übersicht: Instrumente und Anzeigen für das gewählte ECU; Zeiger in Ruhestellung offline, fehlende Werte --. Einspritzung: vier Instrumente, 120 Sekunden Verlauf und Rohdaten; Modus 4 bei MEMS 1.x ausdrücklich starten und stoppen. MEMS 2J verwendet bekannte 61-Blöcke und dokumentierten RAM. Einstellungen: fünf Instrumente, vier Anzeigen, −/+ Korrekturen und Speichern, Korrekturen zurücksetzen, ECU zurücksetzen. Nur unterstützte Befehle nach echter Verbindung; Bestätigungen bleiben erhalten. Instrumente passen sich der Fläche an. Werkstatttests haben einen eigenen Reiter.</string>
+</resources>

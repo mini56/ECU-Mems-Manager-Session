@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_record_start">Opname starten</string>
+    <string name="file_record_stop">Opname stoppen</string>
+    <string name="file_capture">Schermopname</string>
+    <string name="file_gallery">Opnamen bekijken</string>
+    <string name="file_record_error">Opname mislukt; controleer opslag.</string>
+    <string name="file_record_active">Opname bezig</string>
+    <string name="file_record_saved">Opname opgeslagen: %1$s</string>
+    <string name="file_capture_error">Schermopname of export mislukt.</string>
+    <string name="file_capture_saved">Schermopname opgeslagen: %1$s</string>
+    <string name="file_gallery_empty">Geen opgeslagen schermopnamen.</string>
+    <string name="file_export_capture">Schermopname exporteren</string>
+    <string name="file_capture_exported">Schermopname geëxporteerd</string>
+    <string name="file_help_title">Opnamen en schermopnamen</string>
+    <string name="file_help_body">Bovenaan na Android Help: cirkel start de meetopname, vierkant stopt, camera legt het appvenster vast, afbeelding opent de galerij. Beschikbaar na bevestigde ECU-verbinding; indicator wordt groen. Alleen ontvangen waarden in het interval worden in een afzonderlijk CSV-bestand opgeslagen, zonder de ECU-uitlezing of het automatische logboek te wijzigen. Verbreken sluit het bestand. Geen opname van gesimuleerde metingen. PNG-opnamen werken offline; simulaties zijn gemarkeerd. Opnamen tijdens bevestigde verbinding horen bij de sessie. Bekijk afbeeldingen in de galerij en exporteer na verbreken. Analyse → Sessie exporteren (ZIP) bevat opnamen en schermopnamen.</string>
+    <string name="file_pages_help_title">Overzicht, Injectie en Instellingen</string>
+    <string name="file_pages_help_body">Het inklapbare zijmenu opent de Windows-pagina’s. Overzicht: meters en indicatoren voor de gekozen ECU; wijzers in rust offline, ontbrekende waarden --. Injectie: vier meters, 120 seconden geschiedenis en ruwe gegevens; modus 4 op MEMS 1.x expliciet starten en stoppen. MEMS 2J gebruikt bekende 61-blokken en gedocumenteerd RAM. Instellingen: vijf meters, vier indicatoren, −/+ correcties en knoppen opslaan, correcties resetten en ECU resetten. Alleen ondersteunde acties na werkelijke verbinding en bestaande bevestigingen. Meters passen zich aan de ruimte aan. Werkplaatstests hebben een eigen tabblad.</string>
+</resources>
