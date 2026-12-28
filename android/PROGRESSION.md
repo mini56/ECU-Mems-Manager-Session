@@ -392,3 +392,8 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - Cadrans Windows conservés ; hauteur réduite et calculée après mesure de la zone de commandes visible. Maximum 224 dp (ancien minimum 280 dp), adaptation à la hauteur disponible et maintien du défilement pour les plus petits écrans.
 - Les quatre groupes de correction gardent leur ordre Windows ; deux groupes par ligne uniquement lorsque la hauteur est limitée et la largeur suffisante. Les boutons sauvegarde, remise à zéro et réinitialisation restent présents et raccordés aux mêmes actions.
 - Suppression du seul raccourci Tests atelier de l'onglet Réglages. Onglet Tests atelier et toutes ses fonctions conservés. Aucun changement de DLL, de commandes ECU ou d'acquisition.
+
+## 28/12/2026 — Réglages : taille intermédiaire des cadrans
+- D'après la capture du run 23, plafond de la zone de cadrans porté de 224 à 316 dp (jusqu'à +41 % de hauteur) sans toucher au dessin ni au placement des cinq cadrans.
+- Conservation du calcul de l'espace réellement disponible après les commandes et réserve supplémentaire de 16 dp ; adaptation aux écrans plus petits inchangée. Aucun retour du raccourci Tests atelier.
+- Validation visuelle sur appareil après prochain run.

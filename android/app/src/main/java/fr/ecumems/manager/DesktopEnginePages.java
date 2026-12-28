@@ -188,7 +188,8 @@ final class DesktopEnginePages {
         }
         @Override protected void onMeasure(int widthSpec,int heightSpec){
             int w=MeasureSpec.getSize(widthSpec);
-            int ideal=Math.max(dp(170),Math.min(dp(224),Math.round(Math.max(1,w-dp(12))*332f/662f)));
+            // Intermediate size based on the run 23 tablet screenshot; command budget still wins.
+            int ideal=Math.max(dp(170),Math.min(dp(316),Math.round(Math.max(1,w-dp(12))*332f/662f)));
             int available=viewport==null?0:viewport.getHeight();
             if(available>0){
                 available-=page.getPaddingTop()+page.getPaddingBottom()+viewport.getPaddingTop()+viewport.getPaddingBottom();
@@ -205,7 +206,7 @@ final class DesktopEnginePages {
             if(rows.compact(w>=dp(360)&&available>0&&available<dp(430)))controls.forceLayout();
             // Measure actual translated labels and command buttons before deciding how much space remains.
             controls.measure(MeasureSpec.makeMeasureSpec(w,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(0,MeasureSpec.UNSPECIFIED));
-            int wanted=available>0?Math.max(dp(150),Math.min(ideal,available-controls.getMeasuredHeight()-dp(4))):ideal;
+            int wanted=available>0?Math.max(dp(150),Math.min(ideal,available-controls.getMeasuredHeight()-dp(16))):ideal;
             if(gauges.settingsHeight!=wanted){gauges.settingsHeight=wanted;gauges.forceLayout();}
             super.onMeasure(widthSpec,heightSpec);
         }
