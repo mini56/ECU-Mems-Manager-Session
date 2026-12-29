@@ -24,17 +24,19 @@ small{color:#aebcc5}
 <div class="warn"><b>Segurança:</b> os testes de atuadores podem acionar bombas, ventoinhas, válvulas, injetores e componentes da ignição. Faça-os apenas com o veículo em segurança e conhecendo os efeitos da operação.</div>
 <h2 id="chapter-1">Primeira utilização e ligação</h2>
 <p>Ligue uma interface de diagnóstico compatível ao veículo e escolha a porta série em Opções → Editar definições. Ligue a ignição e prima Ligar. Os indicadores mostram o estado da comunicação. Prima Desligar para terminar a sessão. Quando a ignição é desligada, o programa interrompe a leitura de forma segura e pode voltar a ligar.</p>
+<p>A barra de ligação é cinzenta quando desligada, laranja durante a procura e verde após confirmação da ligação. RC5 e Lucas 5AS têm barras próprias; a monitorização PLIP e a aprendizagem usam a sessão 5AS.</p>
 
 <div class="tip"><b>Identificação da centralina:</b> o Windows reconhece o adaptador USB e a porta COM, mas só uma <b>ligação ECU bem-sucedida</b> confirma a comunicação com a centralina. Depois da ligação, o identificador ECU e os dados recebidos permitem identificar a família MEMS e as funções disponíveis. O teste USB seguinte não envia comandos à ECU.</div>
 
 <h3 id="chapter-18">Famílias ECU suportadas</h3>
 <p>Manager suporta Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J e 3</b>. Prima <b>Ligar</b>; as funções disponíveis dependem da ECU ligada. A validação em hardware das famílias mais recentes continua pendente.</p>
+<p>Em Opções, ECU predefinida (MEMS 1.3, 1.6, 1.9, 2J ou 3) determina apenas a apresentação dos separadores offline. Não impõe um perfil à ligação automática. Após ligar, as funções e medições disponíveis dependem do protocolo e das respostas reais da ECU.</p>
 <h3 id="chapter-mems2j">MEMS 2J — ligação e diagnóstico automáticos</h3>
 <p>Ligue o cabo de diagnóstico compatível, ligue a ignição e prima <b>Ligar</b>. Manager identifica automaticamente a ECU. Consulte <b>Visão geral</b>, <b>Todas as medições</b> e <b>Diagnóstico automático</b>.</p>
 <p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Algumas avarias são específicas do Mini MPi.</p>
 <h4>MEMS 3 — ligação automática, medições e avarias</h4>
 <p>Ligue o cabo de diagnóstico compatível, ligue a ignição e prima <b>Ligar</b>. Manager identifica automaticamente a ECU. Consulte <b>Visão geral</b>, <b>Todas as medições</b> e <b>Diagnóstico automático</b>.</p>
-<p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Algumas avarias são específicas do Mini MPi.</p>
+<p>A eliminação de avarias só é efetuada a pedido do utilizador. Altera as avarias memorizadas: consulte-as antes de as apagar. Ajustes e testes de atuadores só estão disponíveis para ECU compatíveis. Os seis testes de oficina MEMS 3 são controlos passivos; não transpor os testes ativos nem os limites específicos MEMS 2J.</p>
 <p>A ligação e a eliminação de avarias MEMS 2J e MEMS 3 ainda devem ser validadas em ECU reais. O diagnóstico do airbag RC5 é separado do diagnóstico do motor.</p>
 
 <h4 id="mems3-vin-identification">MEMS 3 — identificação</h4>
@@ -96,6 +98,7 @@ small{color:#aebcc5}
 <h2 id="chapter-11">Análise</h2>
 <p><a href="#chapter-mems16na">Consultar o capítulo MEMS 1.6 atmosférico para medições, avarias e registos.</a></p>
 <p>Importa registos CSV/TXT compatíveis, apresenta os canais escolhidos e sobrepõe curvas para comparar a sua evolução.</p>
+<p>Além de carregar um registo, os botões Diagnóstico e Injeção selecionam fontes em direto quando disponíveis para a ECU ligada. Comunicações abre uma vista separada dos registos brutos ECU (emissão/receção): selecione um ficheiro da lista ou abra um registo ECU. As tramas brutas não são gráficos de medições.</p>
 
 <p>Carregue um registo CSV ou TXT e selecione os canais na lista com deslocamento. Pode selecionar tudo, desmarcar tudo ou sobrepor curvas.</p><p><b>Análise de registos</b></p>
 <p>Curvas mostra gráficos; Colunas apresenta uma linha por amostra, com a hora e uma coluna por canal selecionado. Passe o cursor sobre um canal para ver o nome completo. São suportados ficheiros CSV/TXT com cabeçalhos e separadores vírgula ou ponto e vírgula.</p>
@@ -146,7 +149,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-9">Testes de oficina</h2>
 <p>Em Diagnóstico e reparação, escolha um grupo e prima ▶ Iniciar teste. O catálogo depende da ECU ligada ou selecionada offline; offline as instruções são apenas para consulta. Testes técnicos oferece comandos ECU / ROSCO. Os bancos MEMS 1.9 e 2J estão em Testes de ligação.</p>
-<p>Prima ? para consultar condições e limites. Selecione um resultado concluído para ler os detalhes. Pode ser necessária uma observação física ou medição externa; o veredicto é automático.</p>
+<p>Os grupos com o número de testes permanecem visíveis em cima; apenas os testes do grupo selecionado são deslocados na parte inferior. O catálogo inclui 27 testes para MEMS 1.3/1.6/1.9, 45 para MEMS 2J e 6 para MEMS 3. Ajuda abre as condições e limites; Detalhes aparece após um resultado. O veredicto depende de critérios estabelecidos e das observações ou medições externas necessárias: uma consulta ou observação não é uma certificação.</p>
 <p>O teste transitório RAM está disponível na apresentação MEMS 1.6 ou com a família 1.3/1.6 ligada. O procedimento verifica a compatibilidade dos endereços RAM. A pasta de testes está acessível.</p>
 <p>Num procedimento interrompível, use Cancelar / parar teste na janela. O pedido não garante a libertação física de uma saída: siga o resultado e as instruções de segurança.</p>
 <p>Indicadores: cinzento = não testado; laranja = em curso; verde = conforme; amarelo = inconclusivo; vermelho = anomalia.</p>
@@ -263,6 +266,7 @@ small{color:#aebcc5}
 <p>Veículo imobilizado, travão acionado, N ou P, zona ventilada. Não conduzir. Offset não nulo apenas para ressonâncias ou cargas elétricas adicionais. Selecionar caixa real. Offset absoluto: manual 0–200 rpm, automática 0–50 rpm, incrementos de 25; 0 repõe. Selecionar offset absoluto (0 = reposição) Confirmar esta alteração única? Correção confirmada por releitura ECU. Memória não volátil não verificada. Fora do intervalo do procedimento: nenhuma alteração enviada. Alteração recusada pela ECU. Alteração não confirmada. Verificar releitura antes de repetir.</p>
 <h4 id="testbook-ddbr5201">Verificação do ralenti e motor passo a passo — DDBR5201</h4>
 <p>Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Não conduzir. Limite do veículo: Mini 50, PR3 25, KV6 13 passos. Teste ativo B2: aumentar progressivamente a posição, verificar subida de 200 rpm, libertação e retorno ao ralenti. Offset zero. Parar a qualquer momento. Prever corte independente; parar se libertação não confirmada. Subida de 200 rpm observada, libertação e retorno ao ralenti confirmados. Subida de 200 rpm não atingida no limite de passos: verificar motor e admissão. Libertação não confirmada: desligar o motor antes de nova intervenção. Após o teste completo e a libertação confirmada, a posição inicial é comparada com a faixa do veículo e da quilometragem, separadamente do resultado B2.</p>
+<p>Após a libertação, o controlo final espera 2 s e pede dez amostras com intervalos de pelo menos 200 ms. A média final deve estar entre 0 e 1000 rpm e a ±50 rpm do regime inicial; a última amostra deve confirmar também o retorno ao ralenti, regulação em malha fechada e correção zero. Uma série incompleta não confirma o retorno.</p>
 <h4 id="testbook-ddbr5203">Assistência ajuste batente borboleta — DDBR5203</h4>
 <p>Veículo parado, travão acionado, N ou P, local ventilado. Motor quente ao ralenti, pedal solto, consumidores e ar condicionado desligados. Não conduzir. Só veículos com batente ajustável (não KV6). Confirmar procedimento e limites mecânicos. Offset zero. B5 até 15 s, interrompível. Prever corte independente; se a libertação não for confirmada, desligar o motor. Sem ajuste automático ou posição universal. B5 libertado por releitura da máscara. Ajuste mecânico não certificado. Libertação não confirmada: desligar o motor antes de nova intervenção. Mini: 20 passos acima de 500 milhas, caso contrário 30. PR3/MGF: 30, 25, 20 passos para &lt;100, 100–500, &gt;500 milhas. Tolerância ±5 passos.</p>
 <p>Selecionar veículo e quilometragem real: Mini MPI, 25–35 passos a partir de 100 milhas e 15–25 abaixo; R3R8/PR3, 25–35 acima de 500 milhas, 20–30 de 100 a 500 e 15–25 abaixo de 100. Posição baixa: sentido anti-horário; alta: horário. Duas leituras consecutivas confirmadas dentro da faixa sob B5 permitem terminar e verificar a libertação. O fabricante recomenda repor as adaptações. Verificar o ajuste mecânico após regressar ao ralenti.</p>
@@ -341,6 +345,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-interactive">Modo interativo</h2>
 <p>Esta página destina-se a utilizadores experientes. Não envie comandos cujos efeitos desconhece. Para o diagnóstico habitual, utilize <b>Ligar</b> e as páginas de medições.</p>
+<p>As funções interativas disponíveis dependem do protocolo e do modo de diagnóstico; os comandos interativos MEMS 2J apresentam o resultado recebido. Uma resposta ou transmissão bem-sucedida não certifica o efeito físico.</p>
 
 <h2 id="chapter-usb">Teste do cabo USB</h2>
 <p>Abra <b>Teste do cabo USB</b> na navegação lateral. A tabela apresenta a porta COM, a família do adaptador, os identificadores <b>VID/PID</b> e a descrição fornecida pelo Windows. Quando os dados estão disponíveis, são reconhecidos FTDI FT232, Prolific PL2303, CH340/CH341 e Silicon Labs CP210x.</p>
@@ -352,9 +357,12 @@ small{color:#aebcc5}
 <h2 id="chapter-other-ecus">Outras centralinas</h2>
 <h3 id="chapter-lucas5as">Lucas 5AS</h3>
 <p>Ligue o 5AS separadamente da ECU do motor. A leitura dos estados e o acompanhamento em direto mostram as informações recebidas. A configuração, monitorização de telecomandos e aprendizagem estão disponíveis para manutenção num veículo autorizado. Imobilize o veículo antes dos testes de buzina, luz, luzes de emergência e fecho; guarde o registo. Falta validação em equipamento real.</p>
+<p><b>Programação de chaves — Lucas 5AS:</b> O controlo PLIP lê os quatro locais sem escrever. Repor elimina apenas as observações e contadores de alterações apresentados, não os comandos memorizados. Iniciar aprendizagem e Terminar aprendizagem estão ligados à sessão 5AS e disponíveis consoante o seu estado, sem operações concorrentes. O início exige confirmação e pode apagar comandos previamente associados. O envio do comando final não prova a associação; verifique o funcionamento real. Falta validação em equipamento real. A programação Pektron SCU e Lucas 10AS não é suportada.</p>
+<p><b>Configuração Lucas 5AS:</b> a janela permite ler, abrir, comparar, salvaguardar e verificar os seis parâmetros identificados. A leitura direta também apresenta, quando confirmados, o número de comandos registados, três temporizações e a coerência do superfecho, sem confirmar a sua ativação. Estes dados adicionais não são editáveis nem fazem parte da cópia dos seis parâmetros. Escrever e restaurar exige uma referência atual verificada e confirmação explícita; falta validação em equipamento real.</p>
 <h4 id="5as-remote-operation-check">Verificação após armar ou desarmar</h4>
-<p>Num veículo com 5AS, Testar após armar e Testar após desarmar abrem um teste guiado com o comando associado e o motor parado, seguido da leitura da ECU do motor se existir comunicação. São apresentados apenas os dados recebidos. A perda de ligação ou o nível instantâneo do sinal não comprovam o estado do imobilizador. O programa não altera a configuração de segurança. Não aplicável a MEMS 1.3 sem 5AS. É necessária validação em hardware.</p>
+<p>Num veículo com 5AS, Testar após armar e Testar após desarmar abrem um teste guiado com o comando associado e o motor parado, seguido da leitura da ECU do motor se existir comunicação. São apresentados apenas os dados recebidos. A perda de ligação ou o nível instantâneo do sinal não comprovam o estado do imobilizador. Estas duas verificações guiadas não alteram a configuração de segurança. Não aplicável a MEMS 1.3 sem 5AS. É necessária validação em hardware.</p>
 <p>Os dois botões originais Ativar imobilizador e Desativar imobilizador são mantidos separadamente. Atualmente não enviam qualquer comando de alteração da segurança à ECU. Os dois botões de teste guiado são funções distintas.</p>
+<p>Está ligada uma função separada de associação da ECU motora MEMS 2J ao 5AS. Não é programação PLIP nem prova de associação validada em equipamento real. As leituras de estado das famílias anteriores não constituem uma função de associação.</p>
 <h3 id="chapter-rc5">SRS — RC5</h3>
 <p>Ligue a ECU de airbag RC5 para ler identificação e falhas. Consulte e guarde as falhas antes de pedir a eliminação. Respeite as precauções do fabricante para sistemas de retenção; nunca acione elementos pirotécnicos. Falta validação em equipamento real.</p>
 
@@ -370,6 +378,7 @@ small{color:#aebcc5}
 <p>Captura guarda uma imagem da janela na pasta captures. Ver capturas permite pré-visualizar, ampliar ou apagar imagens após confirmação.</p>
 
 <p>Na secção Ferramentas, <b>Gravação</b> inicia o registo de diagnóstico e <b>Parar</b> termina-o. <b>Captura instantânea</b> guarda uma imagem; <b>Ver capturas</b> permite consultar as imagens.</p>
+<p>Em MEMS 2J, a aquisição normal segue a página e a fonte de Análise selecionada; uma gravação de diagnóstico ativa solicita aquisição completa. O registo de comunicações ECU é independente da gravação de medições pedida em Ferramentas.</p>
 <p>O nome do ficheiro de gravação pode ser editado na barra inferior.</p>
 
 <h3 id="chapter-14">Ajuda contextual</h3>

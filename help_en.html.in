@@ -32,18 +32,20 @@ small{color:#aebcc5}
 
 <h2 id="chapter-1">Getting started and connection</h2>
 <p>Connect the supported diagnostic interface to the vehicle and select the correct serial port in <b>Options → Edit settings</b>. Switch the ignition on, then press <b>Connect</b>. The communication indicators show the current connection state. Use <b>Disconnect</b> before intentionally ending a session.</p>
+<p>The connection bar is grey when disconnected, orange while searching and green after connection is confirmed. RC5 and Lucas 5AS have separate connection bars; PLIP monitoring and learning use the 5AS session.</p>
 <p>If the vehicle ignition is switched off and communication is lost, the software leaves the polling loop cleanly and can reconnect when communication becomes available again.</p>
 
 <div class="tip"><b>ECU identification:</b> Windows can identify the USB adapter and COM port, but only a <b>successful ECU connection</b> confirms communication with the controller. The ECU identifier and live data then help identify the MEMS family and available functions. The USB check below sends no ECU command.</div>
 
 <h3 id="chapter-18">Supported ECU families</h3>
 <p>Manager supports Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J and 3</b>. Press <b>Connect</b>; available functions depend on the connected ECU. Hardware validation of the newer families remains outstanding.</p>
+<p>In Options, Default ECU (MEMS 1.3, 1.6, 1.9, 2J or 3) determines the offline tab presentation only. It does not impose a profile on automatic connection. Once connected, available functions and readings depend on the protocol and the actual ECU replies.</p>
 <h3 id="chapter-mems2j">MEMS 2J — automatic connection and diagnostics</h3>
 <p>Connect a compatible diagnostic cable, switch on the ignition and press <b>Connect</b>. Manager automatically identifies the ECU. Use <b>Overview</b>, <b>All measurements</b> and <b>Automatic diagnostics</b> for the available functions.</p>
 <p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. Some faults are specific to the Mini MPi.</p>
 <h4>MEMS 3 — automatic connection, live data and fault codes</h4>
 <p>Connect a compatible diagnostic cable, switch on the ignition and press <b>Connect</b>. Manager automatically identifies the ECU. Use <b>Overview</b>, <b>All measurements</b> and <b>Automatic diagnostics</b> for the available functions.</p>
-<p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. Some faults are specific to the Mini MPi.</p>
+<p>Fault clearing takes place only at your request. It changes stored fault information: review faults before clearing them. Adjustments and actuator tests are available only for compatible ECUs. The six MEMS 3 workshop tests are passive checks; do not transfer MEMS 2J active tests or specific thresholds.</p>
 <p>MEMS 2J and MEMS 3 connections and fault clearing still require validation on real ECUs. RC5 airbag diagnostics are separate from engine diagnostics.</p>
 
 <h4 id="mems3-vin-identification">MEMS 3 — identification</h4>
@@ -110,6 +112,7 @@ small{color:#aebcc5}
 <h2 id="chapter-11">Analysis</h2>
 <p><a href="#chapter-mems16na">See the naturally aspirated MEMS 1.6 chapter for readings, faults and recordings.</a></p>
 <p>The Analysis tab can read supported CSV/TXT diagnostic logs, display selected channels and overlay curves. Use the channel list to choose which measurements are displayed and compare their evolution over time.</p>
+<p>In addition to opening a log, the Diagnostic and Injection buttons select live sources when available for the connected ECU. Communications opens a separate view of raw ECU transmit/receive logs: choose a file from the list or use Open ECU log. Raw frames are not measurement plots.</p>
 
 <p>Load a <b>CSV or TXT</b> log using the top button. Select data channels in the scrollable <b>Available channels</b> list. Use <b>Select all</b>, <b>Clear all</b> or <b>Overlay curves</b> to compare measurements over time.</p>
 <p><b>Screenshot — Analysis: log curves and selectable channels.</b></p>
@@ -163,7 +166,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-9">Workshop tests</h2>
 <p>In Diagnostics and repair, choose a group and select ▶ Run test. The catalogue follows the connected ECU or offline selection; offline procedures are for reference only. Technical tests provides ECU / ROSCO commands. The MEMS 1.9 and 2J benches are in Connection tests.</p>
-<p>Use ? for the test conditions and limitations. Select a completed result for details. Physical observation or external measurement may be necessary; the verdict is generated automatically.</p>
+<p>Function groups remain visible at the top with their test counts; only the selected group's tests scroll below. The catalogue contains 27 tests for MEMS 1.3/1.6/1.9, 45 for MEMS 2J and 6 for MEMS 3. Help opens the test conditions and limitations; Details appears after a result. The verdict depends on established criteria and any required observations or external measurements: an observation or reference check is not a certification.</p>
 <p>The transient RAM test is available for MEMS 1.6 preview or the connected 1.3/1.6 family. The procedure checks RAM address compatibility. The test folder is accessible.</p>
 <p>In an interruptible procedure, use Cancel / stop test in its window. A stop request does not guarantee physical release of an output: follow the procedure’s result and safety instructions.</p>
 <p>Indicators: grey = not tested; orange = running; green = passed; yellow = inconclusive; red = fault.</p>
@@ -280,6 +283,7 @@ small{color:#aebcc5}
 <p>Vehicle secured, parking brake applied, neutral or P, ventilated area. Do not drive. A nonzero offset is reserved for resonance or additional electrical loads. Select the actual gearbox. Absolute offset: manual gearbox 0–200 rpm, automatic 0–50 rpm, in 25 rpm steps; 0 resets. Select absolute offset (0 = reset) Confirm this single change? Correction confirmed by ECU readback. Nonvolatile storage not verified. Outside this procedure's range: no change sent. Change refused by ECU. Change unconfirmed. Check readback before another attempt.</p>
 <h4 id="testbook-ddbr5201">Idle and stepper check — DDBR5201</h4>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, electrical loads and A/C off. Do not drive. Actual vehicle limit: Mini 50, PR3 25, KV6 13 steps. Active B2 test: progressively increase position, check for a 200 rpm rise, then verify release and return to idle. Idle offset zero. Stop at any time. Ensure independent engine shutdown; stop if release is unconfirmed. 200 rpm rise observed, release and idle return confirmed. 200 rpm rise not reached at manufacturer step limit: check stepper and intake. Release unconfirmed: stop the engine before any further work. The test also compares initial position with the vehicle and mileage range after a completed test and confirmed release. This observation is separate from the B2 result.</p>
+<p>After release, the final check waits 2 s and requests ten samples at intervals of at least 200 ms. The final mean must be between 0 and 1000 rpm and within ±50 rpm of the initial speed; the last sample must also confirm idle return, closed-loop idle control and zero correction. An incomplete series does not confirm idle return.</p>
 <h4 id="testbook-ddbr5203">Throttle stop adjustment assistance — DDBR5203</h4>
 <p>Vehicle stationary, parking brake applied, neutral or P, ventilated area. Warm engine idling, pedal released, electrical loads and A/C off. Do not drive. For vehicles with an adjustable stop only (not KV6). Confirm the vehicle's procedure and mechanical limits. Idle offset zero. B5 assistance limited to 15 s, stop at any time. Ensure independent engine shutdown; if release is unconfirmed, stop the engine. No automatic adjustment or universal position target. B5 released by mask readback. Mechanical adjustment not certified. Release unconfirmed: stop the engine before any further work. Mini target: 20 steps above 500 miles, 30 otherwise. PR3/MGF: 30, 25, 20 steps for &lt;100, 100–500, &gt;500 miles. Tolerance ±5 steps.</p>
 <p>Select the actual vehicle and mileage: Mini MPI, 25–35 steps from 100 miles and 15–25 below; R3R8/PR3, 25–35 above 500 miles, 20–30 from 100 to 500 and 15–25 below 100. Position too low: anticlockwise; too high: clockwise. Two consecutive confirmed in-range readings under B5 enable completion and release verification. The manufacturer then recommends resetting adaptations. Verify mechanical adjustment after returning to idle.</p>
@@ -360,6 +364,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-interactive">Interactive mode</h2>
 <p>This page is intended for experienced users. Do not send commands unless you understand their effects. For routine diagnostics, use <b>Connect</b> and the measurement pages.</p>
+<p>The available interactive controls depend on the protocol and diagnostic mode; MEMS 2J interactive commands display the received result. A reply or successful transmission does not certify the physical effect.</p>
 
 <h2 id="chapter-usb">USB cable test</h2>
 <p>Open <b>USB cable test</b> in the left navigation panel. The table lists serial interfaces detected by Windows: port number (COM3, COM4…), adapter/chip family, <b>VID/PID</b> identifiers and description. The application can recognise devices such as FTDI FT232, Prolific PL2303, CH340/CH341 and Silicon Labs CP210x when the information is available.</p>
@@ -375,9 +380,12 @@ small{color:#aebcc5}
 <h2 id="chapter-other-ecus">Other control units</h2>
 <h3 id="chapter-lucas5as">Lucas 5AS</h3>
 <p>Connect the 5AS separately from the engine ECU. Read states and Live monitoring display received information. Configuration, remote monitoring and learning are available for maintenance on an authorized vehicle. Secure the vehicle before horn, lamp, hazard and lock tests; save the log to retain communication records. Hardware validation is still required.</p>
+<p><b>Key programming — Lucas 5AS:</b> PLIP monitoring is a read-only check of the four slots. Reset clears only the displayed observations and change counts, not remotes stored in the module. Start key-fob learning and Finish key-fob learning are connected to the 5AS session and enabled according to its state and the absence of competing operations. Starting requires confirmation and may erase previously paired remotes. Sending the finish command does not prove pairing; check actual remote operation. Hardware validation is outstanding. Pektron SCU and Lucas 10AS programming are not supported.</p>
+<p><b>Lucas 5AS configuration:</b> the window can read, open, compare, back up and verify the six named settings. A live configuration read additionally displays the registered remote count, three timers and superlocking consistency when confirmed, without confirming whether superlocking is enabled. These additional readings are not editable and are excluded from the six-setting backup. Writing and restoring settings require a verified current reference and explicit confirmation; hardware validation is outstanding.</p>
 <h4 id="5as-remote-operation-check">Check after arming or disarming</h4>
-<p>On a 5AS-equipped vehicle, Test after arming and Test after disarming open a guided check using the paired remote with the engine stopped, followed by an engine ECU read if communication is available. The read reports only received data. Connection loss or instantaneous signal level does not prove immobiliser state. The program does not change security configuration. Not applicable to MEMS 1.3 without 5AS. Hardware validation is required.</p>
+<p>On a 5AS-equipped vehicle, Test after arming and Test after disarming open a guided check using the paired remote with the engine stopped, followed by an engine ECU read if communication is available. The read reports only received data. Connection loss or instantaneous signal level does not prove immobiliser state. These two guided checks do not change security configuration. Not applicable to MEMS 1.3 without 5AS. Hardware validation is required.</p>
 <p>The two original buttons Enable immobiliser and Disable immobiliser remain separate. They currently send no security modification command to the ECU. The two guided test buttons are distinct functions.</p>
+<p>A separate MEMS 2J engine ECU-to-5AS association function is connected. It is not PLIP programming or proof of hardware-validated pairing. Legacy-family status reads are not an association function.</p>
 <h3 id="chapter-rc5">SRS — RC5</h3>
 <p>Connect the RC5 airbag ECU to read identification and faults. Review and retain faults before requesting erasure. Follow manufacturer precautions for restraint systems; never actuate pyrotechnic devices. Hardware validation is still required.</p>
 
@@ -392,6 +400,7 @@ small{color:#aebcc5}
 <h3 id="chapter-13">Snapshots</h3>
 <p>In the <b>Tools</b> panel, <b>Record</b> starts diagnostic logging and <b>Stop</b> ends it. <b>Snapshot</b> captures an image of the window; <b>View captures</b> opens the viewer to inspect, enlarge or delete images. Deletion requires confirmation.</p>
 <p>The recording file name can be edited in the lower status bar.</p>
+<p>On MEMS 2J, normal acquisition follows the page and selected Analysis source; an active requested diagnostic recording selects full acquisition. The ECU communication log is separate from measurement recording requested in Tools.</p>
 
 <h3 id="chapter-14">Tooltips and help bubble</h3>
 <p><img src=":/icons/helpbubble.png" width="14" height="14"> Hover over the question mark to read help for the relevant parameter.</p>

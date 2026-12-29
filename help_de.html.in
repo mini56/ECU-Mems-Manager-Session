@@ -24,17 +24,19 @@ small{color:#aebcc5}
 <div class="warn"><b>Sicherheit:</b> Aktortests können Pumpen, Lüfter, Ventile, Einspritzventile und Zündungskomponenten aktivieren. Führen Sie Tests nur bei gesichertem Fahrzeug und mit Kenntnis ihrer Auswirkungen durch.</div>
 <h2 id="chapter-1">Erste Verwendung und Verbindung</h2>
 <p>Schließen Sie eine geeignete Diagnoseschnittstelle an und wählen Sie unter Optionen → Einstellungen den richtigen seriellen Port. Schalten Sie die Zündung ein und klicken Sie auf Verbinden. Die Anzeigen melden den Verbindungsstatus. Mit Trennen beenden Sie die Sitzung. Bei ausgeschalteter Zündung beendet das Programm die Abfrage ordnungsgemäß und kann sich später neu verbinden.</p>
+<p>Die Verbindungsleiste ist getrennt grau, bei der Suche orange und nach bestätigter Verbindung grün. RC5 und Lucas 5AS haben eigene Verbindungsleisten; PLIP-Überwachung und Anlernen nutzen die 5AS-Sitzung.</p>
 
 <div class="tip"><b>Steuergerät identifizieren:</b> Windows erkennt den USB-Adapter und den COM-Port, aber nur eine <b>erfolgreiche Verbindung zum Steuergerät</b> bestätigt die Kommunikation. Nach dem Verbindungsaufbau helfen die ECU-Kennung und die empfangenen Daten, die MEMS-Familie und verfügbare Funktionen zu bestimmen. Der folgende USB-Test sendet keine ECU-Befehle.</div>
 
 <h3 id="chapter-18">Unterstützte ECU-Familien</h3>
 <p>Manager unterstützt Rover MEMS <b>1.2, 1.3, 1.6, 1.9, 2J und 3</b>. Wählen Sie <b>Verbinden</b>; die verfügbaren Funktionen hängen vom Steuergerät ab. Die Hardwareprüfung der neueren Familien steht noch aus.</p>
+<p>In den Optionen legt das Standard-ECU (MEMS 1.3, 1.6, 1.9, 2J oder 3) nur die Offline-Darstellung fest. Die automatische Verbindung wird dadurch nicht auf ein Profil festgelegt. Nach dem Verbinden hängen Funktionen und Messwerte vom Protokoll und den tatsächlichen ECU-Antworten ab.</p>
 <h3 id="chapter-mems2j">MEMS 2J — automatische Verbindung und Diagnose</h3>
 <p>Schließen Sie ein kompatibles Diagnosekabel an, schalten Sie die Zündung ein und wählen Sie <b>Verbinden</b>. Manager erkennt das Steuergerät automatisch. Die verfügbaren Funktionen finden Sie unter <b>Übersicht</b>, <b>Alle Messwerte</b> und <b>Automatische Diagnose</b>.</p>
 <p>Fehler werden nur auf Ihre Anforderung gelöscht. Dabei werden gespeicherte Fehlerdaten verändert; prüfen Sie diese vor dem Löschen. Einstellungen und Aktortests stehen nur für kompatible Steuergeräte bereit. Einige Fehler betreffen speziell den Mini MPi.</p>
 <h4>MEMS 3 — automatische Verbindung, Messwerte und Fehlercodes</h4>
 <p>Schließen Sie ein kompatibles Diagnosekabel an, schalten Sie die Zündung ein und wählen Sie <b>Verbinden</b>. Manager erkennt das Steuergerät automatisch. Die verfügbaren Funktionen finden Sie unter <b>Übersicht</b>, <b>Alle Messwerte</b> und <b>Automatische Diagnose</b>.</p>
-<p>Fehler werden nur auf Ihre Anforderung gelöscht. Dabei werden gespeicherte Fehlerdaten verändert; prüfen Sie diese vor dem Löschen. Einstellungen und Aktortests stehen nur für kompatible Steuergeräte bereit. Einige Fehler betreffen speziell den Mini MPi.</p>
+<p>Fehler werden nur auf Ihre Anforderung gelöscht. Dabei werden gespeicherte Fehlerdaten verändert; prüfen Sie diese vor dem Löschen. Einstellungen und Aktortests stehen nur für kompatible Steuergeräte bereit. Die sechs MEMS-3-Werkstatttests sind passive Prüfungen; aktive MEMS-2J-Tests und spezifische Grenzwerte nicht übertragen.</p>
 <p>Verbindung und Fehlerlöschen bei MEMS 2J und MEMS 3 müssen noch an echten Steuergeräten geprüft werden. Die RC5-Airbagdiagnose ist von der Motordiagnose getrennt.</p>
 
 <h4 id="mems3-vin-identification">MEMS 3 — Identifikation</h4>
@@ -96,6 +98,7 @@ small{color:#aebcc5}
 <h2 id="chapter-11">Analyse</h2>
 <p><a href="#chapter-mems16na">Messwerte, Fehler und Aufzeichnungen siehe Kapitel MEMS 1.6 Saugmotor.</a></p>
 <p>Öffnet unterstützte CSV/TXT-Messprotokolle, zeigt gewählte Kanäle und überlagert Kurven zum zeitlichen Vergleich.</p>
+<p>Neben dem Laden einer Protokolldatei wählen Diagnose und Einspritzung die Live-Quellen, sofern sie für das verbundene ECU verfügbar sind. Die Kommunikationsansicht zeigt getrennt die Rohprotokolle der ECU (Senden/Empfangen); Datei aus der Liste wählen oder ein ECU-Protokoll öffnen. Rohtelegramme sind keine Messkurven.</p>
 
 <p>Laden Sie eine CSV- oder TXT-Protokolldatei und wählen Sie Kanäle aus der scrollbar angezeigten Liste. Alle auswählen, alle abwählen und Kurven überlagern stehen zur Verfügung.</p><p><b>Protokollanalyse</b></p>
 <p>Kurven zeigt Diagramme; Spalten zeigt eine Zeile je Messung mit Uhrzeit und je einer Spalte pro gewähltem Kanal. Mit der Maus über einen Kanal fahren, um den vollständigen Namen zu lesen. CSV-/TXT-Dateien mit Kopfzeilen und Komma- oder Semikolontrennung werden unterstützt.</p>
@@ -146,7 +149,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-9">Werkstatttests</h2>
 <p>Unter Diagnose und Reparatur eine Gruppe wählen und ▶ Test starten drücken. Der Katalog richtet sich nach dem verbundenen oder offline gewählten Steuergerät; offline sind die Verfahren nur einsehbar. Technische Tests bietet ECU-/ROSCO-Befehle. Die Prüfstände für MEMS 1.9 und 2J finden sich unter Verbindungstests.</p>
-<p>Mit ? die Bedingungen und Grenzen des Tests lesen. Ein abgeschlossenes Ergebnis auswählen, um Details zu sehen. Beobachtungen am Fahrzeug oder externe Messungen können erforderlich sein; die Bewertung erfolgt automatisch.</p>
+<p>Die Funktionsgruppen mit Testanzahl bleiben oben sichtbar; nur die Tests der gewählten Gruppe scrollen unten. Der Katalog enthält 27 Tests für MEMS 1.3/1.6/1.9, 45 für MEMS 2J und 6 für MEMS 3. Hilfe zeigt Bedingungen und Grenzen; Details erscheint nach einem Ergebnis. Die Bewertung basiert auf belegten Kriterien und erforderlichen Beobachtungen oder externen Messungen. Eine Beobachtung oder Referenzabfrage ist keine Zertifizierung.</p>
 <p>Der RAM-Transiententest ist bei MEMS-1.6-Vorschau oder verbundener Familie 1.3/1.6 verfügbar. Das Verfahren prüft die RAM-Adresskompatibilität. Der Testordner ist zugänglich.</p>
 <p>Bei einem abbrechbaren Verfahren im Testfenster „Test abbrechen“ wählen. Ein Abbruch garantiert keine physische Freigabe eines Ausgangs: Ergebnis und Sicherheitshinweise beachten.</p>
 <p>Anzeigen: grau = nicht geprüft; orange = läuft; grün = bestanden; gelb = unklar; rot = Fehler.</p>
@@ -263,6 +266,7 @@ small{color:#aebcc5}
 <p>Fahrzeug sichern, Feststellbremse, N oder P, belüften. Nicht fahren. Offset ungleich null nur bei Resonanzen oder zusätzlichen elektrischen Lasten. Tatsächliches Getriebe wählen. Absoluter Offset: Schaltung 0–200 U/min, Automatik 0–50 U/min, in 25er-Schritten; 0 setzt zurück. Absoluten Offset wählen (0 = Rückstellung) Diese einzelne Änderung bestätigen? Korrektur durch Rücklesen bestätigt. Nichtflüchtige Speicherung ungeprüft. Außerhalb des Verfahrensbereichs: keine Änderung gesendet. Änderung vom Steuergerät abgelehnt. Änderung unbestätigt. Vor erneutem Versuch Rücklesen prüfen.</p>
 <h4 id="testbook-ddbr5201">Leerlauf- und Schrittmotorprüfung — DDBR5201</h4>
 <p>Fahrzeug steht, Feststellbremse, N oder P, belüften. Warmer Motor im Leerlauf, Pedal frei, Verbraucher und Klimaanlage aus. Nicht fahren. Fahrzeuggrenze: Mini 50, PR3 25, KV6 13 Schritte. Aktiver B2-Test: Position schrittweise erhöhen, Anstieg um 200 U/min prüfen, Freigabe und Rückkehr zum Leerlauf kontrollieren. Offset null. Jederzeit abbrechbar. Motor unabhängig abschalten; bei unbestätigter Freigabe stoppen. Anstieg um 200 U/min beobachtet, Freigabe und Leerlaufrückkehr bestätigt. 200 U/min Anstieg an Herstellerschrittgrenze nicht erreicht: Schrittmotor und Ansaugung prüfen. Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen. Nach abgeschlossenem Test und bestätigter Freigabe wird auch die Anfangsposition mit dem fahrzeug- und laufleistungsabhängigen Bereich verglichen, getrennt vom B2-Ergebnis.</p>
+<p>Nach der Freigabe wartet die abschließende Prüfung 2 s und erfasst zehn Messwerte im Abstand von mindestens 200 ms. Der Mittelwert muss zwischen 0 und 1000 U/min und innerhalb ±50 U/min der Ausgangsdrehzahl liegen; der letzte Messwert muss zudem Leerlaufrückkehr, geschlossene Leerlaufregelung und Korrektur null bestätigen. Eine unvollständige Reihe bestätigt die Rückkehr nicht.</p>
 <h4 id="testbook-ddbr5203">Hilfe zur Drosselanschlageinstellung — DDBR5203</h4>
 <p>Fahrzeug steht, Feststellbremse, N oder P, belüften. Warmer Motor im Leerlauf, Pedal frei, Verbraucher und Klimaanlage aus. Nicht fahren. Nur Fahrzeuge mit verstellbarem Anschlag (nicht KV6). Fahrzeugverfahren und mechanische Grenzen prüfen. Offset null. B5 maximal 15 s, jederzeit abbrechen. Motor unabhängig abschalten können; bei unbestätigter Freigabe Motor stoppen. Keine Automatik oder universelle Sollposition. B5 durch Maskenrücklesen freigegeben. Mechanische Einstellung nicht bestätigt. Freigabe unbestätigt: Motor vor weiteren Arbeiten stoppen. Mini: 20 Schritte über 500 Meilen, sonst 30. PR3/MGF: 30, 25, 20 Schritte für &lt;100, 100–500, &gt;500 Meilen. Toleranz ±5 Schritte.</p>
 <p>Fahrzeug und Laufleistung wählen: Mini MPI ab 100 Meilen 25–35 Schritte, darunter 15–25; R3R8/PR3 über 500 Meilen 25–35, von 100 bis 500 20–30, darunter 15–25. Position zu niedrig: gegen den Uhrzeigersinn; zu hoch: im Uhrzeigersinn. Zwei bestätigte Messwerte im Bereich unter B5 erlauben den Abschluss mit Freigabeprüfung. Der Hersteller empfiehlt danach das Zurücksetzen der Adaptionswerte. Mechanische Einstellung nach Rückkehr zum Leerlauf prüfen.</p>
@@ -341,6 +345,7 @@ small{color:#aebcc5}
 
 <h2 id="chapter-interactive">Interaktiver Modus</h2>
 <p>Diese Seite richtet sich an erfahrene Benutzer. Senden Sie keine Befehle, deren Wirkung Sie nicht kennen. Verwenden Sie für die normale Diagnose <b>Verbinden</b> und die Messwertseiten.</p>
+<p>Die interaktiven Funktionen hängen von Protokoll und Diagnosemodus ab; interaktive MEMS-2J-Befehle zeigen das empfangene Ergebnis. Eine Antwort oder erfolgreiche Übertragung beweist keine physische Wirkung.</p>
 
 <h2 id="chapter-usb">USB-Kabeltest</h2>
 <p>Öffnen Sie <b>USB-Kabeltest</b> in der linken Navigation. Die Tabelle zeigt den COM-Port, den Adaptertyp, <b>VID/PID</b> und die Windows-Gerätebeschreibung. Bei verfügbaren Geräteinformationen erkennt das Programm beispielsweise FTDI FT232, Prolific PL2303, CH340/CH341 und Silicon Labs CP210x.</p>
@@ -352,9 +357,12 @@ small{color:#aebcc5}
 <h2 id="chapter-other-ecus">Weitere Steuergeräte</h2>
 <h3 id="chapter-lucas5as">Lucas 5AS</h3>
 <p>Das 5AS unabhängig vom Motorsteuergerät verbinden. Zustandsabfrage und Live-Überwachung zeigen empfangene Informationen. Konfiguration, Fernbedienungsüberwachung und Anlernen stehen für Wartungsarbeiten am berechtigten Fahrzeug zur Verfügung. Fahrzeug vor Hupen-, Leuchten-, Warnblink- und Verriegelungstests sichern; Protokoll speichern. Die Prüfung an realer Hardware steht noch aus.</p>
+<p><b>Schlüsselprogrammierung — Lucas 5AS:</b> Die PLIP-Überwachung liest die vier Plätze nur aus. Zurücksetzen löscht ausschließlich die angezeigten Beobachtungen und Änderungszähler, nicht die gespeicherten Fernbedienungen. Anlernen starten und Anlernen beenden sind mit der 5AS-Sitzung verbunden und je nach deren Zustand ohne parallelen Vorgang verfügbar. Der Start erfordert Bestätigung und kann vorher gekoppelte Fernbedienungen löschen. Der Endbefehl beweist keine Kopplung; tatsächliche Funktion prüfen. Hardwareprüfung steht aus. Pektron SCU und Lucas 10AS werden nicht programmiert.</p>
+<p><b>Lucas-5AS-Konfiguration:</b> Sechs benannte Einstellungen lassen sich lesen, öffnen, vergleichen, sichern und prüfen. Die Live-Konfigurationsabfrage zeigt zusätzlich bei Bestätigung die Anzahl registrierter Fernbedienungen, drei Zeitwerte und die Konsistenz der Doppelverriegelung, ohne deren Aktivierung zu bestätigen. Diese Zusatzdaten sind nicht editierbar und nicht Teil der Sechs-Einstellungen-Sicherung. Schreiben und Wiederherstellen erfordern eine verifizierte aktuelle Referenz und ausdrückliche Bestätigung; die Hardwareprüfung steht aus.</p>
 <h4 id="5as-remote-operation-check">Prüfung nach Scharfschaltung oder Entschärfung</h4>
-<p>Bei Fahrzeugen mit 5AS öffnen die Schaltflächen Nach Scharfschaltung prüfen und Nach Entschärfung prüfen eine geführte Prüfung mit zugeordneter Fernbedienung bei abgestelltem Motor. Anschließend wird das Motorsteuergerät ausgelesen, sofern die Kommunikation verfügbar ist. Nur empfangene Daten werden angezeigt. Verbindungsverlust oder momentaner Signalpegel beweisen den Zustand der Wegfahrsperre nicht. Das Programm ändert keine Sicherheitskonfiguration. Nicht anwendbar auf MEMS 1.3 ohne 5AS. Hardwareprüfung erforderlich.</p>
+<p>Bei Fahrzeugen mit 5AS öffnen die Schaltflächen Nach Scharfschaltung prüfen und Nach Entschärfung prüfen eine geführte Prüfung mit zugeordneter Fernbedienung bei abgestelltem Motor. Anschließend wird das Motorsteuergerät ausgelesen, sofern die Kommunikation verfügbar ist. Nur empfangene Daten werden angezeigt. Verbindungsverlust oder momentaner Signalpegel beweisen den Zustand der Wegfahrsperre nicht. Diese beiden geführten Prüfungen ändern keine Sicherheitskonfiguration. Nicht anwendbar auf MEMS 1.3 ohne 5AS. Hardwareprüfung erforderlich.</p>
 <p>Die beiden ursprünglichen Schaltflächen Wegfahrsperre aktivieren und Wegfahrsperre deaktivieren bleiben getrennt erhalten. Sie senden derzeit keinen Befehl zur Änderung der Sicherheitskonfiguration an das Steuergerät. Die beiden geführten Prüffunktionen sind davon getrennt.</p>
+<p>Eine separate Zuordnungsfunktion des MEMS-2J-Motorsteuergeräts zum 5AS ist angeschlossen. Dies ist weder PLIP-Anlernen noch ein hardwarevalidierter Zuordnungsnachweis. Zustandsabfragen älterer Familien sind keine Zuordnungsfunktion.</p>
 <h3 id="chapter-rc5">SRS — RC5</h3>
 <p>Das RC5-Airbagsteuergerät verbinden, um Identifikation und Fehler auszulesen. Fehler vor dem Löschen prüfen und sichern. Herstellervorgaben für Rückhaltesysteme beachten; pyrotechnische Elemente niemals ansteuern. Hardwarevalidierung steht noch aus.</p>
 
@@ -370,6 +378,7 @@ small{color:#aebcc5}
 <p>Mit Aufnahme speichern Sie ein Bild des Programmfensters im Ordner captures. Aufnahmen anzeigen ermöglicht Vorschau, Vergrößerung oder Löschen nach Bestätigung.</p>
 
 <p>Im Bereich Werkzeuge startet <b>Aufzeichnen</b> eine Diagnoseprotokollierung und <b>Stopp</b> beendet sie. <b>Bildschirmfoto</b> speichert ein Fensterbild, <b>Aufnahmen anzeigen</b> öffnet die Bildübersicht.</p>
+<p>Bei MEMS 2J richtet sich die normale Erfassung nach der Seite und der gewählten Analysequelle; eine aktive Diagnoseaufzeichnung fordert die vollständige Erfassung an. Das ECU-Kommunikationsprotokoll ist von der Messaufzeichnung in den Werkzeugen getrennt.</p>
 <p>Der Dateiname der Aufzeichnung kann in der unteren Statusleiste bearbeitet werden.</p>
 
 <h3 id="chapter-14">Kontexthilfe</h3>
