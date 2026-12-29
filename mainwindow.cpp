@@ -20,6 +20,9 @@
 #include <QHBoxLayout>
 #include <QThread>
 #include <QFileDialog>
+#include <QMenu>
+#include <QProgressDialog>
+#include <QSaveFile>
 #include <QDesktopWidget>
 #include <QCryptographicHash>
 #include <QGraphicsOpacityEffect>
@@ -858,6 +861,7 @@ void MainWindow::setupWidgets()
   update2JAcquisitionNeeds();
 
   // connect menu item signals
+  setupFirmwareBackupMenu();
   connect(m_ui->m_exitAction, SIGNAL(triggered()), this, SLOT(onExitSelected()));
   connect(m_ui->m_editSettingsAction, SIGNAL(triggered()), this, SLOT(onEditOptionsClicked()));
   connect(m_ui->m_helpContentsAction, SIGNAL(triggered()), this, SLOT(onHelpContentsClicked()));
@@ -3287,6 +3291,145 @@ void MainWindow::resizeEvent(QResizeEvent* event)
   resizeUiShell(this);
 }
 
+namespace {
+enum FirmwareText { FirmwareMenu, FirmwareSave, FirmwareVerify, FirmwareConnect,
+    FirmwareConfirm, FirmwareReading, FirmwareCancel, FirmwareBusy, FirmwareFailed,
+    FirmwareSaved, FirmwareInvalid, FirmwareValid, FirmwareUnknown, FirmwareIO };
+QString firmwareBackupText(FirmwareText entry)
+{
+    static const char *words[][8]={
+      {"Firmware MEMS 2J","MEMS 2J firmware","MEMS 2J Firmware","Firmware MEMS 2J","Firmware MEMS 2J","Firmware MEMS 2J","MEMS 2J-firmware","MEMS 2J ファームウェア"},
+      {"Sauvegarder la zone firmware…","Back up firmware region…","Firmware-Bereich sichern…","Guardar región de firmware…","Salva area firmware…","Guardar região do firmware…","Firmwaregebied opslaan…","ファームウェア領域を保存…"},
+      {"Vérifier une sauvegarde…","Verify backup…","Sicherung prüfen…","Verificar copia…","Verifica backup…","Verificar cópia…","Back-up controleren…","バックアップを検証…"},
+      {"Connectez un MEMS 2J en diagnostic normal.","Connect a MEMS 2J in normal diagnostics.","MEMS 2J im normalen Diagnosemodus verbinden.","Conecte un MEMS 2J en diagnóstico normal.","Collegare un MEMS 2J in diagnosi normale.","Ligue um MEMS 2J em diagnóstico normal.","Verbind een MEMS 2J in normale diagnose.","通常診断モードで MEMS 2J に接続してください。"},
+      {"Moteur arrêté, contact et alimentation stables. Deux lectures de la zone code/calibration (128 Kio) peuvent durer plusieurs minutes. Ni EEPROM, ni bootloader, ni restauration ECU ne sont couverts. Continuer ?","Keep the engine stopped, ignition and supply stable. Two reads of the 128 KiB code/calibration region may take several minutes. EEPROM, bootloader and ECU restoration are not covered. Continue?","Motor aus, Zündung und Versorgung stabil halten. Zwei Lesevorgänge des 128-KiB-Code-/Kalibrierbereichs können mehrere Minuten dauern. EEPROM, Bootloader und ECU-Wiederherstellung sind nicht abgedeckt. Fortfahren?","Motor parado, contacto y alimentación estables. Dos lecturas de la región de código/calibración de 128 KiB pueden tardar minutos. No incluye EEPROM, bootloader ni restauración de ECU. ¿Continuar?","Motore fermo, quadro e alimentazione stabili. Due letture dell'area codice/calibrazione di 128 KiB possono richiedere minuti. EEPROM, bootloader e ripristino ECU esclusi. Continuare?","Motor parado, ignição e alimentação estáveis. Duas leituras da região de código/calibração de 128 KiB podem demorar minutos. Não inclui EEPROM, bootloader nem restauro da ECU. Continuar?","Motor uit, contact en voeding stabiel. Twee lezingen van 128 KiB code/kalibratie kunnen minuten duren. EEPROM, bootloader en ECU-herstel vallen hier niet onder. Doorgaan?","エンジン停止、イグニッションと電源を安定させてください。128 KiB のコード・校正領域の 2 回の読出しには数分かかります。EEPROM、ブートローダー、ECU の復元は対象外です。続行しますか？"},
+      {"Lecture et comparaison des deux passages…","Reading and comparing both passes…","Zwei Lesevorgänge vergleichen…","Lectura y comparación de dos pasadas…","Lettura e confronto dei due passaggi…","Leitura e comparação das duas passagens…","Beide leesrondes lezen en vergelijken…","2 回の読出しを比較中…"},
+      {"Annuler","Cancel","Abbrechen","Cancelar","Annulla","Cancelar","Annuleren","キャンセル"},
+      {"Opération indisponible : vérifiez la connexion et les tests en cours.","Operation unavailable: check connection and running tests.","Vorgang nicht verfügbar: Verbindung und laufende Tests prüfen.","Operación no disponible: compruebe conexión y pruebas.","Operazione non disponibile: verificare connessione e test.","Operação indisponível: verifique a ligação e os testes.","Bewerking niet beschikbaar: controleer verbinding en tests.","接続と実行中のテストを確認してください。"},
+      {"Sauvegarde interrompue, incomplète ou lectures différentes. Aucun nouveau fichier validé.","Backup interrupted, incomplete or reads differed. No new file validated.","Sicherung unterbrochen, unvollständig oder Leseergebnisse unterschiedlich. Keine neue Datei validiert.","Copia interrumpida, incompleta o lecturas distintas. No se validó ningún archivo nuevo.","Backup interrotto, incompleto o letture diverse. Nessun nuovo file convalidato.","Cópia interrompida, incompleta ou leituras diferentes. Nenhum novo ficheiro validado.","Back-up afgebroken, onvolledig of lezingen verschilden. Geen nieuw bestand gevalideerd.","バックアップ中断、不完全、または読出し不一致。新規ファイルは検証されていません。"},
+      {"Sauvegarde enregistrée et relue : 128 Kio, deux lectures identiques.","Backup saved and read back: 128 KiB, two matching reads.","Sicherung gespeichert und erneut gelesen: 128 KiB, zwei identische Lesevorgänge.","Copia guardada y releída: 128 KiB, dos lecturas idénticas.","Backup salvato e riletto: 128 KiB, due letture identiche.","Cópia guardada e relida: 128 KiB, duas leituras idênticas.","Back-up opgeslagen en teruggelezen: 128 KiB, twee gelijke lezingen.","バックアップ保存・再読込済み：128 KiB、2 回の読出しが一致。"},
+      {"Fichier invalide, incomplet ou empreinte incorrecte.","Invalid or incomplete file, or hash mismatch.","Ungültige/unvollständige Datei oder falscher Hash.","Archivo no válido, incompleto o huella incorrecta.","File non valido, incompleto o hash errato.","Ficheiro inválido, incompleto ou hash incorreto.","Ongeldig/onvolledig bestand of onjuiste hash.","ファイルが無効・不完全、またはハッシュ不一致。"},
+      {"Intégrité du fichier vérifiée (128 Kio). Cela ne garantit ni son authenticité, ni sa compatibilité pour une réécriture ECU.","File integrity verified (128 KiB). This does not guarantee authenticity or compatibility for ECU programming.","Dateiintegrität geprüft (128 KiB). Authentizität und Eignung zur ECU-Programmierung sind nicht bestätigt.","Integridad del archivo verificada (128 KiB). No garantiza autenticidad ni compatibilidad para programar la ECU.","Integrità del file verificata (128 KiB). Non garantisce autenticità o compatibilità per la programmazione ECU.","Integridade do ficheiro verificada (128 KiB). Não garante autenticidade nem compatibilidade para programar a ECU.","Bestandsintegriteit gecontroleerd (128 KiB). Authenticiteit en geschiktheid voor ECU-programmering zijn niet bevestigd.","ファイル整合性を確認 (128 KiB)。真正性や ECU 書込みの互換性は保証されません。"},
+      {"Identité non disponible","Identity unavailable","Identität nicht verfügbar","Identidad no disponible","Identità non disponibile","Identidade indisponível","Identiteit niet beschikbaar","識別情報なし"},
+      {"Impossible d'enregistrer ou de vérifier le fichier.","Unable to save or verify the file.","Datei konnte nicht gespeichert oder geprüft werden.","No se pudo guardar o verificar el archivo.","Impossibile salvare o verificare il file.","Não foi possível guardar ou verificar o ficheiro.","Bestand kon niet worden opgeslagen of gecontroleerd.","ファイルの保存または検証に失敗しました。"}
+    };
+    const QString lang=I18n::language();
+    const int column=lang=="en"?1:lang=="de"?2:lang=="es"?3:lang=="it"?4:lang=="pt"?5:lang=="nl"?6:lang=="ja"?7:0;
+    return QString::fromUtf8(words[int(entry)][column]);
+}
+bool readFirmwareBackupFile(const QString &path,QByteArray *image,QString *identity)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly)&&file.size()<=Mems2JFirmwareBackup::maxFileSize()&&
+        Mems2JFirmwareBackup::decode(file.read(Mems2JFirmwareBackup::maxFileSize()+1),image,identity);
+}
+}
+void MainWindow::setupFirmwareBackupMenu()
+{
+    m_firmwareBackupMenu=new QMenu(m_ui->m_fileMenu);
+    m_firmwareBackupMenu->setObjectName(QStringLiteral("mems2jFirmwareMenu"));
+    m_ui->m_fileMenu->insertMenu(m_ui->m_exitAction,m_firmwareBackupMenu);
+    m_firmwareBackupAction=m_firmwareBackupMenu->addAction(QString());
+    m_firmwareBackupAction->setObjectName(QStringLiteral("mems2jFirmwareBackupAction"));
+    m_firmwareVerifyAction=m_firmwareBackupMenu->addAction(QString());
+    m_firmwareVerifyAction->setObjectName(QStringLiteral("mems2jFirmwareVerifyAction"));
+    retranslateFirmwareBackupMenu();
+    connect(m_firmwareBackupAction,&QAction::triggered,this,&MainWindow::startFirmwareBackup);
+    connect(m_firmwareVerifyAction,&QAction::triggered,this,&MainWindow::verifyFirmwareBackup);
+    connect(m_mems,&MEMSInterface::firmware2JBackupProgress,this,[this](quint64 token,int done,int total){
+        if(token==m_firmwareBackupToken&&!m_firmwareBackupCancelRequested&&m_firmwareBackupProgress&&total>0){
+            m_firmwareBackupProgress->setMaximum(total);
+            m_firmwareBackupProgress->setValue(done);
+        }
+    },Qt::QueuedConnection);
+    connect(m_mems,&MEMSInterface::discrete2JTestFinished,this,[this](quint64 token,int id,const QVariantMap &report){
+        if(id!=Mems2JProtocol::firmwareBackupId()||!token||token!=m_firmwareBackupToken)return;
+        m_firmwareBackupToken=0;
+        const bool cancelRequested=m_firmwareBackupCancelRequested;m_firmwareBackupCancelRequested=false;
+        if(m_firmwareBackupProgress){
+            m_firmwareBackupProgress->hide();m_firmwareBackupProgress->deleteLater();m_firmwareBackupProgress=nullptr;
+        }
+        m_firmwareBackupAction->setEnabled(true);
+        const QString path=m_firmwareBackupPath;m_firmwareBackupPath.clear();
+        if(m_closing)return;
+        const QByteArray image=report.value(QStringLiteral("image")).toByteArray();
+        const QString identity=report.value(QStringLiteral("identity")).toString();
+        if(cancelRequested||report.value(QStringLiteral("interrupted")).toBool()||
+           report.value(QStringLiteral("state")).toString()!=QStringLiteral("verified")||
+           image.size()!=Mems2JFirmwareBackup::regionSize()){
+            QMessageBox::warning(this,firmwareBackupText(FirmwareMenu),firmwareBackupText(FirmwareFailed));
+            return;
+        }
+        const auto data=Mems2JFirmwareBackup::encode(image,identity);
+        QSaveFile file(path);
+        if(data.isEmpty()||!file.open(QIODevice::WriteOnly)||file.write(data)!=data.size()||!file.commit()){
+            QMessageBox::warning(this,firmwareBackupText(FirmwareMenu),firmwareBackupText(FirmwareIO));return;
+        }
+        QByteArray reread;QString rereadIdentity;
+        if(!readFirmwareBackupFile(path,&reread,&rereadIdentity)||reread!=image||rereadIdentity!=identity){
+            QMessageBox::warning(this,firmwareBackupText(FirmwareMenu),firmwareBackupText(FirmwareIO));return;
+        }
+        QMessageBox::information(this,firmwareBackupText(FirmwareMenu),
+            firmwareBackupText(FirmwareSaved)+QStringLiteral("\nSHA-256: ")+
+            QString::fromLatin1(Mems2JFirmwareBackup::digest(image)));
+    },Qt::QueuedConnection);
+}
+void MainWindow::retranslateFirmwareBackupMenu()
+{
+    if(!m_firmwareBackupMenu)return;
+    m_firmwareBackupMenu->setTitle(firmwareBackupText(FirmwareMenu));
+    m_firmwareBackupAction->setText(firmwareBackupText(FirmwareSave));
+    m_firmwareVerifyAction->setText(firmwareBackupText(FirmwareVerify));
+}
+void MainWindow::startFirmwareBackup()
+{
+    if(m_firmwareBackupToken)return;
+    const auto title=firmwareBackupText(FirmwareMenu);
+    if(!m_mems||!m_mems->isConnected()||m_mems->ecuFamily()!=MemsEcuFamily::Mems2J||
+       m_mems->diagnosticMode()!=MemsDiagnosticMode::Normal){
+        QMessageBox::warning(this,title,firmwareBackupText(FirmwareConnect));return;
+    }
+    if(QMessageBox::question(this,title,firmwareBackupText(FirmwareConfirm),
+        QMessageBox::Yes|QMessageBox::No,QMessageBox::No)!=QMessageBox::Yes)return;
+    QFileDialog chooser(this,firmwareBackupText(FirmwareSave),QString(),QStringLiteral("MEMS 2J (*.mems2jbackup)"));
+    chooser.setAcceptMode(QFileDialog::AcceptSave);chooser.setFileMode(QFileDialog::AnyFile);
+    chooser.setDefaultSuffix(QStringLiteral("mems2jbackup"));
+    if(chooser.exec()!=QDialog::Accepted||chooser.selectedFiles().isEmpty())return;
+    m_firmwareBackupPath=chooser.selectedFiles().first();
+    m_firmwareBackupCancelRequested=false;
+    m_firmwareBackupToken=m_mems->request2JFirmwareBackup();
+    if(!m_firmwareBackupToken){
+        m_firmwareBackupPath.clear();
+        QMessageBox::warning(this,title,firmwareBackupText(FirmwareBusy));return;
+    }
+    m_firmwareBackupAction->setEnabled(false);
+    m_firmwareBackupProgress=new QProgressDialog(firmwareBackupText(FirmwareReading),
+        firmwareBackupText(FirmwareCancel),0,Mems2JFirmwareBackup::totalReadBytes(),this);
+    m_firmwareBackupProgress->setWindowTitle(title);
+    m_firmwareBackupProgress->setWindowModality(Qt::WindowModal);
+    m_firmwareBackupProgress->setMinimumDuration(0);
+    m_firmwareBackupProgress->setAutoClose(false);m_firmwareBackupProgress->setAutoReset(false);
+    const quint64 token=m_firmwareBackupToken;
+    connect(m_firmwareBackupProgress,&QProgressDialog::canceled,this,[this,token](){
+        if(token==m_firmwareBackupToken&&m_mems){
+            m_firmwareBackupCancelRequested=true;m_mems->cancel2JDiscreteTest(token);
+        }
+    });
+    m_firmwareBackupProgress->setValue(0);m_firmwareBackupProgress->show();
+}
+void MainWindow::verifyFirmwareBackup()
+{
+    const QString path=QFileDialog::getOpenFileName(this,firmwareBackupText(FirmwareVerify),
+        QString(),QStringLiteral("MEMS 2J (*.mems2jbackup)"));
+    if(path.isEmpty())return;
+    QByteArray image;QString identity;
+    if(!readFirmwareBackupFile(path,&image,&identity)){
+        QMessageBox::warning(this,firmwareBackupText(FirmwareMenu),firmwareBackupText(FirmwareInvalid));return;
+    }
+    QMessageBox::information(this,firmwareBackupText(FirmwareMenu),firmwareBackupText(FirmwareValid)+
+        QStringLiteral("\n")+(identity.isEmpty()?firmwareBackupText(FirmwareUnknown):identity)+
+        QStringLiteral("\nSHA-256: ")+QString::fromLatin1(Mems2JFirmwareBackup::digest(image)));
+}
 void MainWindow::changeEvent(QEvent* event)
 {
   QMainWindow::changeEvent(event);
@@ -3294,6 +3437,7 @@ void MainWindow::changeEvent(QEvent* event)
     if (m_ui && m_ui->m_saveAdjustmentsButton)
       m_ui->m_saveAdjustmentsButton->setText(I18n::text(7080));
     retranslateUiShell(this);
+    retranslateFirmwareBackupMenu();
     if(auto *sections=findChild<QTabWidget*>(QStringLiteral("workshopSections"))){
         sections->setTabText(0,WorkshopTestPage::repairTitle());
         sections->setTabText(1,WorkshopTestPage::technicalTitle());

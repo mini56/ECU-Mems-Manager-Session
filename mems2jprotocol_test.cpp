@@ -22,6 +22,62 @@ int main(int argc, char **argv)
     };
     using namespace Mems2JProtocol;
     bool ok=true;
+    // Firmware backup: synthetic data only. No ECU write or ECU simulation of programming.
+    {
+        using namespace Mems2JFirmwareBackup;
+        QByteArray image;
+        QString state,identity;
+        int reads=0,lastProgress=0;
+        const auto synthetic=[](int offset,int count){
+            QByteArray block(count,'\0');
+            for(int i=0;i<count;++i)block[i]=char(((offset+i)*17+((offset+i)>>8))&255);
+            return block;
+        };
+        const auto progress=[&](int done,int total){
+            if(total==totalReadBytes()&&done>lastProgress)lastProgress=done;
+        };
+        ok&=require(readVerified([&](int offset,int count){++reads;return synthetic(offset,count);},
+                    [](){return false;},progress,&image,&state)&&
+            image.size()==regionSize()&&reads==totalReadBytes()/blockSize()&&
+            lastProgress==totalReadBytes()&&state==QStringLiteral("verified"),
+            "firmware region two complete matching synthetic passes");
+        const auto reference=image;
+        const QByteArray file=encode(image,QStringLiteral("unknown-test-identity"));
+        QByteArray decoded;
+        ok&=require(decode(file,&decoded,&identity)&&decoded==image&&
+            identity==QStringLiteral("unknown-test-identity")&&digest(decoded)==digest(reference),
+            "firmware backup roundtrip does not require a catalogue identity");
+        ok&=require(decode(encode(reference,QString()),&decoded,&identity)&&
+            decoded==reference&&identity.isEmpty(),"firmware backup permits unavailable identity");
+        auto object=QJsonDocument::fromJson(file).object();
+        object.insert(QStringLiteral("sha256"),QString(64,QLatin1Char('0')));
+        ok&=require(!decode(QJsonDocument(object).toJson(),&decoded,&identity)&&decoded.isEmpty(),
+            "firmware backup rejects corrupted checksum");
+        object=QJsonDocument::fromJson(file).object();
+        object.insert(QStringLiteral("size"),regionSize()-1);
+        ok&=require(!decode(QJsonDocument(object).toJson(),&decoded,&identity),
+            "firmware backup rejects incomplete declared coverage");
+        ok&=require(!decode(file.left(file.size()-8),&decoded,&identity)&&
+            encode(reference.left(reference.size()-1),QString()).isEmpty(),
+            "firmware backup rejects truncated image and file");
+        reads=0;
+        ok&=require(!readVerified([&](int offset,int count){
+                QByteArray block=synthetic(offset,count);
+                if(++reads==regionSize()/blockSize()+1)block[0]=char(block[0]^1);
+                return block;
+            },[](){return false;},progress,&image,&state)&&image.isEmpty()&&state==QStringLiteral("mismatch"),
+            "firmware backup never publishes differing passes");
+        ok&=require(!readVerified([](int,int){return QByteArray();},
+            [](){return false;},progress,&image,&state)&&image.isEmpty()&&state==QStringLiteral("read_failed"),
+            "firmware backup never publishes missing response");
+        reads=0;
+        ok&=require(!readVerified([&](int offset,int count){++reads;return synthetic(offset,count);},
+            [&](){return reads>=2;},progress,&image,&state)&&image.isEmpty()&&state==QStringLiteral("interrupted"),
+            "firmware backup cancellation never publishes partial image");
+        ok&=require(firmwareBackupId()!=immobiliserAssociationId()&&firmwareBackupId()!=immobiliserStatusObservationId()&&
+            firmwareBackupId()!=switchWorkshopRestartId()&&discreteOutputBit(firmwareBackupId())<0&&
+            experimentalOutputBit(firmwareBackupId())<0,"firmware backup token is not an actuator selector");
+    }
     // Interactive 2J: parsing, dispatch and reply correlation are separate.
     for(int service:{0x21,0x33})for(int id=0;id<256;++id){
         const QByteArray command=QByteArray(1,char(service))+QByteArray(1,char(id));

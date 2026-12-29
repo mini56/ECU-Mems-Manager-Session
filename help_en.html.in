@@ -378,6 +378,7 @@ small{color:#aebcc5}
 <p><img src=":/help/images/Capture d’écran (905).png" width="550"></p>
 
 <h2 id="chapter-other-ecus">Other control units</h2>
+<p>In <b>File → MEMS 2J firmware</b>, backup reads the diagnostic-accessible code/calibration region (128 KiB) twice on the connected ECU, with engine stopped and stable power. Only two identical reads allow a .mems2jbackup file with SHA-256 to be saved. Offline verification checks file integrity, not authenticity. EEPROM and bootloader are not included; ECU restoration and programming are not available.</p>
 <h3 id="chapter-lucas5as">Lucas 5AS</h3>
 <p>Connect the 5AS separately from the engine ECU. Read states and Live monitoring display received information. Configuration, remote monitoring and learning are available for maintenance on an authorized vehicle. Secure the vehicle before horn, lamp, hazard and lock tests; save the log to retain communication records. Hardware validation is still required.</p>
 <p><b>Key programming — Lucas 5AS:</b> PLIP monitoring is a read-only check of the four slots. Reset clears only the displayed observations and change counts, not remotes stored in the module. Start key-fob learning and Finish key-fob learning are connected to the 5AS session and enabled according to its state and the absence of competing operations. Starting requires confirmation and may erase previously paired remotes. Sending the finish command does not prove pairing; check actual remote operation. Hardware validation is outstanding. Pektron SCU and Lucas 10AS programming are not supported.</p>

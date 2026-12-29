@@ -1028,6 +1028,17 @@ quint64 MEMSInterface::request2JIacObservation()
     return m_discrete2JToken;
 }
 
+quint64 MEMSInterface::request2JFirmwareBackup()
+{
+    QMutexLocker lock(&m_discrete2JMutex);
+    if(ecuFamily()!=MemsEcuFamily::Mems2J||diagnosticMode()!=MemsDiagnosticMode::Normal||
+       !isConnected()||m_disconnectRequested.loadAcquire()!=0||m_shutdownRequested.loadAcquire()!=0||
+       m_discrete2JToken||m_instrumentRequest.loadAcquire()!=0||m_mappedInjectionRequested.loadAcquire()!=0)return 0;
+    if(++m_discrete2JSequence==0)++m_discrete2JSequence;
+    m_discrete2JToken=m_discrete2JSequence;m_discrete2JId=Mems2JProtocol::firmwareBackupId();
+    m_discrete2JCancelled=false;
+    return m_discrete2JToken;
+}
 quint64 MEMSInterface::request2JImmobiliserStatus(const QString &logPath)
 {
     QMutexLocker lock(&m_discrete2JMutex);
@@ -1220,6 +1231,25 @@ void MEMSInterface::service2JDiscreteTest()
             report.insert(QStringLiteral("minimum"),after.minimum);report.insert(QStringLiteral("maximum"),after.maximum);
             report.insert(QStringLiteral("first_received_at"),after.start);report.insert(QStringLiteral("last_received_at"),after.last);
             report.insert(QStringLiteral("last_receipt_sequence"),QVariant::fromValue(after.sequence));
+        }
+        emit discrete2JTestFinished(token,int(id),report);
+        return;
+    }
+    if(id==firmwareBackupId()){
+        QVariantMap report;
+        if(!cancelled()&&m_mems2j&&ecuFamily()==MemsEcuFamily::Mems2J&&diagnosticMode()==MemsDiagnosticMode::Normal)
+            report=m_mems2j->readFirmwareBackup(cancelled,[this,token](int done,int total){
+                emit firmware2JBackupProgress(token,done,total);
+            });
+        if(report.value(QStringLiteral("recovery_required")).toBool())m_stopPolling=true;
+        const bool wasCancelled=cancelled();
+        {
+            QMutexLocker lock(&m_discrete2JMutex);
+            if(wasCancelled||m_discrete2JCancelled){
+                report.remove(QStringLiteral("image"));
+                report.insert(QStringLiteral("interrupted"),true);
+            }
+            m_discrete2JToken=0;m_discrete2JCancelled=false;
         }
         emit discrete2JTestFinished(token,int(id),report);
         return;

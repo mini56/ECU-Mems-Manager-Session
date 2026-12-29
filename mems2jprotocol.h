@@ -21,6 +21,7 @@
 #include <functional>
 #include "mems_structured_sample_qt.h"
 #include "mems2j_acquisition_scope.h"
+#include "mems2jfirmwarebackup.h"
 
 namespace Mems2JProtocol {
 
@@ -39,6 +40,7 @@ inline constexpr quint8 immobiliserAssociationId(){return 0xfc;} // host-only to
 inline constexpr quint8 idleWorkshopObservationId(){return 0xfb;} // host-only token
 inline constexpr quint8 throttleStopWorkshopId(){return 0xfa;} // host-only token
 inline constexpr quint8 switchWorkshopRestartId(){return 0xf9;} // host-only token
+inline constexpr quint8 firmwareBackupId(){return 0xf8;} // host-only token, never transmitted
 inline bool appendImmobiliserSecurityReply(const QByteArray &reply,QVariantMap *report)
 {
     if(!report||reply.size()!=3||byte(reply,0)!=0x61||byte(reply,1)!=0x24)return false;
@@ -3834,6 +3836,61 @@ public:
         out.insert(QStringLiteral("receipt_sequence"),QVariant::fromValue(seq));
         out.insert(QStringLiteral("received_at"),snapshot.value(QStringLiteral("received_at")));
         return out;
+    }
+    // Read-only firmware-region backup. Only the established normal-session
+    // memory read transport is used; no erase, programming or ECU write.
+    QVariantMap readFirmwareBackup(const std::function<bool()> &cancelled,
+        const std::function<void(int,int)> &progress)
+    {
+        using namespace Mems2JFirmwareBackup;
+        QVariantMap report;
+        const auto stop=[&](){return cancelled()||!transportUsable()||manualReconnectRequiredAfterActuation();};
+        if(!prepareExplicitMutation(stop,true)){
+            report.insert(QStringLiteral("state"),QStringLiteral("unavailable"));return report;
+        }
+        const QString identity=MemsStructuredSample::ramIdentity2J(m_values);
+        // Keep ordinary measurement evidence intact. The binary belongs in the
+        // backup, not in the live diagnostic samples after this transaction.
+        const QStringList keys{QStringLiteral("_ram_packets"),QStringLiteral("_ram_packets_at"),
+            QStringLiteral("_ram_packets_sequence"),QStringLiteral("_ram_packets_identity")};
+        QVariantMap original;
+        for(const auto &key:keys)if(m_values.contains(key))original.insert(key,m_values.value(key));
+        bool recovery=false;
+        const auto read=[&](int offset,int count)->QByteArray{
+            if(stop()||MemsStructuredSample::ramIdentity2J(m_values)!=identity)return {};
+            // Fresh stopped-engine proof at the start of each pass and every
+            // 4 KiB; the operator must also keep the ignition stable.
+            if(offset%4096==0){
+                QByteArray rpm;
+                const int result=interactiveRead(QByteArray::fromHex("2109"),stop,&rpm);
+                recovery|=result==3||result==10;
+                if(result!=1||!discreteEngineStopped(rpm)||stop())return {};
+            }
+            const auto payload=ram2JReadPayload(Ram2JRead{regionBase()+quint32(offset),count,{}});
+            QByteArray reply;
+            const int result=interactiveRead(payload,stop,&reply);
+            recovery|=result==3||result==10;
+            // Do not retain thousands of bulk-read frames in the live cache.
+            // Any pre-existing per-address record is preserved.
+            for(const auto &key:keys){
+                if(original.contains(key))m_values.insert(key,original.value(key));
+                else m_values.remove(key);
+            }
+            if(result!=1||stop()||reply.size()!=count+1||byte(reply,0)!=0x63||
+               MemsStructuredSample::ramIdentity2J(m_values)!=identity)return {};
+            return reply.mid(1);
+        };
+        QByteArray image;
+        QString state;
+        const bool verified=readVerified(read,stop,progress,&image,&state);
+        report.insert(QStringLiteral("state"),state);
+        if(recovery||m_ram.unresolved()||manualReconnectRequiredAfterActuation())
+            report.insert(QStringLiteral("recovery_required"),true);
+        if(verified&&!report.value(QStringLiteral("recovery_required")).toBool()&&!stop()){
+            report.insert(QStringLiteral("image"),image);
+            report.insert(QStringLiteral("identity"),identity);
+        }
+        return report;
     }
     // Manual ROM integrity request. Never called by background acquisition.
     QVariantMap runEcuRomChecksum(bool confirmed,const std::function<bool()> &cancelled)

@@ -48,6 +48,7 @@
 
 #include <QApplication>
 #include <QAction>
+#include <QMenu>
 #include <QDialog>
 #include "workshopinputdialog.h"
 #include <QSlider>
@@ -1762,6 +1763,17 @@ bool verifyUi(MainWindow &window)
                  "Options settings and pin icons must be distinct orange drawings") && ok;
     }
 
+    // Firmware backup is the only new File submenu; no fake write action.
+    auto *firmwareMenu=window.findChild<QMenu*>(QStringLiteral("mems2jFirmwareMenu"));
+    auto *firmwareSave=window.findChild<QAction*>(QStringLiteral("mems2jFirmwareBackupAction"));
+    auto *firmwareVerify=window.findChild<QAction*>(QStringLiteral("mems2jFirmwareVerifyAction"));
+    auto *fileMenu=window.findChild<QMenu*>(QStringLiteral("m_fileMenu"));
+    ok=check(fileMenu&&firmwareMenu&&firmwareSave&&firmwareVerify&&
+        fileMenu->actions().contains(firmwareMenu->menuAction())&&
+        firmwareMenu->actions().size()==2&&firmwareMenu->actions().contains(firmwareSave)&&
+        firmwareMenu->actions().contains(firmwareVerify)&&
+        !firmwareSave->text().isEmpty()&&!firmwareVerify->text().isEmpty(),
+        "File firmware submenu provides explicit backup and verification")&&ok;
     // The same QAction handles Quit in every translated language.
     // Recolor its actual Qt icon instead of changing the close behavior.
     QAction *quitMenuAction=window.findChild<QAction*>(

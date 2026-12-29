@@ -100,6 +100,7 @@ public:
     quint64 request2JIacMove(bool relative,int requested,bool physicalPrecautionsConfirmed,const QString &logPath);
     quint64 request2JImmobiliserStatus(const QString &logPath);
     quint64 request2JRomChecksum(bool confirmed);
+    quint64 request2JFirmwareBackup();
     quint64 request2JIdleCorrection(int target,bool automaticGearbox,bool confirmed);
     quint64 request2JIdleWorkshop(bool adjustment,bool confirmed,int testSteps=0);
     quint64 request2JWorkshopSwitchRestart(bool timedIgnitionCycle=false,bool linkOnly=false);
@@ -222,6 +223,7 @@ signals:
     // Separate start/release ACKs, optional logical states and uncertainty.
     // No electrical confirmation is implied by any field.
     void discrete2JTestFinished(quint64 token,int id,QVariantMap result);
+    void firmware2JBackupProgress(quint64 token,int done,int total);
     void idleWorkshop2JObserved(quint64 token,QVariantMap sample);
     void workshopSwitch2JLinkClosed(quint64 token);
     void legacySignalReadFinished(quint64 token,QVariantMap result);

@@ -33,6 +33,9 @@
 #include "helpviewer.h"
 #include "scr/ecu/ecumanager.h"
 
+class QMenu;
+class QAction;
+class QProgressDialog;
 namespace Ui
 {
 class MainWindow;
@@ -184,6 +187,16 @@ private:
 
     Ui::MainWindow *m_ui;
     bool m_uiShellScheduled = false;
+    void setupFirmwareBackupMenu();
+    void retranslateFirmwareBackupMenu();
+    void startFirmwareBackup();
+    void verifyFirmwareBackup();
+    QMenu *m_firmwareBackupMenu=nullptr;
+    QAction *m_firmwareBackupAction=nullptr,*m_firmwareVerifyAction=nullptr;
+    QProgressDialog *m_firmwareBackupProgress=nullptr;
+    quint64 m_firmwareBackupToken=0;
+    bool m_firmwareBackupCancelRequested=false;
+    QString m_firmwareBackupPath;
 
     QThread *m_memsThread;
     MEMSInterface *m_mems;
