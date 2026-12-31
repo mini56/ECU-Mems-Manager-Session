@@ -1,0 +1,27 @@
+# Prototype iPad 2 Linux / USB — lot 01 (31/12/2026)
+
+Cible : A1396 / iPad2,2 (GSM), Apple A5 S5L8940, K94AP, RAM 512 Mo, stockage 64 Go.
+Priorité absolue : USB hôte et échanges série CH340G/FTDI. Ni interface graphique ni nouvelles fonctions ECU à ce stade. Prototype sacrifiable, sauvegarde des données abandonnée sur demande. Préférer un premier démarrage RAM pour isoler les défauts de portage.
+Branche dédiée : ipad2-linux-usb (aucune modification de main, des versions Windows/Android, de la DLL ou des workflows).
+
+## Sources et limites
+- Identification A1396 : https://support.apple.com/fr-fr/108043
+- Cascadia : https://github.com/rzxvx/Project-Cascadia ; Linux A5 testé sur iPad2,1 (K93AP, A1395), pas preuve de démarrage sur K94AP. USB hôte indiqué non testé/non opérationnel sur K93 : https://github.com/rzxvx/Project-Cascadia/blob/main/devices/a5/docs/k93-bringup.md
+- Orchard K93 : https://github.com/OrchardLinux/orchard/blob/main/docs/devices/k93.md ; USB gadget confirmé, USB hôte non confirmé.
+- Kconfig série : https://github.com/torvalds/linux/blob/master/drivers/usb/serial/Kconfig (ch341, ftdi_sio).
+- Ne pas réutiliser un DTB K93 comme s'il était validé sur K94. Identifier contrôleur hôte, PHY et gestion VBUS à partir des données K94 avant portage.
+
+## Fichiers
+- usb-kernel.config : fragment de configuration, compilation noyau encore nécessaire.
+- usb-inventory.sh : diagnostic passif USB, recherche des périphériques, pilotes et /dev/ttyUSB* ; ne transmet aucune trame et ne change aucun rôle.
+- Exécuter depuis le Linux en RAM : sh usb-inventory.sh (aucun accès Internet requis). Prévoir commande sur écran ou journal en RAM, car le passage hôte peut couper la console USB.
+
+## Critères de passage
+1. Démarrage Linux K94 confirmé par journal et modèle exact.
+2. Contrôleur en rôle hôte, hub racine et un périphérique USB physiquement branché énumérés.
+3. Détection indépendante du CH340G et du FTDI avec pilote correspondant et port série présent.
+4. Ouverture/configuration du port, vérification TX/RX sur montage de test approprié, ECU débranché.
+5. Échange d'identification ECU réel sur banc 1.9 puis 2J, en réutilisant les séquences du programme existant ; aucune écriture ni commande d'actionneur.
+6. Seulement après validation matérielle : stockage/autonomie au démarrage puis application tactile.
+
+Statut : étude et préparation initiale. Aucun démarrage ni échange réel confirmé sur l'A1396. Aucun run CI demandé ou lancé.
