@@ -1,0 +1,11 @@
+# Transport série KKL pour iPad 2 (candidat iOS 9 ARMv7)
+
+Composant C indépendant de Linux embarqué : ouverture USB CH340G/CH341 ou FT232R, 8N1, réglage de débit (dont 9600 et 10400), entrées/sorties, DTR/RTS, BREAK (si le circuit le permet), retrait des octets d'état FTDI, erreurs et délais. Aucune commande ECU n'est envoyée implicitement.
+
+Ce composant a été compilé et lié contre libusb sur le poste de développement Linux x86-64, et ses transactions vérifiées avec des retours USB simulés. Il ne s'agit pas d'un binaire iPad. Pas de modification des fichiers de démarrage Linux 001–003, ni de l'application principale.
+
+Sources techniques : Linux v6.12 drivers/usb/serial/ch341.c et ftdi_sio.c (séquences de contrôle et relations de fréquence); libusb v1.0.24 (ABI); https://danylokos.github.io/0x05/ (énumération IOKit iOS 9, classe IOUSBHostDevice, démonstration USB différente en ARM64). libusb ne supporte pas officiellement iOS : https://github.com/libusb/libusb/wiki/FAQ . Un port Darwin ARMv7 compatible iOS 9.3.5 demeure à réaliser et qualifier. Ce source ne comporte aucune modification du système, aucune signature ou modification de permissions et aucune adaptation du gestionnaire USB d'iOS. Le SDK et l'éditeur de liens adaptés ARMv7 ne sont pas présents localement. Pas de CI lancé. Nécessite toujours une validation réelle avec le dock 30 broches et le câble; le succès des contrôles logiciels n'en constitue pas une preuve.
+
+Le fichier kkl_ios_clock.c remplace clock_gettime (iOS 10+) par l'horloge Mach sur iOS 9. La librairie devra être liée au port compatible de libusb, sans présumer que les bibliothèques macOS/ARM64 conviennent. Aucun fichier Apple n'est inclus.
+
+Limitations : FT232R identifié par bcdDevice de génération R; les autres puces FTDI sont volontairement hors périmètre de ce composant. CH34x à BREAK non matériel signalé non pris en charge (pas de simulation de signal envoyée au véhicule). Le transport est mono-propriétaire, sans attribution de port arbitraire si les périphériques sont multiples. Le statut CH340 via endpoint interruption et le raccordement des protocoles MEMS restent à traiter. Ne pas utiliser sur le véhicule avant qualification sur banc.
