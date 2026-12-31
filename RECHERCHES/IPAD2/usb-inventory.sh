@@ -10,9 +10,21 @@ for f in /proc/device-tree/model /proc/device-tree/compatible; do
     if [ -r "$f" ]; then tr '\000' '\n' < "$f"; printf '\n'; fi
 done
 printf '\n=== Roles USB exposes ===\n'
-for f in /sys/class/usb_role/*/role /sys/class/phy/*/otg_role; do
+for f in /sys/class/usb_role/*/role /sys/bus/platform/devices/*/otg_role /sys/class/phy/*/otg_role /sys/class/phy/*/device/otg_role; do
     [ -r "$f" ] || continue
     printf '%s: ' "$f"; cat "$f"
+done
+printf '\n=== Controleurs USB platform ===\n'
+for d in /sys/bus/platform/devices/*; do
+    [ -r "$d/of_node/compatible" ] || continue
+    compat="$(tr '\000' ' ' < "$d/of_node/compatible")"
+    case "$compat" in
+      *dwc2*|*ohci*|*ehci*|*otgphy*)
+        driver='non lie'
+        if [ -L "$d/driver" ]; then driver="$(readlink "$d/driver")"; driver="${driver##*/}"; fi
+        printf '%s: %s driver=%s\n' "${d##*/}" "$compat" "$driver"
+        ;;
+    esac
 done
 printf '\n=== Peripheriques USB ===\n'
 if command -v lsusb >/dev/null 2>&1; then lsusb; fi
@@ -55,3 +67,4 @@ if [ "$found" -eq 1 ]; then
     printf '\nDETECTION SERIE OK (pas un test de communication).\n'; exit 0
 fi
 printf '\nDETECTION CH340/FTDI NON CONFIRMEE.\n'; exit 2
+

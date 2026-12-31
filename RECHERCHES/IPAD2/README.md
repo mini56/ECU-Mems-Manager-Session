@@ -25,3 +25,6 @@ Branche dédiée : ipad2-linux-usb (aucune modification de main, des versions Wi
 6. Seulement après validation matérielle : stockage/autonomie au démarrage puis application tactile.
 
 Statut : étude et préparation initiale. Aucun démarrage ni échange réel confirmé sur l'A1396. Aucun run CI demandé ou lancé.
+
+## Lot 02 — 31/12/2026
+Voir [LOT_02.md](LOT_02.md) : pilote PHY Apple et architecture EHCI/OHCI confirmes sur base amont, extraction ADT K94 preparee et tests synthetiques 9/9, sources de validation serie et tests PTY prepares. K94 reel, portage DTS, compilation autorisee et essais physiques restent ouverts.
