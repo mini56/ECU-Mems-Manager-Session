@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-2.0 OR MIT
+// ECU MEMS / A1396 K94AP: USB-only fragment generated from actual ADT.
+// Source IMG3 SHA256: 1501023f66d3404c4bf2b6a0c905cecb144b87629f6a449f0a0a41ceb42eb25d
+// Upstream reference: OrchardLinux/linux 2cb402570047acf3536cadc86d25cd5af167e783
+// Include after a compatible S5L8940X base DTS. Hardware test pending.
+// No dock/PMU power-control property is invented and no VBUS is forced.
+
+&otgphy {
+    reg = <0x6000000 0x1000>, <0xf108000 0x1000>;
+    apple,tune-host = <0x34f 0xed3>;
+    apple,tune-device = <0x349 0xf13>;
+    status = "okay";
+};
+
+&dwc2 {
+    reg = <0x6100000 0x10000>;
+    interrupts = <11>;
+    dr_mode = "peripheral";
+    status = "okay";
+};
+
+&ehci {
+    reg = <0x6400000 0x10000>;
+    interrupts = <12>;
+    phys = <&otgphy 1>;
+    phy-names = "usb";
+    status = "okay";
+};
+
+&soc {
+    ohci0: usb@6500000 {
+        compatible = "apple,s5l8940x-ohci", "generic-ohci";
+        reg = <0x6500000 0x10000>;
+        interrupts = <13>;
+        phys = <&otgphy 2>;
+        phy-names = "usb";
+        status = "okay";
+    };
+};

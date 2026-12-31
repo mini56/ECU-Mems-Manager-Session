@@ -70,6 +70,27 @@ class TestADT(unittest.TestCase):
         with self.assertRaises(ValueError):
             img3_payload(bytes(b))
 
+    def test_img3_cipher_padding(self):
+        # Synthetic 8 plaintext bytes, 16 stored ciphertext bytes.
+        data_tag = struct.pack("<III", int.from_bytes(b"DATA","big"), 28, 8) + b"0123456789abcdef"
+        kbag_tag = struct.pack("<III", int.from_bytes(b"KBAG","big"), 16, 4)+b"fake"
+        tags = data_tag + kbag_tag
+        blob = struct.pack("<5I", 0x496d6733, 20+len(tags), len(tags), 0,
+                           int.from_bytes(b"dtre","big")) + tags
+        self.assertEqual(img3_payload(blob, True), (b"0123456789abcdef", True, 8))
+
+    def test_img3_cipher_padding_missing(self):
+        with self.assertRaises(ValueError):
+            img3_payload(img3(b"abc"), True)
+
+    def test_img3_wrong_board_tag(self):
+        blob = img3(b"abc", False)
+        tag = struct.pack("<IIII", int.from_bytes(b"BORD","big"), 16, 4, 4)
+        blob = bytearray(blob + tag)
+        struct.pack_into("<II", blob, 4, len(blob), len(blob)-20)
+        with self.assertRaises(ValueError):
+            img3_payload(bytes(blob))
+
     def test_img3_wrong_type(self):
         with self.assertRaises(ValueError):
             img3_payload(img3(b"abc", ident=b"ibss"))

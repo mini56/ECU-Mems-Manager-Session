@@ -28,3 +28,6 @@ Statut : étude et préparation initiale. Aucun démarrage ni échange réel con
 
 ## Lot 02 — 31/12/2026
 Voir [LOT_02.md](LOT_02.md) : pilote PHY Apple et architecture EHCI/OHCI confirmes sur base amont, extraction ADT K94 preparee et tests synthetiques 9/9, sources de validation serie et tests PTY prepares. K94 reel, portage DTS, compilation autorisee et essais physiques restent ouverts.
+
+## Lot 03 — 31/12/2026
+[LOT_03.md](LOT_03.md) : ADT K94 utilisateur dechiffre et analyse (101 noeuds), ports hote et reglages PHY exacts, gates PMGR compatibles, fragment DTS genere et verifie. 12 tests parseur et six groupes de verifications sur le fichier reel reussis. Démarrage RAM, VBUS/detection dock et communication physique non valides. Firmware Apple original non publie.

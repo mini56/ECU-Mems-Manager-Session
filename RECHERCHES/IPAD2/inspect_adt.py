@@ -23,6 +23,11 @@ PROP_NAMES = {"name", "model", "compatible", "device_type", "reg", "ranges",
               "clock-gates", "clock-ids", "device-clocks", "power-domains",
               "phandle", "AAPL,phandle", "gpio", "gpios", "status",
               "#address-cells", "#size-cells", "#interrupt-cells",
+              "port", "port-type", "port-current-limit", "port-count", "bus-number",
+              "companion-id", "location", "ref-clock-sel", "phy-tuning-val",
+              "function-read_acc", "function-acc_pwr", "function-acc_sw_en",
+              "function-acc_detect", "function-acc_sleep_pwr", "function-dmon_voltage",
+              "primary-port-id", "usb_ctl",
               "uotgtune1-host", "uotgtune2-host", "uotgtune1-device", "uotgtune2-device"}
 
 def sha(data):
@@ -73,7 +78,7 @@ def unpack_adt(data):
         raise ValueError(f"donnees inattendues apres ADT : {len(data)-pos} octets")
     return nodes, pos
 
-def img3_payload(img):
+def img3_payload(img, include_cipher_padding=False):
     if len(img) < 20 or len(img) > LIMIT:
         raise ValueError("taille IMG3 invalide")
     magic, full, payload_size, signed_size, ident = struct.unpack_from("<5I", img)
@@ -86,7 +91,9 @@ def img3_payload(img):
     if ident != int.from_bytes(b"dtre", "big"):
         raise ValueError("IMG3 n'est pas un DeviceTree")
     found = None
+    padded = None
     encrypted = False
+    chip = board = None
     p = 20
     while p < end:
         if p + 12 > end:
@@ -98,11 +105,36 @@ def img3_payload(img):
             if found is not None:
                 raise ValueError("plusieurs sections DATA")
             found = img[p+12:p+12+size]
+            # In encrypted IMG3 DATA the declared plaintext size can be shorter
+            # than its AES ciphertext. Tag alignment supplies the final block.
+            aligned_size = (size + 15) & ~15
+            if aligned_size <= total - 12:
+                padded = img[p+12:p+12+aligned_size]
         elif tag == int.from_bytes(b"KBAG", "big"):
             encrypted = True
+        elif tag in (int.from_bytes(b"CHIP", "big"), int.from_bytes(b"BORD", "big")):
+            if size != 4:
+                raise ValueError("taille du tag CHIP/BORD invalide")
+            v, = struct.unpack_from("<I", img, p + 12)
+            if tag == int.from_bytes(b"CHIP", "big"):
+                if chip is not None:
+                    raise ValueError("tag CHIP duplique")
+                chip = v
+            else:
+                if board is not None:
+                    raise ValueError("tag BORD duplique")
+                board = v
         p += total
     if found is None:
         raise ValueError("section DATA absente")
+    if (chip is not None and chip != 0x8940) or (board is not None and board != 0x06):
+        raise ValueError("CHIP/BORD IMG3 incompatibles avec K94")
+    if include_cipher_padding and encrypted:
+        if padded is None:
+            raise ValueError("dernier bloc AES absent du tag DATA")
+        return padded, encrypted, len(found)
+    if include_cipher_padding:
+        return found, encrypted, len(found)
     return found, encrypted
 
 def extract_ipsw(path):
@@ -121,16 +153,21 @@ def extract_ipsw(path):
     return decode_img3(img, {"ipsw": path.name, "product": PRODUCT})
 
 def decode_img3(img, meta):
-    payload, encrypted = img3_payload(img)
+    payload, encrypted, declared_size = img3_payload(img, include_cipher_padding=True)
+    ciphertext_size = len(payload) if encrypted else 0
     if encrypted:
-        if len(payload) % 16:
-            raise ValueError("taille DATA chiffree incompatible AES-CBC")
         payload = subprocess.run(
             ["openssl", "enc", "-d", "-aes-256-cbc", "-K", DT_KEY,
              "-iv", DT_IV, "-nopad"], input=payload, capture_output=True,
             check=True, timeout=30).stdout
+        if len(payload) < declared_size:
+            raise ValueError("DATA dechiffree tronquee")
+        # Apple declares the unpadded ADT length. Discard only cipher padding.
+        payload = payload[:declared_size]
     return payload, {**meta, "expected_build": BUILD,
-                     "img3_sha256": sha(img), "img3_encrypted": encrypted}
+                     "img3_sha256": sha(img), "img3_encrypted": encrypted,
+                     "declared_data_size": declared_size,
+                     "ciphertext_size": ciphertext_size}
 
 
 def values(prop):
@@ -154,10 +191,15 @@ def report(data, meta):
     matches = []
     for path, offset, props in nodes:
         compat = props.get("compatible", (b"", False))[0].decode("ascii", "ignore").lower()
-        if path == "/" or any(word in path.lower() or word in compat for word in USB_WORDS):
+        if path in ("/", "/arm-io", "/charger", "/arm-io/i2c0/pmu") or any(word in path.lower() or word in compat for word in USB_WORDS):
             selected = {k: values(v) for k, v in props.items()
                         if k in PROP_NAMES or any(term in k.lower() for term in ("tune", "vbus", "usb", "ohci", "ehci", "otg", "power", "gpio", "clock", "interrupt"))}
             # No unrelated serial numbers, ECID or user data.
+            # A large binary clock table is not needed in a report; only its
+            # relevant entries are decoded in the K94 USB generator.
+            for k, v in tuple(selected.items()):
+                if v["size"] > 512:
+                    selected[k] = {"size": v["size"], "sha256": sha(props[k][0]), "flag": v["flag"]}
             matches.append({"path": path, "offset": offset, "properties": selected})
     return {"source": meta, "adt_sha256": sha(data), "parsed_size": parsed,
             "nodes_total": len(nodes), "identity": identity_fields,

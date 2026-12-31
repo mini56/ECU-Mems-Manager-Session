@@ -1,0 +1,222 @@
+{
+  "source": {
+    "img3": "DeviceTree.k94ap.img3",
+    "expected_build": "12H321",
+    "img3_sha256": "1501023f66d3404c4bf2b6a0c905cecb144b87629f6a449f0a0a41ceb42eb25d",
+    "img3_encrypted": true,
+    "declared_data_size": 82120,
+    "ciphertext_size": 82128
+  },
+  "adt_sha256": "c74ddca70214c0497439834f113e3ceded265ad9470812cc266db20fa1629540",
+  "adt_size": 82120,
+  "parsed_size": 82120,
+  "node_count": 101,
+  "identity": "K94AP / iPad2,2",
+  "upstream_commit": "2cb402570047acf3536cadc86d25cd5af167e783",
+  "arm_io_ranges": [
+    0,
+    805306368,
+    268435456
+  ],
+  "usb_complex_ranges": [
+    0,
+    101711872,
+    6291456
+  ],
+  "phy": {
+    "adt_offset": 49304,
+    "reg": [
+      100663296,
+      4096
+    ],
+    "host_tuning": [
+      847,
+      3795
+    ],
+    "device_tuning": [
+      841,
+      3859
+    ],
+    "ref_clock_sel": 3,
+    "usbhostset_en_incrx": 224
+  },
+  "usb_complex": {
+    "adt_offset": 49980,
+    "reg": [
+      252739584,
+      4096
+    ],
+    "usb_ctl_initial_adt": 100,
+    "clock_gates": [
+      88,
+      89,
+      90,
+      91,
+      87
+    ]
+  },
+  "controllers": {
+    "usb-device": {
+      "adt_offset": 50560,
+      "reg": [
+        0,
+        65536
+      ],
+      "soc_address": 101711872,
+      "physical_address": 907018240,
+      "size": 65536,
+      "interrupt": 11,
+      "clock_mask": 196625
+    },
+    "usb-ehci": {
+      "adt_offset": 51556,
+      "reg": [
+        3145728,
+        65536,
+        6291456,
+        65536
+      ],
+      "soc_address": 104857600,
+      "physical_address": 910163968,
+      "size": 65536,
+      "interrupt": 12,
+      "clock_mask": 196626,
+      "port1": {
+        "port": 1,
+        "port-type": 2,
+        "port-current-limit": 50,
+        "clock-mask": 196610
+      },
+      "companion_id": 0
+    },
+    "usb-ohci0": {
+      "adt_offset": 52464,
+      "reg": [
+        4194304,
+        65536
+      ],
+      "soc_address": 105906176,
+      "physical_address": 911212544,
+      "size": 65536,
+      "interrupt": 13,
+      "clock_mask": 196630,
+      "port1": {
+        "port": 1,
+        "port-type": 2,
+        "port-current-limit": 50,
+        "clock-mask": 196614
+      },
+      "companion_id": 0
+    },
+    "usb-ohci1": {
+      "adt_offset": 53356,
+      "reg": [
+        5242880,
+        65536
+      ],
+      "soc_address": 106954752,
+      "physical_address": 912261120,
+      "size": 65536,
+      "interrupt": 14,
+      "clock_mask": 65544
+    }
+  },
+  "pmgr_gates": {
+    "UPERF": {
+      "entry_offset": 1760,
+      "entry_index": 40,
+      "id": 40,
+      "register_index": 32,
+      "pmgr_offset": 4224,
+      "parent_ids": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "USBREG": {
+      "entry_offset": 1848,
+      "entry_index": 42,
+      "id": 42,
+      "register_index": 38,
+      "pmgr_offset": 4248,
+      "parent_ids": [
+        40
+      ]
+    },
+    "USB-PHY": {
+      "entry_offset": 3608,
+      "entry_index": 82,
+      "id": 87,
+      "register_index": 0,
+      "pmgr_offset": null,
+      "parent_ids": [
+        40,
+        42
+      ]
+    },
+    "USB-OTG": {
+      "entry_offset": 3652,
+      "entry_index": 83,
+      "id": 88,
+      "register_index": 33,
+      "pmgr_offset": 4228,
+      "parent_ids": [
+        40
+      ]
+    },
+    "USB-EHCI": {
+      "entry_offset": 3696,
+      "entry_index": 84,
+      "id": 89,
+      "register_index": 34,
+      "pmgr_offset": 4232,
+      "parent_ids": [
+        40
+      ]
+    },
+    "USB-OHCI0": {
+      "entry_offset": 3740,
+      "entry_index": 85,
+      "id": 90,
+      "register_index": 36,
+      "pmgr_offset": 4240,
+      "parent_ids": [
+        40,
+        41,
+        12
+      ]
+    },
+    "USB-OHCI1": {
+      "entry_offset": 3784,
+      "entry_index": 86,
+      "id": 91,
+      "register_index": 37,
+      "pmgr_offset": 4244,
+      "parent_ids": [
+        40,
+        41,
+        12,
+        42
+      ]
+    }
+  },
+  "dock": {
+    "adt_offset": 75896,
+    "compatible": "dock,30pin",
+    "functions_raw": {
+      "function-read_acc": "0000002a41756d7003000000",
+      "function-acc_pwr": "0000002a4c756d7005020000",
+      "function-acc_sw_en": "0000002a4c756d7005000080",
+      "function-acc_detect": "0000002a5441545305000000",
+      "function-acc_sleep_pwr": "0000002a4c756d7016020000",
+      "function-usb_dock_control": "0000005e6442535500000000"
+    }
+  },
+  "limits": [
+    "static ADT extraction; not a USB host test",
+    "dock power/accessory detection and live boot remain unverified",
+    "EHCI second ADT resource recorded, not consumed by generic EHCI driver"
+  ]
+}
