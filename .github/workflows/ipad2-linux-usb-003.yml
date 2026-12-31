@@ -1,0 +1,119 @@
+name: IPAD2-LINUX-USB-003 K94 RAM staging
+run-name: IPAD2-LINUX-USB-003 - PL310 corrected RAM loader
+on:
+  push:
+    branches: [ipad2-linux-usb]
+    paths:
+      - '.github/run-requests/ipad2-linux-usb-003.txt'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ipad2-linux-usb-003
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    if: github.ref == 'refs/heads/ipad2-linux-usb'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout only the dedicated iPad sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            RECHERCHES/IPAD2
+            .github/run-requests
+      - name: Retrieve the exact kernel artifact from run 001
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/IPAD2-LINUX-USB-001.zip"
+          curl --silent --show-error --fail --location --retry 3 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/18339098434/zip" \
+            -o "$archive"
+          echo "f6741ae30618fa5d95725ac280f2a37bc0c5e2a33dec2d3d17aa248a2145f9d5  $archive" | sha256sum -c -
+          python3 RECHERCHES/IPAD2/prepare-k94-staging.py "$archive"
+          K94_RUN001_ZIP="$archive" python3 RECHERCHES/IPAD2/test_prepare_k94_staging.py -v
+      - name: Prepare ARMv7 cross-assembler
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf
+          arm-linux-gnueabihf-gcc --version
+      - name: Fetch and verify the exact upstream trampoline source
+        shell: bash
+        run: |
+          set -euxo pipefail
+          rev=b2f8658411c838b1bffae8cd6cda1a2609add269
+          git init "$RUNNER_TEMP/cascadia"
+          git -C "$RUNNER_TEMP/cascadia" remote add origin https://github.com/rzxvx/Project-Cascadia.git
+          git -C "$RUNNER_TEMP/cascadia" fetch --no-tags --depth=1 origin "$rev"
+          git -C "$RUNNER_TEMP/cascadia" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/cascadia" rev-parse HEAD)" = "$rev"
+          test "$(git hash-object "$RUNNER_TEMP/cascadia/devices/a5/pongo/linux_boot_start.S")" = df81ece2ad5d216a0d5d367d1cb300bbbdc711dd
+      - name: Compile the experimental RAM loader and assemble with kernel 001
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cat .github/run-requests/ipad2-linux-usb-003.txt
+          bash RECHERCHES/IPAD2/build-k94-staging-003.sh \
+            "$RUNNER_TEMP/IPAD2-LINUX-USB-001.zip" "$RUNNER_TEMP/cascadia" "$RUNNER_TEMP/k94-staging-003"
+      - name: Independently verify the compiled binary and exact kernel and DTB bytes
+        shell: bash
+        run: |
+          set -euxo pipefail
+          out="$RUNNER_TEMP/k94-staging-003"
+          arm-linux-gnueabihf-objdump -d "$out/loader.elf" > "$out/loader-disassembly.txt"
+          entry=$(arm-linux-gnueabihf-nm -n "$out/loader.elf" | awk '$3=="l2x0_flush_all" { print "0x" $1 }')
+          test -n "$entry"
+          python3 RECHERCHES/IPAD2/test-k94-pl310-binary.py "$out/loader.bin" "$entry" 2>&1 | tee "$out/pl310-model-tests.txt"
+          python3 - "$out" "$RUNNER_TEMP/IPAD2-LINUX-USB-001.zip" <<'PY'
+          import hashlib, json, struct, sys, zipfile
+          from pathlib import Path
+          out=Path(sys.argv[1])
+          raw=(out/'loader.bin').read_bytes()
+          elf=(out/'loader.elf').read_bytes()
+          bundle=(out/'k94-staging-EXPERIMENTAL.bin').read_bytes()
+          phoff=struct.unpack_from('<I',elf,28)[0]
+          phentsz,phnum=struct.unpack_from('<HH',elf,42)
+          loads=[struct.unpack_from('<8I',elf,phoff+i*phentsz) for i in range(phnum)]
+          _,offset,va,pa,fs,ms,flags,align=next(p for p in loads if p[0]==1)
+          assert raw==elf[offset:offset+fs] and 0<len(raw)<=0x6000
+          assert bundle[:len(raw)]==raw and not any(bundle[len(raw):0x8000])
+          with zipfile.ZipFile(sys.argv[2]) as z:
+              assert bundle[0x8000:]==z.read('zImage-dtb')
+              k=z.read('zImage')
+              d=z.read('k94-usbtest.dtb')
+              assert bundle[0x8000:0x8000+len(k)]==k
+              assert bundle[0x8000+((len(k)+3)&~3):]==d
+          info=json.loads((out/'bundle-layout.json').read_text())
+          assert len(bundle)==14172541==info['bundle_bytes']
+          assert info['dtb_phys']==0x80d81200
+          assert hashlib.sha256(bundle).hexdigest()==info['bundle_sha256']
+          print(f"PASS: ARM loader {len(raw)} bytes; exact kernel and DTB; bundle {len(bundle)} bytes")
+          print("Loader SHA256:",hashlib.sha256(raw).hexdigest())
+          print("Bundle SHA256:",hashlib.sha256(bundle).hexdigest())
+          PY
+          printf 'IPAD2-LINUX-USB-003\nsource=%s\ninput-run=52988041999\ninput-artifact=18339098434\nEXPERIMENTAL - NOT HARDWARE VALIDATED\n' "$GITHUB_SHA" > "$out/build-version.txt"
+          art="$RUNNER_TEMP/artifact-003"
+          mkdir "$art"
+          cp "$out"/{loader.elf,loader.bin,loader-elf.txt,loader-disassembly.txt,pl310-model-tests.txt,k94-staging-EXPERIMENTAL.bin,input-layout.json,bundle-layout.json,build-version.txt} "$art/"
+          cd "$art"
+          sha256sum loader.elf loader.bin loader-elf.txt loader-disassembly.txt pl310-model-tests.txt k94-staging-EXPERIMENTAL.bin input-layout.json bundle-layout.json build-version.txt > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          ls -lh
+      - name: Upload private experimental staging build, no release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: IPAD2-LINUX-USB-003
+          path: ${{ runner.temp }}/artifact-003/
+          if-no-files-found: error
+          retention-days: 14

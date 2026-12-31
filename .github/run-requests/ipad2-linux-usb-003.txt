@@ -1,0 +1,8 @@
+IPAD2-LINUX-USB-003
+Date: 31/12/2026
+User authorization: GO (correction cache et compilation 003)
+Branch: ipad2-linux-usb
+Parent run 002: 53003819079, artifact 18345369384, source 2c9f043a6a4a17758e3f223cacb87617f7accd1c
+Input run: 52988041999, artifact: 18339098434
+Scope: correct only the K94 PL310 maintenance tail, compile ARMv7 loader, verify actual machine code in MMIO model and reassemble unchanged kernel and DTB from 001.
+No Apple firmware patch, no DFU/flash, no Windows or Android build, no public release.
