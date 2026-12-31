@@ -1,0 +1,8 @@
+IPAD2-LINUX-USB-002
+Date: 31/12/2026
+User authorization: GO
+Branch: ipad2-linux-usb
+Prepared staging source: f86b6da0ba473ff943aeaac722e5499fbd1e5963
+Input run: 52988041999, artifact: 18339098434
+Scope: compile ARMv7 staging loader only, validate and assemble original run001 kernel and DTB.
+No recompile of kernel, no Apple firmware, no DFU/flash, no Windows or Android build, no public release.
