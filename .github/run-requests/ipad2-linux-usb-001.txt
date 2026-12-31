@@ -1,0 +1,7 @@
+IPAD2-LINUX-USB-001
+Date: 31/12/2026
+User authorization: GO
+Branch: ipad2-linux-usb
+Build source before CI workflow: 77de91654e963db1e3d4c32c894bb7e32a56e17f
+Scope: kernel ARMv7 + K94 DTB + RAM init + USB CH340/FTDI and serial probe.
+No Apple firmware, no DFU/flash, no Windows or Android build, no public release.

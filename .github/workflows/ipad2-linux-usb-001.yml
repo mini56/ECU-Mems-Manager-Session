@@ -1,0 +1,115 @@
+name: IPAD2-LINUX-USB-001 ARMv7 RAM
+run-name: IPAD2-LINUX-USB-001 - K94 USB RAM
+on:
+  push:
+    branches: [ipad2-linux-usb]
+    paths:
+      - '.github/run-requests/ipad2-linux-usb-001.txt'
+permissions:
+  contents: read
+concurrency:
+  group: ipad2-linux-usb-001
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/ipad2-linux-usb'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout only the iPad research sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            RECHERCHES/IPAD2
+            .github/run-requests
+      - name: Prepare ARMv7 cross-build tools
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf binutils-arm-linux-gnueabihf libc6-dev-armhf-cross \
+            make bc bison flex libssl-dev libelf-dev device-tree-compiler \
+            cpio rsync xz-utils pkg-config python3 git zlib1g-dev
+          arm-linux-gnueabihf-gcc --version
+          dtc --version
+      - name: Fetch and verify exact upstream revisions
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/k94-sources"
+          fetch_pinned() {
+            local dir="$1" url="$2" rev="$3"
+            git init "$dir"
+            git -C "$dir" remote add origin "$url"
+            git -C "$dir" fetch --no-tags --depth=1 origin "$rev"
+            git -C "$dir" checkout --detach FETCH_HEAD
+            test "$(git -C "$dir" rev-parse HEAD)" = "$rev"
+          }
+          fetch_pinned "$RUNNER_TEMP/k94-sources/linux" \
+            https://github.com/OrchardLinux/linux.git 2cb402570047acf3536cadc86d25cd5af167e783
+          fetch_pinned "$RUNNER_TEMP/k94-sources/cascadia" \
+            https://github.com/rzxvx/Project-Cascadia.git b2f8658411c838b1bffae8cd6cda1a2609add269
+      - name: Obtain ARM BusyBox from Ubuntu signed package index
+        shell: bash
+        run: |
+          set -euxo pipefail
+          aptdir="$RUNNER_TEMP/k94-armhf-apt"
+          mkdir -p "$aptdir/lists/partial" "$aptdir/package" "$aptdir/extracted"
+          cat > "$aptdir/sources.list" <<'LIST'
+          deb [arch=armhf signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://ports.ubuntu.com/ubuntu-ports noble main universe
+          deb [arch=armhf signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://ports.ubuntu.com/ubuntu-ports noble-updates main universe
+          deb [arch=armhf signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://ports.ubuntu.com/ubuntu-ports noble-security main universe
+          LIST
+          opts=(-o "Dir::Etc::sourcelist=$aptdir/sources.list" -o 'Dir::Etc::sourceparts=-' \
+                -o "Dir::State::lists=$aptdir/lists" -o 'APT::Architecture=armhf' \
+                -o 'APT::Architectures::=armhf' -o 'Acquire::Retries=3')
+          sudo apt-get "${opts[@]}" update
+          (
+            cd "$aptdir/package"
+            apt-get "${opts[@]}" download busybox-static:armhf
+          )
+          shopt -s nullglob
+          debs=("$aptdir/package/"*.deb)
+          test "${#debs[@]}" -eq 1
+          deb="${debs[0]}"
+          test "$(dpkg-deb -f "$deb" Architecture)" = armhf
+          dpkg-deb -f "$deb" Package Version Architecture > "$aptdir/package-metadata.txt"
+          sha256sum "$deb" >> "$aptdir/package-metadata.txt"
+          cat "$aptdir/package-metadata.txt"
+          dpkg-deb -x "$deb" "$aptdir/extracted"
+          mapfile -t binaries < <(find "$aptdir/extracted" -type f -name busybox)
+          test "${#binaries[@]}" -eq 1
+          install -m 0755 "${binaries[0]}" "$aptdir/busybox-armv7"
+          arm-linux-gnueabihf-readelf -h "$aptdir/busybox-armv7"
+      - name: Build K94 Linux kernel DTB and USB test initramfs
+        shell: bash
+        env:
+          LOCALVERSION: -ecu-ipad2-usb001
+          JOBS: '4'
+        run: |
+          set -euxo pipefail
+          git rev-parse HEAD
+          cat .github/run-requests/ipad2-linux-usb-001.txt
+          bash RECHERCHES/IPAD2/build-k94-ram.sh \
+            "$RUNNER_TEMP/k94-sources/linux" \
+            "$RUNNER_TEMP/k94-sources/cascadia" \
+            "$RUNNER_TEMP/k94-armhf-apt/busybox-armv7" \
+            "$RUNNER_TEMP/k94-build-001"
+          art="$RUNNER_TEMP/k94-build-001/artifacts"
+          cp "$RUNNER_TEMP/k94-armhf-apt/package-metadata.txt" "$art/busybox-package.txt"
+          printf 'IPAD2-LINUX-USB-001\nsource=%s\n' "$GITHUB_SHA" > "$art/build-version.txt"
+          cd "$art"
+          sha256sum busybox-package.txt build-version.txt >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+          ls -lh
+      - name: Upload private test build only, no release
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: IPAD2-LINUX-USB-001
+          path: ${{ runner.temp }}/k94-build-001/artifacts/
+          if-no-files-found: error
+          retention-days: 14
