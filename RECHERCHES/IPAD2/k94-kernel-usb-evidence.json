@@ -1,0 +1,335 @@
+{
+  "source_sha256": "87ab21db743c7e8256429ee9f6bd2f80fa8a48e4b84e563cba1cb18f1092813a",
+  "source_size": 9455500,
+  "plaintext_sha256": "98fcaee1c096ffa7f88dc38e7dff08d15eec2513917b73626b2592b2149bf233",
+  "kernel_sha256": "d80186e52ef8316eb7a29f7c428b075ffd83bc2cf0eac250004035d0b7b300fe",
+  "compression": {
+    "algorithm": "lzss",
+    "compressed_size": 9454853,
+    "uncompressed_size": 16572416,
+    "adler32": "2f0d956b"
+  },
+  "mach_o_cpu": 12,
+  "mach_o_subtype": 9,
+  "darwin_version": "Darwin Kernel Version 14.0.0: Wed Aug  5 19:24:24 PDT 2015; root:xnu-2784.40.6~18/RELEASE_ARM_S5L8940X",
+  "prelinked_bundle_count": 178,
+  "usb_bundles": {
+    "IOUSBFamily": {
+      "id": "com.apple.iokit.IOUSBFamily",
+      "version": "8.0.0",
+      "load_address": "0x8076e000",
+      "size": 159744,
+      "dependencies": [
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "AppleUSBEHCI": {
+      "id": "com.apple.driver.AppleUSBEHCI",
+      "version": "8.0.0",
+      "load_address": "0x80795000",
+      "size": 86016,
+      "dependencies": [
+        "com.apple.iokit.IOUSBFamily",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "AppleUSBOHCI": {
+      "id": "com.apple.driver.AppleUSBOHCI",
+      "version": "8.0.0",
+      "load_address": "0x807aa000",
+      "size": 61440,
+      "dependencies": [
+        "com.apple.driver.AppleUSBEHCI",
+        "com.apple.iokit.IOUSBFamily",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "AppleEmbeddedUSB": {
+      "id": "com.apple.driver.AppleEmbeddedUSB",
+      "version": "1",
+      "load_address": "0x807b9000",
+      "size": 36864,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "AppleEmbeddedUSBArbitrator",
+          "provider": "AppleARMIODevice",
+          "match": "usb-complex,s5l8900x"
+        }
+      ],
+      "literal_properties": {}
+    },
+    "AppleEmbeddedUSBHost": {
+      "id": "com.apple.driver.AppleEmbeddedUSBHost",
+      "version": "1",
+      "load_address": "0x807d0000",
+      "size": 28672,
+      "dependencies": [
+        "com.apple.driver.AppleMobileFileIntegrity",
+        "com.apple.driver.AppleUSBComposite",
+        "com.apple.driver.AppleUSBHub",
+        "com.apple.driver.AppleUSBMergeNub",
+        "com.apple.iokit.IOUSBFamily",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "AppleUSBOHCIARM": {
+      "id": "com.apple.driver.AppleUSBOHCIARM",
+      "version": "1.0",
+      "load_address": "0x807d7000",
+      "size": 20480,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleEmbeddedUSB",
+        "com.apple.driver.AppleEmbeddedUSBHost",
+        "com.apple.driver.AppleUSBOHCI",
+        "com.apple.iokit.IOUSBFamily",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "AppleUSBOHCIARM",
+          "provider": "AppleEmbeddedUSBNub",
+          "match": "usb-ohci,s5l8930x"
+        }
+      ],
+      "literal_properties": {}
+    },
+    "IOUSBDeviceFamily": {
+      "id": "com.apple.iokit.IOUSBDeviceFamily",
+      "version": "2.0.0",
+      "load_address": "0x80876000",
+      "size": 57344,
+      "dependencies": [
+        "com.apple.driver.AppleUSBMergeNub",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "IOAccessoryManager": {
+      "id": "com.apple.iokit.IOAccessoryManager",
+      "version": "1.0.0",
+      "load_address": "0x808c3000",
+      "size": 126976,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleOnboardSerial",
+        "com.apple.iokit.IOHIDFamily",
+        "com.apple.iokit.IOSerialFamily",
+        "com.apple.iokit.IOUSBDeviceFamily",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "IOAccessoryDock30PinBuiltIn",
+          "provider": "IOService",
+          "match": [
+            "dock,30pin"
+          ]
+        },
+        {
+          "class": "IOAccessoryPortSerialSync",
+          "provider": "AppleOnboardSerialSync",
+          "match": "iap"
+        }
+      ],
+      "literal_properties": {
+        "function-read_acc": true,
+        "function-acc_pwr": true,
+        "function-acc_sw_en": true,
+        "function-acc_detect": true,
+        "function-usb_dock_control": true
+      }
+    },
+    "AppleS5L8930XUSB": {
+      "id": "com.apple.driver.AppleS5L8930XUSB",
+      "version": "1",
+      "load_address": "0x8097b000",
+      "size": 20480,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleEmbeddedUSB",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "AppleS5L8930XUSBArbitrator",
+          "provider": "AppleARMIODevice",
+          "match": "usb-complex,s5l8930x"
+        }
+      ],
+      "literal_properties": {}
+    },
+    "AppleUSBEHCIARM": {
+      "id": "com.apple.driver.AppleUSBEHCIARM",
+      "version": "1.0",
+      "load_address": "0x80cb4000",
+      "size": 28672,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleEmbeddedUSB",
+        "com.apple.driver.AppleEmbeddedUSBHost",
+        "com.apple.driver.AppleUSBEHCI",
+        "com.apple.driver.AppleUSBHSIC",
+        "com.apple.iokit.IOUSBFamily",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "AppleS5L8930XUSBEHCI": {
+      "id": "com.apple.driver.AppleS5L8930XUSBEHCI",
+      "version": "1",
+      "load_address": "0x80cbb000",
+      "size": 12288,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleS5L8930XUSBHSIC",
+        "com.apple.driver.AppleUSBEHCI",
+        "com.apple.driver.AppleUSBEHCIARM",
+        "com.apple.iokit.IOUSBFamily",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "AppleS5L8930XUSBEHCI",
+          "provider": "AppleEmbeddedUSBNub",
+          "match": "usb-synopsys_ehci,s5l8930x"
+        }
+      ],
+      "literal_properties": {}
+    },
+    "AppleS5L8930XUSBPhy": {
+      "id": "com.apple.driver.AppleS5L8930XUSBPhy",
+      "version": "1",
+      "load_address": "0x80cdf000",
+      "size": 16384,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleEmbeddedUSB",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "AppleS5L8930XUSBPhy",
+          "provider": "AppleARMIODevice",
+          "match": "otgphyctrl,s5l8930x"
+        }
+      ],
+      "literal_properties": {
+        "uotgtune1-host": true,
+        "uotgtune2-host": true,
+        "uotgtune1-device": true,
+        "uotgtune2-device": true,
+        "usbhostset-en-incrx": true
+      }
+    },
+    "AppleDialogPMU": {
+      "id": "com.apple.driver.AppleDialogPMU",
+      "version": "1.0.1",
+      "load_address": "0x80eee000",
+      "size": 16384,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleEmbeddedTempSensor",
+        "com.apple.iokit.IOHIDFamily",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [],
+      "literal_properties": {}
+    },
+    "AppleD1946PMU": {
+      "id": "com.apple.driver.AppleD1946PMU",
+      "version": "1.0.1",
+      "load_address": "0x80ef2000",
+      "size": 53248,
+      "dependencies": [
+        "com.apple.driver.AppleARMPlatform",
+        "com.apple.driver.AppleDialogPMU",
+        "com.apple.driver.AppleEmbeddedTempSensor",
+        "com.apple.iokit.IOHIDFamily",
+        "com.apple.kpi.bsd",
+        "com.apple.kpi.iokit",
+        "com.apple.kpi.libkern",
+        "com.apple.kpi.mach",
+        "com.apple.kpi.unsupported"
+      ],
+      "device_tree_matches": [
+        {
+          "class": "AppleD1946PMU",
+          "provider": "AppleARMIICDevice",
+          "match": "pmu,d1946"
+        }
+      ],
+      "literal_properties": {
+        "vbus": true,
+        "vbus_b": true
+      }
+    }
+  },
+  "interpretation": {
+    "host_controller_and_companion_drivers_present": true,
+    "dock_accessory_manager_references_adt_functions": true,
+    "phy_driver_references_adt_tuning": true,
+    "pmu_driver_references_vbus": true,
+    "dock_power_sequence_verified": false,
+    "physical_host_mode_verified": false
+  }
+}

@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-2.0 OR MIT
+// ECU MEMS: candidate RAM bring-up tree, NOT a validated device tree.
+// Include the exact K93 tree from OrchardLinux/linux 2cb402570047acf3536cadc86d25cd5af167e783.
+// Install this file and the lot-03 USB fragment next to s5l8940x-k93.dts.
+// K94 ADT confirms the AIC, WDT, GPIO, USB, and cache-controller MMIO ranges.
+// Inherited DRAM and boot CPU assumptions require confirmation on hardware.
+#include "s5l8940x-k93.dts"
+#include "s5l8940x-k94-usb.dtsi"
+
+/ {
+    model = "Apple iPad 2 GSM (iPad2,2) USB RAM test";
+    compatible = "apple,k94ap", "apple,s5l8940x", "apple,arm";
+    chosen {
+        // No charger arming, relaxed iomem, radio, or root storage.
+        // Initramfs is supplied by the RAM loader.
+        bootargs = "rdinit=/init maxcpus=1 loglevel=8 ignore_loglevel g_cdc.host_addr=02:94:00:00:00:01 g_cdc.dev_addr=02:94:00:00:00:02";
+    };
+    aliases {
+        /delete-property/ serial3;
+        /delete-property/ rtc0;
+    };
+    cpufreq { status = "disabled"; };
+    gpio-keys { status = "disabled"; };
+    gpio-keys-switch { status = "disabled"; };
+    soc@30000000 {
+        display-controller@a104000 { status = "disabled"; };
+    };
+};
+
+// No K93 framebuffer write until K94 scanout address is confirmed.
+// Preserve its reserved region as a conservative DRAM limit for the first boot.
+&framebuffer0 { status = "disabled"; };
+&cpu1 { status = "disabled"; };
+&wifi_pwrseq { status = "disabled"; };
+&uart3 { status = "disabled"; };
+&spi1 { status = "disabled"; };
+&sdio { status = "disabled"; };
+&sgx { status = "disabled"; };
+&isp { status = "disabled"; };
+&audio { status = "disabled"; };
+&i2c0 { status = "disabled"; };
+&i2c1 { status = "disabled"; };
+&i2c2 { status = "disabled"; };
+&battery { status = "disabled"; };
+&spi1_ps { status = "disabled"; };
+&gfx_sys_ps { status = "disabled"; };
+&gfx_ps { status = "disabled"; };
+&sdio_ps { status = "disabled"; };
+&i2s0_ps { status = "disabled"; };
+&isp_ps { status = "disabled"; };

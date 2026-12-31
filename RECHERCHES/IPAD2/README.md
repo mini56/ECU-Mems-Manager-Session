@@ -34,3 +34,6 @@ Voir [LOT_02.md](LOT_02.md) : pilote PHY Apple et architecture EHCI/OHCI confirm
 
 ## Lot 04 — 31/12/2026
 [LOT_04.md](LOT_04.md) : iBSS/iBEC K94 reçus et déchiffrés en mémoire, iBoot-2261.30.37 confirmé. Compatibilité statique partielle du chemin RAM K93 (sections, terminaison USB, branche de continuation et padding). Sept tests passés, dont les deux images réelles. Démarrage matériel et USB hôte toujours non validés ; kernelcache K94 attendu. Aucun firmware propriétaire publié.
+
+## Lot 05 — 31/12/2026
+[LOT_05.md](LOT_05.md) : kernelcache K94 déchiffré/décompressé, Adler-32 conforme, 178 extensions préliées, 14 pilotes USB/dock/PMU sélectionnés, neuf tests réussis. DTS RAM USB minimal candidat et script de bascule contrôlée préparés. Tous les fichiers IPSW nécessaires à l'analyse initiale sont disponibles. Compilation, premier démarrage K94, alimentation dock et USB hôte réel toujours à valider.
