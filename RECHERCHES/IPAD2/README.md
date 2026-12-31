@@ -37,3 +37,6 @@ Voir [LOT_02.md](LOT_02.md) : pilote PHY Apple et architecture EHCI/OHCI confirm
 
 ## Lot 05 — 31/12/2026
 [LOT_05.md](LOT_05.md) : kernelcache K94 déchiffré/décompressé, Adler-32 conforme, 178 extensions préliées, 14 pilotes USB/dock/PMU sélectionnés, neuf tests réussis. DTS RAM USB minimal candidat et script de bascule contrôlée préparés. Tous les fichiers IPSW nécessaires à l'analyse initiale sont disponibles. Compilation, premier démarrage K94, alimentation dock et USB hôte réel toujours à valider.
+
+## Lot 06 — 31/12/2026
+[LOT_06.md](LOT_06.md) : recette de compilation ARMv7, configuration minimale et initramfs USB gadget préparés. Compilation de l'outil série native x86-64 réussie, 8/8 tests PTY aux deux vitesses. Compilation complète K94 à lancer dans un environnement ARM adapté ; aucun run, aucun firmware envoyé à l'iPad.
