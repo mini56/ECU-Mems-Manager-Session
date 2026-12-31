@@ -31,3 +31,6 @@ Voir [LOT_02.md](LOT_02.md) : pilote PHY Apple et architecture EHCI/OHCI confirm
 
 ## Lot 03 — 31/12/2026
 [LOT_03.md](LOT_03.md) : ADT K94 utilisateur dechiffre et analyse (101 noeuds), ports hote et reglages PHY exacts, gates PMGR compatibles, fragment DTS genere et verifie. 12 tests parseur et six groupes de verifications sur le fichier reel reussis. Démarrage RAM, VBUS/detection dock et communication physique non valides. Firmware Apple original non publie.
+
+## Lot 04 — 31/12/2026
+[LOT_04.md](LOT_04.md) : iBSS/iBEC K94 reçus et déchiffrés en mémoire, iBoot-2261.30.37 confirmé. Compatibilité statique partielle du chemin RAM K93 (sections, terminaison USB, branche de continuation et padding). Sept tests passés, dont les deux images réelles. Démarrage matériel et USB hôte toujours non validés ; kernelcache K94 attendu. Aucun firmware propriétaire publié.

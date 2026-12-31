@@ -1,0 +1,60 @@
+{
+  "build": "12H321",
+  "model": "iPad2,2",
+  "images": {
+    "iBSS": {
+      "source_sha256": "32788550d02e3f0d164111be9e8ce8fc0df2b246a8275824aecdcb187a90ef4c",
+      "source_size": 78220,
+      "plaintext_sha256": "9d30c291c0b8fca156f3ade63b4b22b78e5cbb866d3cb485cea4104ba7e1c1a8",
+      "plaintext_size": 77824,
+      "chip": "0x8940",
+      "board_ids": [
+        "0x6",
+        "0x7"
+      ],
+      "version": "iBoot-2261.30.37",
+      "embedded_target": "k94",
+      "base": "0x34000000",
+      "sections": {
+        "image_end": "0x340123c0",
+        "text_end": "0x34011908",
+        "data_start": "0x34012000",
+        "data_end": "0x340123c0",
+        "bss_start": "0x340123c0",
+        "bss_end": "0x34014184"
+      }
+    },
+    "iBEC": {
+      "source_sha256": "b6925c08600e910963521347ee7b11c5d9105d5ded414b9b576bfc2bef881294",
+      "source_size": 291212,
+      "plaintext_sha256": "89017d6b1489cf0cfa1b555021c7b36fcf30ced1d0c73c47c1137cf6f74abdb9",
+      "plaintext_size": 290816,
+      "chip": "0x8940",
+      "board_ids": [
+        "0x6",
+        "0x7"
+      ],
+      "version": "iBoot-2261.30.37",
+      "embedded_target": "k94",
+      "base": "0x9ff00000",
+      "sections": {
+        "image_end": "0x9ff46e80",
+        "text_end": "0x9ff45c74",
+        "data_start": "0x9ff46000",
+        "data_end": "0x9ff46e80",
+        "bss_start": "0x9ff46e80",
+        "bss_end": "0x9ff4cd38"
+      },
+      "static_ram_boot_checks": {
+        "k93_layout_matches": true,
+        "usb_completion_tail_unique": true,
+        "usb_continuation": "0x9ff200e0",
+        "done_flag_in_bss": true,
+        "aligned_pointer_references_to_padding": 0,
+        "padding_survives_copy_and_bss_clear_model": true,
+        "cache_flush_semantics_independently_verified": false,
+        "hardware_boot_verified": false
+      }
+    }
+  }
+}
