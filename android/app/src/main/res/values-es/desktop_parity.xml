@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">Nombre del botón</string>
+    <string name="parity_clock_warning">Reloj irregular: interpretar con cuidado</string>
+    <string name="parity_copy">Copiar respuesta</string>
+    <string name="parity_display">Mostrar</string>
+    <string name="parity_fault_indicator">Indicador DTC</string>
+    <string name="parity_fault_none">Sin fallo reconocido</string>
+    <string name="parity_fault_seen">Fallo reconocido</string>
+    <string name="parity_iac">Motor paso a paso</string>
+    <string name="parity_iac_instruments">Ralentí e instrumentos</string>
+    <string name="parity_ignition">Inyección / encendido</string>
+    <string name="parity_ignored">filas omitidas</string>
+    <string name="parity_instruments">Instrumentos</string>
+    <string name="parity_link">Enlace y contacto</string>
+    <string name="parity_link_notice">Conexión real y pruebas existentes; no reproduce el banco automático completo de Windows.</string>
+    <string name="parity_live_notice">Señales en directo, distintas de fallos memorizados. -- : no recibido.</string>
+    <string name="parity_live_signals">Señales en directo</string>
+    <string name="parity_loading_series">Preparando gráficas…</string>
+    <string name="parity_mean">Media</string>
+    <string name="parity_measure_details">Detalles, grupos ECU y gráfica en directo</string>
+    <string name="parity_measure_help">Valor interpretado por el decodificador existente. Unidad: %1$s. -- : no disponible.</string>
+    <string name="parity_measure_notice">Bruto: solo datos recibidos con correspondencia establecida. Toque un parámetro para ayuda.</string>
+    <string name="parity_missing">No recibido</string>
+    <string name="parity_not_assessed">Recibido, no evaluado</string>
+    <string name="parity_other">Otros controles</string>
+    <string name="parity_outputs">Salidas eléctricas</string>
+    <string name="parity_plot_notice">Eje temporal común; superposición solo con la misma unidad conocida. Solo puntos e intervalos mín/máx recibidos.</string>
+    <string name="parity_raw">Bruto</string>
+    <string name="parity_received">Recibido</string>
+    <string name="parity_received_check">Resumen de datos recibidos</string>
+    <string name="parity_report_notice">Informe de sesiones registradas. Sin puntuación diagnóstica sin criterios validados.</string>
+    <string name="parity_sensors">Sensores y mediciones</string>
+    <string name="parity_series">Elegir mediciones</string>
+    <string name="parity_series_limit">Seleccione hasta ocho mediciones.</string>
+</resources>

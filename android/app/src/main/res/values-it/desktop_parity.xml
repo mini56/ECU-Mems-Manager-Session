@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">Etichetta del pulsante</string>
+    <string name="parity_clock_warning">Orologio irregolare: interpretare con cautela</string>
+    <string name="parity_copy">Copia risposta</string>
+    <string name="parity_display">Mostra</string>
+    <string name="parity_fault_indicator">Indicatore DTC</string>
+    <string name="parity_fault_none">Nessun guasto riconosciuto</string>
+    <string name="parity_fault_seen">Guasto riconosciuto</string>
+    <string name="parity_iac">Motore passo-passo</string>
+    <string name="parity_iac_instruments">Minimo e strumenti</string>
+    <string name="parity_ignition">Iniezione / accensione</string>
+    <string name="parity_ignored">righe ignorate</string>
+    <string name="parity_instruments">Strumenti</string>
+    <string name="parity_link">Collegamento e quadro</string>
+    <string name="parity_link_notice">Connessione reale e test esistenti; il banco automatico Windows completo non è riprodotto.</string>
+    <string name="parity_live_notice">Segnali in tempo reale, distinti dai guasti memorizzati. -- : non ricevuto.</string>
+    <string name="parity_live_signals">Segnali in tempo reale</string>
+    <string name="parity_loading_series">Preparazione grafici…</string>
+    <string name="parity_mean">Media</string>
+    <string name="parity_measure_details">Dettagli, gruppi ECU e grafico live</string>
+    <string name="parity_measure_help">Valore interpretato dal decodificatore esistente. Unità: %1$s. -- : non disponibile.</string>
+    <string name="parity_measure_notice">Grezzo: solo dati ricevuti con corrispondenza stabilita. Toccare un parametro per aiuto.</string>
+    <string name="parity_missing">Non ricevuto</string>
+    <string name="parity_not_assessed">Ricevuto, non valutato</string>
+    <string name="parity_other">Altri controlli</string>
+    <string name="parity_outputs">Uscite elettriche</string>
+    <string name="parity_plot_notice">Asse temporale comune; sovrapposizione solo con la stessa unità nota. Solo punti e intervalli min/max ricevuti.</string>
+    <string name="parity_raw">Grezzo</string>
+    <string name="parity_received">Ricevuto</string>
+    <string name="parity_received_check">Riepilogo dati ricevuti</string>
+    <string name="parity_report_notice">Rapporto dalle sessioni registrate. Nessun punteggio diagnostico senza criteri validati.</string>
+    <string name="parity_sensors">Sensori e misure</string>
+    <string name="parity_series">Seleziona misure</string>
+    <string name="parity_series_limit">Selezionare al massimo otto misure.</string>
+</resources>

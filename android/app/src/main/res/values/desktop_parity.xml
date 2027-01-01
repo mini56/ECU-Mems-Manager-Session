@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">Intitulé du bouton</string>
+    <string name="parity_clock_warning">Horloge irrégulière : interpréter avec prudence</string>
+    <string name="parity_copy">Copier la réponse</string>
+    <string name="parity_display">Afficher</string>
+    <string name="parity_fault_indicator">Voyant DTC</string>
+    <string name="parity_fault_none">Aucun défaut reconnu</string>
+    <string name="parity_fault_seen">Défaut reconnu</string>
+    <string name="parity_iac">Moteur pas à pas</string>
+    <string name="parity_iac_instruments">Ralenti et instruments</string>
+    <string name="parity_ignition">Injection / allumage</string>
+    <string name="parity_ignored">lignes ignorées</string>
+    <string name="parity_instruments">Instruments</string>
+    <string name="parity_link">Liaison et contact</string>
+    <string name="parity_link_notice">Connexion réelle et essais existants ; le banc automatique Windows complet n’est pas reproduit.</string>
+    <string name="parity_live_notice">Signaux lus en direct, distincts des défauts mémorisés. -- : non reçu.</string>
+    <string name="parity_live_signals">Signaux en direct</string>
+    <string name="parity_loading_series">Préparation des courbes…</string>
+    <string name="parity_mean">Moyenne</string>
+    <string name="parity_measure_details">Détails, groupes ECU et courbe en direct</string>
+    <string name="parity_measure_help">Valeur interprétée selon le décodeur existant. Unité : %1$s. -- : donnée non disponible.</string>
+    <string name="parity_measure_notice">Brut : uniquement les données reçues dont la correspondance est établie. Toucher un paramètre pour son aide.</string>
+    <string name="parity_missing">Non reçu</string>
+    <string name="parity_not_assessed">Valeur reçue, non évaluée</string>
+    <string name="parity_other">Autres contrôles</string>
+    <string name="parity_outputs">Sorties électriques</string>
+    <string name="parity_plot_notice">Axe temporel commun ; superposition uniquement par unité connue identique. Points et intervalles min/max réellement reçus.</string>
+    <string name="parity_raw">Brut</string>
+    <string name="parity_received">Reçu</string>
+    <string name="parity_received_check">Bilan des données reçues</string>
+    <string name="parity_report_notice">Rapport disponible depuis les sessions enregistrées. Aucun score de diagnostic calculé sans critères validés.</string>
+    <string name="parity_sensors">Capteurs et mesures</string>
+    <string name="parity_series">Choisir les mesures</string>
+    <string name="parity_series_limit">Sélectionner au maximum huit mesures.</string>
+</resources>

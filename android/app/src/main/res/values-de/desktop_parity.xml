@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">Schaltflächenbeschriftung</string>
+    <string name="parity_clock_warning">Unregelmäßige Zeitbasis: vorsichtig auswerten</string>
+    <string name="parity_copy">Antwort kopieren</string>
+    <string name="parity_display">Anzeigen</string>
+    <string name="parity_fault_indicator">DTC-Anzeige</string>
+    <string name="parity_fault_none">Kein erkannter Fehler</string>
+    <string name="parity_fault_seen">Erkannter Fehler</string>
+    <string name="parity_iac">Schrittmotor</string>
+    <string name="parity_iac_instruments">Leerlauf und Instrumente</string>
+    <string name="parity_ignition">Einspritzung / Zündung</string>
+    <string name="parity_ignored">Zeilen ignoriert</string>
+    <string name="parity_instruments">Instrumente</string>
+    <string name="parity_link">Verbindung und Zündschalter</string>
+    <string name="parity_link_notice">Reale Verbindung und vorhandene Tests; der vollständige automatische Windows-Prüfstand ist nicht nachgebildet.</string>
+    <string name="parity_live_notice">Live-Signale, getrennt von gespeicherten Fehlern. -- : nicht empfangen.</string>
+    <string name="parity_live_signals">Live-Signale</string>
+    <string name="parity_loading_series">Kurven werden vorbereitet…</string>
+    <string name="parity_mean">Mittelwert</string>
+    <string name="parity_measure_details">Details, ECU-Gruppen und Live-Kurve</string>
+    <string name="parity_measure_help">Vom vorhandenen Decoder interpretierter Wert. Einheit: %1$s. -- : nicht verfügbar.</string>
+    <string name="parity_measure_notice">Roh: nur empfangene Daten mit bekannter Zuordnung. Parameter für Hilfe antippen.</string>
+    <string name="parity_missing">Nicht empfangen</string>
+    <string name="parity_not_assessed">Empfangen, nicht bewertet</string>
+    <string name="parity_other">Weitere Prüfungen</string>
+    <string name="parity_outputs">Elektrische Ausgänge</string>
+    <string name="parity_plot_notice">Gemeinsame Zeitachse; Überlagerung nur bei gleicher bekannter Einheit. Nur empfangene Punkte und Min/Max-Intervalle.</string>
+    <string name="parity_raw">Roh</string>
+    <string name="parity_received">Empfangen</string>
+    <string name="parity_received_check">Übersicht empfangener Daten</string>
+    <string name="parity_report_notice">Bericht aus aufgezeichneten Sitzungen. Keine Diagnosebewertung ohne validierte Kriterien.</string>
+    <string name="parity_sensors">Sensoren und Messwerte</string>
+    <string name="parity_series">Messwerte auswählen</string>
+    <string name="parity_series_limit">Höchstens acht Messwerte auswählen.</string>
+</resources>

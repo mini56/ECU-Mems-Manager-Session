@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">Button caption</string>
+    <string name="parity_clock_warning">Clock irregularity: interpret with care</string>
+    <string name="parity_copy">Copy response</string>
+    <string name="parity_display">Display</string>
+    <string name="parity_fault_indicator">DTC indicator</string>
+    <string name="parity_fault_none">No recognized fault</string>
+    <string name="parity_fault_seen">Recognized fault</string>
+    <string name="parity_iac">Stepper motor</string>
+    <string name="parity_iac_instruments">Idle and instruments</string>
+    <string name="parity_ignition">Injection / ignition</string>
+    <string name="parity_ignored">rows ignored</string>
+    <string name="parity_instruments">Instruments</string>
+    <string name="parity_link">Link and ignition switch</string>
+    <string name="parity_link_notice">Real connection and existing tests; the complete Windows automatic bench is not reproduced.</string>
+    <string name="parity_live_notice">Live signals, separate from stored faults. -- : not received.</string>
+    <string name="parity_live_signals">Live signals</string>
+    <string name="parity_loading_series">Preparing curves…</string>
+    <string name="parity_mean">Mean</string>
+    <string name="parity_measure_details">Details, ECU groups and live graph</string>
+    <string name="parity_measure_help">Value interpreted by the existing decoder. Unit: %1$s. -- : unavailable.</string>
+    <string name="parity_measure_notice">Raw: only received data with established mapping. Tap a parameter for help.</string>
+    <string name="parity_missing">Not received</string>
+    <string name="parity_not_assessed">Received, not assessed</string>
+    <string name="parity_other">Other checks</string>
+    <string name="parity_outputs">Electrical outputs</string>
+    <string name="parity_plot_notice">Shared time axis; overlay only for the same known unit. Received points and min/max intervals only.</string>
+    <string name="parity_raw">Raw</string>
+    <string name="parity_received">Received</string>
+    <string name="parity_received_check">Received data overview</string>
+    <string name="parity_report_notice">Report from recorded sessions. No diagnostic score without validated criteria.</string>
+    <string name="parity_sensors">Sensors and measurements</string>
+    <string name="parity_series">Select measurements</string>
+    <string name="parity_series_limit">Select up to eight measurements.</string>
+</resources>

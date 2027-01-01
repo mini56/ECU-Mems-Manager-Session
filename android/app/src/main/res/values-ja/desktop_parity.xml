@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">ボタンの名前</string>
+    <string name="parity_clock_warning">時刻の乱れ：解釈に注意</string>
+    <string name="parity_copy">応答をコピー</string>
+    <string name="parity_display">表示</string>
+    <string name="parity_fault_indicator">DTC表示</string>
+    <string name="parity_fault_none">認識された故障なし</string>
+    <string name="parity_fault_seen">認識された故障あり</string>
+    <string name="parity_iac">ステッピングモーター</string>
+    <string name="parity_iac_instruments">アイドルと計器</string>
+    <string name="parity_ignition">噴射・点火</string>
+    <string name="parity_ignored">無視された行</string>
+    <string name="parity_instruments">計器</string>
+    <string name="parity_link">通信とイグニッション</string>
+    <string name="parity_link_notice">実際の接続と既存のテスト。Windowsの完全な自動試験は未再現です。</string>
+    <string name="parity_live_notice">記憶された故障とは別のライブ信号。--：未受信。</string>
+    <string name="parity_live_signals">ライブ信号</string>
+    <string name="parity_loading_series">グラフを準備中…</string>
+    <string name="parity_mean">平均</string>
+    <string name="parity_measure_details">詳細、ECUグループ、ライブグラフ</string>
+    <string name="parity_measure_help">既存のデコーダーで解釈した値。単位：%1$s。--：利用不可。</string>
+    <string name="parity_measure_notice">生データ：対応が確認された受信値のみ。項目をタップするとヘルプを表示。</string>
+    <string name="parity_missing">未受信</string>
+    <string name="parity_not_assessed">受信済み・未評価</string>
+    <string name="parity_other">その他の点検</string>
+    <string name="parity_outputs">電気出力</string>
+    <string name="parity_plot_notice">共通時間軸。同じ既知の単位のみ重ね表示。受信した点と最小・最大区間のみ。</string>
+    <string name="parity_raw">生値</string>
+    <string name="parity_received">受信済み</string>
+    <string name="parity_received_check">受信データの概要</string>
+    <string name="parity_report_notice">記録済みセッションのレポート。検証済み基準なしに診断スコアは算出しません。</string>
+    <string name="parity_sensors">センサーと測定</string>
+    <string name="parity_series">測定項目を選択</string>
+    <string name="parity_series_limit">最大8項目まで選択できます。</string>
+</resources>

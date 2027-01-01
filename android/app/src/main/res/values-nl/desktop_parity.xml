@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="parity_button_title">Knoptekst</string>
+    <string name="parity_clock_warning">Onregelmatige klok: voorzichtig interpreteren</string>
+    <string name="parity_copy">Antwoord kopiëren</string>
+    <string name="parity_display">Weergeven</string>
+    <string name="parity_fault_indicator">DTC-lampje</string>
+    <string name="parity_fault_none">Geen herkende storing</string>
+    <string name="parity_fault_seen">Herkende storing</string>
+    <string name="parity_iac">Stappenmotor</string>
+    <string name="parity_iac_instruments">Stationair en instrumenten</string>
+    <string name="parity_ignition">Injectie / ontsteking</string>
+    <string name="parity_ignored">rijen genegeerd</string>
+    <string name="parity_instruments">Instrumenten</string>
+    <string name="parity_link">Verbinding en contact</string>
+    <string name="parity_link_notice">Echte verbinding en bestaande tests; de volledige automatische Windows-testbank is niet nagebouwd.</string>
+    <string name="parity_live_notice">Live-signalen, los van opgeslagen storingen. -- : niet ontvangen.</string>
+    <string name="parity_live_signals">Live-signalen</string>
+    <string name="parity_loading_series">Grafieken voorbereiden…</string>
+    <string name="parity_mean">Gemiddelde</string>
+    <string name="parity_measure_details">Details, ECU-groepen en livegrafiek</string>
+    <string name="parity_measure_help">Waarde geïnterpreteerd door bestaande decoder. Eenheid: %1$s. -- : niet beschikbaar.</string>
+    <string name="parity_measure_notice">Ruw: alleen ontvangen gegevens met bekende koppeling. Tik op een parameter voor hulp.</string>
+    <string name="parity_missing">Niet ontvangen</string>
+    <string name="parity_not_assessed">Ontvangen, niet beoordeeld</string>
+    <string name="parity_other">Overige controles</string>
+    <string name="parity_outputs">Elektrische uitgangen</string>
+    <string name="parity_plot_notice">Gedeelde tijdas; overlay alleen bij dezelfde bekende eenheid. Alleen ontvangen punten en min/max-intervallen.</string>
+    <string name="parity_raw">Ruw</string>
+    <string name="parity_received">Ontvangen</string>
+    <string name="parity_received_check">Overzicht ontvangen gegevens</string>
+    <string name="parity_report_notice">Rapport van opgenomen sessies. Geen diagnosescore zonder gevalideerde criteria.</string>
+    <string name="parity_sensors">Sensoren en metingen</string>
+    <string name="parity_series">Metingen kiezen</string>
+    <string name="parity_series_limit">Selecteer maximaal acht metingen.</string>
+</resources>

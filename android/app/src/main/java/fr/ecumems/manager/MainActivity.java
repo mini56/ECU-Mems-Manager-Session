@@ -191,6 +191,20 @@ public final class MainActivity extends Activity {
     private TextView analysisStatus;
     private final Map<String,String> measurementTitles=new LinkedHashMap<>(),measurementUnits=new LinkedHashMap<>();
     private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
+    private LinearLayout parityActuators,parityWorkshop,parityWorkshopList,parityMeasureTables,parityRawTable,parityUsbTable,parityConnection,parityLiveFaults;
+    private TextView parityDiagStatus,parityDiagFault,parityConnectionStatus,parityConnectionIdentity,parityConnectionRx;
+    private Button parityConnectionStart,parityConnectionStop,parityReportButton;
+    private final Map<Button,Boolean> parityStopControls=new LinkedHashMap<>();
+    private final ArrayList<TextView> parityCommandResults=new ArrayList<>();
+    private final Map<Button,Object> parityActionButtons=new LinkedHashMap<>();
+    private final Map<String,TextView[]> parityMeasurementCells=new LinkedHashMap<>();
+    private final Map<String,TextView[]> parityDiagnosticCells=new LinkedHashMap<>();
+    private final Map<String,TextView> parityLiveFaultCells=new LinkedHashMap<>();
+    private final ArrayList<Button> parityUsbChoices=new ArrayList<>();
+    private final Map<String,Double> parityValues=new LinkedHashMap<>();
+    private int parityFamily=-1,parityGroup=0,parityTestFamily=0,parityFaultColor=0;
+    private boolean parityBuilt;
+    private String parityLastRaw="";
     private View bar;
     private final TextView[] auxStatus=new TextView[2],auxDetail=new TextView[2],auxData=new TextView[2];
     private TextView keysConnection;
@@ -557,6 +571,11 @@ public final class MainActivity extends Activity {
         margin(root,mems3Panel,-2);
         expanded.setOnCheckedChangeListener((button,checked)->roscoDetails.setVisibility(checked?View.VISIBLE:View.GONE));
         root=pageRoots[ERRORS];
+        LinearLayout faultColumns=new LinearLayout(this);faultColumns.setBaselineAligned(false);
+        LinearLayout storedFaults=column();parityLiveFaults=column();
+        parityColumn(faultColumns,storedFaults,1);parityColumn(faultColumns,parityLiveFaults,1);
+        margin(root,faultColumns,-2);
+        root=storedFaults;
         dtcTitle=label(getString(R.string.dtc_groups),20,WHITE);margin(root,dtcTitle,-2);
         for(int i=0;i<6;i++){
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
@@ -654,6 +673,7 @@ public final class MainActivity extends Activity {
         currentButton.setOnClickListener(v->askCurrentOutput());
         margin(pageRoots[WORKSHOP],roscoSensorPanel,-2);
         root=pageRoots[DATA];
+        parityRawTable=column();margin(root,parityRawTable,-2);
         margin(root,label(getString(R.string.diag_frames),17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
         LinearLayout other5as=buildOtherEcuColumns(pageRoots[OTHER_ECUS]);
@@ -689,6 +709,7 @@ public final class MainActivity extends Activity {
         margin(pageRoots[IA],label(getString(R.string.desktop_page_unported),15,ORANGE),-2);
         margin(pageRoots[DATABASE],label(getString(R.string.desktop_page_unported),15,ORANGE),-2);
         buildCommandHosts();
+        buildParityPages();
         // Selecting an offline ECU changes only the presentation, never a request.
         family.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             @Override public void onItemSelected(AdapterView<?> parent,View view,int position,long id){
@@ -791,6 +812,384 @@ public final class MainActivity extends Activity {
         }
         for(int i=0;i<desktopPages.length;i++)desktopPages[i].setVisibility(i==rank?View.VISIBLE:View.GONE);
         updateNavigationAppearance();
+        refreshParityReadouts();
+    }
+
+    // Windows-style read-only projections and grouped entry points. All commands
+    // are still dispatched by the existing confirmation and serial-owner paths.
+    private void parityColumn(LinearLayout row,View child,float weight){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,weight);
+        lp.rightMargin=dp(5);row.addView(child,lp);
+    }
+    private void parityInsert(int page,View view){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(6);
+        pageRoots[page].addView(view,1,lp);
+    }
+    private Button parityButton(String caption){
+        Button b=button(caption);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(44));b.setPadding(dp(4),dp(3),dp(4),dp(3));return b;
+    }
+    private void parityHeading(LinearLayout parent,int title){margin(parent,label(getString(title),15,ORANGE),-2);}
+    private void buildParityPages(){
+        parityActuators=column();parityInsert(ACTUATORS,parityActuators);
+        parityWorkshop=column();parityInsert(WORKSHOP,parityWorkshop);
+        // Keep the original ECU-specific selectors, RAM group controls and live plot
+        // inside a disclosure; the main measurement page is the compact table.
+        LinearLayout original=column();LinearLayout measurements=pageRoots[MEASUREMENTS];
+        while(measurements.getChildCount()>1){View child=measurements.getChildAt(1);android.view.ViewGroup.LayoutParams lp=child.getLayoutParams();measurements.removeViewAt(1);original.addView(child,lp);}
+        parityMeasureTables=column();margin(measurements,parityMeasureTables,-2);
+        CheckBox details=new CheckBox(this);details.setText(R.string.parity_measure_details);details.setTextColor(WHITE);margin(measurements,details,-2);
+        original.setVisibility(View.GONE);margin(measurements,original,-2);
+        details.setOnCheckedChangeListener((v,checked)->original.setVisibility(checked?View.VISIBLE:View.GONE));
+        parityHeading(parityLiveFaults,R.string.parity_live_signals);
+        float[] faultWidths={1.7f,1};
+        otherTableRow(parityLiveFaults,new String[]{getString(R.string.other_parameter),getString(R.string.other_state)},faultWidths,true);
+        for(String key:new String[]{"lambda_fault","closed_loop","throttle_closed","crank_signal","fan_request","ac_active"})
+            parityLiveFaultCells.put(key,otherTableRow(parityLiveFaults,new String[]{measurementTitles.getOrDefault(key,key),"--"},faultWidths,false)[1]);
+        margin(parityLiveFaults,label(getString(R.string.parity_live_notice),12,GREY),-2);
+        LinearLayout diagnostic=column();parityInsert(DIAGNOSTIC,diagnostic);
+        parityHeading(diagnostic,R.string.parity_received_check);
+        parityDiagStatus=label("--",14,WHITE);margin(diagnostic,parityDiagStatus,-2);
+        parityDiagFault=label("--",14,WHITE);margin(diagnostic,parityDiagFault,-2);
+        LinearLayout table=column();float[] weights={1.5f,1f,1f,1.8f};
+        otherTableRow(table,new String[]{getString(R.string.other_parameter),getString(R.string.other_value),getString(R.string.other_state),getString(R.string.other_description)},weights,true);
+        for(String key:new String[]{"rpm","battery_v","coolant_c","map_kpa","throttle_deg","lambda_mv","idle_steps"}){
+            TextView[] cells=otherTableRow(table,new String[]{measurementTitles.getOrDefault(key,key),"--","--","--"},weights,false);
+            parityDiagnosticCells.put(key,cells);
+        }
+        margin(diagnostic,table,-2);
+        parityReportButton=parityButton(getString(R.string.report_session));margin(diagnostic,parityReportButton,-2);
+        parityReportButton.setOnClickListener(v->{if(analysisAvailable()){showDesktopPage(ANALYSIS);chooseReportSession();}});
+        margin(diagnostic,label(getString(R.string.parity_report_notice),12,GREY),-2);
+        parityUsbTable=column();parityInsert(USB_CABLE,parityUsbTable);
+        LinearLayout cableActions=new LinearLayout(this);cableActions.setBaselineAligned(false);
+        for(Button b:new Button[]{refreshCable,cableMonitorButton,cableOpenButton}){
+            ((android.view.ViewGroup)b.getParent()).removeView(b);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(44));parityColumn(cableActions,b,1);
+        }
+        pageRoots[USB_CABLE].addView(cableActions,2,new LinearLayout.LayoutParams(-1,-2));
+        // Analysis actions remain the same; expose them in a two-row toolbar.
+        LinearLayout analysisActions=column();LinearLayout row=null;int n=0;
+        for(Button b:new Button[]{analyzeSession,reportSession,communicationSession,importMeasurements,exportSession}){
+            ((android.view.ViewGroup)b.getParent()).removeView(b);b.setTextSize(12);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(dp(44));
+            if(n++%3==0){row=new LinearLayout(this);row.setBaselineAligned(false);margin(analysisActions,row,-2);}
+            parityColumn(row,b,1);
+        }
+        parityInsert(ANALYSIS,analysisActions);
+        parityConnection=column();parityInsert(CONNECTION_TESTS,parityConnection);
+        parityBuilt=true;
+        for(TextView result:new TextView[]{workshopStatus,workshop2jStatus,workshop3Status})result.addTextChangedListener(new android.text.TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence value,int start,int before,int count){refreshParityCommandResults();}
+            @Override public void afterTextChanged(android.text.Editable value){}
+        });
+    }
+    private void addParityCommandStatus(LinearLayout panel){
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView result=label("--",13,WHITE);parityCommandResults.add(result);parityColumn(row,result,2);
+        Button stopAction=parityButton(getString(R.string.workshop_stop));Button finishAction=parityButton(getString(R.string.cycle_done));
+        parityStopControls.put(stopAction,false);parityStopControls.put(finishAction,true);
+        parityColumn(row,stopAction,1);parityColumn(row,finishAction,1);
+        stopAction.setOnClickListener(v->{Button original=parityCommandControl(false);if(original!=null&&original.isEnabled())original.performClick();refreshParityActions();});
+        finishAction.setOnClickListener(v->{Button original=parityCommandControl(true);if(original!=null&&original.isEnabled()&&original.getVisibility()==View.VISIBLE)original.performClick();refreshParityActions();});
+        margin(panel,row,-2);
+    }
+    private Button parityCommandControl(boolean finish){
+        if(parityFamily==2)return finish?workshop2jFinishButton:workshop2jStopButton;
+        if(parityFamily==3)return finish?workshop3Finish:workshop3Stop;
+        return finish?null:workshopStopButton;
+    }
+    private void refreshParityCommandResults(){
+        if(!parityBuilt)return;
+        TextView source=parityFamily==2?workshop2jStatus:parityFamily==3?workshop3Status:workshopStatus;
+        for(TextView result:parityCommandResults)result.setText(source==null?"--":source.getText());
+    }
+    private int parityCategory(Object command){
+        if(command instanceof RoscoWorkshop.Action){
+            RoscoWorkshop.Action a=(RoscoWorkshop.Action)command;
+            if(a==RoscoWorkshop.Action.STEPPER||a.manualIac())return 1;
+            if(a.instrument()||a.lamp())return 2;
+            if(a.pulse())return 3;
+            if(a.restartEcu()||a.mode4Bench()||a.mode4Live()||a.mode4Rapid())return 5;
+            if(a.hotMaintenance()||a.adjustment()||a.singleCorrection()||a.trimExercise()||a.temperatureRecurrence()||a.legacySignal())return 6;
+            return 0;
+        }
+        if(command instanceof Mems2jWorkshop.Action){
+            Mems2jWorkshop.Action a=(Mems2jWorkshop.Action)command;
+            if(a.instrument())return 2;
+            if(a.iacMove()||a==Mems2jWorkshop.Action.IAC_OBSERVE||a.idleActive()||a==Mems2jWorkshop.Action.STEPPER_CIRCUIT)return 1;
+            if(a.pulse()||a.pulseSequence()||a==Mems2jWorkshop.Action.COIL_RESULT)return 3;
+            if(a.restartLink())return 5;
+            if(a.timed()||a.valveSequence()||a==Mems2jWorkshop.Action.RELEASE)return 0;
+            if(a.readOnly()||a==Mems2jWorkshop.Action.ROM_TEST)return 4;
+            return 6;
+        }
+        return 4;
+    }
+    private final int[] parityCategoryTitles={R.string.parity_outputs,R.string.parity_iac,R.string.parity_instruments,R.string.parity_ignition,R.string.parity_sensors,R.string.parity_link,R.string.parity_other};
+    private ArrayList<Object> parityCommands(int selected){
+        ArrayList<Object> commands=new ArrayList<>();
+        if(selected<=1){for(RoscoWorkshop.Action a:RoscoWorkshop.Action.values())if(a.supportedBy(selected==0))commands.add(a);}
+        else if(selected==2){for(Mems2jWorkshop.Action a:Mems2jWorkshop.Action.values())if(a!=Mems2jWorkshop.Action.CURRENT_REPORT)commands.add(a);}
+        else Collections.addAll(commands,Mems3Workshop.Mode.values());
+        return commands;
+    }
+    private void parityAddButtons(LinearLayout parent,List<Object> commands,int columns){
+        LinearLayout row=null;int n=0;
+        for(Object command:commands){
+            if(n++%columns==0){row=new LinearLayout(this);row.setBaselineAligned(false);margin(parent,row,-2);}
+            Button b=parityButton(command.toString());b.setEnabled(false);parityActionButtons.put(b,command);
+            b.setOnClickListener(v->runParityAction(command));parityColumn(row,b,1);
+        }
+    }
+    private void forgetParityButtons(LinearLayout container){
+        parityActionButtons.entrySet().removeIf(entry->{
+            android.view.ViewParent p=entry.getKey().getParent();while(p instanceof View){if(p==container)return true;p=p.getParent();}return false;
+        });
+    }
+    private void rebuildParityFamily(int selected){
+        parityFamily=selected;parityLastRaw="";parityGroup=selected==3?4:0;parityActionButtons.clear();parityStopControls.clear();parityCommandResults.clear();
+        parityActuators.removeAllViews();parityWorkshop.removeAllViews();
+        ArrayList<Object> actions=parityCommands(selected);
+        if(selected<3){
+            addParityCommandStatus(parityActuators);
+            LinearLayout halves=new LinearLayout(this);halves.setBaselineAligned(false);
+            LinearLayout outputs=column(),instruments=column();parityColumn(halves,outputs,1);parityColumn(halves,instruments,1);
+            parityHeading(outputs,R.string.parity_outputs);
+            ArrayList<Object> left=new ArrayList<>(),right=new ArrayList<>();
+            for(Object action:actions){
+                int group=parityCategory(action);
+                if(group==0||group==3)left.add(action);
+                else if(group==1||group==2)right.add(action);
+            }
+            parityAddButtons(outputs,left,2);parityHeading(instruments,R.string.parity_iac_instruments);parityAddButtons(instruments,right,2);
+            margin(parityActuators,halves,-2);
+        }
+        // Group buttons above the selected group; every original command remains
+        // reachable through its original selector as well.
+        addParityCommandStatus(parityWorkshop);
+        LinearLayout groupRows=column();margin(parityWorkshop,groupRows,-2);
+        final ArrayList<Button> tabs=new ArrayList<>();
+        LinearLayout row=null;int n=0;
+        parityWorkshopList=column();
+        for(int category=0;category<parityCategoryTitles.length;category++){
+            final int group=category;
+            boolean found=false;for(Object action:actions)if(parityCategory(action)==group){found=true;break;}
+            if(!found)continue;
+            if(n++%4==0){row=new LinearLayout(this);row.setBaselineAligned(false);margin(groupRows,row,-2);}
+            Button tab=parityButton(getString(parityCategoryTitles[group]));tab.setTag(group);tabs.add(tab);parityColumn(row,tab,1);
+            tab.setOnClickListener(v->{parityGroup=group;for(Button other:tabs)palette.styleButton(other,((Integer)other.getTag())==parityGroup);showParityGroup(actions);});
+        }
+        margin(parityWorkshop,parityWorkshopList,-2);
+        for(Button tab:tabs)palette.styleButton(tab,((Integer)tab.getTag())==parityGroup);
+        showParityGroup(actions);
+        rebuildParityMeasurements();
+        rebuildParityConnection();
+        refreshParityReadouts();refreshParityActions();
+    }
+    private void showParityGroup(List<Object> actions){
+        forgetParityButtons(parityWorkshopList);parityWorkshopList.removeAllViews();
+        ArrayList<Object> visible=new ArrayList<>();for(Object action:actions)if(parityCategory(action)==parityGroup)visible.add(action);
+        parityHeading(parityWorkshopList,parityCategoryTitles[parityGroup]);parityAddButtons(parityWorkshopList,visible,3);refreshParityActions();
+    }
+    private boolean parityActionReady(Object command){
+        if(simulationActive||!active||stop==null||stop.get())return false;
+        if(command instanceof RoscoWorkshop.Action){
+            RoscoWorkshop.Action a=(RoscoWorkshop.Action)command;
+            if(activeFamily<0||activeFamily>1||!a.supportedBy(activeFamily==0))return false;
+            if(a==RoscoWorkshop.Action.STEPPER)return stepperButton.isEnabled();
+            if(a==RoscoWorkshop.Action.RELEASE_ALL)return releaseAllButton.isEnabled();
+            if(a.legacySignal())return engineSecurityButton!=null&&engineSecurityButton.isEnabled();
+            boolean free=!clearWaiting&&!workshopWaiting&&!(sensorObservation!=null&&sensorObservation.active())&&!contactCycle.active();
+            boolean ready=a==RoscoWorkshop.Action.MODE4_RAPID_2?roscoSampleReady&&rapidPhase1Ready:(a.hotReadOnly()||a.mode4Live()||a==RoscoWorkshop.Action.MODE4_RAPID_1)?roscoSampleReady:a.hotMaintenance()?workshopHotReady:a.manualIac()?workshopReady:workshopStationary;
+            return free&&ready;
+        }
+        if(command instanceof Mems2jWorkshop.Action)return activeFamily==2&&workshop2jButton.isEnabled();
+        return activeFamily==3&&workshop3Start.isEnabled();
+    }
+    private void runParityAction(Object command){
+        if(!parityActionReady(command))return;
+        if(command instanceof RoscoWorkshop.Action){
+            RoscoWorkshop.Action a=(RoscoWorkshop.Action)command;
+            if(a!=RoscoWorkshop.Action.STEPPER&&a!=RoscoWorkshop.Action.RELEASE_ALL){
+                for(int i=0;i<outputActions.length;i++)if(outputActions[i]==a){outputSelector.setSelection(i,false);break;}
+                updateRoscoActions();
+            }
+            if(parityActionReady(a))askWorkshop(a);
+        }else if(command instanceof Mems2jWorkshop.Action){
+            Mems2jWorkshop.Action a=(Mems2jWorkshop.Action)command;
+            for(int i=0;i<workshop2jSelector.getCount();i++)if(workshop2jSelector.getItemAtPosition(i)==a){workshop2jSelector.setSelection(i,false);break;}
+            askMems2jWorkshop(a);
+        }else if(command instanceof Mems3Workshop.Mode){
+            workshop3Selector.setSelection(((Mems3Workshop.Mode)command).ordinal(),false);askMems3Workshop();
+        }
+    }
+    private void refreshParityActions(){
+        if(!parityBuilt)return;
+        for(Map.Entry<Button,Object> e:parityActionButtons.entrySet())e.getKey().setEnabled(parityActionReady(e.getValue()));
+        for(Map.Entry<Button,Boolean> e:parityStopControls.entrySet()){
+            Button original=parityCommandControl(e.getValue());boolean visible=original!=null&&original.getVisibility()==View.VISIBLE;
+            e.getKey().setVisibility(!e.getValue()||visible?View.VISIBLE:View.GONE);
+            e.getKey().setEnabled(visible&&original.isEnabled()&&!simulationActive);
+            if(e.getValue()&&visible)e.getKey().setText(original.getText());
+        }
+        refreshParityCommandResults();
+        for(Button b:parityUsbChoices)b.setEnabled(adapter.isEnabled()&&!cableBusy());
+        if(parityReportButton!=null)parityReportButton.setEnabled(reportSession.isEnabled());
+        if(parityConnectionStart!=null){
+            parityConnectionStart.setEnabled(connect.isEnabled()&&!simulationActive&&!contactCycle.active());
+            parityConnectionStop.setEnabled(activeFamily==parityTestFamily&&disconnect.isEnabled()&&!simulationActive);
+        }
+    }
+    private void rebuildParityMeasurements(){
+        parityMeasureTables.removeAllViews();parityMeasurementCells.clear();
+        // Keep each displayed key exactly once. The existing controls and all
+        // ECU-specific acquired groups are still available in the details panel.
+        LinkedHashMap<String,TextView> keys=new LinkedHashMap<>(live);
+        if(parityFamily==2)keys.putAll(live2j);
+        if(parityFamily!=3){keys.remove("coil1_us");keys.remove("coil2_us");keys.remove("rpm_deviation_raw");}
+        int columns=getResources().getConfiguration().screenWidthDp>=900?3:2;
+        LinearLayout lists=new LinearLayout(this);lists.setBaselineAligned(false);
+        LinearLayout[] tables=new LinearLayout[columns];float[] widths={1.9f,.85f,1.2f};
+        for(int i=0;i<columns;i++){
+            tables[i]=column();parityColumn(lists,tables[i],1);
+            otherTableRow(tables[i],new String[]{getString(R.string.other_parameter),getString(R.string.parity_raw),getString(R.string.other_value)},widths,true);
+        }
+        int per=(keys.size()+columns-1)/columns,i=0;
+        for(String key:keys.keySet()){
+            TextView[] cells=otherTableRow(tables[Math.min(columns-1,i++/Math.max(1,per))],new String[]{measurementTitles.getOrDefault(key,key),"--","--"},widths,false);
+            parityMeasurementCells.put(key,cells);
+            TextView name=cells[0];name.setOnClickListener(v->showHelpText(measurementTitles.getOrDefault(key,key),getString(R.string.parity_measure_help,measurementUnits.getOrDefault(key,""))+"\n"+key));
+            name.setContentDescription(name.getText()+" · ?");
+        }
+        margin(parityMeasureTables,lists,-2);
+        margin(parityMeasureTables,label(getString(R.string.parity_measure_notice),12,GREY),-2);
+    }
+    private String parityRawKey(String key){
+        if(parityFamily>1)return key.endsWith("_raw")?key:null;
+        switch(key){
+            case "battery_v":return "battery_raw";
+            case "coolant_c":return "coolant_raw";
+            case "intake_c":return "intake_raw";
+            case "ambient_c":return "ambient_raw";
+            case "fuel_temp_c":return "fuel_temp_raw";
+            case "crank_signal":return "crank_signal_raw";
+            case "fan_request":return "fan_request_raw";
+            default:return key.endsWith("_raw")?key:null;
+        }
+    }
+    private TextView paritySource(String key){
+        TextView v=parityFamily==2?live2j.get(key):null;return v==null?live.get(key):v;
+    }
+    private String parityValue(String key){
+        if(activeFamily>=4)return "--";TextView v=paritySource(key);return v==null?"--":v.getText().toString();
+    }
+    private void rebuildParityConnection(){
+        forgetParityButtons(parityConnection);parityConnection.removeAllViews();
+        if(parityFamily==0||parityFamily==2)parityTestFamily=parityFamily;
+        LinearLayout tabs=new LinearLayout(this);
+        for(int f:new int[]{0,2}){
+            Button tab=parityButton(f==0?"MEMS 1.9":"MEMS 2J");palette.styleButton(tab,f==parityTestFamily);
+            tab.setOnClickListener(v->{parityTestFamily=f;renderParityConnection();});parityColumn(tabs,tab,1);
+        }
+        // Keep selected tab independent from the default ECU until the user
+        // explicitly starts a normal connection through the existing controls.
+        margin(parityConnection,tabs,-2);renderParityConnection();
+    }
+    private void renderParityConnection(){
+        while(parityConnection.getChildCount()>1){
+            View child=parityConnection.getChildAt(1);
+            if(child instanceof LinearLayout)forgetParityButtons((LinearLayout)child);
+            parityConnection.removeViewAt(1);
+        }
+        LinearLayout tabs=(LinearLayout)parityConnection.getChildAt(0);
+        palette.styleButton((Button)tabs.getChildAt(0),parityTestFamily==0);palette.styleButton((Button)tabs.getChildAt(1),parityTestFamily==2);
+        LinearLayout info=column();margin(parityConnection,info,-2);
+        parityHeading(info,R.string.parity_link);
+        parityConnectionStatus=label("--",15,WHITE);margin(info,parityConnectionStatus,-2);
+        parityConnectionIdentity=label("--",14,WHITE);margin(info,parityConnectionIdentity,-2);
+        parityConnectionRx=label("--",13,GREY);margin(info,parityConnectionRx,-2);
+        LinearLayout buttons=new LinearLayout(this);
+        parityConnectionStart=parityButton(getString(R.string.connect));parityConnectionStop=parityButton(getString(R.string.disconnect));
+        parityColumn(buttons,parityConnectionStart,1);parityColumn(buttons,parityConnectionStop,1);margin(info,buttons,-2);
+        parityConnectionStart.setOnClickListener(v->{if(!connect.isEnabled()||simulationActive||contactCycle.active())return;int selected=parityTestFamily;family.setSelection(selected,false);displayEngineFamily(selected);requestConnection(selected);});
+        parityConnectionStop.setOnClickListener(v->{if(activeFamily==parityTestFamily&&disconnect.isEnabled()&&!simulationActive)disconnect.performClick();});
+        if(parityTestFamily==2){
+            ArrayList<Object> commands=new ArrayList<>();Collections.addAll(commands,Mems2jWorkshop.Action.LINK_RESTART,Mems2jWorkshop.Action.IGNITION_SWITCH,Mems2jWorkshop.Action.IGNITION_CYCLE);
+            parityAddButtons(info,commands,3);
+        }else {
+            ArrayList<Object> commands=new ArrayList<>();commands.add(RoscoWorkshop.Action.RESTART_ECU);parityAddButtons(info,commands,1);
+        }
+        margin(info,label(getString(R.string.parity_link_notice),12,GREY),-2);
+        refreshParityActions();refreshParityReadouts();
+    }
+    private void rebuildParityUsb(){
+        if(parityUsbTable==null)return;parityUsbTable.removeAllViews();parityUsbChoices.clear();
+        float[] weights={1.4f,1f,1.4f};
+        otherTableRow(parityUsbTable,new String[]{"USB", "VID:PID / "+getString(R.string.other_slot),getString(R.string.other_cable)},weights,true);
+        for(int i=0;i<ports.size();i++){
+            final int index=i;UsbSerialPort p=ports.get(i);UsbDevice d=p.getDriver().getDevice();
+            otherTableRow(parityUsbTable,new String[]{p.getDriver().getClass().getSimpleName(),String.format(Locale.ROOT,"%04X:%04X / %d",d.getVendorId(),d.getProductId(),p.getDriver().getPorts().indexOf(p)+1),d.getDeviceName()},weights,false);
+            Button select=parityButton(getString(R.string.adapter_usb)+" "+(index+1)+(adapter.getSelectedItemPosition()==index?" ✓":""));
+            parityUsbChoices.add(select);margin(parityUsbTable,select,-2);
+            select.setOnClickListener(v->{if(adapter.isEnabled()&&!cableBusy()&&index<ports.size()&&ports.get(index)==p){adapter.setSelection(index,false);for(int j=0;j<parityUsbChoices.size();j++)parityUsbChoices.get(j).setText(getString(R.string.adapter_usb)+" "+(j+1)+(j==index?" ✓":""));}});
+        }
+    }
+    private void refreshParityReadouts(){
+        if(!parityBuilt)return;
+        if(currentPage==MEASUREMENTS){
+            for(Map.Entry<String,TextView[]> e:parityMeasurementCells.entrySet()){
+                String key=e.getKey();TextView[] cells=e.getValue();String rawKey=parityRawKey(key);
+                Double received=simulationActive||activeFamily>=4||rawKey==null?null:parityValues.get(rawKey);
+                cells[1].setText(received==null?"--":formatAnalysis(received));
+                cells[2].setText(parityValue(key));
+            }
+        }
+        if(currentPage==DIAGNOSTIC){
+            boolean engine=simulationActive||activeFamily>=0&&activeFamily<4;
+            parityDiagStatus.setText(engine?status.getText()+" · "+identity.getText():"--");
+            parityDiagFault.setText(engine?getString(R.string.parity_fault_indicator)+" · "+(parityFaultColor==RED?getString(R.string.parity_fault_seen):parityFaultColor==GREEN?getString(R.string.parity_fault_none):"--"):"--");
+            parityDiagFault.setTextColor(engine?parityFaultColor:GREY);
+            for(Map.Entry<String,TextView[]> e:parityDiagnosticCells.entrySet()){
+                TextView[] cells=e.getValue();String value=engine?parityValue(e.getKey()):"--";
+                boolean received=!value.startsWith("--");
+                cells[1].setText(value);cells[2].setText(getString(received?R.string.parity_received:R.string.parity_missing));
+                cells[2].setTextColor(received?WHITE:GREY);cells[3].setText(getString(received?R.string.parity_not_assessed:R.string.parity_missing));
+            }
+        }
+        if(currentPage==ERRORS){
+            for(Map.Entry<String,TextView> e:parityLiveFaultCells.entrySet())e.getValue().setText(parityValue(e.getKey()));
+        }
+        if(currentPage==DATA){
+            String evidence=raw.getText().toString();
+            if(!evidence.equals(parityLastRaw)){parityLastRaw=evidence;showParityRaw(evidence);}
+        }
+        if(currentPage==CONNECTION_TESTS&&parityConnectionStatus!=null){
+            boolean match=!simulationActive&&activeFamily==parityTestFamily;
+            parityConnectionStatus.setText(match?status.getText():getString(R.string.state_disconnected));
+            parityConnectionIdentity.setText(match?identity.getText():"--");
+            parityConnectionRx.setText(match?detail.getText()+"\n"+raw.getText():"--");
+        }
+    }
+    private void showParityRaw(String evidence){
+        parityRawTable.removeAllViews();
+        if(simulationActive)return;
+        // Exact received bytes only, including KWP payloads; the original evidence
+        // text is retained below (including unanswered requests).
+        for(String line:evidence.split("\n")){
+            String frame,hex;
+            if(line.matches("(?i)^(80|7D) : (?:[0-9A-F]{2}\\s*)+$")){
+                frame=line.substring(0,2);hex=line.substring(5).replaceAll("\\s+","");
+            }else if(line.matches("(?i)^(?:[0-9A-F]{2}\\s*)+ → (?:[0-9A-F]{2}\\s*)+$")){
+                int arrow=line.indexOf(" → ");frame=line.substring(0,arrow);hex=line.substring(arrow+3).replaceAll("\\s+","");
+            }else continue;
+            margin(parityRawTable,label(frame,14,ORANGE),-2);
+            StringBuilder rows=new StringBuilder("Offset HEX DEC     Offset HEX DEC\n");
+            for(int i=0;i<hex.length()/2;i++){
+                String value=hex.substring(i*2,i*2+2);
+                rows.append(String.format(Locale.ROOT,"%04X   %s  %3d",i,value,Integer.parseInt(value,16)));
+                rows.append(i%2==0?"     ":"\n");
+            }
+            TextView table=label(rows.toString(),12,WHITE);table.setTypeface(android.graphics.Typeface.MONOSPACE);table.setTextIsSelectable(true);margin(parityRawTable,table,-2);
+        }
     }
     private void projectValue(LinearLayout page,Map<String,TextView> source,String key){
         TextView original=source.get(key);if(original==null)return;
@@ -861,8 +1260,17 @@ public final class MainActivity extends Activity {
         interactiveHex=new EditText(this);interactiveHex.setSingleLine(false);interactiveHex.setMinLines(2);interactiveHex.setMaxLines(4);
         interactiveHex.setTextColor(WHITE);interactiveHex.setHint("21 09");interactiveHex.setHintTextColor(GREY);
         interactiveHex.setTypeface(android.graphics.Typeface.MONOSPACE);interactiveHex.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);margin(page,interactiveHex,-2);
+        EditText commandTitle=new EditText(this);commandTitle.setSingleLine(true);commandTitle.setHint(R.string.parity_button_title);commandTitle.setTextColor(WHITE);commandTitle.setHintTextColor(GREY);
+        commandTitle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(60)});margin(page,commandTitle,-2);
         interactiveSend=button(getString(R.string.interactive_send));margin(page,interactiveSend,-2);interactiveSend.setOnClickListener(v->askInteractive());
         margin(page,label(getString(R.string.interactive_response),15,WHITE),-2);interactiveReply=label("--",14,WHITE);interactiveReply.setTextIsSelectable(true);margin(page,interactiveReply,-2);
+        commandTitle.addTextChangedListener(new android.text.TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence value,int start,int before,int count){String title=value.toString().trim();interactiveSend.setText(title.isEmpty()?getString(R.string.interactive_send):title);}
+            @Override public void afterTextChanged(android.text.Editable value){}
+        });
+        Button copy=button(getString(R.string.parity_copy));margin(page,copy,-2);
+        copy.setOnClickListener(v->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE);if(clipboard!=null)clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.interactive_response),interactiveReply.getText()));});
     }
     private boolean interactiveAvailable(){return !interactiveWaiting&&!simulationActive&&!contactCycle.active()&&!changingTheme&&(analysisAvailable()&&!ports.isEmpty()||active&&activeFamily==2&&stop!=null&&!stop.get()&&interactiveSessionReady&&interactiveQueue!=null&&!clear2jWaiting&&!settings2jWaiting&&!workshop2jWaiting);}
     private void updateInteractiveControls(){
@@ -929,6 +1337,7 @@ public final class MainActivity extends Activity {
         clearRosco.setVisibility(rosco?View.VISIBLE:View.GONE);clearStatus.setVisibility(rosco?View.VISIBLE:View.GONE);
         clear2j.setVisibility(is2j?View.VISIBLE:View.GONE);clear2jStatus.setVisibility(is2j?View.VISIBLE:View.GONE);
         clear3.setVisibility(is3?View.VISIBLE:View.GONE);clear3Status.setVisibility(is3?View.VISIBLE:View.GONE);
+        if(parityBuilt&&parityFamily!=selectedFamily)rebuildParityFamily(selectedFamily);
     }
     private void addLivePlot(LinearLayout root){
         CheckBox show=new CheckBox(this);show.setText(getString(R.string.live_curve));show.setTextColor(WHITE);margin(root,show,-2);
@@ -1205,6 +1614,10 @@ public final class MainActivity extends Activity {
     }
     private String helpTopicContent(AndroidHelp.Topic t){
         String cableHelp=t==AndroidHelp.Topic.USB?getString(R.string.cable_scope)+"\n"+getString(R.string.cable_confirm)+"\n\n":t==AndroidHelp.Topic.EXPORT?getString(R.string.file_help_body)+"\n\n"+getString(R.string.comm_help)+"\n"+getString(R.string.windows_help)+"\n\n":t==AndroidHelp.Topic.MEASURES?getString(R.string.file_pages_help_body)+"\n\n":"";
+        if(t==AndroidHelp.Topic.MEASURES)cableHelp+=getString(R.string.parity_measure_notice)+"\n"+getString(R.string.parity_measure_details)+"\n"+getString(R.string.parity_live_notice)+"\n\n";
+        if(t==AndroidHelp.Topic.EXPORT)cableHelp+=getString(R.string.parity_series)+" · "+getString(R.string.parity_series_limit)+"\n"+getString(R.string.parity_plot_notice)+"\n\n";
+        if(t==AndroidHelp.Topic.WORKSHOP)cableHelp+=getString(R.string.parity_outputs)+" / "+getString(R.string.parity_iac_instruments)+" / "+getString(R.string.parity_sensors)+"\n\n";
+        if(t==AndroidHelp.Topic.CYCLE)cableHelp+=getString(R.string.parity_link_notice)+"\n\n";
         if("fr".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()))return cableHelp+AndroidHelp.topic(t);
         return cableHelp+(t==AndroidHelp.Topic.USB?getString(R.string.help_usb_summary)+"\n\n":"")+getString(R.string.aux_detail_fr)+"\n\n"+AndroidHelp.topic(t);
     }
@@ -1570,6 +1983,7 @@ public final class MainActivity extends Activity {
             auxDisconnect[i].setEnabled(busy&&activeFamily==i+4);
         }
         updateInteractiveControls();
+        refreshParityActions();
     }
     // A simulation owns only the screen. It never sets active/activeFamily,
     // opens USB, creates protocol samples, invokes ECU actions or creates journals.
@@ -1632,10 +2046,11 @@ public final class MainActivity extends Activity {
     }
     private void setDtcColor(int index,int color){dtc[index].setTextColor(color);setLamp(dtcLamps[index],color);}
     private void setFaultIndicator(int color){
-        setLamp(faultLamp,color);
+        setLamp(faultLamp,color);parityFaultColor=color;
+        refreshParityReadouts();
         if(engineInstruments!=null)engineInstruments.setFaultState(color==RED?EngineInstrumentsView.FAULT_PRESENT:color==GREEN?EngineInstrumentsView.FAULT_CLEAR:EngineInstrumentsView.FAULT_UNKNOWN);
     }
-    private void setStatus(String s,int color,String message){status.setText(s);status.setTextColor(color);bar.setBackgroundColor(color);detail.setText(message);setLamp(connectionLamp,color);}
+    private void setStatus(String s,int color,String message){status.setText(s);status.setTextColor(color);bar.setBackgroundColor(color);detail.setText(message);setLamp(connectionLamp,color);refreshParityReadouts();}
     private void setFamilyStatus(int index,String s,int color,String message){
         setStatus(s,color,message);
         if(index<4){if(engineInstruments!=null)engineInstruments.setConnection(color==GREEN,color==ORANGE);return;}
@@ -1662,7 +2077,7 @@ public final class MainActivity extends Activity {
         for(TextView t:live.values())t.setText("-- "+AppPreferences.displayUnit(String.valueOf(t.getTag()),AppPreferences.fahrenheit(this)));
         for(TextView t:live2j.values())t.setText("-- "+AppPreferences.displayUnit(String.valueOf(t.getTag()),AppPreferences.fahrenheit(this)));
         for(int i=0;i<6;i++){dtc[i].setText("DTC "+i+" : --");setDtcColor(i,GREY);}
-        raw.setText("--");kwpFaults.setText("--");
+        raw.setText("--");kwpFaults.setText("--");parityValues.clear();refreshParityReadouts();refreshParityActions();
     }
     private void refreshAdapters(){
         if(active||pending!=null||simulationActive||cablePending!=null||cableTesting)return;
@@ -1687,6 +2102,7 @@ public final class MainActivity extends Activity {
         boolean restored=false;
         if(preferred!=null)for(int i=0;i<ports.size();i++)if(preferred.equals(usbKey(ports.get(i)))){adapter.setSelection(i);restored=true;break;}
         if(!restored)selectPreferredUsb();
+        rebuildParityUsb();
         controls(false);
     }
     private void startCableMonitor(){
@@ -2293,13 +2709,15 @@ public final class MainActivity extends Activity {
             String format=precision>=0?"%."+precision+"f %s":Math.abs(shown==null?0:shown-Math.rint(shown))<1e-8?"%.0f %s":"%.1f %s";
             t.setText(shown==null?"-- "+unit:String.format(Locale.FRANCE,format,shown,unit));
         }
+        if(target==live){parityValues.clear();parityValues.putAll(values);}
+        refreshParityReadouts();
     }
     private void showKwpSample(KwpSample sample){
         if(desktopEnginePages!=null)desktopEnginePages.sample(sample.values(),sample.receivedAtMs,sample.identityReport(),false,currentPage==SETTINGS,currentPage==INJECTION);
         showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values(),sample.receivedAtMs);plotLive(sample.receivedAtMs,sample.values());
         if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText(getString(R.string.ecu_identity,sample.identityReport()));}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
-        raw.setText(sample.evidence());
+        raw.setText(sample.evidence());refreshParityReadouts();
         if(activeFamily!=2&&activeFamily!=3||activeFamily==2&&!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)||activeFamily==3&&!clear3Waiting){
             kwpFaults.setText(sample.faults());
             KwpDtc.Result report=activeFamily==3?KwpDtc.mems3(sample.faultPayload()):KwpDtc.mems2j(sample.faultPayload());
@@ -2320,7 +2738,7 @@ public final class MainActivity extends Activity {
         boolean finishing=active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.operatorFinish()&&(workshop2jRunning!=Mems2jWorkshop.Action.WARM_GUIDED||workshop2jRunningRequest!=null&&Mems2jWarmGuided.b5(workshop2jRunningRequest.channel));
         workshop2jFinishButton.setText(workshop2jRunning!=null&&workshop2jRunning.restartLink()?(workshop2jRunningRequest!=null&&workshop2jRunningRequest.restartGate.stage()==1?"Contact OFF confirmé":"Contact II confirmé — réinitialiser"):workshop2jRunning==Mems2jWorkshop.Action.CRANK?"Rotation réelle confirmée — terminer":workshop2jRunning==Mems2jWorkshop.Action.AC_SWITCH?"Climatisation coupée — confirmer":workshop2jRunning==Mems2jWorkshop.Action.LAMBDA?"Terminer l’observation":workshop2jRunning==Mems2jWorkshop.Action.IDLE_B5||workshop2jRunning==Mems2jWorkshop.Action.WARM_GUIDED?"Terminer le réglage":getString(R.string.cycle_done));
         workshop2jFinishButton.setVisibility(finishing?View.VISIBLE:View.GONE);workshop2jFinishButton.setEnabled(finishing&&workshop2jFinishReady&&workshop2jFinish!=null&&!workshop2jFinish.get()&&!workshop2jCancel.get());
-        refreshDesktopEngineActions();
+        refreshDesktopEngineActions();refreshParityActions();
     }
     private void show2jAdaptations(byte[] payload){
         Map<String,Double> values=new LinkedHashMap<>();
@@ -2968,6 +3386,7 @@ public final class MainActivity extends Activity {
         workshop3Stop.setEnabled(running);
         boolean tps=running&&workshop3Running==Mems3Workshop.Mode.TPS;
         workshop3Finish.setVisibility(tps?View.VISIBLE:View.GONE);workshop3Finish.setEnabled(tps&&workshop3FinishReady&&!workshop3Confirmed.get());
+        refreshParityActions();
     }
     private void askMems3Workshop(){
         if(!workshop3Start.isEnabled()||workshop3Requested==null||stop==null||stop.get())return;
@@ -3044,6 +3463,7 @@ public final class MainActivity extends Activity {
             sensorFinish.setEnabled(liveSession&&observing&&sensorObservation.ready(Wire.now()));
             sensorCancel.setEnabled(liveSession&&observing);
         }
+        refreshParityActions();
     }
     private void refreshContactCycle(){
         if(simulationButton!=null)simulationButton.setEnabled(simulationActive||analysisAvailable()&&!changingTheme&&!contactCycle.active());
@@ -3405,7 +3825,7 @@ public final class MainActivity extends Activity {
         }
         setFaultIndicator(anyFault?RED:!anyDtc?GREY:allDtc?GREEN:ORANGE);
         if(newFault)notifyNewFault();
-        raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));
+        raw.setText("80 : "+sample.frame80+"\n7D : "+(sample.frame7d.isEmpty()?"--":sample.frame7d));refreshParityReadouts();
         roscoDtcReady=!sample.dtcBytes().isEmpty();
         roscoSampleReady=!sample.frame80.isEmpty();
         Double rpm=sample.values().get("rpm"),crank=sample.values().get("crank_signal"),tps=sample.values().get("throttle_pot_raw");
@@ -3632,9 +4052,62 @@ public final class MainActivity extends Activity {
             SessionAnalysis.Summary s=catalog.series.get(i);
             labels[i]=measurementTitle(s.key)+" · "+s.count+" valeur(s)";
         }
-        new android.app.AlertDialog.Builder(this).setTitle("Choisir une mesure — "+name)
-            .setItems(labels,(d,i)->loadAnalysisTimeline(name,catalog,catalog.series.get(i),source))
-            .setNegativeButton(getString(R.string.help_close),null).show();
+        boolean[] checked=new boolean[labels.length];
+        new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.parity_series)+" — "+name)
+            .setMultiChoiceItems(labels,checked,(d,i,selected)->checked[i]=selected)
+            .setNegativeButton(getString(R.string.help_close),null)
+            .setPositiveButton(R.string.parity_display,(d,i)->{
+                ArrayList<SessionAnalysis.Summary> selected=new ArrayList<>();
+                for(int j=0;j<checked.length;j++)if(checked[j])selected.add(catalog.series.get(j));
+                if(selected.isEmpty()){showAnalysisCatalog(name,catalog,source);return;}
+                if(selected.size()>8){Toast.makeText(this,R.string.parity_series_limit,Toast.LENGTH_LONG).show();showAnalysisCatalog(name,catalog,source);return;}
+                if(selected.size()==1)loadAnalysisTimeline(name,catalog,selected.get(0),source);
+                else loadParityAnalysis(name,catalog,selected,source);
+            }).show();
+    }
+
+    private void loadParityAnalysis(String name,SessionAnalysis.Catalog catalog,List<SessionAnalysis.Summary> series,SessionAnalysis.RowSource source){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);analysisStatus.setText(getString(R.string.parity_loading_series));
+        worker.execute(()->{
+            ArrayList<SessionAnalysis.Timeline> timelines=new ArrayList<>();String failure=null;
+            try{for(SessionAnalysis.Summary item:series)timelines.add(source==null?SessionAnalysis.timeline(sessionsRoot(),name,item,240):SessionAnalysis.timelineSource(source,item,240));}
+            catch(IOException|RuntimeException e){failure=String.valueOf(e.getMessage());}
+            final String message=failure;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch)return;
+                if(message!=null){analysisStatus.setText(message);return;}
+                analysisStatus.setText(name);showParityAnalysis(name,catalog,timelines,source);
+            });
+        });
+    }
+    private void showParityAnalysis(String name,SessionAnalysis.Catalog catalog,List<SessionAnalysis.Timeline> timelines,SessionAnalysis.RowSource source){
+        if(!analysisAvailable()||timelines.isEmpty())return;
+        ScrollView scroll=new ScrollView(this);LinearLayout content=column();content.setPadding(dp(12),dp(8),dp(12),dp(8));scroll.addView(content);
+        float[] weights={2,1,1,1,1};
+        LinearLayout summary=column();otherTableRow(summary,new String[]{getString(R.string.other_parameter),"N","Min","Max",getString(R.string.parity_mean)},weights,true);
+        LinkedHashMap<String,List<SessionAnalysis.Timeline>> groups=new LinkedHashMap<>();
+        long first=Long.MAX_VALUE,last=Long.MIN_VALUE;
+        for(SessionAnalysis.Timeline timeline:timelines){
+            SessionAnalysis.Summary t=timeline.summary;String unit=measurementUnit(t.key);
+            first=Math.min(first,t.firstMs);last=Math.max(last,t.lastMs);
+            // Unknown unit is never interpreted as equal to another series.
+            String group=unit.isEmpty()?"?"+t.key.toString():unit;
+            groups.computeIfAbsent(group,k->new ArrayList<>()).add(timeline);
+            otherTableRow(summary,new String[]{measurementTitle(t.key)+" "+unit,Long.toString(t.count),formatAnalysis(t.min),formatAnalysis(t.max),formatAnalysis(t.mean)},weights,false);
+            if(t.clockRegressions>0)margin(content,label(measurementTitle(t.key)+" · "+getString(R.string.parity_clock_warning),12,ORANGE),-2);
+        }
+        margin(content,summary,-2);
+        for(List<SessionAnalysis.Timeline> group:groups.values()){
+            String unit=measurementUnit(group.get(0).summary.key);
+            ArrayList<String> names=new ArrayList<>();for(SessionAnalysis.Timeline t:group)names.add(measurementTitle(t.summary.key));
+            MultiSessionPlotView plot=new MultiSessionPlotView(this);plot.setSeries(group,names,unit,first,last);margin(content,plot,220);
+            LinearLayout legend=column();for(int i=0;i<names.size();i++){TextView nameLabel=label("● "+names.get(i),13,MultiSessionPlotView.seriesColor(i));margin(legend,nameLabel,-2);}margin(content,legend,-2);
+        }
+        margin(content,label(getString(R.string.parity_plot_notice),12,GREY),-2);
+        if(catalog.ignoredRows>0)margin(content,label("CSV : "+catalog.ignoredRows+" · "+getString(R.string.parity_ignored),12,ORANGE),-2);
+        new android.app.AlertDialog.Builder(this).setTitle(name).setView(scroll).setNegativeButton(R.string.parity_series,(d,i)->showAnalysisCatalog(name,catalog,source)).setPositiveButton(R.string.help_close,null).show();
     }
     private void loadAnalysisTimeline(String name,SessionAnalysis.Catalog catalog,SessionAnalysis.Summary selected,SessionAnalysis.RowSource source){
         if(!analysisAvailable())return;
@@ -3712,7 +4185,7 @@ public final class MainActivity extends Activity {
         if(simulationActive){stopSimulation();return;}
         contactCycle.cancel(reason);refreshContactCycle();
         if(pending!=null){pending=null;activeDevice=-1;resetInteractiveOnClose();clearFamily(pendingFamily);setFamilyStatus(pendingFamily,getString(R.string.state_disconnected),GREY,reason);activeFamily=-1;refreshAdapters();return;}
-        if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,getString(R.string.state_disconnecting),GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);}
+        if(active&&stop!=null){if(sensorObservation!=null)sensorObservation.interrupt(reason);stop.set(true);refreshSensor();setFamilyStatus(activeFamily,getString(R.string.state_disconnecting),GREY,reason);disconnect.setEnabled(false);for(Button b:auxDisconnect)b.setEnabled(false);refreshParityActions();}
     }
     @Override protected void onResume(){super.onResume();cableForeground=true;finishCablePermission();if(adapter!=null&&!active&&pending==null)refreshAdapters();}
     @Override protected void onStop(){super.onStop();cableForeground=false;analysisEpoch++;if(cableMonitoring)finishCableMonitor(getString(R.string.cable_cancelled));stopSession("Application en arrière-plan");}
