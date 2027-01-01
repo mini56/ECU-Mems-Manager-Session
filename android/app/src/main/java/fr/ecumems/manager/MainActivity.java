@@ -873,7 +873,12 @@ public final class MainActivity extends Activity {
             if(n++%3==0){row=new LinearLayout(this);row.setBaselineAligned(false);margin(analysisActions,row,-2);}
             parityColumn(row,b,1);
         }
-        parityInsert(ANALYSIS,analysisActions);
+        // Keep the session heading and result above the toolbar, including
+        // small landscape screens (API 24): users see the outcome immediately.
+        LinearLayout analysisPage=pageRoots[ANALYSIS];
+        LinearLayout.LayoutParams analysisToolbarLayout=new LinearLayout.LayoutParams(-1,-2);
+        analysisToolbarLayout.bottomMargin=dp(6);
+        analysisPage.addView(analysisActions,analysisPage.indexOfChild(analysisStatus)+1,analysisToolbarLayout);
         parityConnection=column();parityInsert(CONNECTION_TESTS,parityConnection);
         parityBuilt=true;
         for(TextView result:new TextView[]{workshopStatus,workshop2jStatus,workshop3Status})result.addTextChangedListener(new android.text.TextWatcher(){
