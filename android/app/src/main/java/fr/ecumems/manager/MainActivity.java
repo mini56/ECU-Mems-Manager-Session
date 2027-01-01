@@ -1227,8 +1227,13 @@ public final class MainActivity extends Activity {
             if(heading.getLayoutParams() instanceof LinearLayout.LayoutParams)
                 header+=((LinearLayout.LayoutParams)heading.getLayoutParams()).bottomMargin;
             int available=b-t-root.getPaddingTop()-root.getPaddingBottom()-header;
-            if(available>0&&row.getLayoutParams().height!=available){
-                row.getLayoutParams().height=available;row.requestLayout();
+            if(available>0){
+                // On low-resolution landscape screens the fixed title and cable
+                // footer can consume essentially the whole viewport (API 24).
+                // Move both into the same column scroll area when height is short.
+                boolean compact=available<dp(245);
+                for(int i=0;i<row.getChildCount();i++)layoutOtherEcuColumn((LinearLayout)row.getChildAt(i),compact);
+                if(row.getLayoutParams().height!=available){row.getLayoutParams().height=available;row.requestLayout();}
             }
         });
         return fiveAs;
@@ -1250,7 +1255,22 @@ public final class MainActivity extends Activity {
         Button help=button(getString(R.string.other_cable));help.setMinWidth(0);help.setMinimumWidth(0);help.setTextSize(12);
         frame.addView(help,new LinearLayout.LayoutParams(-1,-2));
         help.setOnClickListener(v->showHelpText(getString(title),auxHelp(srs)));
+        frame.setTag(new View[]{heading,line,scroll,body,help});
         return body;
+    }
+    private void layoutOtherEcuColumn(LinearLayout frame,boolean compact){
+        View[] views=(View[])frame.getTag();
+        LinearLayout body=(LinearLayout)views[3];ScrollView scroll=(ScrollView)views[2];
+        View heading=views[0],line=views[1],help=views[4];
+        if(compact==(heading.getParent()==body))return;
+        if(compact){
+            frame.removeView(heading);frame.removeView(line);frame.removeView(help);
+            body.addView(heading,0);body.addView(line,1);body.addView(help);
+        }else{
+            body.removeView(heading);body.removeView(line);body.removeView(help);
+            frame.addView(heading,0);frame.addView(line,1);frame.addView(help);
+        }
+        scroll.scrollTo(0,0);
     }
     private void compactAuxButtons(View view){
         if(view instanceof Button){Button b=(Button)view;b.setMinWidth(0);b.setMinimumWidth(0);b.setTextSize(12);b.setPadding(dp(4),dp(4),dp(4),dp(4));}
@@ -1366,13 +1386,13 @@ public final class MainActivity extends Activity {
             observe5asFinish.setOnClickListener(v->{if(observe5asStop!=null){observe5asStop.set(true);observe5asStatus.setText(getString(R.string.finish_requested));update5asConfiguration();}});
             keysConnection=label(getString(R.string.state_disconnected),14,GREY);margin(keys,keysConnection,-2);
             keysBar=new View(this);keysBar.setBackgroundColor(GREY);margin(keys,keysBar,5);
+            buildPlipTable(keys);
             margin(keys,label(getString(R.string.other_keys_shared),12,palette.muted),-2);
             margin(keys,label(getString(R.string.plip_guide),16,WHITE),-2);
             LinearLayout plipButtons=new LinearLayout(this);
             plip5asStart=button(getString(R.string.plip_start));plip5asStop=button(getString(R.string.plip_stop));plip5asReset=button(getString(R.string.plip_reset));
             for(Button b:new Button[]{plip5asStart,plip5asStop}){b.setEnabled(false);plipButtons.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
             margin(keys,plipButtons,-2);plip5asReset.setEnabled(false);margin(keys,plip5asReset,-2);
-            buildPlipTable(keys);
             plip5asStatus=label(getString(R.string.plip_inactive)+"\n"+getString(R.string.plip_warning),14,WHITE);margin(keys,plip5asStatus,-2);
             plip5asStart.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.START));
             plip5asStop.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.STOP));

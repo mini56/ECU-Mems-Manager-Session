@@ -411,3 +411,8 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - Tableau SRS (code, état, description), tableau des niveaux électriques 5AS issus des échantillons réellement reçus, et quatre emplacements PLIP (octet brut, variations). Valeurs inconnues affichées « -- » ; aucune interprétation supplémentaire. Les détails et journaux existants restent conservés.
 - Déplacement des contrôles PLIP et apprentissage vers la colonne dédiée ; connexion 5AS partagée, état repris dans la troisième colonne. Aucun changement de commandes, transport, DLL, sources Windows ou autres pages. Libellés et aide de disposition dans les huit langues.
 - Contrôles locaux : syntaxe Java 17 avec analyseur Javac, compilation syntaxique Python du test de navigation, cohérence des XML huit langues, conservation des liaisons de boutons. Test CI étendu pour l'ordre des trois colonnes et le défilement indépendant ; compilation Android et validation visuelle/matérielle pas encore réalisées. Run explicite sur demande.
+
+## 01/01/2027 — Run 26 : correctif de hauteur Autres calculateurs
+- APK compilé et tests API 36/37 réussis, échec API 24 sur la visibilité du tableau PLIP. Les XML du run montrent seulement 14 pixels utiles dans les colonnes SRS et clés (titres sur deux lignes + pied de colonne fixe).
+- Sous 245 dp disponibles, titre, séparateur et aide câble passent à l'intérieur de chaque zone de défilement indépendante ; sur les grands écrans restent fixes. Tableau PLIP placé directement sous l'état 5AS. Aucune commande, valeur, logique série, source Windows ou DLL modifiée.
+- Test renforcé pour exiger une zone utile d'au moins 80 pixels sur chacune des trois colonnes et continuer de vérifier l'accès réel au tableau PLIP. Validation CI à relancer sur demande.

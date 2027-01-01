@@ -507,6 +507,15 @@ def main():
     check(all(col is not None for col in cols), "Les trois colonnes Autres calculateurs sont visibles")
     col_bounds = [list(map(int, re.findall(r"\d+", col.get("bounds", "")))) for col in cols]
     check(all(len(box)==4 for box in col_bounds) and col_bounds[0][0]<col_bounds[1][0]<col_bounds[2][0], "Ordre Windows SRS / 5AS / clés")
+    # Each column must have a usable scroll area, even on the smallest API 24 screen.
+    for left,_,right,_ in col_bounds:
+        x=(left+right)//2
+        heights=[]
+        for node in aux:
+            if node.get("class")!="android.widget.ScrollView":continue
+            l,t,r,b=map(int,re.findall(r"\d+",node.get("bounds","")))
+            if l<=x<r and r-l<=right-left+40:heights.append(b-t)
+        check(bool(heights) and max(heights)>=80,"Zone de défilement utile pour chaque colonne")
     # Each column has its own vertical viewport; target its actual bounds.
     def column_find(names, column, tag):
         x=(col_bounds[column][0]+col_bounds[column][2])//2
