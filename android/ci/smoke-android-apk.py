@@ -501,13 +501,36 @@ def main():
     click(navigation_find(["Other control units","Autres calculateurs"],"06-nav"))
     aux=ui("06-aux")
     check(find(aux, ["Lucas 5AS"]) is not None, "Navigation 5AS")
+    # The Windows column order must remain visible simultaneously in landscape.
+    column_names = (["Airbag / SRS — RC5"], ["Immobiliser", "Antidémarrage"], ["Key programming", "Programmation des clés"])
+    cols = [find(aux, names) for names in column_names]
+    check(all(col is not None for col in cols), "Les trois colonnes Autres calculateurs sont visibles")
+    col_bounds = [list(map(int, re.findall(r"\d+", col.get("bounds", "")))) for col in cols]
+    check(all(len(box)==4 for box in col_bounds) and col_bounds[0][0]<col_bounds[1][0]<col_bounds[2][0], "Ordre Windows SRS / 5AS / clés")
+    # Each column has its own vertical viewport; target its actual bounds.
+    def column_find(names, column, tag):
+        x=(col_bounds[column][0]+col_bounds[column][2])//2
+        for attempt in range(15):
+            nodes=ui(tag+"-"+str(attempt))
+            found=find(nodes,names)
+            if found is not None:return found
+            for node in nodes:
+                if node.get("class")!="android.widget.ScrollView" or node.get("scrollable")!="true":continue
+                l,t,r,b=map(int,re.findall(r"\d+",node.get("bounds","")))
+                if l<=x<r and r-l<=col_bounds[column][2]-col_bounds[column][0]+40:
+                    adb("shell","input","swipe",str(x),str(t+(b-t)*4//5),str(x),str(t+(b-t)//5),"450")
+                    time.sleep(0.5)
+                    break
+            else:break
+        return None
+    check(column_find(["PLIP 1"],2,"06-plip-table") is not None, "Tableau PLIP accessible hors connexion")
     check(find(aux, ["Disconnected", "Déconnecté"]) is not None, "Bloc auxiliaire déconnecté")
     heading=find(aux, ["Other control units", "Autres calculateurs"])
     check(heading is not None, "Titre de section 5AS visible")
     # The test config uses density 360 (2.25 px/dp); the status bar is at least 24 dp.
     box=list(map(int,re.findall(r"\d+",heading.get("bounds",""))))
     check(len(box)==4 and box[1]>=54, "Titre 5AS sous la barre système")
-    check(workspace_find(["Horn", "Avertisseur sonore"],"06-aux-output") is not None, "Libellé de sortie 5AS traduit")
+    check(column_find(["Horn", "Avertisseur sonore"],1,"06-aux-output") is not None, "Libellé de sortie 5AS traduit")
     capture("06-aux")
 
     start()

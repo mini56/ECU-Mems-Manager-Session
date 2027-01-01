@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="other_airbag">Airbag / SRS — RC5</string>
+    <string name="other_immobiliser">Startonderbreker</string>
+    <string name="other_keys">Sleutelprogrammering</string>
+    <string name="other_code">Code</string>
+    <string name="other_state">Status</string>
+    <string name="other_description">Beschrijving</string>
+    <string name="other_parameter">Parameter</string>
+    <string name="other_value">Waarde</string>
+    <string name="other_slot">Positie</string>
+    <string name="other_cable">Kabelinformatie</string>
+    <string name="other_level0">Logisch niveau 0</string>
+    <string name="other_level1">Logisch niveau 1</string>
+    <string name="other_keys_shared">Sleutelprogrammering gebruikt de Lucas 5AS-verbinding in de middelste kolom.</string>
+    <string name="other_layout_help">In liggende stand scrollen SRS, startonderbreker en sleutels afzonderlijk. Sleutels gebruiken de middelste 5AS-verbinding.</string>
+</resources>

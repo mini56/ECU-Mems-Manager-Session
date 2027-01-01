@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="other_airbag">Airbag / SRS — RC5</string>
+    <string name="other_immobiliser">Immobilizzatore</string>
+    <string name="other_keys">Programmazione chiavi</string>
+    <string name="other_code">Codice</string>
+    <string name="other_state">Stato</string>
+    <string name="other_description">Descrizione</string>
+    <string name="other_parameter">Parametro</string>
+    <string name="other_value">Valore</string>
+    <string name="other_slot">Posizione</string>
+    <string name="other_cable">Informazioni sul cavo</string>
+    <string name="other_level0">Livello logico 0</string>
+    <string name="other_level1">Livello logico 1</string>
+    <string name="other_keys_shared">La programmazione chiavi usa il collegamento Lucas 5AS nella colonna centrale.</string>
+    <string name="other_layout_help">In orizzontale, le colonne SRS, immobilizzatore e chiavi scorrono separatamente. Le chiavi usano il collegamento 5AS centrale.</string>
+</resources>

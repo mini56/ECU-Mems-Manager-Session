@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="other_airbag">エアバッグ／SRS — RC5</string>
+    <string name="other_immobiliser">イモビライザー</string>
+    <string name="other_keys">キー登録</string>
+    <string name="other_code">コード</string>
+    <string name="other_state">状態</string>
+    <string name="other_description">説明</string>
+    <string name="other_parameter">パラメーター</string>
+    <string name="other_value">値</string>
+    <string name="other_slot">登録位置</string>
+    <string name="other_cable">ケーブル情報</string>
+    <string name="other_level0">論理レベル 0</string>
+    <string name="other_level1">論理レベル 1</string>
+    <string name="other_keys_shared">キー登録は中央列のLucas 5AS接続を使用します。</string>
+    <string name="other_layout_help">横向きではSRS、イモビライザー、キーの各列を個別にスクロールできます。キーは中央の5AS接続を使用します。</string>
+</resources>

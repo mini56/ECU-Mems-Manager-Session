@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="other_airbag">Airbag / SRS — RC5</string>
+    <string name="other_immobiliser">Wegfahrsperre</string>
+    <string name="other_keys">Schlüsselprogrammierung</string>
+    <string name="other_code">Code</string>
+    <string name="other_state">Status</string>
+    <string name="other_description">Beschreibung</string>
+    <string name="other_parameter">Parameter</string>
+    <string name="other_value">Wert</string>
+    <string name="other_slot">Platz</string>
+    <string name="other_cable">Kabelinformationen</string>
+    <string name="other_level0">Logikpegel 0</string>
+    <string name="other_level1">Logikpegel 1</string>
+    <string name="other_keys_shared">Die Schlüsselprogrammierung verwendet die Lucas-5AS-Verbindung in der mittleren Spalte.</string>
+    <string name="other_layout_help">Im Querformat scrollen SRS, Wegfahrsperre und Schlüssel unabhängig. Schlüssel nutzen die mittlere 5AS-Verbindung.</string>
+</resources>

@@ -193,6 +193,10 @@ public final class MainActivity extends Activity {
     private TextView status,identity,detail,raw,dtcTitle,kwpFaults;
     private View bar;
     private final TextView[] auxStatus=new TextView[2],auxDetail=new TextView[2],auxData=new TextView[2];
+    private TextView keysConnection;
+    private View keysBar;
+    private LinearLayout rc5FaultRows;
+    private TextView[] fiveAsValues, plipRawValues, plipChangeValues;
     private final View[] auxBar=new View[2];
     private final Button[] auxConnect=new Button[2],auxDisconnect=new Button[2];
     private int activeFamily=-1;
@@ -652,9 +656,7 @@ public final class MainActivity extends Activity {
         root=pageRoots[DATA];
         margin(root,label(getString(R.string.diag_frames),17,WHITE),-2);
         raw=label("--",12,GREY);raw.setTypeface(android.graphics.Typeface.MONOSPACE);margin(root,raw,-2);
-        root=pageRoots[OTHER_ECUS];
-        addAuxBlock(root,0,"Lucas 5AS");
-        addAuxBlock(root,1,"SRS RC5 / EC5");
+        LinearLayout other5as=buildOtherEcuColumns(pageRoots[OTHER_ECUS]);
         root=pageRoots[ANALYSIS];
         margin(root,label(getString(R.string.sessions_heading),21,WHITE),-2);
         analyzeSession=button(getString(R.string.analyze_session));margin(root,analyzeSession,-2);
@@ -663,7 +665,7 @@ public final class MainActivity extends Activity {
         reportSession=button(getString(R.string.report_session));margin(root,reportSession,-2);reportSession.setOnClickListener(v->chooseReportSession());
         communicationSession=button(getString(R.string.comm_view));margin(root,communicationSession,-2);communicationSession.setOnClickListener(v->chooseCommunication());
         importMeasurements=button(getString(R.string.windows_import));margin(root,importMeasurements,-2);importMeasurements.setOnClickListener(v->startMeasurementImport());
-        root=pageRoots[OTHER_ECUS];
+        root=other5as;
         reference5asChoose=button(getString(R.string.ref_5as_choose));margin(root,reference5asChoose,-2);reference5asChoose.setOnClickListener(v->choose5asReference());
         reference5asStatus=label(getString(R.string.ref_5as_none),14,GREY);margin(root,reference5asStatus,-2);
         reference5asClear=button(getString(R.string.ref_5as_remove));margin(root,reference5asClear,-2);reference5asClear.setOnClickListener(v->{reference5as=null;reference5asName=null;reference5asStatus.setText(getString(R.string.ref_5as_none));controls(active||pending!=null);});
@@ -1169,7 +1171,7 @@ public final class MainActivity extends Activity {
     }
     /** Localised quick guide plus complete original French instructions. */
     private String auxHelp(boolean srs){
-        return getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as());
+        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as());
     }
     // Keep the enum object selected by the diagnostic code; translate only the displayed caption.
     private <T> ArrayAdapter<T> localizedSpinner(T[] items,java.util.function.Function<T,String> caption){
@@ -1206,9 +1208,115 @@ public final class MainActivity extends Activity {
         if("fr".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()))return cableHelp+AndroidHelp.topic(t);
         return cableHelp+(t==AndroidHelp.Topic.USB?getString(R.string.help_usb_summary)+"\n\n":"")+getString(R.string.aux_detail_fr)+"\n\n"+AndroidHelp.topic(t);
     }
-    private void addAuxBlock(LinearLayout root,int index,String name){
-        LinearLayout panel=column();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackgroundColor(palette.panel);
-        margin(panel,label(name,19,WHITE),-2);
+    /** Windows order: SRS, immobiliser, key programming. One shared USB session. */
+    private LinearLayout buildOtherEcuColumns(LinearLayout root){
+        LinearLayout row=new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);row.setBaselineAligned(false);
+        LinearLayout srs=otherEcuColumn(row,R.string.other_airbag,true);
+        LinearLayout fiveAs=otherEcuColumn(row,R.string.other_immobiliser,false);
+        LinearLayout keys=otherEcuColumn(row,R.string.other_keys,false);
+        addAuxBlock(srs,1,"SRS RC5 / EC5",keys);
+        addAuxBlock(fiveAs,0,"Lucas 5AS",keys);
+        compactAuxButtons(srs);compactAuxButtons(fiveAs);compactAuxButtons(keys);
+        root.addView(row,new LinearLayout.LayoutParams(-1,dp(300)));
+        ScrollView viewport=desktopPages[OTHER_ECUS];
+        // Keep the three headings and cable guides visible; scroll each body independently.
+        viewport.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,orr,ob)->{
+            View heading=root.getChildAt(0);
+            int header=heading.getHeight();
+            if(heading.getLayoutParams() instanceof LinearLayout.LayoutParams)
+                header+=((LinearLayout.LayoutParams)heading.getLayoutParams()).bottomMargin;
+            int available=b-t-root.getPaddingTop()-root.getPaddingBottom()-header;
+            if(available>0&&row.getLayoutParams().height!=available){
+                row.getLayoutParams().height=available;row.requestLayout();
+            }
+        });
+        return fiveAs;
+    }
+    private LinearLayout otherEcuColumn(LinearLayout row,int title,boolean srs){
+        LinearLayout frame=column();frame.setPadding(dp(7),dp(6),dp(7),dp(5));
+        android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+        bg.setColor(palette.panel);bg.setStroke(dp(1),palette.track);bg.setCornerRadius(dp(5));frame.setBackground(bg);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);
+        if(row.getChildCount()>0)lp.leftMargin=dp(6);
+        row.addView(frame,lp);
+        TextView heading=label(getString(title),15,palette.heading);
+        heading.setGravity(Gravity.CENTER);heading.setTypeface(null,android.graphics.Typeface.BOLD);
+        frame.addView(heading,new LinearLayout.LayoutParams(-1,-2));
+        View line=new View(this);line.setBackgroundColor(palette.track);
+        LinearLayout.LayoutParams lineLp=new LinearLayout.LayoutParams(-1,dp(1));lineLp.setMargins(0,dp(4),0,dp(3));frame.addView(line,lineLp);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setNestedScrollingEnabled(true);
+        LinearLayout body=column();scroll.addView(body);frame.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        Button help=button(getString(R.string.other_cable));help.setMinWidth(0);help.setMinimumWidth(0);help.setTextSize(12);
+        frame.addView(help,new LinearLayout.LayoutParams(-1,-2));
+        help.setOnClickListener(v->showHelpText(getString(title),auxHelp(srs)));
+        return body;
+    }
+    private void compactAuxButtons(View view){
+        if(view instanceof Button){Button b=(Button)view;b.setMinWidth(0);b.setMinimumWidth(0);b.setTextSize(12);b.setPadding(dp(4),dp(4),dp(4),dp(4));}
+        else if(view instanceof android.view.ViewGroup){android.view.ViewGroup group=(android.view.ViewGroup)view;for(int i=0;i<group.getChildCount();i++)compactAuxButtons(group.getChildAt(i));}
+    }
+    private TextView[] otherTableRow(LinearLayout table,String[] cells,float[] weights,boolean header){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setBaselineAligned(false);
+        row.setBackgroundColor(header?palette.track:palette.plot);
+        TextView[] result=new TextView[cells.length];
+        for(int i=0;i<cells.length;i++){
+            TextView value=label(cells[i],12,WHITE);value.setPadding(dp(3),dp(4),dp(3),dp(4));
+            if(header)value.setTypeface(null,android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,weights[i]);lp.rightMargin=dp(1);
+            row.addView(value,lp);result[i]=value;
+        }
+        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(1);
+        table.addView(row,rowLp);return result;
+    }
+    private void build5asTable(LinearLayout panel){
+        LinearLayout table=column();float[] weights={1.4f,1f};
+        otherTableRow(table,new String[]{getString(R.string.other_parameter),getString(R.string.other_value)},weights,true);
+        Lucas5AsStatusSample.Input[] inputs=Lucas5AsStatusSample.Input.values();
+        fiveAsValues=new TextView[inputs.length];
+        for(int i=0;i<inputs.length;i++)fiveAsValues[i]=otherTableRow(table,new String[]{getString(input5asTextId(inputs[i])),"--"},weights,false)[1];
+        margin(panel,table,-2);
+    }
+    private void show5asTable(Lucas5AsStatusSample sample){
+        if(fiveAsValues==null)return;
+        Lucas5AsStatusSample.Input[] inputs=Lucas5AsStatusSample.Input.values();
+        for(int i=0;i<inputs.length;i++){
+            Double value=sample==null?null:sample.values().get(inputs[i].key);
+            fiveAsValues[i].setText(value==null?"--":getString(value==0?R.string.other_level0:R.string.other_level1));
+        }
+    }
+    private void showRc5Table(Rc5Diagnostic.Report report){
+        if(rc5FaultRows==null)return;
+        rc5FaultRows.removeAllViews();
+        float[] weights={1f,1.2f,2.4f};
+        otherTableRow(rc5FaultRows,new String[]{getString(R.string.other_code),getString(R.string.other_state),getString(R.string.other_description)},weights,true);
+        if(report==null||report.faults.isEmpty()){
+            otherTableRow(rc5FaultRows,new String[]{"--","--","--"},weights,false);return;
+        }
+        for(Rc5Diagnostic.Fault fault:report.faults){
+            int state=fault.key==16880?16833:fault.code>=0x2000&&fault.code<=0x2fff?16832:16831;
+            otherTableRow(rc5FaultRows,new String[]{String.format(java.util.Locale.ROOT,"%04X",fault.code),Rc5Text.label(this,state),Rc5Text.label(this,fault.key)},weights,false);
+        }
+    }
+    private void buildPlipTable(LinearLayout panel){
+        LinearLayout table=column();float[] weights={1.15f,1f,1f};
+        otherTableRow(table,new String[]{getString(R.string.other_slot),getString(R.string.plip_raw),getString(R.string.plip_changes)},weights,true);
+        plipRawValues=new TextView[4];plipChangeValues=new TextView[4];
+        for(int i=0;i<4;i++){TextView[] cells=otherTableRow(table,new String[]{"PLIP "+(i+1),"--","--"},weights,false);plipRawValues[i]=cells[1];plipChangeValues[i]=cells[2];}
+        margin(panel,table,-2);
+    }
+    // Snapshot the worker-owned monitor before posting to the UI thread.
+    private String[][] plipSnapshot(Lucas5AsPlipMonitor monitor){
+        String[][] result=new String[4][2];
+        for(int i=0;i<4;i++){Integer raw=monitor==null?null:monitor.raw(i+1);result[i][0]=raw==null?"--":String.format(java.util.Locale.ROOT,"0x%02X",raw);result[i][1]=monitor==null?"--":String.valueOf(monitor.changes(i+1));}
+        return result;
+    }
+    private void showPlipTable(String[][] values){
+        if(plipRawValues==null)return;
+        for(int i=0;i<4;i++){plipRawValues[i].setText(values==null?"--":values[i][0]);plipChangeValues[i].setText(values==null?"--":values[i][1]);}
+    }
+    private void addAuxBlock(LinearLayout panel,int index,String name,LinearLayout keys){
+        TextView model=label(name,14,WHITE);model.setGravity(Gravity.CENTER);margin(panel,model,-2);
         auxStatus[index]=label(getString(R.string.state_disconnected),16,GREY);margin(panel,auxStatus[index],-2);
         auxBar[index]=new View(this);auxBar[index].setBackgroundColor(GREY);margin(panel,auxBar[index],5);
         auxDetail[index]=label("USB OTG",14,GREY);margin(panel,auxDetail[index],-2);
@@ -1217,7 +1325,7 @@ public final class MainActivity extends Activity {
         buttons.addView(auxConnect[index],new LinearLayout.LayoutParams(0,-2,1));
         buttons.addView(auxDisconnect[index],new LinearLayout.LayoutParams(0,-2,1));
         margin(panel,buttons,-2);
-        auxData[index]=label("--",14,WHITE);margin(panel,auxData[index],-2);
+        auxData[index]=label("--",12,WHITE);
         if(index==0){
             LinearLayout statusButtons=new LinearLayout(this);manual5asRead=button(getString(R.string.fiveas_read));live5asToggle=button(getString(R.string.fiveas_pause));
             for(Button b:new Button[]{manual5asRead,live5asToggle}){b.setEnabled(false);statusButtons.addView(b,new LinearLayout.LayoutParams(0,-2,1));}margin(panel,statusButtons,-2);
@@ -1256,21 +1364,25 @@ public final class MainActivity extends Activity {
             observe5asStatus=label("--",14,WHITE);margin(panel,observe5asStatus,-2);
             observe5asStart.setOnClickListener(v->ask5asObservation());
             observe5asFinish.setOnClickListener(v->{if(observe5asStop!=null){observe5asStop.set(true);observe5asStatus.setText(getString(R.string.finish_requested));update5asConfiguration();}});
-            margin(panel,label(getString(R.string.plip_guide),16,WHITE),-2);
+            keysConnection=label(getString(R.string.state_disconnected),14,GREY);margin(keys,keysConnection,-2);
+            keysBar=new View(this);keysBar.setBackgroundColor(GREY);margin(keys,keysBar,5);
+            margin(keys,label(getString(R.string.other_keys_shared),12,palette.muted),-2);
+            margin(keys,label(getString(R.string.plip_guide),16,WHITE),-2);
             LinearLayout plipButtons=new LinearLayout(this);
             plip5asStart=button(getString(R.string.plip_start));plip5asStop=button(getString(R.string.plip_stop));plip5asReset=button(getString(R.string.plip_reset));
             for(Button b:new Button[]{plip5asStart,plip5asStop}){b.setEnabled(false);plipButtons.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
-            margin(panel,plipButtons,-2);plip5asReset.setEnabled(false);margin(panel,plip5asReset,-2);
-            plip5asStatus=label(getString(R.string.plip_inactive)+"\n"+getString(R.string.plip_warning),14,WHITE);margin(panel,plip5asStatus,-2);
+            margin(keys,plipButtons,-2);plip5asReset.setEnabled(false);margin(keys,plip5asReset,-2);
+            buildPlipTable(keys);
+            plip5asStatus=label(getString(R.string.plip_inactive)+"\n"+getString(R.string.plip_warning),14,WHITE);margin(keys,plip5asStatus,-2);
             plip5asStart.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.START));
             plip5asStop.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.STOP));
             plip5asReset.setOnClickListener(v->requestPlip5as(Lucas5AsPlipMonitor.Command.RESET));
-            margin(panel,label(getString(R.string.aux_learning),16,WHITE),-2);
+            margin(keys,label(getString(R.string.aux_learning),16,WHITE),-2);
             LinearLayout learningButtons=new LinearLayout(this);
             learning5asStart=button(getString(R.string.aux_start));learning5asFinish=button(getString(R.string.aux_finish));
-            learningButtons.addView(learning5asStart,new LinearLayout.LayoutParams(0,-2,1));learningButtons.addView(learning5asFinish,new LinearLayout.LayoutParams(0,-2,1));margin(panel,learningButtons,-2);
+            learningButtons.addView(learning5asStart,new LinearLayout.LayoutParams(0,-2,1));learningButtons.addView(learning5asFinish,new LinearLayout.LayoutParams(0,-2,1));margin(keys,learningButtons,-2);
             learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);
-            learning5asStatus=label(getString(R.string.aux_learning_warning),14,ORANGE);margin(panel,learning5asStatus,-2);
+            learning5asStatus=label(getString(R.string.aux_learning_warning),14,ORANGE);margin(keys,learning5asStatus,-2);
             learning5asStart.setOnClickListener(v->ask5asLearning());
             learning5asFinish.setOnClickListener(v->finish5asLearning());
             margin(panel,label(getString(R.string.engine_5as_heading),16,WHITE),-2);
@@ -1282,6 +1394,7 @@ public final class MainActivity extends Activity {
             engineSecurityStop.setOnClickListener(v->{if(engineSecurityStop.isEnabled()&&activeFamily<=1&&legacy5asRunning&&workshopCancel!=null){workshopCancel.set(true);engineSecurityStatus.setText(getString(R.string.stop_uncertain));updateRoscoActions();return;}if(engineSecurityStop.isEnabled()&&workshop2jCancel!=null){workshop2jCancel.set(true);engineSecurityStatus.setText(getString(R.string.stop_uncertain));workshop2jStatus.setText(getString(R.string.stop_uncertain));update2jControls();}});
 
         }
+        if(index==0){build5asTable(panel);margin(panel,auxData[0],-2);}
         if(index==1){
             Button help=button(getString(R.string.rc5_help));margin(panel,help,-2);help.setOnClickListener(v->showHelpText("RC5 / EC5",auxHelp(true)));
             rc5IdentityView=label("--",14,WHITE);margin(panel,rc5IdentityView,-2);
@@ -1293,10 +1406,10 @@ public final class MainActivity extends Activity {
             rc5ReadStatus=label("--",14,GREY);margin(panel,rc5ReadStatus,-2);
             rc5ClearButton=button(getString(R.string.rc5_clear));rc5ClearButton.setEnabled(false);margin(panel,rc5ClearButton,-2);rc5ClearButton.setOnClickListener(v->askRc5Clear());
             rc5ClearStatus=label("--",14,GREY);margin(panel,rc5ClearStatus,-2);
+            rc5FaultRows=column();showRc5Table(null);margin(panel,rc5FaultRows,-2);margin(panel,auxData[1],-2);
         }
         auxConnect[index].setOnClickListener(v->requestConnection(index+4));
         auxDisconnect[index].setOnClickListener(v->stopSession(getString(R.string.stop_requested)));
-        margin(root,panel,-2);
     }
     private void addValue2j(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live2j);}
     private void addValue(LinearLayout root,String key,String caption,String unit){addValue(root,key,caption,unit,live);}
@@ -1507,8 +1620,9 @@ public final class MainActivity extends Activity {
         setStatus(s,color,message);
         if(index<4){if(engineInstruments!=null)engineInstruments.setConnection(color==GREEN,color==ORANGE);return;}
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
+        if(n==0&&keysConnection!=null){keysConnection.setText(s);keysConnection.setTextColor(color);keysBar.setBackgroundColor(color);}
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){manual5asWaiting=false;if(manual5asRead!=null){manual5asRead.setEnabled(false);live5asToggle.setEnabled(false);live5asStatus.setText(getString(R.string.state_disconnected));}config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){show5asTable(null);showPlipTable(null);manual5asWaiting=false;if(manual5asRead!=null){manual5asRead.setEnabled(false);live5asToggle.setEnabled(false);live5asStatus.setText(getString(R.string.state_disconnected));}config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){showRc5Table(null);rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
     private void clearValues(){
         desktopMode4Requested=false;if(desktopEnginePages!=null)desktopEnginePages.clear();
         legacy5asRunning=false;
@@ -1914,7 +2028,7 @@ public final class MainActivity extends Activity {
                         String first=ecu.connect();
                         Lucas5AsStatusSample initial5as=ecu.lastStatus();journal.sample(familyName,initial5as.receivedAtMs,initial5as.values());journal.diagnostic(initial5as.receivedAtMs,first);journal.identity("Dialogue normal Lucas 5AS confirmé ; identité éventuelle dans la lecture d’état");
                         connected(cancelled,4,first,"Lucas 5AS / USB");
-                        post(()->{if(!cancelled.get()){config5asReady=true;update5asConfiguration();}});
+                        post(()->{if(!cancelled.get()){show5asTable(initial5as);config5asReady=true;update5asConfiguration();}});
                         Lucas5AsInputObservation observe5as=null;
                         Lucas5AsPlipMonitor plipMonitor=null;
                         try{while(!cancelled.get()){
@@ -1927,7 +2041,7 @@ public final class MainActivity extends Activity {
                                 post(()->{
                                     if(cancelled.get()||lock5asRequested!=lock5asRequest)return;
                                     lock5asWaiting=false;lock5asActive=possible;lock5asStatus.setText(getString(lockTextId(lockOutput))+" : "+getString(sent?R.string.lock_started:possible?R.string.lock_uncertain:R.string.lock_start_uncertain));
-                                    if(possible){setFamilyStatus(4,"Verrouillage",ORANGE,"Lectures normales suspendues");auxData[0].setText("STOP manuel nécessaire");}
+                                    if(possible){setFamilyStatus(4,"Verrouillage",ORANGE,"Lectures normales suspendues");auxData[0].setText("STOP manuel nécessaire");show5asTable(null);}
                                     else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                                     update5asConfiguration();
                                 });
@@ -1940,7 +2054,7 @@ public final class MainActivity extends Activity {
                                     Lucas5AsStatusSample fresh=ecu.readStatusSample();journal.sample(familyName,fresh.receivedAtMs,fresh.values());journal.diagnostic(fresh.receivedAtMs,fresh.describe());
                                     post(()->{
                                         if(cancelled.get()||lock5asRequested!=lock5asRequest)return;
-                                        lock5asWaiting=false;lock5asActive=false;lock5asStatus.setText(getString(R.string.lock_stopped));auxData[0].setText(fresh.describe());
+                                        lock5asWaiting=false;lock5asActive=false;lock5asStatus.setText(getString(R.string.lock_stopped));auxData[0].setText(fresh.describe());show5asTable(fresh);
                                         setFamilyStatus(4,getString(R.string.state_connected),GREEN,"Lucas 5AS / USB — lecture normale reçue");
                                         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);update5asConfiguration();
                                     });
@@ -1954,7 +2068,7 @@ public final class MainActivity extends Activity {
                                 boolean possible=ecu.learningPossiblyActive();
                                 post(()->{
                                     if(cancelled.get()||learning5asStartRequest!=learn5asStart)return;
-                                    learning5asWaiting=false;learning5asActive=possible;learning5asStatus.setText(note);auxData[0].setText("Lectures d’état suspendues");
+                                    learning5asWaiting=false;learning5asActive=possible;learning5asStatus.setText(note);auxData[0].setText("Lectures d’état suspendues");show5asTable(null);
                                     setFamilyStatus(4,"Apprentissage",ORANGE,"Transmission uniquement — état non confirmé");update5asConfiguration();
                                 });
                             }
@@ -1967,7 +2081,7 @@ public final class MainActivity extends Activity {
                                     journal.sample(familyName,fresh5as.receivedAtMs,fresh5as.values());journal.diagnostic(fresh5as.receivedAtMs,fresh5as.describe());
                                     post(()->{
                                         if(cancelled.get()||learning5asFinishRequest!=learn5asFinish)return;
-                                        learning5asWaiting=false;learning5asActive=false;learning5asStatus.setText(note);auxData[0].setText(fresh5as.describe());
+                                        learning5asWaiting=false;learning5asActive=false;learning5asStatus.setText(note);auxData[0].setText(fresh5as.describe());show5asTable(fresh5as);
                                         setFamilyStatus(4,getString(R.string.state_connected),GREEN,"Lucas 5AS / USB — lecture normale reçue");update5asConfiguration();
                                     });
                                 }else if(!cancelled.get())post(()->{
@@ -1982,25 +2096,26 @@ public final class MainActivity extends Activity {
                                 else if(plipCommand==Lucas5AsPlipMonitor.Command.RESET&&plipMonitor!=null)plipMonitor.reset();
                                 String note=plipMonitor==null?"Contrôle inactif":plipMonitor.describe(plipCommand==Lucas5AsPlipMonitor.Command.STOP?"contrôle arrêté":plipCommand==Lucas5AsPlipMonitor.Command.RESET?"compteurs locaux remis à zéro":"contrôle en cours");
                                 String display=plipMonitor==null?getString(R.string.plip_inactive):localizedPlip(plipMonitor,plipCommand==Lucas5AsPlipMonitor.Command.STOP?R.string.plip_stopped:R.string.plip_running);
+                                String[][] snapshot=plipSnapshot(plipMonitor);
                                 if(plipCommand==Lucas5AsPlipMonitor.Command.STOP){journal.accept(note);journal.outcome(note);plipMonitor=null;}
                                 else journal.accept(note);
                                 final boolean watching=plipMonitor!=null;
                                 post(()->{
                                     if(cancelled.get()||plip5asRequested!=plip5asRequest)return;
-                                    plip5asWaiting=false;plip5asActive=watching;plip5asStatus.setText(display);update5asConfiguration();
+                                    plip5asWaiting=false;plip5asActive=watching;plip5asStatus.setText(display);showPlipTable(snapshot);update5asConfiguration();
                                 });
                             }
                             Lucas5AsStatusSample.Input chosen=observe5asRequest.getAndSet(null);
                             if(chosen!=null){observe5as=new Lucas5AsInputObservation(chosen,Wire.now());journal.accept("OBSERVATION 5AS "+chosen.label+" : début");}
                             if(config5asRequest.getAndSet(false)){
-                                post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Lecture exclusive USB");auxData[0].setText("Lecture d’état suspendue");}});
+                                post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Lecture exclusive USB");auxData[0].setText("Lecture d’état suspendue");show5asTable(null);}});
                                 Lucas5AsSession.ConfigurationResult result=ecu.readConfiguration();
                                 journal.accept("CONFIGURATION 5AS "+result.message);journal.outcome("CONFIGURATION 5AS "+result.message);
                                 Lucas5AsStatusSample recovered5as=ecu.lastStatus();if(recovered5as!=null){journal.sample(familyName,recovered5as.receivedAtMs,recovered5as.values());journal.diagnostic(recovered5as.receivedAtMs,recovered5as.describe());}
                                 String saved=result.configuration==null?"":journal.save5asSettings(result.configuration)?"\nSauvegarde des six paramètres dans la session.":"\nSauvegarde locale impossible.";
                                 post(()->{
                                     if(cancelled.get()||config5asRequested!=config5asRequest)return;
-                                    config5asStatus.setText(result.message+saved);auxData[0].setText(result.normalStatus);
+                                    config5asStatus.setText(result.message+saved);auxData[0].setText(result.normalStatus);show5asTable(recovered5as);
                                     setFamilyStatus(4,getString(R.string.state_connected),GREEN,"Lucas 5AS / USB — état normal rétabli");
                                     config5asVerified=result.configuration==null?null:result.configuration.namedSettings();
                                     config5asWaiting=false;config5asReady=true;update5asConfiguration();
@@ -2019,7 +2134,7 @@ public final class MainActivity extends Activity {
                                 }else{
                                     String intent="APPLICATION 5AS demandée ; référence avant écriture "+backup+" ; cible : "+change5as.source+"\n"+change5as.original.differencesTo(change5as.target);
                                     journal.accept(intent);journal.outcome(intent);
-                                    post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Application des paramètres nommés");auxData[0].setText("Lecture d’état suspendue");}});
+                                    post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Application des paramètres nommés");auxData[0].setText("Lecture d’état suspendue");show5asTable(null);}});
                                     Lucas5AsSession.ApplyConfigurationResult applied;
                                     try{applied=ecu.applyConfiguration(change5as.original,change5as.target);}
                                     catch(IOException interrupted){journal.outcome("Application interrompue ; résultat non confirmé : "+interrupted.getMessage());throw interrupted;}
@@ -2030,7 +2145,7 @@ public final class MainActivity extends Activity {
                                     if(normal5as!=null){journal.sample(familyName,normal5as.receivedAtMs,normal5as.values());journal.diagnostic(normal5as.receivedAtMs,normal5as.describe());}
                                     post(()->{
                                         if(cancelled.get()||config5asApplyRequested!=config5asApplyRequest)return;
-                                        config5asStatus.setText(message);auxData[0].setText(applied.normalStatus);
+                                        config5asStatus.setText(message);auxData[0].setText(applied.normalStatus);show5asTable(normal5as);
                                         setFamilyStatus(4,getString(R.string.state_connected),GREEN,"Lucas 5AS / USB — état normal rétabli");
                                         config5asWaiting=false;config5asApplyWaiting=false;config5asReady=true;update5asConfiguration();
                                     });
@@ -2044,16 +2159,16 @@ public final class MainActivity extends Activity {
                                 Lucas5AsStatusSample after5as=ecu.readStatusSample();journal.sample(familyName,after5as.receivedAtMs,after5as.values());String fresh=after5as.describe();journal.diagnostic(after5as.receivedAtMs,fresh);
                                 post(()->{
                                     if(cancelled.get()||output5asRequested!=output5asRequest)return;
-                                    output5asStatus.setText(outcome);auxData[0].setText(fresh);output5asWaiting=false;update5asConfiguration();
+                                    output5asStatus.setText(outcome);auxData[0].setText(fresh);show5asTable(after5as);output5asWaiting=false;update5asConfiguration();
                                 });
                             }
                             Thread.sleep(800);if(cancelled.get())break;
                             boolean manualRead=manual5asRequest.getAndSet(false);if(!manualRead&&!live5asPoll.get()&&plipMonitor==null&&observe5as==null)continue;
                             Lucas5AsStatusSample status5as=ecu.readStatusSample();String data=status5as.describe();journal.accept(data);journal.sample(familyName,status5as.receivedAtMs,status5as.values());journal.diagnostic(status5as.receivedAtMs,data);
-                            post(()->{if(!cancelled.get()&&manual5asRequested==manual5asRequest){if(!config5asWaiting)auxData[0].setText(data);if(manualRead){manual5asWaiting=false;update5asConfiguration();}live5asStatus.setText(getString(live5asPoll.get()?R.string.fiveas_live:R.string.fiveas_paused)+" · "+new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.getDefault()).format(new java.util.Date(status5as.receivedAtMs)));}});
+                            post(()->{if(!cancelled.get()&&manual5asRequested==manual5asRequest){if(!config5asWaiting){auxData[0].setText(data);show5asTable(status5as);}if(manualRead){manual5asWaiting=false;update5asConfiguration();}live5asStatus.setText(getString(live5asPoll.get()?R.string.fiveas_live:R.string.fiveas_paused)+" · "+new java.text.SimpleDateFormat("HH:mm:ss",java.util.Locale.getDefault()).format(new java.util.Date(status5as.receivedAtMs)));}});
                             if(plipMonitor!=null){
-                                plipMonitor.observe(status5as);String plipText=localizedPlip(plipMonitor,R.string.plip_running);
-                                post(()->{if(!cancelled.get()&&plip5asRequested==plip5asRequest&&plip5asActive&&!plip5asWaiting)plip5asStatus.setText(plipText);});
+                                plipMonitor.observe(status5as);String plipText=localizedPlip(plipMonitor,R.string.plip_running);String[][] snapshot=plipSnapshot(plipMonitor);
+                                post(()->{if(!cancelled.get()&&plip5asRequested==plip5asRequest&&plip5asActive&&!plip5asWaiting){plip5asStatus.setText(plipText);showPlipTable(snapshot);}});
                             }
                             if(observe5as!=null){
                                 long now=Wire.now();boolean ended=observe5asDone.get()||observe5as.expired(now);
@@ -2089,7 +2204,7 @@ public final class MainActivity extends Activity {
                                     if(rc5ClearRequested!=rc5Request||cancelled.get())return;
                                     if(result.after!=null)setFamilyStatus(5,getString(R.string.state_connected),GREEN,"SRS RC5/EC5 / USB");
                                     rc5ClearStatus.setText(message);rc5ClearWaiting=false;rc5Busy=false;rc5ClearReady=result.after!=null&&result.after.complete;
-                                    auxData[1].setText(result.after==null?getString(R.string.rc5_no_reread):Rc5Diagnostic.localized(result.after,key->Rc5Text.label(this,key)));
+                                    showRc5Table(result.after);auxData[1].setText(result.after==null?getString(R.string.rc5_no_reread):Rc5Diagnostic.localized(result.after,key->Rc5Text.label(this,key)));
                                     rc5ReadStatus.setText(getString(result.after!=null&&result.after.complete?R.string.rc5_read_complete:R.string.rc5_read_unconfirmed));updateRc5Clear();
                                 });
                                 if(result.uncertain())throw new IOException("Effacement SRS non confirmé");
@@ -2103,7 +2218,7 @@ public final class MainActivity extends Activity {
                                     if(cancelled.get())return;
                                     if(observed!=null)setFamilyStatus(5,getString(R.string.state_connected),GREEN,"SRS RC5/EC5 / USB");
                                     rc5IdentityView.setText(observed==null?getString(R.string.rc5_no_identity):rc5IdentificationText(observed));
-                                    auxData[1].setText(getString(R.string.rc5_request_faults));rc5ReadStatus.setText(getString(R.string.rc5_request_faults));rc5ClearReady=false;rc5Busy=false;updateRc5Clear();
+                                    showRc5Table(null);auxData[1].setText(getString(R.string.rc5_request_faults));rc5ReadStatus.setText(getString(R.string.rc5_request_faults));rc5ClearReady=false;rc5Busy=false;updateRc5Clear();
                                 });
                             }else if(rc5Read.getAndSet(false)){
                                 Rc5Diagnostic.Report report=null;
@@ -2113,7 +2228,7 @@ public final class MainActivity extends Activity {
                                 post(()->{
                                     if(cancelled.get())return;
                                     if(observed!=null)setFamilyStatus(5,getString(R.string.state_connected),GREEN,"SRS RC5/EC5 / USB");
-                                    auxData[1].setText(observed==null?getString(R.string.rc5_read_unconfirmed):Rc5Diagnostic.localized(observed,key->Rc5Text.label(this,key)));
+                                    showRc5Table(observed);auxData[1].setText(observed==null?getString(R.string.rc5_read_unconfirmed):Rc5Diagnostic.localized(observed,key->Rc5Text.label(this,key)));
                                     rc5ReadStatus.setText(getString(observed!=null&&observed.complete?R.string.rc5_read_complete:R.string.rc5_read_unconfirmed));
                                     rc5ClearReady=observed!=null&&observed.complete;rc5Busy=false;updateRc5Clear();
                                 });
@@ -2660,7 +2775,6 @@ public final class MainActivity extends Activity {
     }
     private String localizedPlip(Lucas5AsPlipMonitor monitor,int state){
         StringBuilder text=new StringBuilder(getString(state));
-        for(int i=1;i<=4;i++)text.append("\nPLIP ").append(i).append(" — ").append(getString(R.string.plip_raw)).append(": ").append(monitor.raw(i)==null?"--":String.format(java.util.Locale.ROOT,"0x%02X",monitor.raw(i))).append(" · ").append(getString(R.string.plip_changes)).append(": ").append(monitor.changes(i));
         text.append('\n').append(monitor.lastChanged()<0?getString(R.string.plip_unchanged):getString(R.string.plip_last)+" "+monitor.lastChanged());
         return text.append('\n').append(getString(R.string.plip_warning)).toString();
     }

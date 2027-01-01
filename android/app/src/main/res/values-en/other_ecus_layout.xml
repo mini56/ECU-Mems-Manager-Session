@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="other_airbag">Airbag / SRS — RC5</string>
+    <string name="other_immobiliser">Immobiliser</string>
+    <string name="other_keys">Key programming</string>
+    <string name="other_code">Code</string>
+    <string name="other_state">State</string>
+    <string name="other_description">Description</string>
+    <string name="other_parameter">Parameter</string>
+    <string name="other_value">Value</string>
+    <string name="other_slot">Slot</string>
+    <string name="other_cable">Cable information</string>
+    <string name="other_level0">Logic level 0</string>
+    <string name="other_level1">Logic level 1</string>
+    <string name="other_keys_shared">Key programming uses the Lucas 5AS connection in the centre column.</string>
+    <string name="other_layout_help">In landscape, the SRS, immobiliser and key columns scroll independently. Keys use the centre 5AS connection.</string>
+</resources>

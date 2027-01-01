@@ -404,3 +404,10 @@ Aide FR intégrée synchronisée ; tests sources ajoutés, non exécutés. Bilan
 - Export de session ZIP : inclut les CSV volontaires et captures PNG de la session ; les captures hors connexion restent dans la galerie locale et sont exportables séparément. Pas de nouvelle permission de stockage ou d'accès USB.
 - Aide : correction du texte obsolète des anciens six cadrans, mise à jour des instructions Injection / Réglages, ajout des nouveaux outils dans l'index et la recherche, huit langues pour ces fiches et boutons. Les fiches techniques historiques restent disponibles en français comme précédemment.
 - Test JVM ajouté pour les limites de l'enregistrement, l'arrêt sur fermeture et les fichiers inclus dans le ZIP. Compilation et tests à lancer sur demande ; validation matérielle et visuelle encore requise.
+
+
+## 01/01/2027 — Autres calculateurs : disposition Windows
+- Trois colonnes de même largeur en paysage, de gauche à droite Airbag/SRS RC5, Antidémarrage (Lucas 5AS), Programmation des clés ; titres et aides câble fixes, défilement indépendant des contenus.
+- Tableau SRS (code, état, description), tableau des niveaux électriques 5AS issus des échantillons réellement reçus, et quatre emplacements PLIP (octet brut, variations). Valeurs inconnues affichées « -- » ; aucune interprétation supplémentaire. Les détails et journaux existants restent conservés.
+- Déplacement des contrôles PLIP et apprentissage vers la colonne dédiée ; connexion 5AS partagée, état repris dans la troisième colonne. Aucun changement de commandes, transport, DLL, sources Windows ou autres pages. Libellés et aide de disposition dans les huit langues.
+- Contrôles locaux : syntaxe Java 17 avec analyseur Javac, compilation syntaxique Python du test de navigation, cohérence des XML huit langues, conservation des liaisons de boutons. Test CI étendu pour l'ordre des trois colonnes et le défilement indépendant ; compilation Android et validation visuelle/matérielle pas encore réalisées. Run explicite sur demande.

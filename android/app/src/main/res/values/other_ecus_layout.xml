@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="other_airbag">Airbag / SRS — RC5</string>
+    <string name="other_immobiliser">Antidémarrage</string>
+    <string name="other_keys">Programmation des clés</string>
+    <string name="other_code">Code</string>
+    <string name="other_state">État</string>
+    <string name="other_description">Description</string>
+    <string name="other_parameter">Paramètre</string>
+    <string name="other_value">Valeur</string>
+    <string name="other_slot">Emplacement</string>
+    <string name="other_cable">Informations sur le câble</string>
+    <string name="other_level0">Niveau logique 0</string>
+    <string name="other_level1">Niveau logique 1</string>
+    <string name="other_keys_shared">La programmation des clés utilise la connexion Lucas 5AS de la colonne centrale.</string>
+    <string name="other_layout_help">En paysage, les trois colonnes SRS, antidémarrage et clés défilent indépendamment. Les clés utilisent la connexion 5AS centrale.</string>
+</resources>
