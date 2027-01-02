@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">Guardar registro 5AS</string>
+    <string name="five_log_verified_saved">Registro exportado y leído de nuevo: integridad confirmada.</string>
+    <string name="five_log_verified_failed">Exportación no verificada; el archivo de destino puede estar incompleto.</string>
+    <string name="five_log_verified_help">Registro local de comunicación, exportado tras desconectar. Este archivo no contiene el historial interno de alarmas.</string>
+</resources>

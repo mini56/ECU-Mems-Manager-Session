@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">Save 5AS log</string>
+    <string name="five_log_verified_saved">Log exported and read back: integrity confirmed.</string>
+    <string name="five_log_verified_failed">Export not verified; the destination file may be incomplete.</string>
+    <string name="five_log_verified_help">Local communication log, exported after disconnecting. This file is not the internal alarm history.</string>
+</resources>

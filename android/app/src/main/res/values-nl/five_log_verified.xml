@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">5AS-logboek opslaan</string>
+    <string name="five_log_verified_saved">Logboek geëxporteerd en teruggelezen: integriteit bevestigd.</string>
+    <string name="five_log_verified_failed">Export niet geverifieerd; het doelbestand kan onvolledig zijn.</string>
+    <string name="five_log_verified_help">Lokaal communicatielogboek, export na verbreken van de verbinding. Dit bestand bevat niet de interne alarmgeschiedenis.</string>
+</resources>

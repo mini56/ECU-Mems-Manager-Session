@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">Salva registro 5AS</string>
+    <string name="five_log_verified_saved">Registro esportato e riletto: integrità confermata.</string>
+    <string name="five_log_verified_failed">Esportazione non verificata; il file di destinazione potrebbe essere incompleto.</string>
+    <string name="five_log_verified_help">Registro locale di comunicazione, esportato dopo la disconnessione. Questo file non contiene la cronologia interna degli allarmi.</string>
+</resources>

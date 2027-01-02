@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
-    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403, IMPORT_MEASUREMENTS=404, EXPORT_CAPTURE=405, EXPORT_5AS_NAMED=406, EXPORT_RC5_LOG=407;
+    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403, IMPORT_MEASUREMENTS=404, EXPORT_CAPTURE=405, EXPORT_5AS_NAMED=406, EXPORT_RC5_LOG=407, EXPORT_5AS_LOG=408;
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION", CABLE_PERMISSION="fr.ecumems.manager.CABLE_PERMISSION";
     private UiPalette palette;
     private int GREY, ORANGE, GREEN, RED, WHITE;
@@ -234,7 +234,7 @@ public final class MainActivity extends Activity {
     private boolean rc5ClearReady,rc5ClearWaiting,rc5Busy;private AtomicBoolean rc5ClearRequested,rc5ReadRequested,rc5IdentityRequested;
     private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
     private TextView reference5asStatus;private Lucas5AsNamedSettings reference5as;private String reference5asName;private TextView config5asStatus;
-    private Button target5asChoose,target5asClear,local5asEdit,local5asCompare,local5asExport,local5asExportOriginal,local5asPair,verify5as,recover5as,apply5asTarget,history5as;
+    private Button target5asChoose,target5asClear,local5asEdit,local5asCompare,local5asExport,local5asExportOriginal,local5asPair,verify5as,recover5as,apply5asTarget,history5as,log5as;
     private TextView target5asStatus;
     private Lucas5AsNamedSettings target5as;private String target5asName,reference5asUri,target5asUri;
     private static final class FiveAsRead {
@@ -1611,7 +1611,7 @@ public final class MainActivity extends Activity {
     }
     /** Localised quick guide plus complete original French instructions. */
     private String auxHelp(boolean srs){
-        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"\n\n"+getString(R.string.rc5_followup_save_log)+" / "+getString(R.string.rc5_followup_history_local)+"\n"+getString(R.string.rc5_followup_log_help)+"\n"+getString(R.string.rc5_followup_declared_only)+"\n"+getString(R.string.rc5_followup_clear_limit):"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_image_import)+"\n"+getString(R.string.five_image_warning)+"\n"+getString(R.string.five_pair_choose)+"\n"+getString(R.string.five_pair_confirm)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy)+"\n"+getString(R.string.replace_legacy_direct)+" / "+getString(R.string.replace_legacy_arm)+" / "+getString(R.string.replace_legacy_disarm)+" / "+getString(R.string.legacy5as_compare_before)+" / "+getString(R.string.legacy5as_followup_external_check)+"\n"+getString(R.string.legacy5as_compare_job_note)+"\n"+getString(R.string.legacy5as_followup_external_help)+"\n"+getString(R.string.replace_reset_note));
+        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"\n\n"+getString(R.string.rc5_followup_save_log)+" / "+getString(R.string.rc5_followup_history_local)+"\n"+getString(R.string.rc5_followup_log_help)+"\n"+getString(R.string.rc5_followup_declared_only)+"\n"+getString(R.string.rc5_followup_clear_limit):"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_image_import)+"\n"+getString(R.string.five_image_warning)+"\n"+getString(R.string.five_pair_choose)+"\n"+getString(R.string.five_pair_confirm)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n"+getString(R.string.five_log_verified_save)+"\n"+getString(R.string.five_log_verified_help)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy)+"\n"+getString(R.string.replace_legacy_direct)+" / "+getString(R.string.replace_legacy_arm)+" / "+getString(R.string.replace_legacy_disarm)+" / "+getString(R.string.legacy5as_compare_before)+" / "+getString(R.string.legacy5as_followup_external_check)+"\n"+getString(R.string.legacy5as_compare_job_note)+"\n"+getString(R.string.legacy5as_followup_external_help)+"\n"+getString(R.string.replace_reset_note));
     }
     // Keep the enum object selected by the diagnostic code; translate only the displayed caption.
     private <T> ArrayAdapter<T> localizedSpinner(T[] items,java.util.function.Function<T,String> caption){
@@ -4169,6 +4169,8 @@ public final class MainActivity extends Activity {
         local5asExport.setOnClickListener(v->export5asNamedDocument(false));
         history5as=button(getString(R.string.five_history_local));margin(panel,history5as,-2);
         history5as.setOnClickListener(v->choose5asHistory());
+        log5as=button(getString(R.string.five_log_verified_save));margin(panel,log5as,-2);
+        log5as.setOnClickListener(v->choose5asLog());
         margin(panel,label(getString(R.string.five_history_limit),12,GREY),-2);
         margin(panel,label(getString(R.string.five_local_only),12,GREY),-2);
     }
@@ -4178,7 +4180,7 @@ public final class MainActivity extends Activity {
         local5asPair.setEnabled(allowed);target5asChoose.setEnabled(allowed);target5asClear.setEnabled(allowed&&target5as!=null);
         local5asEdit.setEnabled(allowed&&(target5as!=null||reference5as!=null));
         local5asCompare.setEnabled(allowed&&reference5as!=null&&target5as!=null);
-        local5asExportOriginal.setEnabled(allowed&&reference5as!=null);local5asExport.setEnabled(allowed&&target5as!=null);history5as.setEnabled(allowed);
+        local5asExportOriginal.setEnabled(allowed&&reference5as!=null);local5asExport.setEnabled(allowed&&target5as!=null);history5as.setEnabled(allowed);log5as.setEnabled(allowed);
     }
     private void update5asDocumentStatus(){
         reference5asStatus.setText(reference5as==null?getString(R.string.ref_5as_none):getString(R.string.five_reference_doc,reference5asName));
@@ -4413,19 +4415,23 @@ public final class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle(exportLog?R.string.rc5_followup_save_log:R.string.rc5_followup_history_local)
             .setItems(sessions.toArray(new String[0]),(d,i)->{
                 if(!analysisAvailable())return;
-                if(exportLog)startRc5LogExport(sessions.get(i));
+                if(exportLog)startAuxLogExport(sessions.get(i),true);
                 else{showDesktopPage(ANALYSIS);loadReport(sessions.get(i));}
             }).setNegativeButton(android.R.string.cancel,null).show();
     }
-    private void startRc5LogExport(String session){
+    private void startAuxLogExport(String session,boolean rc5){
+        final int title=rc5?R.string.rc5_followup_save_log:R.string.five_log_verified_save;
         if(!analysisAvailable())return;
         pendingExport=session;controls(false);
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/plain");intent.putExtra(Intent.EXTRA_TITLE,"SRS-RC5-"+session+".log");
-        try{startActivityForResult(intent,EXPORT_RC5_LOG);}
-        catch(RuntimeException e){pendingExport=null;controls(false);showHelpText(getString(R.string.rc5_followup_save_log),getString(R.string.rc5_followup_log_failed));}
+        intent.setType("text/plain");intent.putExtra(Intent.EXTRA_TITLE,(rc5?"SRS-RC5-":"Lucas-5AS-")+session+".log");
+        try{startActivityForResult(intent,rc5?EXPORT_RC5_LOG:EXPORT_5AS_LOG);}
+        catch(RuntimeException e){pendingExport=null;controls(false);showHelpText(getString(title),getString(rc5?R.string.rc5_followup_log_failed:R.string.five_log_verified_failed));}
     }
-    private void finishRc5LogExport(int resultCode,Intent data){
+    private void finishAuxLogExport(int resultCode,Intent data,boolean rc5){
+        final int title=rc5?R.string.rc5_followup_save_log:R.string.five_log_verified_save;
+        final int saved=rc5?R.string.rc5_followup_log_saved:R.string.five_log_verified_saved;
+        final int failed=rc5?R.string.rc5_followup_log_failed:R.string.five_log_verified_failed;
         String session=pendingExport;pendingExport=null;
         if(session==null||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){controls(active||pending!=null);return;}
         android.net.Uri uri=data.getData();exporting=true;controls(false);
@@ -4433,7 +4439,7 @@ public final class MainActivity extends Activity {
             boolean verified=false;
             try{
                 SessionArchive.LogFingerprint expected;
-                try(java.io.InputStream in=SessionArchive.openFamilyLog(sessionsRoot(),session,"SRS_RC5");
+                try(java.io.InputStream in=SessionArchive.openFamilyLog(sessionsRoot(),session,rc5?"SRS_RC5":"LUCAS_5AS");
                     java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
                     if(out==null)throw new IOException("Destination");
                     expected=SessionArchive.transferLog(in,out);
@@ -4443,8 +4449,16 @@ public final class MainActivity extends Activity {
                 }
             }catch(IOException|RuntimeException ignored){}
             final boolean ok=verified;
-            post(()->{exporting=false;controls(active||pending!=null);showHelpText(getString(R.string.rc5_followup_save_log),getString(ok?R.string.rc5_followup_log_saved:R.string.rc5_followup_log_failed));});
+            post(()->{exporting=false;controls(active||pending!=null);showHelpText(getString(title),getString(ok?saved:failed));});
         });
+    }
+    private void choose5asLog(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.listFamily(sessionsRoot(),"LUCAS_5AS");
+        if(sessions.isEmpty()){showHelpText(getString(R.string.five_log_verified_save),getString(R.string.sessions_empty));return;}
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.five_log_verified_save).setItems(sessions.toArray(new String[0]),(d,i)->{
+            if(analysisAvailable())startAuxLogExport(sessions.get(i),false);
+        }).setNegativeButton(android.R.string.cancel,null).show();
     }
     private void choose5asHistory(){
         if(!analysisAvailable())return;
@@ -4701,7 +4715,7 @@ public final class MainActivity extends Activity {
         if(requestCode==EXPORT_CAPTURE){finishCaptureExport(resultCode,data);return;}
         if(requestCode==IMPORT_5AS){finish5asImport(resultCode,data);return;}
         if(requestCode==EXPORT_5AS_NAMED){finish5asNamedExport(resultCode,data);return;}
-        if(requestCode==EXPORT_RC5_LOG){finishRc5LogExport(resultCode,data);return;}
+        if(requestCode==EXPORT_RC5_LOG||requestCode==EXPORT_5AS_LOG){finishAuxLogExport(resultCode,data,requestCode==EXPORT_RC5_LOG);return;}
         if(requestCode==IMPORT_COMMUNICATION){finishCommunicationImport(resultCode,data);return;}
         if(requestCode==IMPORT_MEASUREMENTS){finishMeasurementImport(resultCode,data);return;}
         if(requestCode!=EXPORT_SESSION)return;

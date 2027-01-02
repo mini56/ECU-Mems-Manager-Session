@@ -32,3 +32,8 @@ L'apprentissage actif 1.6/1.9 reste distinct et non raccordé : aucune commande 
 
 ### Suivi avant/après association externe
 La référence de dossier ou ECU non secrète permet de séparer deux relevés réels, dans des sessions distinctes et pour la même famille déclarée. Un nouveau relevé avant remplace le précédent ; une tentative incomplète ne conserve pas une référence ancienne. Le contrôle final affiche les deux états reçus ou explique pourquoi la comparaison reste non établie. La correspondance du dossier est déclarative et ne prouve pas l'identité physique ni une association réussie. Le journal de session conserve le résultat. Aucune commande d'apprentissage ou de modification de protection n'est ajoutée.
+
+
+### Export du journal de communication 5AS (Android)
+- Bouton dédié, sélection d’une session `LUCAS_5AS` uniquement, après déconnexion. Export du fichier `communication.log` vers un document choisi par l’utilisateur, puis relecture et contrôle SHA-256 et taille. Le rapport d’historique local reste disponible séparément. Aucune commande supplémentaire au calculateur.
+- Ne pas confondre ce journal avec l’historique interne des alarmes : les cinq descripteurs retrouvés dans les outils Lucas correspondent au 10AS (0B), pas au 5AS (0A). Le format et la lecture de l’historique interne 5AS restent à établir avant intégration.

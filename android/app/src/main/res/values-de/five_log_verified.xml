@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">5AS-Protokoll speichern</string>
+    <string name="five_log_verified_saved">Protokoll exportiert und zurückgelesen: Integrität bestätigt.</string>
+    <string name="five_log_verified_failed">Export nicht verifiziert; die Zieldatei ist möglicherweise unvollständig.</string>
+    <string name="five_log_verified_help">Lokales Kommunikationsprotokoll, Export nach Trennung. Diese Datei enthält nicht den internen Alarmverlauf.</string>
+</resources>

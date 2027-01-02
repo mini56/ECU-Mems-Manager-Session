@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">Enregistrer le journal 5AS</string>
+    <string name="five_log_verified_saved">Journal exporté et relu : intégrité confirmée.</string>
+    <string name="five_log_verified_failed">Export non vérifié ; le fichier de destination peut être incomplet.</string>
+    <string name="five_log_verified_help">Journal local de communication, export après déconnexion. Ce fichier ne contient pas l’historique interne des alarmes.</string>
+</resources>

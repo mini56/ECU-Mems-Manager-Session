@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_log_verified_save">5ASログを保存</string>
+    <string name="five_log_verified_saved">ログの書き出しと再読み込みが完了し、整合性を確認しました。</string>
+    <string name="five_log_verified_failed">書き出しを検証できませんでした。保存先のファイルが不完全な可能性があります。</string>
+    <string name="five_log_verified_help">通信のローカルログです。切断後に書き出します。このファイルは内部アラーム履歴ではありません。</string>
+</resources>
