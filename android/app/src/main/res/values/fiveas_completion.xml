@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">Capot à la masse ouvert</string>
+    <string name="five_choose_target">Choisir une configuration cible</string>
+    <string name="five_compare_local">Comparer les documents locaux</string>
+    <string name="five_documents">Documents de configuration 5AS</string>
+    <string name="five_double_press">Double appui pile faible</string>
+    <string name="five_draft">Cible préparée hors ligne</string>
+    <string name="five_edit_local">Préparer une cible hors ligne</string>
+    <string name="five_fresh_read">Lecture exclusive du même port USB, puis double lecture et retour normal. Véhicule immobilisé, alimentation stable. Aucune écriture.</string>
+    <string name="five_hazards">Clignotants sur alarme</string>
+    <string name="five_history_limit">Journaux Android locaux uniquement. Les historiques internes du 5AS ne sont pas documentés dans le programme PC.</string>
+    <string name="five_history_local">Historique des sessions 5AS</string>
+    <string name="five_identical">Références identiques et lecture concordante</string>
+    <string name="five_led_off">Motif LED désarmé (0–255)</string>
+    <string name="five_led_on">Motif LED armé (0–255)</string>
+    <string name="five_local_only">Document local de six réglages uniquement. Aucun dialogue ECU, aucune clé ni identité.</string>
+    <string name="five_low_led">LED pile faible</string>
+    <string name="five_match">Configuration concordante</string>
+    <string name="five_mismatch">Configuration différente</string>
+    <string name="five_mixed">État mixte : original et cible</string>
+    <string name="five_no_documents">Aucun document nommé dans cette session.</string>
+    <string name="five_no_target">Aucune cible sélectionnée</string>
+    <string name="five_original">État original retrouvé</string>
+    <string name="five_prepare_target">Préparer l’application de la cible</string>
+    <string name="five_recovery">Contrôler la reprise après interruption</string>
+    <string name="five_recovery_columns">Original / Cible / Lu</string>
+    <string name="five_recovery_limit">Six réglages uniquement ; aucune preuve d’identité ou d’association. Aucune restauration automatique.</string>
+    <string name="five_reference_doc">Original : %1$s</string>
+    <string name="five_remove_target">Retirer la cible locale</string>
+    <string name="five_save_failed">Enregistrement non vérifié ou destination refusée.</string>
+    <string name="five_save_target">Exporter la cible JSON</string>
+    <string name="five_saved">Document enregistré et relu.</string>
+    <string name="five_target_doc">Cible : %1$s</string>
+    <string name="five_target_match">État cible retrouvé</string>
+    <string name="five_unavailable">Lecture non disponible : résultat indéterminé</string>
+    <string name="five_unexpected">Valeur inattendue : ne pas répéter automatiquement</string>
+    <string name="five_verify">Vérifier la référence par nouvelle lecture</string>
+</resources>

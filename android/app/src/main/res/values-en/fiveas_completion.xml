@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">Bonnet grounded when open</string>
+    <string name="five_choose_target">Choose target configuration</string>
+    <string name="five_compare_local">Compare local documents</string>
+    <string name="five_documents">5AS configuration documents</string>
+    <string name="five_double_press">Low-battery double press</string>
+    <string name="five_draft">Offline target draft</string>
+    <string name="five_edit_local">Prepare target offline</string>
+    <string name="five_fresh_read">Exclusive access to the same USB port, double read and normal-mode recovery. Vehicle secured, stable power. No writes.</string>
+    <string name="five_hazards">Hazards on alarm</string>
+    <string name="five_history_limit">Local Android logs only. Stored 5AS histories are not documented in the PC program.</string>
+    <string name="five_history_local">5AS session history</string>
+    <string name="five_identical">References identical and reading matches</string>
+    <string name="five_led_off">Disarmed LED pattern (0–255)</string>
+    <string name="five_led_on">Armed LED pattern (0–255)</string>
+    <string name="five_local_only">Local document of six settings only. No ECU communication, keys or identity.</string>
+    <string name="five_low_led">Low-battery LED</string>
+    <string name="five_match">Configuration matches</string>
+    <string name="five_mismatch">Configuration differs</string>
+    <string name="five_mixed">Mixed state: original and target</string>
+    <string name="five_no_documents">No named document in this session.</string>
+    <string name="five_no_target">No target selected</string>
+    <string name="five_original">Original state found</string>
+    <string name="five_prepare_target">Prepare target application</string>
+    <string name="five_recovery">Inspect recovery after interruption</string>
+    <string name="five_recovery_columns">Original / Target / Read</string>
+    <string name="five_recovery_limit">Six settings only; no proof of identity or pairing. No automatic restore.</string>
+    <string name="five_reference_doc">Original: %1$s</string>
+    <string name="five_remove_target">Remove local target</string>
+    <string name="five_save_failed">Save not verified or destination refused.</string>
+    <string name="five_save_target">Export target JSON</string>
+    <string name="five_saved">Document saved and read back.</string>
+    <string name="five_target_doc">Target: %1$s</string>
+    <string name="five_target_match">Target state found</string>
+    <string name="five_unavailable">Reading unavailable: result undetermined</string>
+    <string name="five_unexpected">Unexpected value: do not retry automatically</string>
+    <string name="five_verify">Verify reference with fresh reading</string>
+</resources>

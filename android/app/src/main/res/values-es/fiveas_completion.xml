@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">Capó a masa abierto</string>
+    <string name="five_choose_target">Elegir configuración objetivo</string>
+    <string name="five_compare_local">Comparar documentos locales</string>
+    <string name="five_documents">Documentos de configuración 5AS</string>
+    <string name="five_double_press">Doble pulsación por pila baja</string>
+    <string name="five_draft">Objetivo preparado sin conexión</string>
+    <string name="five_edit_local">Preparar objetivo sin conexión</string>
+    <string name="five_fresh_read">Acceso exclusivo al mismo USB, doble lectura y retorno normal. Vehículo inmovilizado, alimentación estable. Sin escritura.</string>
+    <string name="five_hazards">Intermitentes con alarma</string>
+    <string name="five_history_limit">Solo registros locales de Android. Los historiales internos del 5AS no están documentados en el programa PC.</string>
+    <string name="five_history_local">Historial de sesiones 5AS</string>
+    <string name="five_identical">Referencias idénticas y lectura coincidente</string>
+    <string name="five_led_off">Patrón LED desarmado (0–255)</string>
+    <string name="five_led_on">Patrón LED armado (0–255)</string>
+    <string name="five_local_only">Documento local de seis ajustes. Sin comunicación ECU, llaves ni identidad.</string>
+    <string name="five_low_led">LED de pila baja</string>
+    <string name="five_match">Configuración coincidente</string>
+    <string name="five_mismatch">Configuración diferente</string>
+    <string name="five_mixed">Estado mixto: original y objetivo</string>
+    <string name="five_no_documents">No hay documento nombrado en esta sesión.</string>
+    <string name="five_no_target">Ningún objetivo seleccionado</string>
+    <string name="five_original">Estado original encontrado</string>
+    <string name="five_prepare_target">Preparar aplicación del objetivo</string>
+    <string name="five_recovery">Comprobar recuperación tras interrupción</string>
+    <string name="five_recovery_columns">Original / Objetivo / Leído</string>
+    <string name="five_recovery_limit">Solo seis ajustes; sin prueba de identidad o asociación. Sin restauración automática.</string>
+    <string name="five_reference_doc">Original: %1$s</string>
+    <string name="five_remove_target">Quitar objetivo local</string>
+    <string name="five_save_failed">Guardado no verificado o destino rechazado.</string>
+    <string name="five_save_target">Exportar objetivo JSON</string>
+    <string name="five_saved">Documento guardado y releído.</string>
+    <string name="five_target_doc">Objetivo: %1$s</string>
+    <string name="five_target_match">Estado objetivo encontrado</string>
+    <string name="five_unavailable">Lectura no disponible: resultado indeterminado</string>
+    <string name="five_unexpected">Valor inesperado: no repetir automáticamente</string>
+    <string name="five_verify">Verificar referencia con nueva lectura</string>
+</resources>

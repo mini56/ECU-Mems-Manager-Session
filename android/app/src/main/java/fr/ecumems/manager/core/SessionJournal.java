@@ -70,6 +70,15 @@ public final class SessionJournal implements Closeable, Consumer<String> {
         String name="configuration-5as-avant-"+UUID.randomUUID().toString().substring(0,8)+".json";
         return saveNamed(settings,name,false)?name:null;
     }
+    /** Both the before and target documents must be durable before any write.
+     * Same operation ID makes recovery possible even after an interrupted session. */
+    public String save5asPreparation(Lucas5AsNamedSettings original,Lucas5AsNamedSettings target){
+        if(original==null||target==null||error!=null)return null;
+        String id=UUID.randomUUID().toString().substring(0,8);
+        if(!saveNamed(original,"configuration-5as-avant-"+id+".json",false))return null;
+        if(!saveNamed(target,"configuration-5as-cible-"+id+".json",false))return null;
+        return id;
+    }
     private boolean saveNamed(Lucas5AsNamedSettings settings,String name,boolean replace){
         if(error!=null)return false;
         File temporary=null;

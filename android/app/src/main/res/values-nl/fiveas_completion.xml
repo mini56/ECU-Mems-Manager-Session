@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">Motorkap open aan massa</string>
+    <string name="five_choose_target">Doelconfiguratie kiezen</string>
+    <string name="five_compare_local">Lokale documenten vergelijken</string>
+    <string name="five_documents">5AS-configuratiebestanden</string>
+    <string name="five_double_press">Dubbele druk bij zwakke batterij</string>
+    <string name="five_draft">Offline-doelconcept</string>
+    <string name="five_edit_local">Doel offline voorbereiden</string>
+    <string name="five_fresh_read">Exclusieve toegang tot dezelfde USB-poort, dubbele uitlezing en normaal herstel. Voertuig veilig, stabiele voeding. Geen schrijfacties.</string>
+    <string name="five_hazards">Alarmlichten bij alarm</string>
+    <string name="five_history_limit">Alleen lokale Android-logboeken. Interne 5AS-historie is niet gedocumenteerd in het pc-programma.</string>
+    <string name="five_history_local">5AS-sessiegeschiedenis</string>
+    <string name="five_identical">Referenties identiek en uitlezing gelijk</string>
+    <string name="five_led_off">LED-patroon uitgeschakeld (0–255)</string>
+    <string name="five_led_on">LED-patroon ingeschakeld (0–255)</string>
+    <string name="five_local_only">Lokaal document met zes instellingen. Geen ECU-communicatie, sleutels of identiteit.</string>
+    <string name="five_low_led">LED zwakke batterij</string>
+    <string name="five_match">Configuratie komt overeen</string>
+    <string name="five_mismatch">Configuratie verschilt</string>
+    <string name="five_mixed">Gemengde toestand: origineel en doel</string>
+    <string name="five_no_documents">Geen benoemd document in deze sessie.</string>
+    <string name="five_no_target">Geen doel gekozen</string>
+    <string name="five_original">Originele toestand gevonden</string>
+    <string name="five_prepare_target">Toepassing van doel voorbereiden</string>
+    <string name="five_recovery">Herstel na onderbreking controleren</string>
+    <string name="five_recovery_columns">Origineel / Doel / Gelezen</string>
+    <string name="five_recovery_limit">Zes instellingen; geen bewijs van identiteit of koppeling. Geen automatisch herstel.</string>
+    <string name="five_reference_doc">Origineel: %1$s</string>
+    <string name="five_remove_target">Lokaal doel verwijderen</string>
+    <string name="five_save_failed">Opslaan niet bevestigd of bestemming geweigerd.</string>
+    <string name="five_save_target">Doel-JSON exporteren</string>
+    <string name="five_saved">Document opgeslagen en teruggelezen.</string>
+    <string name="five_target_doc">Doel: %1$s</string>
+    <string name="five_target_match">Doeltoestand gevonden</string>
+    <string name="five_unavailable">Uitlezing niet beschikbaar: resultaat onbekend</string>
+    <string name="five_unexpected">Onverwachte waarde: niet automatisch herhalen</string>
+    <string name="five_verify">Referentie met nieuwe uitlezing controleren</string>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">ボンネット開で接地</string>
+    <string name="five_choose_target">目標設定を選択</string>
+    <string name="five_compare_local">ローカル文書を比較</string>
+    <string name="five_documents">5AS設定文書</string>
+    <string name="five_double_press">電池低下時の二度押し</string>
+    <string name="five_draft">オフライン目標案</string>
+    <string name="five_edit_local">目標をオフラインで準備</string>
+    <string name="five_fresh_read">同じUSBポートを専有し二重読出し後に通常モードへ復帰。車両を固定し電源を安定させてください。書込みなし。</string>
+    <string name="five_hazards">警報時ハザード</string>
+    <string name="five_history_limit">Androidのローカルログのみ。5AS内部履歴はPC版で文書化されていません。</string>
+    <string name="five_history_local">5ASセッション履歴</string>
+    <string name="five_identical">参照が同一で読み取り一致</string>
+    <string name="five_led_off">解除時LEDパターン (0–255)</string>
+    <string name="five_led_on">警戒時LEDパターン (0–255)</string>
+    <string name="five_local_only">6項目のローカル設定のみ。ECU通信・鍵・識別情報なし。</string>
+    <string name="five_low_led">電池低下LED</string>
+    <string name="five_match">設定一致</string>
+    <string name="five_mismatch">設定不一致</string>
+    <string name="five_mixed">元設定と目標が混在</string>
+    <string name="five_no_documents">このセッションに名前付き文書なし。</string>
+    <string name="five_no_target">目標未選択</string>
+    <string name="five_original">元の設定と一致</string>
+    <string name="five_prepare_target">目標適用の準備</string>
+    <string name="five_recovery">中断後の復旧状態を確認</string>
+    <string name="five_recovery_columns">元 / 目標 / 読出し</string>
+    <string name="five_recovery_limit">6項目のみ。識別・登録の証明ではありません。自動復元なし。</string>
+    <string name="five_reference_doc">元設定：%1$s</string>
+    <string name="five_remove_target">ローカル目標を解除</string>
+    <string name="five_save_failed">保存未確認または保存先拒否。</string>
+    <string name="five_save_target">目標JSONを出力</string>
+    <string name="five_saved">文書を保存し再読出し確認。</string>
+    <string name="five_target_doc">目標：%1$s</string>
+    <string name="five_target_match">目標設定と一致</string>
+    <string name="five_unavailable">読出し不可：結果不明</string>
+    <string name="five_unexpected">予期しない値：自動再試行しない</string>
+    <string name="five_verify">再読出しで参照を確認</string>
+</resources>

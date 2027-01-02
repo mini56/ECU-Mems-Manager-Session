@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
-    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403, IMPORT_MEASUREMENTS=404, EXPORT_CAPTURE=405;
+    private static final int EXPORT_SESSION=401, IMPORT_5AS=402, IMPORT_COMMUNICATION=403, IMPORT_MEASUREMENTS=404, EXPORT_CAPTURE=405, EXPORT_5AS_NAMED=406;
     private static final String USB_PERMISSION="fr.ecumems.manager.USB_PERMISSION", CABLE_PERMISSION="fr.ecumems.manager.CABLE_PERMISSION";
     private UiPalette palette;
     private int GREY, ORANGE, GREEN, RED, WHITE;
@@ -135,7 +135,8 @@ public final class MainActivity extends Activity {
     private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady,workshopHotReady,rapidPhase1Ready;
     private TextView exportStatus;
     private String pendingExport;
-    private boolean pending5asImport,pendingCommunicationImport,pendingMeasurementImport;
+    private boolean pending5asImport,pending5asImportTarget,pendingCommunicationImport,pendingMeasurementImport;
+    private String pending5asNamedExport;
     private Button importMeasurements,interactiveSend;private CheckBox interactiveSecure;private EditText interactiveHex;private TextView interactiveReply;
     private boolean interactiveWaiting,interactiveResultReceived,interactiveSessionReady;
     private Interactive2j.Request interactiveOneShot;private AtomicReference<Interactive2j.Request> interactiveQueue;
@@ -219,13 +220,20 @@ public final class MainActivity extends Activity {
     private boolean rc5ClearReady,rc5ClearWaiting,rc5Busy;private AtomicBoolean rc5ClearRequested,rc5ReadRequested,rc5IdentityRequested;
     private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
     private TextView reference5asStatus;private Lucas5AsNamedSettings reference5as;private String reference5asName;private TextView config5asStatus;
+    private Button target5asChoose,target5asClear,local5asEdit,local5asCompare,local5asExport,verify5as,recover5as,apply5asTarget,history5as;
+    private TextView target5asStatus;
+    private Lucas5AsNamedSettings target5as;private String target5asName,reference5asUri,target5asUri;
+    private static final class FiveAsRead {
+        final Lucas5AsNamedSettings original,target;
+        FiveAsRead(Lucas5AsNamedSettings original,Lucas5AsNamedSettings target){this.original=original;this.target=target;}
+    }
     private Lucas5AsNamedSettings config5asVerified;private AtomicReference<Named5asChange> config5asApplyRequested;private boolean config5asApplyWaiting;
     private static final class Named5asChange{
         final Lucas5AsNamedSettings original,target;final String source;
         Named5asChange(Lucas5AsNamedSettings original,Lucas5AsNamedSettings target,String source){this.original=original;this.target=target;this.source=source;}
     }
     private Button manual5asRead,live5asToggle;private TextView live5asStatus;private boolean manual5asWaiting,legacy5asRunning;private AtomicBoolean manual5asRequested,live5asEnabled;
-    private boolean config5asReady,config5asWaiting;private AtomicBoolean config5asRequested;
+    private boolean config5asReady,config5asWaiting;private AtomicReference<FiveAsRead> config5asRequested;
     private Spinner output5asSelector;private Button output5asStart,output5asStop;private TextView output5asStatus;
     private boolean output5asWaiting;private AtomicReference<Lucas5AsOutput> output5asRequested;private AtomicBoolean output5asCancel;
     private Spinner lock5asSelector;private Button lock5asStart,lock5asStop;private TextView lock5asStatus;
@@ -289,9 +297,10 @@ public final class MainActivity extends Activity {
         GREY=palette.grey;ORANGE=palette.warning;GREEN=palette.green;RED=palette.red;WHITE=palette.text;
         super.onCreate(b);
         manager=(UsbManager)getSystemService(USB_SERVICE);
-        if(b!=null){pendingCaptureExport=b.getString("pendingCaptureExport");pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
+        if(b!=null){pendingCaptureExport=b.getString("pendingCaptureExport");pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pending5asImportTarget=b.getBoolean("pending5asImportTarget");pending5asNamedExport=b.getString("pending5asNamedExport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
         createUi();
         if(b!=null){
+            restore5asDocuments(b);
             navCollapsed=b.getBoolean("navCollapsed",false);
             updateNavigationAppearance();
             showDesktopPage(b.getInt("desktopPage",OVERVIEW));
@@ -688,7 +697,8 @@ public final class MainActivity extends Activity {
         root=other5as;
         reference5asChoose=button(getString(R.string.ref_5as_choose));margin(root,reference5asChoose,-2);reference5asChoose.setOnClickListener(v->choose5asReference());
         reference5asStatus=label(getString(R.string.ref_5as_none),14,GREY);margin(root,reference5asStatus,-2);
-        reference5asClear=button(getString(R.string.ref_5as_remove));margin(root,reference5asClear,-2);reference5asClear.setOnClickListener(v->{reference5as=null;reference5asName=null;reference5asStatus.setText(getString(R.string.ref_5as_none));controls(active||pending!=null);});
+        reference5asClear=button(getString(R.string.ref_5as_remove));margin(root,reference5asClear,-2);reference5asClear.setOnClickListener(v->{reference5as=null;reference5asName=null;reference5asUri=null;reference5asStatus.setText(getString(R.string.ref_5as_none));controls(active||pending!=null);});
+        add5asDocumentControls(root);
         root=pageRoots[ANALYSIS];
         exportSession=button(getString(R.string.export_session));margin(root,exportSession,-2);
         exportStatus=label(getString(R.string.sessions_csv),14,GREY);margin(root,exportStatus,-2);
@@ -1585,7 +1595,7 @@ public final class MainActivity extends Activity {
     }
     /** Localised quick guide plus complete original French instructions. */
     private String auxHelp(boolean srs){
-        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as());
+        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit));
     }
     // Keep the enum object selected by the diagnostic code; translate only the displayed caption.
     private <T> ArrayAdapter<T> localizedSpinner(T[] items,java.util.function.Function<T,String> caption){
@@ -1776,6 +1786,12 @@ public final class MainActivity extends Activity {
             config5asButton.setOnClickListener(v->ask5asConfiguration());
             config5asEdit=button(getString(R.string.aux_edit));config5asEdit.setEnabled(false);margin(panel,config5asEdit,-2);config5asEdit.setOnClickListener(v->edit5asConfiguration());
             config5asCompare=button(getString(R.string.aux_compare));config5asCompare.setEnabled(false);margin(panel,config5asCompare,-2);config5asCompare.setOnClickListener(v->compare5asReference());
+            verify5as=button(getString(R.string.five_verify));verify5as.setEnabled(false);margin(panel,verify5as,-2);
+            verify5as.setOnClickListener(v->{if(verify5as.isEnabled()&&reference5as!=null)ask5asRead(new FiveAsRead(reference5as,null));});
+            recover5as=button(getString(R.string.five_recovery));recover5as.setEnabled(false);margin(panel,recover5as,-2);
+            recover5as.setOnClickListener(v->{if(recover5as.isEnabled()&&reference5as!=null&&target5as!=null)ask5asRead(new FiveAsRead(reference5as,target5as));});
+            apply5asTarget=button(getString(R.string.five_prepare_target));apply5asTarget.setEnabled(false);margin(panel,apply5asTarget,-2);
+            apply5asTarget.setOnClickListener(v->prepare5asTarget());
             margin(panel,label(getString(R.string.aux_outputs),16,WHITE),-2);
             output5asSelector=new Spinner(this);output5asSelector.setAdapter(localizedSpinner(Lucas5AsOutput.values(),v->getString(output5asTextId(v))));margin(panel,output5asSelector,-2);
             LinearLayout outputs=new LinearLayout(this);
@@ -1976,12 +1992,12 @@ public final class MainActivity extends Activity {
     }
     private void controls(boolean busy){
         refreshFileToolbar();
-        boolean cableIdle=!busy&&!simulationActive&&!exporting&&!analysisBusy&&pendingExport==null&&pendingCaptureExport==null&&!pending5asImport&&!pendingCommunicationImport&&!pendingMeasurementImport&&!contactCycle.active();
-        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pendingCaptureExport!=null||pending5asImport||pendingCommunicationImport||pendingMeasurementImport||cableBusy();
+        boolean cableIdle=!busy&&!simulationActive&&!exporting&&!analysisBusy&&pendingExport==null&&pendingCaptureExport==null&&!pending5asImport&&pending5asNamedExport==null&&!pendingCommunicationImport&&!pendingMeasurementImport&&!contactCycle.active();
+        busy=busy||simulationActive||exporting||analysisBusy||pendingExport!=null||pendingCaptureExport!=null||pending5asImport||pending5asNamedExport!=null||pendingCommunicationImport||pendingMeasurementImport||cableBusy();
         if(simulationButton!=null)simulationButton.setEnabled(simulationActive||!busy&&!changingTheme&&!contactCycle.active());
         adapter.setEnabled(!busy);family.setEnabled(!busy);refresh.setEnabled(!busy);refreshCable.setEnabled(!busy||cableMonitoring);themeButton.setEnabled(!busy&&!changingTheme);
         cableMonitorButton.setEnabled(cableIdle&&!cableBusy());cableOpenButton.setEnabled(cableIdle&&!cableBusy()&&!ports.isEmpty());
-        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);communicationSession.setEnabled(!busy);if(importMeasurements!=null)importMeasurements.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);
+        exportSession.setEnabled(!busy);analyzeSession.setEnabled(!busy);reportSession.setEnabled(!busy);communicationSession.setEnabled(!busy);if(importMeasurements!=null)importMeasurements.setEnabled(!busy);reference5asChoose.setEnabled(!busy);reference5asClear.setEnabled(!busy&&reference5as!=null);update5asDocumentControls(!busy);
         connect.setEnabled(!busy&&!ports.isEmpty());disconnect.setEnabled(simulationActive||busy&&activeFamily>=0);
         for(int i=0;i<2;i++){
             auxConnect[i].setEnabled(!busy&&!ports.isEmpty());
@@ -2062,7 +2078,7 @@ public final class MainActivity extends Activity {
         int n=index-4;auxStatus[n].setText(s);auxStatus[n].setTextColor(color);auxBar[n].setBackgroundColor(color);auxDetail[n].setText(message);
         if(n==0&&keysConnection!=null){keysConnection.setText(s);keysConnection.setTextColor(color);keysBar.setBackgroundColor(color);}
     }
-    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){show5asTable(null);showPlipTable(null);manual5asWaiting=false;if(manual5asRead!=null){manual5asRead.setEnabled(false);live5asToggle.setEnabled(false);live5asStatus.setText(getString(R.string.state_disconnected));}config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){showRc5Table(null);rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
+    private void clearFamily(int index){if(index<4)clearValues();else auxData[index-4].setText("--");if(index==4){show5asTable(null);showPlipTable(null);manual5asWaiting=false;if(manual5asRead!=null){manual5asRead.setEnabled(false);live5asToggle.setEnabled(false);live5asStatus.setText(getString(R.string.state_disconnected));}config5asReady=false;config5asWaiting=false;config5asApplyWaiting=false;config5asVerified=null;output5asWaiting=false;lock5asActive=false;lock5asWaiting=false;getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);observe5asWaiting=false;plip5asWaiting=false;plip5asActive=false;learning5asWaiting=false;learning5asActive=false;if(config5asButton!=null){config5asButton.setEnabled(false);config5asEdit.setEnabled(false);config5asCompare.setEnabled(false);verify5as.setEnabled(false);recover5as.setEnabled(false);apply5asTarget.setEnabled(false);output5asStart.setEnabled(false);output5asStop.setEnabled(false);output5asSelector.setEnabled(false);lock5asSelector.setEnabled(false);lock5asStart.setEnabled(false);lock5asStop.setEnabled(false);observe5asSelector.setEnabled(false);observe5asStart.setEnabled(false);observe5asFinish.setEnabled(false);plip5asStart.setEnabled(false);plip5asStop.setEnabled(false);plip5asReset.setEnabled(false);learning5asStart.setEnabled(false);learning5asFinish.setEnabled(false);}}if(index==5){showRc5Table(null);rc5ClearReady=false;rc5ClearWaiting=false;rc5Busy=false;if(rc5ClearButton!=null){rc5ClearButton.setEnabled(false);rc5ReadButton.setEnabled(false);rc5IdentityButton.setEnabled(false);rc5IdentityView.setText("--");rc5ReadStatus.setText("--");}}}
     private void clearValues(){
         desktopMode4Requested=false;if(desktopEnginePages!=null)desktopEnginePages.clear();
         legacy5asRunning=false;
@@ -2186,7 +2202,7 @@ public final class MainActivity extends Activity {
     }
     private static String usbKey(UsbSerialPort port){UsbDevice d=port.getDriver().getDevice();return d.getDeviceName()+":"+d.getDeviceId()+":"+port.getDriver().getPorts().indexOf(port);}
     private void requestConnection(int selectedFamily){
-        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pendingCaptureExport!=null||pending5asImport||pendingCommunicationImport||pendingMeasurementImport||cableBusy()||ports.isEmpty())return;
+        if(active||pending!=null||simulationActive||exporting||analysisBusy||pendingExport!=null||pendingCaptureExport!=null||pending5asImport||pending5asNamedExport!=null||pendingCommunicationImport||pendingMeasurementImport||cableBusy()||ports.isEmpty())return;
         int n=adapter.getSelectedItemPosition();if(n<0||n>=ports.size())return;
         UsbSerialPort selected=ports.get(n);UsbDevice d=selected.getDriver().getDevice();
         if(contactCycle.active()&&(contactCycle.phase()!=RoscoContactCycle.Phase.AWAIT_RECONNECT||!contactCycle.matches(selectedFamily,usbKey(selected)))){cycleStatus.setText("Cycle en cours : conserver le même calculateur et port, ou annuler le cycle.");return;}
@@ -2209,7 +2225,7 @@ public final class MainActivity extends Activity {
         AtomicBoolean request2j=new AtomicBoolean(false);clear2jRequested=request2j;
         AtomicBoolean request3=new AtomicBoolean(false);clear3Requested=request3;
         AtomicBoolean manual5asRequest=new AtomicBoolean(false),live5asPoll=new AtomicBoolean(true);manual5asRequested=manual5asRequest;live5asEnabled=live5asPoll;
-        AtomicBoolean config5asRequest=new AtomicBoolean(false);config5asRequested=config5asRequest;
+        AtomicReference<FiveAsRead> config5asRequest=new AtomicReference<>();config5asRequested=config5asRequest;
         AtomicReference<Named5asChange> config5asApplyRequest=new AtomicReference<>();config5asApplyRequested=config5asApplyRequest;
         AtomicReference<Lucas5AsOutput> output5asRequest=new AtomicReference<>();output5asRequested=output5asRequest;
         AtomicBoolean output5asAbort=new AtomicBoolean(false);output5asCancel=output5asAbort;
@@ -2548,15 +2564,18 @@ public final class MainActivity extends Activity {
                             }
                             Lucas5AsStatusSample.Input chosen=observe5asRequest.getAndSet(null);
                             if(chosen!=null){observe5as=new Lucas5AsInputObservation(chosen,Wire.now());journal.accept("OBSERVATION 5AS "+chosen.label+" : début");}
-                            if(config5asRequest.getAndSet(false)){
+                            FiveAsRead read5as=config5asRequest.getAndSet(null);
+                            if(read5as!=null){
                                 post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Lecture exclusive USB");auxData[0].setText("Lecture d’état suspendue");show5asTable(null);}});
                                 Lucas5AsSession.ConfigurationResult result=ecu.readConfiguration();
-                                journal.accept("CONFIGURATION 5AS "+result.message);journal.outcome("CONFIGURATION 5AS "+result.message);
+                                Lucas5AsNamedSettings actual5as=result.configuration==null?null:result.configuration.namedSettings();
+                                String inspection5as=describe5asRead(read5as,actual5as);
+                                journal.accept("CONFIGURATION 5AS "+result.message+inspection5as);journal.outcome("CONFIGURATION 5AS "+result.message+inspection5as);
                                 Lucas5AsStatusSample recovered5as=ecu.lastStatus();if(recovered5as!=null){journal.sample(familyName,recovered5as.receivedAtMs,recovered5as.values());journal.diagnostic(recovered5as.receivedAtMs,recovered5as.describe());}
                                 String saved=result.configuration==null?"":journal.save5asSettings(result.configuration)?"\nSauvegarde des six paramètres dans la session.":"\nSauvegarde locale impossible.";
                                 post(()->{
                                     if(cancelled.get()||config5asRequested!=config5asRequest)return;
-                                    config5asStatus.setText(result.message+saved);auxData[0].setText(result.normalStatus);show5asTable(recovered5as);
+                                    config5asStatus.setText(result.message+saved+inspection5as);auxData[0].setText(result.normalStatus);show5asTable(recovered5as);
                                     setFamilyStatus(4,getString(R.string.state_connected),GREEN,"Lucas 5AS / USB — état normal rétabli");
                                     config5asVerified=result.configuration==null?null:result.configuration.namedSettings();
                                     config5asWaiting=false;config5asReady=true;update5asConfiguration();
@@ -2564,16 +2583,16 @@ public final class MainActivity extends Activity {
                             }
                             Named5asChange change5as=config5asApplyRequest.getAndSet(null);
                             if(change5as!=null&&!cancelled.get()){
-                                String backup=journal.save5asReference(change5as.original);
+                                String backup=journal.save5asPreparation(change5as.original,change5as.target);
                                 if(backup==null){
-                                    String message="Sauvegarde de référence impossible ; aucune écriture envoyée.";
+                                    String message="Sauvegarde originale et cible incomplète ; aucune écriture envoyée.";
                                     journal.accept(message);journal.outcome(message);
                                     post(()->{
                                         if(cancelled.get()||config5asApplyRequested!=config5asApplyRequest)return;
                                         config5asStatus.setText(message);config5asWaiting=false;config5asApplyWaiting=false;config5asReady=true;update5asConfiguration();
                                     });
                                 }else{
-                                    String intent="APPLICATION 5AS demandée ; référence avant écriture "+backup+" ; cible : "+change5as.source+"\n"+change5as.original.differencesTo(change5as.target);
+                                    String intent="APPLICATION 5AS demandée ; paire de documents avant/cible "+backup+" ; cible : "+change5as.source+"\n"+change5as.original.differencesTo(change5as.target);
                                     journal.accept(intent);journal.outcome(intent);
                                     post(()->{if(!cancelled.get()){setFamilyStatus(4,"Configuration",ORANGE,"Application des paramètres nommés");auxData[0].setText("Lecture d’état suspendue");show5asTable(null);}});
                                     Lucas5AsSession.ApplyConfigurationResult applied;
@@ -3209,7 +3228,7 @@ public final class MainActivity extends Activity {
         boolean liveSession=active&&activeFamily==4&&stop!=null&&!stop.get();
         boolean free=liveSession&&config5asReady&&!manual5asWaiting&&!config5asWaiting&&!output5asWaiting&&!observe5asWaiting&&!learning5asWaiting&&!learning5asActive&&!plip5asWaiting&&!plip5asActive&&!lock5asActive&&!lock5asWaiting;
         manual5asRead.setEnabled(free);live5asToggle.setEnabled(free);live5asToggle.setText(getString(live5asEnabled!=null&&live5asEnabled.get()?R.string.fiveas_pause:R.string.fiveas_resume));
-        config5asButton.setEnabled(free);config5asEdit.setEnabled(free&&config5asVerified!=null);config5asCompare.setEnabled(free&&config5asVerified!=null&&reference5as!=null);output5asSelector.setEnabled(free);output5asStart.setEnabled(free);
+        config5asButton.setEnabled(free);config5asEdit.setEnabled(free&&config5asVerified!=null);config5asCompare.setEnabled(free&&config5asVerified!=null&&reference5as!=null);verify5as.setEnabled(free&&reference5as!=null);recover5as.setEnabled(free&&reference5as!=null&&target5as!=null);apply5asTarget.setEnabled(free&&config5asVerified!=null&&target5as!=null);output5asSelector.setEnabled(free);output5asStart.setEnabled(free);
         output5asStop.setEnabled(liveSession&&output5asWaiting&&output5asCancel!=null&&!output5asCancel.get());
         lock5asSelector.setEnabled(free);lock5asStart.setEnabled(free);lock5asStop.setEnabled(liveSession&&(lock5asActive||lock5asWaiting)&&lock5asStopRequested!=null&&!lock5asStopRequested.get());
         observe5asSelector.setEnabled(free);observe5asStart.setEnabled(free);observe5asFinish.setEnabled(liveSession&&observe5asWaiting&&observe5asStop!=null&&!observe5asStop.get());
@@ -3281,6 +3300,11 @@ public final class MainActivity extends Activity {
                 abort.set(false);output5asWaiting=true;output5asStatus.setText("Test demandé");update5asConfiguration();request.set(output);
             }).show();
     }
+    private void prepare5asTarget(){
+        if(!apply5asTarget.isEnabled()||config5asVerified==null||target5as==null||stop==null||stop.get())return;
+        if(config5asVerified.same(target5as)){showHelpText(getString(R.string.five_prepare_target),getString(R.string.five_match));return;}
+        confirm5asChange(stop,config5asApplyRequested,config5asVerified,target5as,target5asName);
+    }
     private void compare5asReference(){
         if(!config5asCompare.isEnabled()||config5asVerified==null||reference5as==null||stop==null||stop.get())return;
         final Lucas5AsNamedSettings original=config5asVerified,target=reference5as;final String source=reference5asName;
@@ -3297,28 +3321,33 @@ public final class MainActivity extends Activity {
     private void edit5asConfiguration(){
         if(!config5asEdit.isEnabled()||config5asVerified==null||stop==null||stop.get()||config5asApplyRequested==null)return;
         final Lucas5AsNamedSettings original=config5asVerified;final AtomicBoolean token=stop;final AtomicReference<Named5asChange> request=config5asApplyRequested;
+        show5asNamedForm(original,()->token==stop&&!token.get()&&request==config5asApplyRequested&&original==config5asVerified&&config5asEdit.isEnabled(),target->{
+            if(original.same(target)){showHelpText(getString(R.string.aux_configuration),getString(R.string.five_match));return;}
+            confirm5asChange(token,request,original,target,"édition manuelle");
+        });
+    }
+    private void show5asNamedForm(Lucas5AsNamedSettings original,java.util.function.BooleanSupplier available,java.util.function.Consumer<Lucas5AsNamedSettings> callback){
         ScrollView scroll=new ScrollView(this);LinearLayout form=column();form.setPadding(dp(16),dp(10),dp(16),dp(6));scroll.addView(form);
-        CheckBox hazards=new CheckBox(this);hazards.setText("Clignotants sur alarme");hazards.setChecked(original.flashHazards);
-        CheckBox lowLed=new CheckBox(this);lowLed.setText("LED pile faible au déverrouillage");lowLed.setChecked(original.lowBatteryLed);
-        CheckBox doublePress=new CheckBox(this);doublePress.setText("Double appui pile faible au déverrouillage");doublePress.setChecked(original.lowBatteryDoublePress);
-        CheckBox bonnet=new CheckBox(this);bonnet.setText("Capot à la masse quand ouvert");bonnet.setChecked(original.bonnetGroundedWhenOpen);
+        CheckBox hazards=new CheckBox(this);hazards.setText(R.string.five_hazards);hazards.setChecked(original.flashHazards);
+        CheckBox lowLed=new CheckBox(this);lowLed.setText(R.string.five_low_led);lowLed.setChecked(original.lowBatteryLed);
+        CheckBox doublePress=new CheckBox(this);doublePress.setText(R.string.five_double_press);doublePress.setChecked(original.lowBatteryDoublePress);
+        CheckBox bonnet=new CheckBox(this);bonnet.setText(R.string.five_bonnet);bonnet.setChecked(original.bonnetGroundedWhenOpen);
         for(CheckBox check:new CheckBox[]{hazards,lowLed,doublePress,bonnet})margin(form,check,-2);
-        TextView disarmedLabel=new TextView(this);disarmedLabel.setText("Motif LED désarmé (0–255)");margin(form,disarmedLabel,-2);
+        TextView disarmedLabel=new TextView(this);disarmedLabel.setText(R.string.five_led_off);margin(form,disarmedLabel,-2);
         EditText disarmed=new EditText(this);disarmed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);disarmed.setText(Integer.toString(original.disarmedPattern));margin(form,disarmed,-2);
-        TextView armedLabel=new TextView(this);armedLabel.setText("Motif LED armé (0–255)");margin(form,armedLabel,-2);
+        TextView armedLabel=new TextView(this);armedLabel.setText(R.string.five_led_on);margin(form,armedLabel,-2);
         EditText armed=new EditText(this);armed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);armed.setText(Integer.toString(original.armedPattern));margin(form,armed,-2);
-        TextView hint=new TextView(this);hint.setText("Motifs nommés du logiciel PC. Vérifier la compatibilité avec le montage réel. Cette étape prépare uniquement la cible.");margin(form,hint,-2);
-        android.app.AlertDialog edit=new android.app.AlertDialog.Builder(this).setTitle("Paramètres nommés 5AS").setView(scroll).setNegativeButton("Annuler",null).setPositiveButton("Prévisualiser",null).create();
+        TextView hint=new TextView(this);hint.setText(R.string.five_local_only);margin(form,hint,-2);
+        android.app.AlertDialog edit=new android.app.AlertDialog.Builder(this).setTitle(R.string.aux_configuration).setView(scroll).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create();
         edit.setOnShowListener(d->edit.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            if(token!=stop||token.get()||request!=config5asApplyRequested||original!=config5asVerified||!config5asEdit.isEnabled()){edit.dismiss();return;}
+            if(!available.getAsBoolean()){edit.dismiss();return;}
             int off,on;
             try{off=Integer.parseInt(disarmed.getText().toString());if(off<0||off>255)throw new NumberFormatException();}
-            catch(NumberFormatException ex){disarmed.setError("Valeur de 0 à 255");return;}
+            catch(NumberFormatException ex){disarmed.setError("0–255");return;}
             try{on=Integer.parseInt(armed.getText().toString());if(on<0||on>255)throw new NumberFormatException();}
-            catch(NumberFormatException ex){armed.setError("Valeur de 0 à 255");return;}
+            catch(NumberFormatException ex){armed.setError("0–255");return;}
             Lucas5AsNamedSettings target=new Lucas5AsNamedSettings(hazards.isChecked(),lowLed.isChecked(),doublePress.isChecked(),bonnet.isChecked(),off,on);
-            edit.dismiss();if(original.same(target)){showHelpText("Configuration 5AS","Aucune différence. Aucune écriture demandée.");return;}
-            confirm5asChange(token,request,original,target,"édition manuelle");
+            edit.dismiss();callback.accept(target);
         }));edit.show();
     }
     private void confirm5asChange(AtomicBoolean token,AtomicReference<Named5asChange> request,Lucas5AsNamedSettings original,Lucas5AsNamedSettings target,String source){
@@ -3326,7 +3355,7 @@ public final class MainActivity extends Activity {
         android.app.AlertDialog confirmation=new android.app.AlertDialog.Builder(this).setTitle("Confirmer l’application au 5AS")
             .setMessage("Cible : "+source+"\n\n"+original.differencesTo(target)+"\n\nMotif désarmé cible : "+Lucas5AsConfiguration.ledTiming(target.disarmedPattern).describe()
                 +"\nMotif armé cible : "+Lucas5AsConfiguration.ledTiming(target.armedPattern).describe()
-                +"\n\nUne sauvegarde nommée est créée, la référence est relue deux fois, les bits non concernés sont conservés et chaque écriture est vérifiée. Aucune répétition automatique si une réponse manque. Retour normal et nouvelle lecture avant toute autre modification.")
+                +"\n\nDeux sauvegardes nommées (avant et cible) sont créées, la référence est relue deux fois, les bits non concernés sont conservés et chaque écriture est vérifiée. Aucune répétition automatique si une réponse manque. Retour normal et nouvelle lecture avant toute autre modification.")
             .setView(verified).setNegativeButton("Annuler",null).setPositiveButton("Appliquer",(d,i)->{
                 if(!verified.isChecked()||token!=stop||token.get()||request!=config5asApplyRequested||original!=config5asVerified||!config5asEdit.isEnabled())return;
                 config5asVerified=null;config5asWaiting=true;config5asApplyWaiting=true;config5asReady=false;config5asStatus.setText("Application demandée — sauvegarde et vérification en attente");
@@ -3334,15 +3363,34 @@ public final class MainActivity extends Activity {
             }).create();
         confirmation.setOnShowListener(d->{Button positive=confirmation.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});confirmation.show();
     }
-    private void ask5asConfiguration(){
+    private void ask5asConfiguration(){ask5asRead(new FiveAsRead(null,null));}
+    private void ask5asRead(FiveAsRead operation){
         if(!config5asButton.isEnabled()||config5asRequested==null||stop==null||stop.get())return;
-        AtomicBoolean token=stop,request=config5asRequested;
-        new android.app.AlertDialog.Builder(this).setTitle("Lire la configuration 5AS")
-            .setMessage("Véhicule immobilisé, contact stable. Les lectures d’état sont suspendues. Le même port USB est rouvert pour lire les paramètres nommés deux fois, puis pour récupérer la session normale. Aucune écriture. Si le retour échoue, une reconnexion est nécessaire.")
-            .setNegativeButton("Annuler",null).setPositiveButton("Lire",(d,i)->{
+        AtomicBoolean token=stop;AtomicReference<FiveAsRead> request=config5asRequested;
+        int title=operation.original==null?R.string.aux_configuration:operation.target==null?R.string.five_verify:R.string.five_recovery;
+        new android.app.AlertDialog.Builder(this).setTitle(title)
+            .setMessage(getString(R.string.five_fresh_read))
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
                 if(token!=stop||request!=config5asRequested||token.get()||!config5asButton.isEnabled())return;
-                config5asVerified=null;config5asWaiting=true;config5asReady=false;config5asStatus.setText("Lecture demandée — résultat en attente");update5asConfiguration();request.set(true);
+                config5asVerified=null;config5asWaiting=true;config5asReady=false;config5asStatus.setText(getString(R.string.fiveas_pending));update5asConfiguration();request.set(operation);
             }).show();
+    }
+    private String describe5asRead(FiveAsRead operation,Lucas5AsNamedSettings actual){
+        if(operation.original==null)return "";
+        StringBuilder text=new StringBuilder("\n\n");
+        if(actual==null)return text.append(getString(R.string.five_unavailable)).toString();
+        if(operation.target==null){
+            text.append(getString(operation.original.same(actual)?R.string.five_match:R.string.five_mismatch));
+            return text.append('\n').append(operation.original.differencesTo(actual)).toString();
+        }
+        Lucas5AsRecovery.State state=Lucas5AsRecovery.classify(operation.original,operation.target,actual);
+        int[] states={R.string.five_unavailable,R.string.five_original,R.string.five_target_match,R.string.five_mixed,R.string.five_unexpected,R.string.five_identical};
+        text.append(getString(states[state.ordinal()])).append("\n\n");
+        String[] names={getString(R.string.five_hazards),getString(R.string.five_low_led),getString(R.string.five_double_press),getString(R.string.five_bonnet),getString(R.string.five_led_off),getString(R.string.five_led_on)};
+        String[][] rows=Lucas5AsRecovery.rows(operation.original,operation.target,actual);
+        text.append(getString(R.string.five_recovery_columns)).append('\n');
+        for(int i=0;i<rows.length;i++)text.append(names[i]).append(" : ").append(android.text.TextUtils.join(" / ",rows[i])).append('\n');
+        return text.append(getString(R.string.five_recovery_limit)).toString();
     }
     private void updateRc5Clear(){
         boolean free=active&&activeFamily==5&&stop!=null&&!stop.get()&&!rc5ClearWaiting&&!rc5Busy;
@@ -3845,49 +3893,91 @@ public final class MainActivity extends Activity {
         for(int i=0;i<6;i++)text.append('\n').append("DTC ").append(i).append(" : ").append(sample.dtcGroup(i).description());
         return text.toString();
     }
-    private void choose5asReference(){
+
+    private void add5asDocumentControls(LinearLayout panel){
+        margin(panel,label(getString(R.string.five_documents),16,ORANGE),-2);
+        target5asChoose=button(getString(R.string.five_choose_target));margin(panel,target5asChoose,-2);
+        target5asChoose.setOnClickListener(v->choose5asReference(true));
+        target5asStatus=label(getString(R.string.five_no_target),14,GREY);margin(panel,target5asStatus,-2);
+        target5asClear=button(getString(R.string.five_remove_target));margin(panel,target5asClear,-2);
+        target5asClear.setOnClickListener(v->{if(analysisAvailable()){target5as=null;target5asName=null;target5asUri=null;update5asDocumentStatus();controls(false);}});
+        local5asCompare=button(getString(R.string.five_compare_local));margin(panel,local5asCompare,-2);
+        local5asCompare.setOnClickListener(v->{if(analysisAvailable()&&reference5as!=null&&target5as!=null)showHelpText(getString(R.string.five_compare_local),
+            reference5asName+" → "+target5asName+"\n\n"+reference5as.differencesTo(target5as)+"\n\n"+getString(R.string.five_local_only));});
+        local5asEdit=button(getString(R.string.five_edit_local));margin(panel,local5asEdit,-2);
+        local5asEdit.setOnClickListener(v->edit5asLocalTarget());
+        local5asExport=button(getString(R.string.five_save_target));margin(panel,local5asExport,-2);
+        local5asExport.setOnClickListener(v->export5asNamedTarget());
+        history5as=button(getString(R.string.five_history_local));margin(panel,history5as,-2);
+        history5as.setOnClickListener(v->choose5asHistory());
+        margin(panel,label(getString(R.string.five_history_limit),12,GREY),-2);
+        margin(panel,label(getString(R.string.five_local_only),12,GREY),-2);
+    }
+    private void update5asDocumentControls(boolean idle){
+        if(target5asChoose==null)return;
+        boolean allowed=idle&&analysisAvailable();
+        target5asChoose.setEnabled(allowed);target5asClear.setEnabled(allowed&&target5as!=null);
+        local5asEdit.setEnabled(allowed&&(target5as!=null||reference5as!=null));
+        local5asCompare.setEnabled(allowed&&reference5as!=null&&target5as!=null);
+        local5asExport.setEnabled(allowed&&target5as!=null);history5as.setEnabled(allowed);
+    }
+    private void update5asDocumentStatus(){
+        reference5asStatus.setText(reference5as==null?getString(R.string.ref_5as_none):getString(R.string.five_reference_doc,reference5asName));
+        target5asStatus.setText(target5as==null?getString(R.string.five_no_target):getString(R.string.five_target_doc,target5asName));
+    }
+    private void save5asDocuments(Bundle out){
+        out.putString("fiveReference",reference5as==null?null:reference5as.snapshot());out.putString("fiveReferenceName",reference5asName);out.putString("fiveReferenceUri",reference5asUri);
+        out.putString("fiveTarget",target5as==null?null:target5as.snapshot());out.putString("fiveTargetName",target5asName);out.putString("fiveTargetUri",target5asUri);
+    }
+    private void restore5asDocuments(Bundle in){
+        try{String value=in.getString("fiveReference");if(value!=null){reference5as=Lucas5AsNamedSnapshot.parse(value);reference5asName=in.getString("fiveReferenceName");reference5asUri=in.getString("fiveReferenceUri");}}catch(IOException ignored){}
+        try{String value=in.getString("fiveTarget");if(value!=null){target5as=Lucas5AsNamedSnapshot.parse(value);target5asName=in.getString("fiveTargetName");target5asUri=in.getString("fiveTargetUri");}}catch(IOException ignored){}
+        update5asDocumentStatus();
+    }
+    private void set5asDocument(boolean target,Lucas5AsNamedSettings settings,String name,String uri){
+        if(target){target5as=settings;target5asName=name;target5asUri=uri;}
+        else{reference5as=settings;reference5asName=name;reference5asUri=uri;}
+        update5asDocumentStatus();
+    }
+    private void choose5asReference(){choose5asReference(false);}
+    private void choose5asReference(boolean target){
         if(!analysisAvailable())return;
-        List<String> sessions=SessionArchive.list(sessionsRoot());
+        List<String> sessions=SessionArchive.listFamily(sessionsRoot(),"LUCAS_5AS");
         List<String> options=new ArrayList<>();options.add(getString(R.string.ref_5as_import));options.addAll(sessions);
-        new android.app.AlertDialog.Builder(this).setTitle(getString(R.string.ref_5as_choose))
-            .setItems(options.toArray(new String[0]),(d,i)->{if(i==0)start5asImport();else list5asReferences(sessions.get(i-1));})
+        new android.app.AlertDialog.Builder(this).setTitle(target?R.string.five_choose_target:R.string.ref_5as_choose)
+            .setItems(options.toArray(new String[0]),(d,i)->{if(i==0)start5asImport(target);else list5asReferences(sessions.get(i-1),target);})
             .setNegativeButton(android.R.string.cancel,null).show();
     }
-    private void start5asImport(){
+    private void start5asImport(boolean target){
         if(!analysisAvailable())return;
-        pending5asImport=true;controls(false);
+        pending5asImport=true;pending5asImportTarget=target;controls(false);
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*"); // The strict parser validates contents, not a provider MIME claim.
         try{startActivityForResult(intent,IMPORT_5AS);}
-        catch(RuntimeException e){pending5asImport=false;controls(false);showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));}
+        catch(RuntimeException e){pending5asImport=false;pending5asImportTarget=false;controls(false);showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));}
     }
     private void finish5asImport(int resultCode,Intent data){
-        boolean requested=pending5asImport;pending5asImport=false;
-        if(!requested||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){
-            controls(active||pending!=null);return;
-        }
+        boolean requested=pending5asImport,target=pending5asImportTarget;pending5asImport=false;pending5asImportTarget=false;
+        if(!requested||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){controls(active||pending!=null);return;}
         android.net.Uri uri=data.getData();
         analysisBusy=true;long epoch=++analysisEpoch;controls(false);
         worker.execute(()->{
             Lucas5AsNamedSettings settings=null;
-            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
-                settings=Lucas5AsNamedSnapshot.readDocument(in);
-            }catch(IOException|RuntimeException e){/* Untrusted document; keep existing reference. */}
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){settings=Lucas5AsNamedSnapshot.readDocument(in);}
+            catch(IOException|RuntimeException e){/* Untrusted document; keep existing reference. */}
             final Lucas5AsNamedSettings result=settings;
             post(()->{
-                analysisBusy=false;controls(active||pending!=null);
-                if(epoch!=analysisEpoch)return;
-                if(result==null)showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));
-                else{
-                    reference5as=result;reference5asName=getString(R.string.ref_5as_imported);
-                    reference5asStatus.setText(getString(R.string.ref_5as_import_ready));
-                    controls(active||pending!=null);
+                analysisBusy=false;
+                if(epoch==analysisEpoch){
+                    if(result==null)showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));
+                    else set5asDocument(target,result,getString(R.string.ref_5as_imported),uri.toString());
                 }
+                controls(active||pending!=null);
             });
         });
     }
-    private void list5asReferences(String name){
+    private void list5asReferences(String name,boolean target){
         if(!analysisAvailable())return;
         analysisBusy=true;long epoch=++analysisEpoch;controls(false);
         worker.execute(()->{
@@ -3897,14 +3987,14 @@ public final class MainActivity extends Activity {
             post(()->{
                 analysisBusy=false;controls(active||pending!=null);
                 if(epoch!=analysisEpoch)return;
-                if(result==null){showHelpText("Sauvegarde 5AS",failure);return;}
-                if(result.isEmpty()){showHelpText("Sauvegarde 5AS","Aucune sauvegarde nommée exploitable dans cette session.");return;}
-                new android.app.AlertDialog.Builder(this).setTitle("Sauvegarde de référence")
-                    .setItems(result.toArray(new String[0]),(d,i)->load5asReference(name,result.get(i))).setNegativeButton("Annuler",null).show();
+                if(result==null){showHelpText(getString(R.string.five_documents),failure);return;}
+                if(result.isEmpty()){showHelpText(getString(R.string.five_documents),getString(R.string.five_no_documents));return;}
+                new android.app.AlertDialog.Builder(this).setTitle(target?R.string.five_choose_target:R.string.ref_5as_choose)
+                    .setItems(result.toArray(new String[0]),(d,i)->load5asReference(name,result.get(i),target)).setNegativeButton(android.R.string.cancel,null).show();
             });
         });
     }
-    private void load5asReference(String name,String file){
+    private void load5asReference(String name,String file,boolean target){
         if(!analysisAvailable())return;
         analysisBusy=true;long epoch=++analysisEpoch;controls(false);
         worker.execute(()->{
@@ -3914,12 +4004,62 @@ public final class MainActivity extends Activity {
             post(()->{
                 analysisBusy=false;
                 if(epoch==analysisEpoch){
-                    if(result==null)showHelpText("Sauvegarde 5AS non chargée",failure);
-                    else{reference5as=result;reference5asName=name+" / "+file;reference5asStatus.setText("Référence locale : "+reference5asName+"\nConnecter le boîtier et lire sa configuration pour comparer. Aucune commande envoyée.");}
+                    if(result==null)showHelpText(getString(R.string.five_documents),failure);
+                    else set5asDocument(target,result,name+" / "+file,null);
                 }
                 controls(active||pending!=null);
             });
         });
+    }
+    private void edit5asLocalTarget(){
+        if(!analysisAvailable())return;
+        Lucas5AsNamedSettings initial=target5as!=null?target5as:reference5as;
+        if(initial==null)return;
+        show5asNamedForm(initial,()->analysisAvailable(),draft->{
+            new android.app.AlertDialog.Builder(this).setTitle(R.string.five_edit_local)
+                .setMessage(initial.differencesTo(draft)+"\n\n"+getString(R.string.five_local_only))
+                .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                    if(!analysisAvailable())return;
+                    set5asDocument(true,draft,getString(R.string.five_draft),null);controls(false);
+                }).show();
+        });
+    }
+    private void export5asNamedTarget(){
+        if(!analysisAvailable()||target5as==null)return;
+        pending5asNamedExport=target5as.snapshot();controls(false);
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");intent.putExtra(Intent.EXTRA_TITLE,"Lucas5AS-cible-"+UUID.randomUUID().toString().substring(0,8)+".json");
+        try{startActivityForResult(intent,EXPORT_5AS_NAMED);}
+        catch(RuntimeException e){pending5asNamedExport=null;controls(false);showHelpText(getString(R.string.five_save_target),getString(R.string.five_save_failed));}
+    }
+    private void finish5asNamedExport(int resultCode,Intent data){
+        String snapshot=pending5asNamedExport;pending5asNamedExport=null;
+        if(snapshot==null||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){controls(active||pending!=null);return;}
+        android.net.Uri uri=data.getData();
+        if(uri.toString().equals(reference5asUri)||uri.toString().equals(target5asUri)){
+            controls(false);showHelpText(getString(R.string.five_save_target),getString(R.string.five_save_failed));return;
+        }
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            boolean saved=false;
+            try{
+                Lucas5AsNamedSettings valid=Lucas5AsNamedSnapshot.parse(snapshot);
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)throw new IOException("Destination");
+                    out.write(valid.snapshot().getBytes(java.nio.charset.StandardCharsets.UTF_8));out.flush();
+                }
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){saved=valid.same(Lucas5AsNamedSnapshot.readDocument(in));}
+            }catch(IOException|RuntimeException ignored){}
+            final boolean ok=saved;post(()->{analysisBusy=false;controls(active||pending!=null);if(epoch==analysisEpoch)showHelpText(getString(R.string.five_save_target),getString(ok?R.string.five_saved:R.string.five_save_failed));});
+        });
+    }
+    private void choose5asHistory(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.listFamily(sessionsRoot(),"LUCAS_5AS");
+        if(sessions.isEmpty()){showHelpText(getString(R.string.five_history_local),getString(R.string.sessions_empty));return;}
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.five_history_local).setItems(sessions.toArray(new String[0]),(d,i)->{
+            if(analysisAvailable()){showDesktopPage(ANALYSIS);loadReport(sessions.get(i));}
+        }).setNegativeButton(android.R.string.cancel,null).show();
     }
     private void chooseReportSession(){
         if(!analysisAvailable())return;
@@ -3946,7 +4086,7 @@ public final class MainActivity extends Activity {
             });
         });
     }
-    private boolean analysisAvailable(){return !captureBusy&&!active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&pendingCaptureExport==null&&!pending5asImport&&!pendingCommunicationImport&&!pendingMeasurementImport&&!cableBusy()&&!destroyed;}
+    private boolean analysisAvailable(){return !captureBusy&&!active&&!simulationActive&&pending==null&&!exporting&&!analysisBusy&&pendingExport==null&&pendingCaptureExport==null&&!pending5asImport&&pending5asNamedExport==null&&!pendingCommunicationImport&&!pendingMeasurementImport&&!cableBusy()&&!destroyed;}
     private String measurementTitle(SessionAnalysis.Key key){
         if(key.family.startsWith("WINDOWS_"))return key.measurement+" — "+key.family;
         String title=key.family.equals("LUCAS_5AS")?Lucas5AsStatusSample.labelForKey(key.measurement):measurementTitles.get(key.measurement);
@@ -4160,13 +4300,14 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        super.onSaveInstanceState(out);out.putString("pendingCaptureExport",pendingCaptureExport);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);out.putBoolean("pendingMeasurementImport",pendingMeasurementImport);
+        super.onSaveInstanceState(out);out.putString("pendingCaptureExport",pendingCaptureExport);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pending5asImportTarget",pending5asImportTarget);out.putString("pending5asNamedExport",pending5asNamedExport);save5asDocuments(out);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);out.putBoolean("pendingMeasurementImport",pendingMeasurementImport);
         out.putBoolean("navCollapsed",navCollapsed);out.putInt("desktopPage",currentPage);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==EXPORT_CAPTURE){finishCaptureExport(resultCode,data);return;}
         if(requestCode==IMPORT_5AS){finish5asImport(resultCode,data);return;}
+        if(requestCode==EXPORT_5AS_NAMED){finish5asNamedExport(resultCode,data);return;}
         if(requestCode==IMPORT_COMMUNICATION){finishCommunicationImport(resultCode,data);return;}
         if(requestCode==IMPORT_MEASUREMENTS){finishMeasurementImport(resultCode,data);return;}
         if(requestCode!=EXPORT_SESSION)return;

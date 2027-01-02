@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">Haube offen an Masse</string>
+    <string name="five_choose_target">Zielkonfiguration wählen</string>
+    <string name="five_compare_local">Lokale Dokumente vergleichen</string>
+    <string name="five_documents">5AS-Konfigurationsdateien</string>
+    <string name="five_double_press">Doppeldruck bei schwacher Batterie</string>
+    <string name="five_draft">Offline-Zielentwurf</string>
+    <string name="five_edit_local">Ziel offline vorbereiten</string>
+    <string name="five_fresh_read">Exklusiver Zugriff auf denselben USB-Port, doppelte Lesung und Normalbetrieb. Fahrzeug sichern, stabile Versorgung. Kein Schreiben.</string>
+    <string name="five_hazards">Warnblinker bei Alarm</string>
+    <string name="five_history_limit">Nur lokale Android-Protokolle. Interne 5AS-Historien sind im PC-Programm nicht dokumentiert.</string>
+    <string name="five_history_local">5AS-Sitzungsverlauf</string>
+    <string name="five_identical">Referenzen identisch, Lesung stimmt überein</string>
+    <string name="five_led_off">LED-Muster unscharf (0–255)</string>
+    <string name="five_led_on">LED-Muster scharf (0–255)</string>
+    <string name="five_local_only">Lokale Datei mit sechs Einstellungen. Kein ECU-Dialog, keine Schlüssel oder Identität.</string>
+    <string name="five_low_led">LED bei schwacher Batterie</string>
+    <string name="five_match">Konfiguration stimmt überein</string>
+    <string name="five_mismatch">Konfiguration weicht ab</string>
+    <string name="five_mixed">Gemischter Zustand: Original und Ziel</string>
+    <string name="five_no_documents">Keine benannte Datei in dieser Sitzung.</string>
+    <string name="five_no_target">Kein Ziel gewählt</string>
+    <string name="five_original">Originalzustand erkannt</string>
+    <string name="five_prepare_target">Anwendung des Ziels vorbereiten</string>
+    <string name="five_recovery">Wiederanlauf nach Unterbrechung prüfen</string>
+    <string name="five_recovery_columns">Original / Ziel / Gelesen</string>
+    <string name="five_recovery_limit">Nur sechs Einstellungen; kein Identitäts- oder Kopplungsnachweis. Keine automatische Wiederherstellung.</string>
+    <string name="five_reference_doc">Original: %1$s</string>
+    <string name="five_remove_target">Lokales Ziel entfernen</string>
+    <string name="five_save_failed">Speicherung nicht bestätigt oder Ziel abgelehnt.</string>
+    <string name="five_save_target">Ziel-JSON exportieren</string>
+    <string name="five_saved">Datei gespeichert und erneut gelesen.</string>
+    <string name="five_target_doc">Ziel: %1$s</string>
+    <string name="five_target_match">Zielzustand erkannt</string>
+    <string name="five_unavailable">Lesung nicht verfügbar: Ergebnis unbestimmt</string>
+    <string name="five_unexpected">Unerwarteter Wert: nicht automatisch wiederholen</string>
+    <string name="five_verify">Referenz durch neue Lesung prüfen</string>
+</resources>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_bonnet">Cofano aperto a massa</string>
+    <string name="five_choose_target">Scegli configurazione di destinazione</string>
+    <string name="five_compare_local">Confronta documenti locali</string>
+    <string name="five_documents">Documenti di configurazione 5AS</string>
+    <string name="five_double_press">Doppia pressione batteria scarica</string>
+    <string name="five_draft">Destinazione preparata offline</string>
+    <string name="five_edit_local">Prepara destinazione offline</string>
+    <string name="five_fresh_read">Accesso esclusivo alla stessa USB, doppia lettura e ritorno normale. Veicolo fermo, alimentazione stabile. Nessuna scrittura.</string>
+    <string name="five_hazards">Lampeggiatori in allarme</string>
+    <string name="five_history_limit">Solo registri Android locali. Gli storici interni 5AS non sono documentati nel programma PC.</string>
+    <string name="five_history_local">Cronologia sessioni 5AS</string>
+    <string name="five_identical">Riferimenti identici e lettura concorde</string>
+    <string name="five_led_off">Schema LED disinserito (0–255)</string>
+    <string name="five_led_on">Schema LED inserito (0–255)</string>
+    <string name="five_local_only">Documento locale di sei impostazioni. Nessun dialogo ECU, chiave o identità.</string>
+    <string name="five_low_led">LED batteria scarica</string>
+    <string name="five_match">Configurazione concorde</string>
+    <string name="five_mismatch">Configurazione diversa</string>
+    <string name="five_mixed">Stato misto: originale e destinazione</string>
+    <string name="five_no_documents">Nessun documento nominato in questa sessione.</string>
+    <string name="five_no_target">Nessuna destinazione selezionata</string>
+    <string name="five_original">Stato originale rilevato</string>
+    <string name="five_prepare_target">Prepara applicazione della destinazione</string>
+    <string name="five_recovery">Verifica recupero dopo interruzione</string>
+    <string name="five_recovery_columns">Originale / Destinazione / Letto</string>
+    <string name="five_recovery_limit">Solo sei impostazioni; nessuna prova di identità o associazione. Nessun ripristino automatico.</string>
+    <string name="five_reference_doc">Originale: %1$s</string>
+    <string name="five_remove_target">Rimuovi destinazione locale</string>
+    <string name="five_save_failed">Salvataggio non verificato o destinazione rifiutata.</string>
+    <string name="five_save_target">Esporta destinazione JSON</string>
+    <string name="five_saved">Documento salvato e riletto.</string>
+    <string name="five_target_doc">Destinazione: %1$s</string>
+    <string name="five_target_match">Stato destinazione rilevato</string>
+    <string name="five_unavailable">Lettura non disponibile: risultato indeterminato</string>
+    <string name="five_unexpected">Valore inatteso: non ripetere automaticamente</string>
+    <string name="five_verify">Verifica riferimento con nuova lettura</string>
+</resources>

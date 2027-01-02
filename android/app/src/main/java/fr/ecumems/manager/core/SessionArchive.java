@@ -22,6 +22,26 @@ public final class SessionArchive {
         result.sort(Collections.reverseOrder());
         return result;
     }
+    /** Filter saved sessions using their actual journal opening line, not a
+     * guessed family or the directory's name. Reading is bounded. */
+    public static List<String> listFamily(File root,String family){
+        List<String> result=new ArrayList<>();
+        if(family==null||!family.matches("[A-Z0-9_]{1,40}"))return result;
+        for(String name:list(root)){
+            File dir=new File(root,name),log=new File(dir,"communication.log");
+            try{
+                if(!dir.getCanonicalFile().equals(new File(root.getCanonicalFile(),name))||
+                   !log.isFile()||!log.getCanonicalFile().equals(new File(dir.getCanonicalFile(),"communication.log")))continue;
+                ByteArrayOutputStream line=new ByteArrayOutputStream();
+                try(InputStream in=new FileInputStream(log)){
+                    int ch;while(line.size()<200&&(ch=in.read())!=-1&&ch!='\n')if(ch!='\r')line.write(ch);
+                }
+                String first=new String(line.toByteArray(),java.nio.charset.StandardCharsets.UTF_8);
+                if(first.matches("[0-9]{1,20} SESSION "+family))result.add(name);
+            }catch(IOException ignored){}
+        }
+        return result;
+    }
     public static void write(File root,String name,OutputStream output)throws IOException{
         if(!validName(name))throw new IOException("Nom de session invalide");
         File session=new File(root,name);
@@ -40,7 +60,7 @@ public final class SessionArchive {
                 throw new IOException("Fichier de configuration 5AS invalide");
             included.add(config.getName());
         }
-        String[] backups=session.list((dir,filename)->filename.matches("configuration-5as-avant-[a-f0-9]{8}\\.json"));
+        String[] backups=session.list((dir,filename)->filename.matches("configuration-5as-(?:avant|cible)-[a-f0-9]{8}\\.json"));
         if(backups!=null){
             java.util.Arrays.sort(backups);
             for(String filename:backups){

@@ -11,7 +11,7 @@ public final class Lucas5AsNamedSnapshot {
     private static final String[] BOOLS={"flashHazardsOnAlarm","lowBatteryLedOnUnlock","lowBatteryDoublePressOnUnlock","bonnetGroundedWhenOpen"};
     private static final String[] PATTERNS={"ledPatternDisarmed","ledPatternArmed"};
     private Lucas5AsNamedSnapshot(){}
-    private static boolean nameAllowed(String filename){return LAST.equals(filename)||(filename!=null&&filename.matches("configuration-5as-avant-[a-f0-9]{8}\\.json"));}
+    private static boolean nameAllowed(String filename){return LAST.equals(filename)||(filename!=null&&filename.matches("configuration-5as-(?:avant|cible)-[a-f0-9]{8}\\.json"));}
     private static File session(File root,String name)throws IOException{
         if(name==null||!name.matches("[0-9]{8}-[0-9]{6}-[a-f0-9]{8}"))throw new IOException("Session invalide");
         File dir=new File(root,name);
