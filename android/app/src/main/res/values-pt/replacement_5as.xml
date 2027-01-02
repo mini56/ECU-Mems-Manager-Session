@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replace_associating">Associação em curso</string>
+    <string name="replace_checking">Verificação independente em curso</string>
+    <string name="replace_compatible">Referências compatíveis segundo o fabricante; motor e equipamento verificados.</string>
+    <string name="replace_complete">Associação e sinal observados; teste físico normal declarado pelo técnico.</string>
+    <string name="replace_context">Voltar a ligar a mesma ECU; verificar se a ROM conhecida diverge ou falta.</string>
+    <string name="replace_cycle">Ciclo de ignição do fabricante efetuado e ECU novamente ligada.</string>
+    <string name="replace_idle">Substituição MEMS 2J: identificar ECU, associar ao 5AS operacional e verificar após ciclo de ignição.</string>
+    <string name="replace_intro">Motor parado, veículo imobilizado, ignição ligada e alimentação estável. Um pedido normal de associação. Compatibilidade confirmada pelo técnico, não inferida da ROM.</string>
+    <string name="replace_legacy">MEMS 1.6/1.9: apenas observação do sinal; associação não documentada neste port.</string>
+    <string name="replace_owner">Sou proprietário ou reparador autorizado.</string>
+    <string name="replace_part">Referência da ECU de substituição</string>
+    <string name="replace_physical">Registar teste físico</string>
+    <string name="replace_physical_intro">Verificar funcionamento normal com o veículo parado segundo o fabricante. A aplicação não comanda o arranque nem desativa a proteção.</string>
+    <string name="replace_proof">Referência ou documento de compatibilidade</string>
+    <string name="replace_protection_ok">Proteção e comando funcionam normalmente.</string>
+    <string name="replace_reconnect">Desligar, efetuar o ciclo prescrito e voltar a ligar a mesma ECU. Se a associação for incerta, verificar sem repetir.</string>
+    <string name="replace_remote">5AS operacional e comando já associado disponíveis; condições de oficina confirmadas.</string>
+    <string name="replace_required">Preencher ambas as referências e confirmar as três condições.</string>
+    <string name="replace_reset">Reiniciar seguimento</string>
+    <string name="replace_reset_note">Limpa apenas o seguimento exibido. Sem comando ECU; não repetir associação incerta.</string>
+    <string name="replace_rom">ROM lida: %1$s</string>
+    <string name="replace_same">Mesma ECU física e mesmo 5AS confirmados.</string>
+    <string name="replace_signal_ok">Sinal e associação observados após verificação independente; falta o teste físico.</string>
+    <string name="replace_start_ok">Arranque normal com comando associado confirmado.</string>
+    <string name="replace_title">Substituir e associar ECU MEMS 2J</string>
+    <string name="replace_unconfirmed">Resultado completo não confirmado. Consultar diagnóstico; sem repetição automática.</string>
+    <string name="replace_verify">Verificar após ciclo de ignição</string>
+    <string name="replace_verify_intro">Observação diagnóstica do sinal sem nova associação. Confirmar ciclo e desarme normal com comando associado, ignição desligada e alimentação permanente mantida.</string>
+    <string name="replace_verify_remote">Comando associado usado normalmente; ignição desligada, alimentação permanente mantida.</string>
+</resources>

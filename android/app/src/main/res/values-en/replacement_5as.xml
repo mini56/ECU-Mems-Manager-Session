@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replace_associating">Pairing in progress</string>
+    <string name="replace_checking">Independent check in progress</string>
+    <string name="replace_compatible">Manufacturer documentation confirms compatible references, engine and equipment.</string>
+    <string name="replace_complete">Pairing and signal observed; technician reports a normal physical test.</string>
+    <string name="replace_context">Reconnect the same ECU; investigate if the known ROM differs or is missing.</string>
+    <string name="replace_cycle">Manufacturer ignition cycle completed and ECU reconnected.</string>
+    <string name="replace_idle">MEMS 2J replacement: identify the ECU, pair it with the working 5AS, then check after an ignition cycle.</string>
+    <string name="replace_intro">Engine stopped, vehicle secured, ignition on and supply stable. One normal pairing request. Compatibility is attested by the technician, not inferred from the ROM.</string>
+    <string name="replace_legacy">MEMS 1.6/1.9: signal observation only; pairing is not documented in this port.</string>
+    <string name="replace_owner">I am the owner or an authorised repairer.</string>
+    <string name="replace_part">Replacement ECU part number</string>
+    <string name="replace_physical">Record physical test</string>
+    <string name="replace_physical_intro">Check normal operation while stationary according to the manufacturer procedure. The app does not command starting or disable protection.</string>
+    <string name="replace_proof">Compatibility reference or document</string>
+    <string name="replace_protection_ok">Protection and remote operate normally.</string>
+    <string name="replace_reconnect">Disconnect, perform the prescribed ignition cycle and reconnect the same ECU. If pairing is uncertain, check without repeating.</string>
+    <string name="replace_remote">Working 5AS and already paired remote available; workshop conditions confirmed.</string>
+    <string name="replace_required">Enter both references and confirm all three conditions.</string>
+    <string name="replace_reset">Reset tracking</string>
+    <string name="replace_reset_note">Clears displayed tracking only. No ECU command; do not repeat uncertain pairing.</string>
+    <string name="replace_rom">ROM read: %1$s</string>
+    <string name="replace_same">Same physical ECU and same 5AS confirmed.</string>
+    <string name="replace_signal_ok">Signal and pairing observed after independent check; physical test still required.</string>
+    <string name="replace_start_ok">Normal start with the paired remote confirmed.</string>
+    <string name="replace_title">Replace and pair a MEMS 2J ECU</string>
+    <string name="replace_unconfirmed">Complete result not confirmed. Review diagnostic findings; no automatic retry.</string>
+    <string name="replace_verify">Check after ignition cycle</string>
+    <string name="replace_verify_intro">Diagnostic signal observation, without new pairing. Confirm the cycle and normal disarming with the paired remote, ignition off and permanent ECU supply maintained.</string>
+    <string name="replace_verify_remote">Paired remote used normally; ignition off, permanent ECU supply maintained.</string>
+</resources>

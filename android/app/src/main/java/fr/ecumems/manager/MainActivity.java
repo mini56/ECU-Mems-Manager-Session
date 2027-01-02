@@ -216,6 +216,16 @@ public final class MainActivity extends Activity {
     private final Button[] auxConnect=new Button[2],auxDisconnect=new Button[2];
     private int activeFamily=-1;
     private Button engineSecurityButton,enginePairButton,engineSecurityStop;private TextView engineSecurityStatus;
+    private Button replacementVerify,replacementFinish,replacementReset;private TextView replacementStatus;
+    private final Mems2jReplacement replacement=new Mems2jReplacement();
+    private long replacementSession;
+    private String replacementRom="";
+    private Mems2jWorkshop.Request replacementRequest;
+    private static final class ReplacementTrace {
+        final Mems2jWorkshop.Request request;final String note;
+        ReplacementTrace(Mems2jWorkshop.Request request,String note){this.request=request;this.note=note;}
+    }
+    private volatile ReplacementTrace replacementTrace;
     private Button rc5ClearButton,rc5ReadButton,rc5IdentityButton;private TextView rc5ClearStatus,rc5IdentityView,rc5ReadStatus;
     private boolean rc5ClearReady,rc5ClearWaiting,rc5Busy;private AtomicBoolean rc5ClearRequested,rc5ReadRequested,rc5IdentityRequested;
     private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
@@ -1595,7 +1605,7 @@ public final class MainActivity extends Activity {
     }
     /** Localised quick guide plus complete original French instructions. */
     private String auxHelp(boolean srs){
-        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit));
+        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy));
     }
     // Keep the enum object selected by the diagnostic code; translate only the displayed caption.
     private <T> ArrayAdapter<T> localizedSpinner(T[] items,java.util.function.Function<T,String> caption){
@@ -1840,11 +1850,19 @@ public final class MainActivity extends Activity {
             learning5asStart.setOnClickListener(v->ask5asLearning());
             learning5asFinish.setOnClickListener(v->finish5asLearning());
             margin(panel,label(getString(R.string.engine_5as_heading),16,WHITE),-2);
-            engineSecurityButton=button(getString(R.string.engine_5as_signal));enginePairButton=button(getString(R.string.engine_5as_pair));engineSecurityStop=button(getString(R.string.control_stop));
+            engineSecurityButton=button(getString(R.string.engine_5as_signal));enginePairButton=button(getString(R.string.replace_title));engineSecurityStop=button(getString(R.string.control_stop));
             for(Button b:new Button[]{engineSecurityButton,enginePairButton,engineSecurityStop}){b.setEnabled(false);margin(panel,b,-2);}
             engineSecurityStatus=label(getString(R.string.engine_5as_needs_2j),14,WHITE);margin(panel,engineSecurityStatus,-2);
             engineSecurityButton.setOnClickListener(v->{if(activeFamily>=0&&activeFamily<=1)askWorkshop(RoscoWorkshop.Action.LEGACY_5AS_SIGNAL);else askMems2jWorkshop(Mems2jWorkshop.Action.SECURITY_SIGNAL);});
-            enginePairButton.setOnClickListener(v->askMems2jWorkshop(Mems2jWorkshop.Action.SECURITY_ASSOCIATE));
+            enginePairButton.setOnClickListener(v->askReplacement());
+            replacementVerify=button(getString(R.string.replace_verify));
+            replacementFinish=button(getString(R.string.replace_physical));
+            replacementReset=button(getString(R.string.replace_reset));
+            for(Button b:new Button[]{replacementVerify,replacementFinish,replacementReset}){b.setEnabled(false);margin(panel,b,-2);}
+            replacementStatus=label(getString(R.string.replace_idle),14,WHITE);margin(panel,replacementStatus,-2);
+            replacementVerify.setOnClickListener(v->askReplacementVerification());
+            replacementFinish.setOnClickListener(v->askReplacementPhysical());
+            replacementReset.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_reset).setMessage(R.string.replace_reset_note).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{if(!replacement.inFlight()){replacement.reset();replacementRequest=null;replacementTrace=null;refreshReplacement(false);}}).show());
             engineSecurityStop.setOnClickListener(v->{if(engineSecurityStop.isEnabled()&&activeFamily<=1&&legacy5asRunning&&workshopCancel!=null){workshopCancel.set(true);engineSecurityStatus.setText(getString(R.string.stop_uncertain));updateRoscoActions();return;}if(engineSecurityStop.isEnabled()&&workshop2jCancel!=null){workshop2jCancel.set(true);engineSecurityStatus.setText(getString(R.string.stop_uncertain));workshop2jStatus.setText(getString(R.string.stop_uncertain));update2jControls();}});
 
         }
@@ -2091,6 +2109,7 @@ public final class MainActivity extends Activity {
         if(workshop3Start!=null){workshop3Start.setEnabled(false);workshop3Stop.setEnabled(false);workshop3Finish.setEnabled(false);workshop3Finish.setVisibility(View.GONE);}
         clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;rapidPhase1Ready=false;pendingRoscoCurrent=null;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         if(engineSecurityButton!=null){engineSecurityButton.setEnabled(false);enginePairButton.setEnabled(false);engineSecurityStop.setEnabled(false);}
+        replacement.interrupted();replacementRequest=null;replacementTrace=null;replacementRom="";refreshReplacement(false);
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -2218,6 +2237,7 @@ public final class MainActivity extends Activity {
     private void begin(UsbSerialPort selected,int selectedFamily){
         if(active||destroyed||simulationActive)return;
         active=true;stop=new AtomicBoolean(false);AtomicBoolean cancelled=stop;
+        if(selectedFamily==2){replacementSession++;replacementRom="";}
         Interactive2j.Request singleInteractive=selectedFamily==2?interactiveOneShot:null;interactiveOneShot=null;
         AtomicReference<Interactive2j.Request> interactiveRequests=new AtomicReference<>();interactiveQueue=interactiveRequests;
         boolean rosco=selectedFamily<=1;
@@ -2465,6 +2485,8 @@ public final class MainActivity extends Activity {
                             }
                             Mems2jWorkshop.Request test=testRequest.getAndSet(null);
                             if(!is3&&!cancelled.get()&&test!=null){
+                                ReplacementTrace replacementEvent=replacementTrace;
+                                if(replacementEvent!=null&&replacementEvent.request==test)journal.outcome("REMPLACEMENT 5AS · "+replacementEvent.note);
                                 Mems2jWorkshop.Result result=ecu.workshop(test,testCancel::get,testFinish::get,live->post(()->{
                                     if(workshop2jRequested==testRequest&&workshop2jWaiting&&!testCancel.get()&&!testFinish.get()&&!cancelled.get()){
                                         workshop2jFinishReady=test.action==Mems2jWorkshop.Action.IDLE_B5||test.action==Mems2jWorkshop.Action.WARM_GUIDED?live.startsWith("DDBR5203 ·")&&live.contains("Dans la cible :") : !test.action.restartLink()||test.restartGate.pending();workshop2jStatus.setText(live);if(test.action.security())engineSecurityStatus.setText(live);
@@ -2473,7 +2495,7 @@ public final class MainActivity extends Activity {
                                         }update2jControls();if(test.action.valveSequence()||test.action.pulseSequence()||test.action==Mems2jWorkshop.Action.INITIAL_CHECK||test.action==Mems2jWorkshop.Action.WARM_GUIDED||test.action==Mems2jWorkshop.Action.CURRENT_GUIDED)offerPulsePrompt(test,testRequest,cancelled);
                                     }
                                 }));String message=result.description();journal.accept(message);journal.outcome(message);
-                                post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);if(test.action.security())engineSecurityStatus.setText(message);workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,getString(R.string.state_connected),GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.idleAdvice!=Mems2jIdleFollowUp.Advice.NONE&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerIdleFollowUp(testRequest,cancelled,result.idleAdvice);if(result.valveLastPost&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())new android.app.AlertDialog.Builder(this).setTitle("DDBR5501 — clics non confirmés").setMessage("Ouvrir les relevés électriques externes LASTPOST ?").setPositiveButton("Ouvrir",(d,n)->{if(current2jContext(testRequest,cancelled))askLastPost(testRequest,cancelled,"DDBR5501 purge");}).setNegativeButton("Terminer",null).show();if(test.action==Mems2jWorkshop.Action.STEPPER_CIRCUIT&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerStepperLastPost(testRequest,cancelled);if(result.schedulerReady&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerSchedulerTarget(testRequest,cancelled,result);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);if(result.guidance!=null&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerLastPost(testRequest,cancelled,result.guidance);});
+                                post(()->{if(pulseDialogRequest==test)closePulsePrompt();getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jStatus.setText(message);if(test.action.security()){engineSecurityStatus.setText(message);finishReplacementResult(test,result,cancelled);}workshop2jWaiting=false;workshop2jFinishReady=false;workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jReady=false;settings2jReady=false;clear2jReady=false;update2jControls();if(test.action.restartLink()&&stop==cancelled&&!cancelled.get()&&!result.uncertain())setFamilyStatus(2,getString(R.string.state_connected),GREEN,"MEMS 2J / USB · "+message);if(result.readyForMeasuredCurrent()&&stop==cancelled&&!cancelled.get())askMems2jMeasured(testRequest,cancelled,test);if(result.idleAdvice!=Mems2jIdleFollowUp.Advice.NONE&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerIdleFollowUp(testRequest,cancelled,result.idleAdvice);if(result.valveLastPost&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())new android.app.AlertDialog.Builder(this).setTitle("DDBR5501 — clics non confirmés").setMessage("Ouvrir les relevés électriques externes LASTPOST ?").setPositiveButton("Ouvrir",(d,n)->{if(current2jContext(testRequest,cancelled))askLastPost(testRequest,cancelled,"DDBR5501 purge");}).setNegativeButton("Terminer",null).show();if(test.action==Mems2jWorkshop.Action.STEPPER_CIRCUIT&&!result.interrupted&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerStepperLastPost(testRequest,cancelled);if(result.schedulerReady&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerSchedulerTarget(testRequest,cancelled,result);if(result.initialComplete&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerInitialFollowUp(testRequest,cancelled,result);if(result.guidance!=null&&!result.uncertain()&&stop==cancelled&&!cancelled.get())offerLastPost(testRequest,cancelled,result.guidance);});
                                 if(result.uncertain())throw new IOException("Test atelier 2J non confirmé ; reconnexion manuelle requise");
                                 if(result.mustClose()){reason="Fin de session 2J demandée · reconnexion manuelle";break;}
                             }
@@ -2739,7 +2761,7 @@ public final class MainActivity extends Activity {
     private void showKwpSample(KwpSample sample){
         if(desktopEnginePages!=null)desktopEnginePages.sample(sample.values(),sample.receivedAtMs,sample.identityReport(),false,currentPage==SETTINGS,currentPage==INJECTION);
         showValues(sample.values());if(engineInstruments!=null)engineInstruments.setSample(sample.values(),sample.receivedAtMs);plotLive(sample.receivedAtMs,sample.values());
-        if(activeFamily==2){showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText(getString(R.string.ecu_identity,sample.identityReport()));}
+        if(activeFamily==2){replacementRom=sample.consistentRom();showValues(sample.values(),live2j);if(ram2jStatus!=null&&sample.ramGroup()==mems2jGroup.get())ram2jStatus.setText(sample.ramStatus());if(!sample.identityReport().isEmpty())identity.setText(getString(R.string.ecu_identity,sample.identityReport()));}
         if(activeFamily==3&&!sample.mems3VinReport().isEmpty())mems3Vin.setText(sample.mems3VinReport());
         raw.setText(sample.evidence());refreshParityReadouts();
         if(activeFamily!=2&&activeFamily!=3||activeFamily==2&&!clear2jWaiting&&!(settings2jWaiting&&settings2jAffectsFaults)||activeFamily==3&&!clear3Waiting){
@@ -2756,7 +2778,7 @@ public final class MainActivity extends Activity {
         updateInteractiveControls();
         clear2j.setEnabled(free&&clear2jReady);settings2jButton.setEnabled(free&&settings2jReady);settings2jSelector.setEnabled(free);workshop2jButton.setEnabled(free&&workshop2jReady);workshop2jSelector.setEnabled(free);workshop2jStopButton.setEnabled(active&&activeFamily==2&&workshop2jWaiting&&workshop2jCancel!=null&&!workshop2jCancel.get());
         if(engineSecurityButton!=null){
-            engineSecurityButton.setEnabled(free&&workshop2jReady);enginePairButton.setEnabled(free&&workshop2jReady);
+            engineSecurityButton.setEnabled(free&&workshop2jReady);refreshReplacement(free&&workshop2jReady);
             engineSecurityStop.setEnabled(active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.security()&&workshop2jCancel!=null&&!workshop2jCancel.get());
         }
         boolean finishing=active&&activeFamily==2&&workshop2jWaiting&&workshop2jRunning!=null&&workshop2jRunning.operatorFinish()&&(workshop2jRunning!=Mems2jWorkshop.Action.WARM_GUIDED||workshop2jRunningRequest!=null&&Mems2jWarmGuided.b5(workshop2jRunningRequest.channel));
@@ -2785,7 +2807,7 @@ public final class MainActivity extends Activity {
                 if(current2jContext(request,token)&&workshop2jButton.isEnabled())confirm2jSecurity(request,token,new Mems2jWorkshop.Request(action,0,i));
             }).setNegativeButton("Annuler",null).show();return;
         }
-        if(action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE){confirm2jSecurity(request,token,new Mems2jWorkshop.Request(action,0,0));return;}
+        if(action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE){askReplacement();return;}
         if(action==Mems2jWorkshop.Action.SUBSYSTEM_MENU){askSubsystem(request,token);return;}
         if(action==Mems2jWorkshop.Action.SCHEDULER_K){
             new android.app.AlertDialog.Builder(this).setTitle("DDBR8002 — sélection manuelle").setItems(Mems2jSchedulerMenu.labels(),(d,index)->{
@@ -3186,6 +3208,109 @@ public final class MainActivity extends Activity {
             });
         });dialog.show();
     }
+    private void refreshReplacement(boolean ready){
+        if(replacementStatus==null)return;
+        boolean live=ready&&active&&activeFamily==2&&stop!=null&&!stop.get();
+        enginePairButton.setEnabled(live&&replacement.idle());
+        replacementVerify.setEnabled(live&&replacement.canVerify(replacementSession,replacementRom));
+        replacementFinish.setEnabled(!replacement.inFlight()&&replacement.stage()==Mems2jReplacement.Stage.SIGNAL_OBSERVED&&!workshop2jWaiting&&!settings2jWaiting&&!clear2jWaiting&&!interactiveWaiting);
+        replacementReset.setEnabled(!replacement.idle()&&!replacement.inFlight());
+        int res;
+        switch(replacement.stage()){
+            case ASSOCIATING:res=R.string.replace_associating;break;
+            case CHECK_REQUIRED:res=R.string.replace_reconnect;break;
+            case VERIFYING:res=R.string.replace_checking;break;
+            case SIGNAL_OBSERVED:res=R.string.replace_signal_ok;break;
+            case COMPLETE:res=R.string.replace_complete;break;
+            case UNCONFIRMED:res=R.string.replace_unconfirmed;break;
+            default:res=R.string.replace_idle;
+        }
+        String text=getString(res);
+        if(replacement.stage()==Mems2jReplacement.Stage.CHECK_REQUIRED&&live&&!replacement.canVerify(replacementSession,replacementRom))text+="\n"+getString(R.string.replace_context);
+        if(!replacement.idle())text+="\n"+replacement.reference()+" · "+replacement.compatibility();
+        if(replacement.idle()&&activeFamily>=0&&activeFamily<=1)text=getString(R.string.replace_legacy);
+        replacementStatus.setText(text);
+        replacementStatus.setTextColor(replacement.stage()==Mems2jReplacement.Stage.COMPLETE?GREEN:replacement.idle()?palette.muted:ORANGE);
+    }
+    private CheckBox replacementCheck(LinearLayout form,int label){
+        CheckBox check=new CheckBox(this);check.setText(label);margin(form,check,-2);return check;
+    }
+    private EditText replacementField(LinearLayout form,int hint){
+        EditText field=new EditText(this);field.setSingleLine(true);field.setHint(hint);field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});margin(form,field,-2);return field;
+    }
+    private void askReplacement(){
+        if(enginePairButton==null||!enginePairButton.isEnabled()||!replacement.idle())return;
+        AtomicReference<Mems2jWorkshop.Request> queue=workshop2jRequested;AtomicBoolean token=stop;
+        if(queue==null||token==null||!current2jContext(queue,token))return;
+        long session=replacementSession;
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        EditText reference=replacementField(form,R.string.replace_part);
+        EditText proof=replacementField(form,R.string.replace_proof);
+        CheckBox authorization=replacementCheck(form,R.string.replace_owner);
+        CheckBox compatible=replacementCheck(form,R.string.replace_compatible);
+        CheckBox remote=replacementCheck(form,R.string.replace_remote);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(form);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_title)
+            .setMessage(getString(R.string.replace_intro)+"\n"+getString(R.string.replace_rom,replacementRom.isEmpty()?"—":replacementRom))
+            .setView(scroll).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create();
+        dialog.setOnShowListener(d->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if(!current2jContext(queue,token)||session!=replacementSession||!enginePairButton.isEnabled()){dialog.dismiss();return;}
+            if(!replacement.begin(session,replacementRom,reference.getText().toString(),proof.getText().toString(),authorization.isChecked(),compatible.isChecked(),remote.isChecked())){
+                reference.setError(getString(R.string.replace_required));return;
+            }
+            Mems2jWorkshop.Request test=new Mems2jWorkshop.Request(Mems2jWorkshop.Action.SECURITY_ASSOCIATE,0,0);
+            startReplacementRequest(queue,test,"Association normale · "+replacement.reference()+" · "+replacement.compatibility());
+            dialog.dismiss();
+        }));dialog.show();
+    }
+    private void askReplacementVerification(){
+        if(replacementVerify==null||!replacementVerify.isEnabled())return;
+        AtomicReference<Mems2jWorkshop.Request> queue=workshop2jRequested;AtomicBoolean token=stop;
+        if(queue==null||token==null||!current2jContext(queue,token))return;
+        long session=replacementSession;
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        CheckBox cycle=replacementCheck(form,R.string.replace_cycle);
+        CheckBox same=replacementCheck(form,R.string.replace_same);
+        CheckBox remote=replacementCheck(form,R.string.replace_verify_remote);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_verify).setMessage(R.string.replace_verify_intro)
+            .setView(form).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,null).create();
+        dialog.setOnShowListener(d->{
+            Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);
+            android.widget.CompoundButton.OnCheckedChangeListener listener=(v,c)->positive.setEnabled(cycle.isChecked()&&same.isChecked()&&remote.isChecked());
+            cycle.setOnCheckedChangeListener(listener);same.setOnCheckedChangeListener(listener);remote.setOnCheckedChangeListener(listener);
+            positive.setOnClickListener(v->{
+                if(!current2jContext(queue,token)||session!=replacementSession||!replacementVerify.isEnabled()||!replacement.verify(session,replacementRom,cycle.isChecked(),same.isChecked(),remote.isChecked())){dialog.dismiss();return;}
+                Mems2jWorkshop.Request test=new Mems2jWorkshop.Request(Mems2jWorkshop.Action.SECURITY_SIGNAL,0,2);
+                startReplacementRequest(queue,test,"Contrôle indépendant après cycle · "+replacement.reference());dialog.dismiss();
+            });
+        });dialog.show();
+    }
+    private void startReplacementRequest(AtomicReference<Mems2jWorkshop.Request> queue,Mems2jWorkshop.Request test,String note){
+        replacementRequest=test;replacementTrace=new ReplacementTrace(test,note);
+        workshop2jCancel.set(false);workshop2jFinish.set(false);workshop2jFinishReady=false;
+        workshop2jRunning=test.action;workshop2jRunningRequest=test;workshop2jWaiting=true;workshop2jReady=false;
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        workshop2jStatus.setText(getString(R.string.engine_5as_pending));engineSecurityStatus.setText(getString(R.string.engine_5as_pending));
+        update2jControls();queue.set(test);
+    }
+    private void finishReplacementResult(Mems2jWorkshop.Request test,Mems2jWorkshop.Result result,AtomicBoolean token){
+        if(test!=replacementRequest||stop!=token)return;
+        replacementRequest=null;replacementTrace=null;
+        Mems2jSecurity.Result security=result.securityResult;
+        boolean valid=!token.get()&&security!=null&&!result.uncertain()&&!result.interrupted;
+        if(test.action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE)replacement.associationResult(replacementSession,valid&&security.associationObserved());
+        else replacement.signalResult(replacementSession,valid&&security.protectionObserved());
+    }
+    private void askReplacementPhysical(){
+        if(replacementFinish==null||!replacementFinish.isEnabled())return;
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
+        CheckBox start=replacementCheck(form,R.string.replace_start_ok);
+        CheckBox protectedNormally=replacementCheck(form,R.string.replace_protection_ok);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_physical).setMessage(R.string.replace_physical_intro)
+            .setView(form).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                if(replacementFinish.isEnabled()&&replacement.physicalResult(start.isChecked(),protectedNormally.isChecked()))refreshReplacement(active&&activeFamily==2&&workshop2jReady&&!workshop2jWaiting&&!settings2jWaiting&&!clear2jWaiting&&!interactiveWaiting);
+            }).show();
+    }
     private void confirm2jSecurity(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Request test){
         if(!current2jContext(request,token)||!workshop2jButton.isEnabled()||!test.valid()||!test.action.security())return;
         boolean pairing=test.action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE;
@@ -3201,7 +3326,7 @@ public final class MainActivity extends Activity {
         dialog.setOnShowListener(d->{Button positive=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);positive.setEnabled(false);verified.setOnCheckedChangeListener((v,checked)->positive.setEnabled(checked));});dialog.show();
     }
     private void confirmMems2jWorkshop(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Request test){
-        if(test.action.security()){confirm2jSecurity(request,token,test);return;}
+        if(test.action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE){askReplacement();return;}if(test.action.security()){confirm2jSecurity(request,token,test);return;}
         boolean release=test.action==Mems2jWorkshop.Action.RELEASE;
         CheckBox verified=new CheckBox(this);verified.setText(release?"Je confirme la demande de fin de session et le contrôle physique des sorties.":test.action.pulse()||test.action.pulseSequence()||test.action.timed()||test.action.iacMove()||test.action.idleActive()?"Je confirme le montage, la sortie réellement équipée et les précautions physiques.":"Je confirme les conditions de l’observation sélectionnée.");
         android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(test.action.label)
@@ -3500,7 +3625,7 @@ public final class MainActivity extends Activity {
         RoscoWorkshop.Action selected=(RoscoWorkshop.Action)outputSelector.getSelectedItem();
         boolean outputReady=selected!=null&&(selected==RoscoWorkshop.Action.MODE4_RAPID_2?roscoSampleReady&&rapidPhase1Ready:(selected.hotReadOnly()||selected.mode4Live()||selected==RoscoWorkshop.Action.MODE4_RAPID_1)?roscoSampleReady:selected.hotMaintenance()?workshopHotReady:selected.manualIac()?workshopReady:workshopStationary);
         outputButton.setEnabled(free&&outputReady);
-        if(engineSecurityButton!=null&&activeFamily>=0&&activeFamily<=1){engineSecurityButton.setEnabled(free&&workshopStationary&&RoscoWorkshop.Action.LEGACY_5AS_SIGNAL.supportedBy(activeFamily==0));enginePairButton.setEnabled(false);engineSecurityStop.setEnabled(liveSession&&legacy5asRunning&&workshopCancel!=null&&!workshopCancel.get());}
+        if(engineSecurityButton!=null&&activeFamily>=0&&activeFamily<=1){engineSecurityButton.setEnabled(free&&workshopStationary&&RoscoWorkshop.Action.LEGACY_5AS_SIGNAL.supportedBy(activeFamily==0));refreshReplacement(false);engineSecurityStop.setEnabled(liveSession&&legacy5asRunning&&workshopCancel!=null&&!workshopCancel.get());}
         releaseAllButton.setEnabled(free&&roscoSampleReady);
         workshopStopButton.setEnabled(liveSession&&workshopWaiting&&workshopCancel!=null&&!workshopCancel.get());
         refreshDesktopEngineActions();

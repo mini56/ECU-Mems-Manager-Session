@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replace_associating">Koppelen bezig</string>
+    <string name="replace_checking">Onafhankelijke controle bezig</string>
+    <string name="replace_compatible">Compatibele referenties volgens fabrikantdocumentatie, motor en uitrusting gecontroleerd.</string>
+    <string name="replace_complete">Koppeling en signaal waargenomen; normale fysieke test door monteur gemeld.</string>
+    <string name="replace_context">Verbind dezelfde ECU opnieuw; onderzoek afwijkende of ontbrekende bekende ROM.</string>
+    <string name="replace_cycle">Contactcyclus volgens fabrikant uitgevoerd en ECU opnieuw verbonden.</string>
+    <string name="replace_idle">MEMS 2J vervangen: ECU identificeren, koppelen aan werkende 5AS en na contactcyclus controleren.</string>
+    <string name="replace_intro">Motor uit, voertuig vastgezet, contact aan en stabiele voeding. Eén normale koppelopdracht. Compatibiliteit door monteur bevestigd, niet uit ROM afgeleid.</string>
+    <string name="replace_legacy">MEMS 1.6/1.9: alleen signaalobservatie; koppeling niet gedocumenteerd in deze port.</string>
+    <string name="replace_owner">Ik ben eigenaar of bevoegde reparateur.</string>
+    <string name="replace_part">Onderdeelnummer vervangende ECU</string>
+    <string name="replace_physical">Fysieke test vastleggen</string>
+    <string name="replace_physical_intro">Controleer normale werking stilstaand volgens fabrikant. De app start niet en schakelt beveiliging niet uit.</string>
+    <string name="replace_proof">Compatibiliteitsreferentie of document</string>
+    <string name="replace_protection_ok">Beveiliging en afstandsbediening werken normaal.</string>
+    <string name="replace_reconnect">Verbreek verbinding, voer voorgeschreven contactcyclus uit en verbind dezelfde ECU opnieuw. Bij onzekerheid controleren zonder herhaling.</string>
+    <string name="replace_remote">Werkende 5AS en reeds gekoppelde afstandsbediening beschikbaar; werkplaatscondities bevestigd.</string>
+    <string name="replace_required">Voer beide referenties in en bevestig drie voorwaarden.</string>
+    <string name="replace_reset">Voortgang wissen</string>
+    <string name="replace_reset_note">Wist alleen weergegeven voortgang. Geen ECU-opdracht; herhaal geen onzekere koppeling.</string>
+    <string name="replace_rom">ROM gelezen: %1$s</string>
+    <string name="replace_same">Dezelfde fysieke ECU en dezelfde 5AS bevestigd.</string>
+    <string name="replace_signal_ok">Signaal en koppeling onafhankelijk waargenomen; fysieke test nog nodig.</string>
+    <string name="replace_start_ok">Normale start met gekoppelde afstandsbediening bevestigd.</string>
+    <string name="replace_title">MEMS 2J ECU vervangen en koppelen</string>
+    <string name="replace_unconfirmed">Volledig resultaat niet bevestigd. Bekijk diagnose; geen automatische herhaling.</string>
+    <string name="replace_verify">Na contactcyclus controleren</string>
+    <string name="replace_verify_intro">Diagnostische signaalobservatie zonder nieuwe koppeling. Bevestig cyclus en normale uitschakeling met gekoppelde afstandsbediening, contact uit en permanente voeding behouden.</string>
+    <string name="replace_verify_remote">Gekoppelde afstandsbediening normaal gebruikt; contact uit, permanente voeding behouden.</string>
+</resources>

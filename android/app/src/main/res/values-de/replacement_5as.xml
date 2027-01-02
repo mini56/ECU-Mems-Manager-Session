@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replace_associating">Anlernen läuft</string>
+    <string name="replace_checking">Unabhängige Prüfung läuft</string>
+    <string name="replace_compatible">Kompatible Referenzen laut Herstellerunterlagen, Motor und Ausstattung geprüft.</string>
+    <string name="replace_complete">Anlernen und Signal beobachtet; normale Funktionsprüfung vom Techniker bestätigt.</string>
+    <string name="replace_context">Dasselbe Steuergerät neu verbinden; abweichendes oder fehlendes bekanntes ROM prüfen.</string>
+    <string name="replace_cycle">Zündungszyklus nach Herstellervorgabe durchgeführt und erneut verbunden.</string>
+    <string name="replace_idle">MEMS 2J ersetzen: Steuergerät identifizieren, mit funktionsfähigem 5AS anlernen, nach Zündungszyklus prüfen.</string>
+    <string name="replace_intro">Motor aus, Fahrzeug gesichert, Zündung an, Stromversorgung stabil. Ein normaler Anlernauftrag. Kompatibilität durch Techniker bestätigt, nicht aus ROM abgeleitet.</string>
+    <string name="replace_legacy">MEMS 1.6/1.9: nur Signalprüfung; Anlernen in dieser Portierung nicht dokumentiert.</string>
+    <string name="replace_owner">Ich bin Eigentümer oder autorisierter Reparateur.</string>
+    <string name="replace_part">Teilenummer des Ersatzsteuergeräts</string>
+    <string name="replace_physical">Funktionsprüfung erfassen</string>
+    <string name="replace_physical_intro">Normalfunktion im Stand nach Herstellervorgabe prüfen. Die App startet nicht und deaktiviert keinen Schutz.</string>
+    <string name="replace_proof">Kompatibilitätsreferenz oder Dokument</string>
+    <string name="replace_protection_ok">Schutz und Fernbedienung funktionieren normal.</string>
+    <string name="replace_reconnect">Trennen, vorgeschriebenen Zündungszyklus durchführen, dasselbe Steuergerät erneut verbinden. Bei Unsicherheit prüfen, nicht erneut anlernen.</string>
+    <string name="replace_remote">5AS funktionsfähig, bereits angelernte Fernbedienung vorhanden, Werkstattbedingungen bestätigt.</string>
+    <string name="replace_required">Beide Referenzen eingeben und alle drei Bedingungen bestätigen.</string>
+    <string name="replace_reset">Status zurücksetzen</string>
+    <string name="replace_reset_note">Nur Anzeige zurücksetzen. Kein Steuergerätebefehl; unsicheres Anlernen nicht wiederholen.</string>
+    <string name="replace_rom">ROM gelesen: %1$s</string>
+    <string name="replace_same">Dasselbe physische Steuergerät und derselbe 5AS bestätigt.</string>
+    <string name="replace_signal_ok">Signal und Anlernen unabhängig beobachtet; Funktionsprüfung steht aus.</string>
+    <string name="replace_start_ok">Normaler Start mit angelernter Fernbedienung bestätigt.</string>
+    <string name="replace_title">MEMS 2J ersetzen und anlernen</string>
+    <string name="replace_unconfirmed">Gesamtergebnis nicht bestätigt. Diagnose prüfen; keine automatische Wiederholung.</string>
+    <string name="replace_verify">Nach Zündungszyklus prüfen</string>
+    <string name="replace_verify_intro">Diagnostische Signalprüfung ohne erneutes Anlernen. Zyklus und normales Entschärfen mit angelernter Fernbedienung bestätigen; Zündung aus, Dauerstromversorgung erhalten.</string>
+    <string name="replace_verify_remote">Angelernte Fernbedienung normal benutzt; Zündung aus, Dauerstromversorgung erhalten.</string>
+</resources>

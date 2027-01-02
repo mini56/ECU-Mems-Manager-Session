@@ -14,7 +14,7 @@ public final class KwpSample {
     private String mems3VinReport="";
     public String mems3VinReport(){return mems3VinReport;}
     void mems3VinReport(String report){if(mems3)mems3VinReport=report;}
-    private String identityReport="",ramStatus="";
+    private String identityReport="",ramStatus="",consistentRom="";
     private Mems2jMeasurements.Group ramGroup;
     public final long receivedAtMs=System.currentTimeMillis();
     public KwpSample(boolean mems3){this.mems3=mems3;}
@@ -22,6 +22,7 @@ public final class KwpSample {
     public String evidence(){return evidence.toString();}
     public String faults(){return faults;}
     public String identityReport(){return identityReport;}
+    public String consistentRom(){return consistentRom;}
     public String ramStatus(){return ramStatus;}
     public Mems2jMeasurements.Group ramGroup(){return ramGroup;}
     void ramStatus(Mems2jMeasurements.Group group,String status){ramGroup=group;ramStatus=status;}
@@ -29,7 +30,7 @@ public final class KwpSample {
         receipt(window.request(),reply);Map<String,Double> decoded=window.decode(reply);
         if(decoded==null)return false;values.putAll(decoded);return true;
     }
-    void apply2jIdentity(Mems2jIdentity.Result identity){if(mems3||identity==null)return;identityReport=identity.description();Mems2jIdentity.lambda(identity,values);}
+    void apply2jIdentity(Mems2jIdentity.Result identity){if(mems3||identity==null)return;identityReport=identity.description();consistentRom=identity.consistent;Mems2jIdentity.lambda(identity,values);}
     public byte[] faultPayload(){return faultPayload==null?null:faultPayload.clone();}
     private void word(String key,byte[] p,int offset,double factor,double bias){
         if(p.length>=offset+2){

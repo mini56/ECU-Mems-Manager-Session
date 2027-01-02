@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replace_associating">登録処理中</string>
+    <string name="replace_checking">独立確認中</string>
+    <string name="replace_compatible">メーカー資料により部品番号・エンジン・装備の適合性を確認済み。</string>
+    <string name="replace_complete">登録と信号を確認し、整備担当者が正常な実機試験を報告済み。</string>
+    <string name="replace_context">同じECUに再接続してください。既知のROMが異なるか不明の場合は取付を確認してください。</string>
+    <string name="replace_cycle">メーカー指定のイグニッションサイクルを実施し、ECUに再接続済み。</string>
+    <string name="replace_idle">MEMS 2J交換：ECUを識別し、正常な5ASに登録して、イグニッションサイクル後に確認します。</string>
+    <string name="replace_intro">エンジン停止、車両固定、イグニッションON、電源安定。通常の登録要求は1回のみ。適合性は整備担当者が確認し、ROMだけでは判断しません。</string>
+    <string name="replace_legacy">MEMS 1.6/1.9：信号観察のみ。この移植版では登録手順が未確認です。</string>
+    <string name="replace_owner">所有者または許可を受けた整備担当者です。</string>
+    <string name="replace_part">交換ECUの部品番号</string>
+    <string name="replace_physical">実機試験の記録</string>
+    <string name="replace_physical_intro">停車状態でメーカー手順に沿って正常動作を確認してください。アプリは始動指令や保護解除を行いません。</string>
+    <string name="replace_proof">適合性の資料または参照番号</string>
+    <string name="replace_protection_ok">保護機能とリモコンが正常に作動する。</string>
+    <string name="replace_reconnect">切断し、指定のイグニッションサイクルを実施し、同じECUに再接続してください。登録が不確かな場合は再登録せず確認します。</string>
+    <string name="replace_remote">正常な5ASと登録済みリモコンがあり、作業条件を確認済み。</string>
+    <string name="replace_required">両方の参照番号を入力し、3つの条件を確認してください。</string>
+    <string name="replace_reset">進捗をリセット</string>
+    <string name="replace_reset_note">表示の進捗のみ消去します。ECUへの指令なし。不確かな登録を繰り返さないでください。</string>
+    <string name="replace_rom">読み取ったROM：%1$s</string>
+    <string name="replace_same">同じ物理ECUと同じ5ASであることを確認済み。</string>
+    <string name="replace_signal_ok">独立確認で信号と登録を観察済み。実機試験が必要です。</string>
+    <string name="replace_start_ok">登録済みリモコンで正常始動を確認済み。</string>
+    <string name="replace_title">MEMS 2J ECU交換・登録</string>
+    <string name="replace_unconfirmed">完全な結果は未確認。診断結果を確認してください。自動再試行なし。</string>
+    <string name="replace_verify">イグニッションサイクル後の確認</string>
+    <string name="replace_verify_intro">新規登録を行わず診断信号を観察します。サイクルと登録済みリモコンによる通常の解除を確認し、イグニッションOFF、常時電源を維持してください。</string>
+    <string name="replace_verify_remote">登録済みリモコンを通常どおり使用済み。イグニッションOFF、常時電源維持。</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replace_associating">Association en cours</string>
+    <string name="replace_checking">Contrôle indépendant en cours</string>
+    <string name="replace_compatible">Références compatibles selon la documentation constructeur, moteur et équipement vérifiés.</string>
+    <string name="replace_complete">Association et signal observés ; essai physique normal déclaré par le réparateur.</string>
+    <string name="replace_context">Nouvelle connexion au même ECU requise ; si le ROM connu diffère ou manque, vérifier le montage.</string>
+    <string name="replace_cycle">Cycle de contact effectué selon la procédure constructeur, puis reconnexion.</string>
+    <string name="replace_idle">Remplacement MEMS 2J : identifier le calculateur, associer au 5AS opérationnel, puis vérifier après cycle de contact.</string>
+    <string name="replace_intro">Moteur arrêté, véhicule immobilisé, contact mis et alimentation stable. Une seule demande d\'association normale. La compatibilité est attestée par le réparateur, pas déduite du ROM.</string>
+    <string name="replace_legacy">MEMS 1.6/1.9 : observation du signal uniquement ; association non documentée dans ce port.</string>
+    <string name="replace_owner">Je suis propriétaire ou réparateur autorisé.</string>
+    <string name="replace_part">Référence du calculateur de remplacement</string>
+    <string name="replace_physical">Consigner l\'essai physique</string>
+    <string name="replace_physical_intro">Vérifier le fonctionnement normal du véhicule à l\'arrêt, selon la procédure constructeur. Aucun démarrage ni désactivation commandé par l\'application.</string>
+    <string name="replace_proof">Référence ou document de compatibilité</string>
+    <string name="replace_protection_ok">Protection et télécommande fonctionnent normalement.</string>
+    <string name="replace_reconnect">Déconnecter, effectuer le cycle de contact prescrit, puis reconnecter le même calculateur. Même si l\'association est incertaine, vérifier sans la répéter.</string>
+    <string name="replace_remote">5AS opérationnel et télécommande déjà associée disponibles ; conditions atelier confirmées.</string>
+    <string name="replace_required">Renseigner les deux références et confirmer les trois conditions.</string>
+    <string name="replace_reset">Réinitialiser le suivi</string>
+    <string name="replace_reset_note">Efface uniquement le suivi affiché. Aucune commande ECU ; ne pas relancer une association incertaine.</string>
+    <string name="replace_rom">ROM lu : %1$s</string>
+    <string name="replace_same">Même calculateur physique et même 5AS confirmés.</string>
+    <string name="replace_signal_ok">Signal et association observés après contrôle indépendant ; essai physique encore à effectuer.</string>
+    <string name="replace_start_ok">Démarrage normal avec la télécommande associée confirmé.</string>
+    <string name="replace_title">Remplacer et associer un ECU MEMS 2J</string>
+    <string name="replace_unconfirmed">Résultat complet non confirmé. Consulter les résultats du diagnostic ; aucune répétition automatique.</string>
+    <string name="replace_verify">Vérifier après cycle de contact</string>
+    <string name="replace_verify_intro">Contrôle du signal en lecture diagnostique, sans nouvel apprentissage. Confirmer le cycle et le désarmement normal avec la télécommande associée, contact coupé et alimentation permanente maintenue.</string>
+    <string name="replace_verify_remote">Télécommande associée utilisée normalement ; contact coupé, alimentation ECU permanente maintenue.</string>
+</resources>
