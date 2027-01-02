@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">SRS-Protokoll speichern</string>
+    <string name="rc5_followup_history_local">SRS-Sitzungsverlauf</string>
+    <string name="rc5_followup_identity_payload">Identifikationsnutzdaten: %1$s</string>
+    <string name="rc5_followup_declared_only">Nur gemeldete Konfiguration; kein Beweis für Vorhandensein oder Funktion der Kreise.</string>
+    <string name="rc5_followup_clear_not_sent">Befehl nicht gesendet.</string>
+    <string name="rc5_followup_clear_no_ack">Löschen nicht quittiert.</string>
+    <string name="rc5_followup_clear_incomplete">Quittierung erhalten, erneute Abfrage unvollständig.</string>
+    <string name="rc5_followup_clear_ack">Quittierung und vollständige erneute Abfrage erhalten.</string>
+    <string name="rc5_followup_clear_interrupted">Austausch unterbrochen: Ergebnis nicht bestätigt.</string>
+    <string name="rc5_followup_delta_summary">Einträge vorher: %1$d · nachher: %2$d · erneut empfangen: %3$d · nicht erneut empfangen: %4$d · neu: %5$d</string>
+    <string name="rc5_followup_delta_unavailable">Vergleich nicht möglich: zwei vollständige Abfragen und Quittierung erforderlich.</string>
+    <string name="rc5_followup_clear_limit">Nur normales DTC-Löschen. Auch fehlende Fehler beweisen keine Reparatur oder Airbag-Verfügbarkeit. Kein Sicherheitszertifikat.</string>
+    <string name="rc5_followup_log_failed">Export nicht verifiziert oder nicht zugänglich; Zieldatei möglicherweise unvollständig.</string>
+    <string name="rc5_followup_log_saved">Lokales Protokoll exportiert und identisch zurückgelesen.</string>
+    <string name="rc5_followup_log_help">Nach dem Trennen lokale SRS-Sitzung für Bericht oder Protokollexport auswählen. Bei Unterbrechung kann das Protokoll unvollständig sein; keine internen Steuergerätedaten.</string>
+</resources>

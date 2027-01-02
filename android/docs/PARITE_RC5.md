@@ -14,3 +14,9 @@ Périmètre fourni par `rc5protocol.h` et la colonne SRS de `othercontrolunitsta
 | Aide branchement et utilisation | USB OTG uniquement, aide SRS dédiée et avertissements |
 
 Le code-barres n’est pas un VIN et la configuration reçue ne démontre pas la présence physique des allumeurs. Le code suit le chemin de diagnostic connu du PC ; ni la stabilité USB réelle ni chaque variante de boîtier ne sont validées. Aucun test ni build exécuté. Pas d’accès aux données de choc, programmation ou commande d’allumeur.
+
+## Complément Android — journal et comparaison SRS (2 janvier 2027)
+- Le panneau RC5/EC5 possède désormais deux commandes locales : historique des rapports SRS et export dédié du journal de communication `.log`, filtrés par la famille réellement inscrite en première ligne. La copie est effectuée après déconnexion, en flux, puis relue et comparée par SHA-256 et taille. Une erreur de destination est signalée ; aucune commande de calculateur.
+- La table des défauts indique explicitement une lecture sans enregistrement ou partielle et affiche la valeur 3C lorsqu'elle est associée, sans unité supposée. La charge utile d'identification et la configuration déclarée sont présentées sans conclure à l'état physique.
+- La comparaison avant/après de l'effacement DTC normal existant exige l'acquittement et deux lectures complètes. Elle compte les codes exacts, y compris les doublons, encore reçus, absents à la relecture et nouveaux. Les changements de code actif/historique restent distincts. Une interruption ou lecture partielle ne valide pas de comparaison. Aucun effacement de collision ni nouvelle commande.
+- Aide et libellés en huit langues. Les essais de communication sur véhicule restent à faire ; compilation complète de ce lot à demander.

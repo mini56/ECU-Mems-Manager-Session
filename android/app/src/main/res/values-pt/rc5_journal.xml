@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">Guardar registo SRS</string>
+    <string name="rc5_followup_history_local">Histórico de sessões SRS</string>
+    <string name="rc5_followup_identity_payload">Dados de identificação: %1$s</string>
+    <string name="rc5_followup_declared_only">Apenas configuração declarada; não prova presença física nem funcionamento dos circuitos.</string>
+    <string name="rc5_followup_clear_not_sent">Ordem não enviada.</string>
+    <string name="rc5_followup_clear_no_ack">Apagamento não confirmado.</string>
+    <string name="rc5_followup_clear_incomplete">Confirmação recebida, releitura incompleta.</string>
+    <string name="rc5_followup_clear_ack">Confirmação e releitura completa recebidas.</string>
+    <string name="rc5_followup_clear_interrupted">Troca interrompida: resultado não confirmado.</string>
+    <string name="rc5_followup_delta_summary">Registos antes: %1$d · depois: %2$d · ainda recebidos: %3$d · não recebidos na releitura: %4$d · novos: %5$d</string>
+    <string name="rc5_followup_delta_unavailable">Comparação não estabelecida: são necessárias duas leituras completas e confirmação.</string>
+    <string name="rc5_followup_clear_limit">Apenas apagamento normal de DTC. A ausência de falhas não prova reparação ou disponibilidade dos airbags. Não usar como certificado de segurança.</string>
+    <string name="rc5_followup_log_failed">Exportação não verificada ou inacessível; o ficheiro de destino pode estar incompleto.</string>
+    <string name="rc5_followup_log_saved">Registo local exportado e relido de forma idêntica.</string>
+    <string name="rc5_followup_log_help">Após desligar, selecionar uma sessão SRS local para consultar relatório ou exportar registo. Se interrompida, o registo pode estar incompleto; não são dados internos do módulo.</string>
+</resources>

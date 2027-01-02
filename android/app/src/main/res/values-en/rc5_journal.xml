@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">Save SRS log</string>
+    <string name="rc5_followup_history_local">SRS session history</string>
+    <string name="rc5_followup_identity_payload">Identification payload: %1$s</string>
+    <string name="rc5_followup_declared_only">Declared configuration only; does not prove physical circuit presence or operation.</string>
+    <string name="rc5_followup_clear_not_sent">Command not sent.</string>
+    <string name="rc5_followup_clear_no_ack">Clear not acknowledged.</string>
+    <string name="rc5_followup_clear_incomplete">Acknowledgement received, incomplete reread.</string>
+    <string name="rc5_followup_clear_ack">Acknowledgement and complete reread received.</string>
+    <string name="rc5_followup_clear_interrupted">Exchange interrupted: result not confirmed.</string>
+    <string name="rc5_followup_delta_summary">Records before: %1$d · after: %2$d · still received: %3$d · not received on reread: %4$d · new: %5$d</string>
+    <string name="rc5_followup_delta_unavailable">Comparison not established: two complete reads and acknowledgement are required.</string>
+    <string name="rc5_followup_clear_limit">Normal DTC clearing only. No absence of faults proves repair or airbag availability. Do not use as a safety certificate.</string>
+    <string name="rc5_followup_log_failed">Export not verified or inaccessible; destination file may be incomplete.</string>
+    <string name="rc5_followup_log_saved">Local log exported and reread identically.</string>
+    <string name="rc5_followup_log_help">After disconnecting, select a local SRS session to view its report or export its log. The log may be partial if interrupted; it is not internal module data.</string>
+</resources>

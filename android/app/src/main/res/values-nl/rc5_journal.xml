@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">SRS-logboek opslaan</string>
+    <string name="rc5_followup_history_local">SRS-sessiegeschiedenis</string>
+    <string name="rc5_followup_identity_payload">Identificatiegegevens: %1$s</string>
+    <string name="rc5_followup_declared_only">Alleen opgegeven configuratie; geen bewijs van fysieke aanwezigheid of werking van circuits.</string>
+    <string name="rc5_followup_clear_not_sent">Opdracht niet verzonden.</string>
+    <string name="rc5_followup_clear_no_ack">Wissen niet bevestigd.</string>
+    <string name="rc5_followup_clear_incomplete">Bevestiging ontvangen, herlezing onvolledig.</string>
+    <string name="rc5_followup_clear_ack">Bevestiging en volledige herlezing ontvangen.</string>
+    <string name="rc5_followup_clear_interrupted">Uitwisseling onderbroken: resultaat niet bevestigd.</string>
+    <string name="rc5_followup_delta_summary">Records vóór: %1$d · na: %2$d · nog ontvangen: %3$d · niet opnieuw ontvangen: %4$d · nieuw: %5$d</string>
+    <string name="rc5_followup_delta_unavailable">Vergelijking niet vastgesteld: twee volledige lezingen en bevestiging vereist.</string>
+    <string name="rc5_followup_clear_limit">Alleen normaal DTC-wissen. Afwezigheid van fouten bewijst geen reparatie of airbagbeschikbaarheid. Niet als veiligheidscertificaat gebruiken.</string>
+    <string name="rc5_followup_log_failed">Export niet geverifieerd of ontoegankelijk; doelbestand kan onvolledig zijn.</string>
+    <string name="rc5_followup_log_saved">Lokaal logboek geëxporteerd en identiek teruggelezen.</string>
+    <string name="rc5_followup_log_help">Selecteer na verbreken een lokale SRS-sessie voor rapport of logboekexport. Na onderbreking kan het logboek onvolledig zijn; het zijn geen interne modulegegevens.</string>
+</resources>

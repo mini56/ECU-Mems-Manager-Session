@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">Enregistrer le journal SRS</string>
+    <string name="rc5_followup_history_local">Historique des sessions SRS</string>
+    <string name="rc5_followup_identity_payload">Charge utile d’identification : %1$s</string>
+    <string name="rc5_followup_declared_only">Configuration déclarée seulement ; ne prouve ni la présence physique des circuits ni leur fonctionnement.</string>
+    <string name="rc5_followup_clear_not_sent">Ordre non envoyé.</string>
+    <string name="rc5_followup_clear_no_ack">Effacement non acquitté.</string>
+    <string name="rc5_followup_clear_incomplete">Acquittement reçu, relecture non complète.</string>
+    <string name="rc5_followup_clear_ack">Acquittement et relecture complète reçus.</string>
+    <string name="rc5_followup_clear_interrupted">Échange interrompu : résultat non confirmé.</string>
+    <string name="rc5_followup_delta_summary">Enregistrements avant : %1$d · après : %2$d · encore reçus : %3$d · non reçus à la relecture : %4$d · nouveaux : %5$d</string>
+    <string name="rc5_followup_delta_unavailable">Comparaison non établie : deux lectures complètes et un acquittement sont nécessaires.</string>
+    <string name="rc5_followup_clear_limit">Effacement normal des DTC uniquement. Aucune absence de défaut ne prouve une réparation ou la disponibilité des airbags. Ne pas utiliser comme certificat de sécurité.</string>
+    <string name="rc5_followup_log_failed">Export non vérifié ou inaccessible ; le fichier de destination peut être incomplet.</string>
+    <string name="rc5_followup_log_saved">Journal local exporté et relu à l’identique.</string>
+    <string name="rc5_followup_log_help">Après déconnexion, choisir une session SRS locale pour consulter le rapport ou exporter son journal. Le journal peut être partiel si la session a été interrompue ; ce ne sont pas des données internes du boîtier.</string>
+</resources>

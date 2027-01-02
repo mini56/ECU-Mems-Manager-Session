@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">Salvare registro SRS</string>
+    <string name="rc5_followup_history_local">Storico delle sessioni SRS</string>
+    <string name="rc5_followup_identity_payload">Dati di identificazione: %1$s</string>
+    <string name="rc5_followup_declared_only">Solo configurazione dichiarata; non prova presenza fisica né funzionamento dei circuiti.</string>
+    <string name="rc5_followup_clear_not_sent">Comando non inviato.</string>
+    <string name="rc5_followup_clear_no_ack">Cancellazione non confermata.</string>
+    <string name="rc5_followup_clear_incomplete">Conferma ricevuta, rilettura incompleta.</string>
+    <string name="rc5_followup_clear_ack">Conferma e rilettura completa ricevute.</string>
+    <string name="rc5_followup_clear_interrupted">Scambio interrotto: risultato non confermato.</string>
+    <string name="rc5_followup_delta_summary">Registrazioni prima: %1$d · dopo: %2$d · ancora ricevute: %3$d · non ricevute alla rilettura: %4$d · nuove: %5$d</string>
+    <string name="rc5_followup_delta_unavailable">Confronto non stabilito: servono due letture complete e la conferma.</string>
+    <string name="rc5_followup_clear_limit">Solo cancellazione normale DTC. Assenza di guasti non prova riparazione né disponibilità airbag. Non usare come certificato di sicurezza.</string>
+    <string name="rc5_followup_log_failed">Esportazione non verificata o inaccessibile; il file di destinazione può essere incompleto.</string>
+    <string name="rc5_followup_log_saved">Registro locale esportato e riletto identico.</string>
+    <string name="rc5_followup_log_help">Dopo la disconnessione, scegliere una sessione SRS locale per consultare il rapporto o esportare il registro. Se interrotta, il registro può essere parziale; non sono dati interni del modulo.</string>
+</resources>

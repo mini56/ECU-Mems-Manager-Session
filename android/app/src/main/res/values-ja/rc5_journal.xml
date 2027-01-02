@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rc5_followup_save_log">SRSログを保存</string>
+    <string name="rc5_followup_history_local">SRSセッション履歴</string>
+    <string name="rc5_followup_identity_payload">識別ペイロード：%1$s</string>
+    <string name="rc5_followup_declared_only">申告された構成のみ。回路が実際に存在することや正常動作を証明しません。</string>
+    <string name="rc5_followup_clear_not_sent">指令未送信。</string>
+    <string name="rc5_followup_clear_no_ack">消去応答未確認。</string>
+    <string name="rc5_followup_clear_incomplete">応答受信、再読取は不完全。</string>
+    <string name="rc5_followup_clear_ack">応答と完全な再読取を受信。</string>
+    <string name="rc5_followup_clear_interrupted">通信中断：結果未確認。</string>
+    <string name="rc5_followup_delta_summary">記録数 前：%1$d · 後：%2$d · 再受信：%3$d · 再読取で未受信：%4$d · 新規：%5$d</string>
+    <string name="rc5_followup_delta_unavailable">比較未確立：2回の完全な読取と応答確認が必要です。</string>
+    <string name="rc5_followup_clear_limit">通常のDTC消去のみ。故障が表示されないことは修理やエアバッグの正常作動を証明しません。安全証明として使用しないでください。</string>
+    <string name="rc5_followup_log_failed">エクスポート未検証またはアクセス不能。出力ファイルが不完全な可能性があります。</string>
+    <string name="rc5_followup_log_saved">ローカルログをエクスポートし、同一内容を再読取で確認済み。</string>
+    <string name="rc5_followup_log_help">切断後、ローカルSRSセッションから報告書の表示やログの出力ができます。中断された場合はログが不完全な可能性があります。ECU内部データではありません。</string>
+</resources>

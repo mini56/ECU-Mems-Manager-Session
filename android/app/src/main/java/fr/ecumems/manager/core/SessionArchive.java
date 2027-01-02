@@ -42,6 +42,34 @@ public final class SessionArchive {
         }
         return result;
     }
+    /** Open the local communication log of a matching family only.
+     * UI permits this on disconnected sessions, never on a live serial writer. */
+    public static InputStream openFamilyLog(File root,String name,String family)throws IOException{
+        if(!validName(name)||!listFamily(root,family).contains(name))throw new IOException("Journal de famille invalide");
+        File dir=new File(root,name),log=new File(dir,"communication.log");
+        if(!dir.getCanonicalFile().equals(new File(root.getCanonicalFile(),name))||
+           !log.isFile()||!log.getCanonicalFile().equals(new File(dir.getCanonicalFile(),"communication.log")))throw new IOException("Journal invalide");
+        return new FileInputStream(log);
+    }
+    public static final class LogFingerprint {
+        public final long bytes;
+        private final byte[] digest;
+        private LogFingerprint(long bytes,byte[] digest){this.bytes=bytes;this.digest=digest;}
+        public boolean same(LogFingerprint other){return other!=null&&bytes==other.bytes&&java.security.MessageDigest.isEqual(digest,other.digest);}
+    }
+    /** Stream and fingerprint exact bytes; a null output is a readback check.
+     * Callers close streams; no unbounded byte-array allocation for large logs. */
+    public static LogFingerprint transferLog(InputStream in,OutputStream out)throws IOException{
+        if(in==null)throw new IOException("Journal inaccessible");
+        java.security.MessageDigest digest;
+        try{digest=java.security.MessageDigest.getInstance("SHA-256");}catch(java.security.NoSuchAlgorithmException e){throw new IOException(e);}
+        byte[] buffer=new byte[8192];long length=0;int n;
+        while((n=in.read(buffer))!=-1){
+            if(n==0||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Export interrompu");
+            digest.update(buffer,0,n);if(out!=null)out.write(buffer,0,n);length+=n;
+        }
+        if(out!=null)out.flush();return new LogFingerprint(length,digest.digest());
+    }
     public static void write(File root,String name,OutputStream output)throws IOException{
         if(!validName(name))throw new IOException("Nom de session invalide");
         File session=new File(root,name);
