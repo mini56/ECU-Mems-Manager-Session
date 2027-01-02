@@ -2390,8 +2390,8 @@ public final class MainActivity extends Activity {
                                     }else if(action.legacySignal()){
                                         RoscoSignalObservation.Result result=ecu.observe5asSignal(()->cancelled.get()||stepperCancel.get());
                                         int mode=legacyObservationMode.getAndSet(0);
-                                        message=getString(legacyObservationLabel(mode))+"\n"+result.description()+"\n"+getString(legacyStatusLabel(result.observedState()));
-                                        if(mode==3||mode==4)message+="\n"+legacyVerificationEvidence(mode,selectedFamily,legacyObservationJob.getAndSet(""),journal.directory().getName(),result.observedState());
+                                        String observationMessage=getString(legacyObservationLabel(mode))+"\n"+result.description()+"\n"+getString(legacyStatusLabel(result.observedState()));
+                                        message=(mode==3||mode==4)?observationMessage+"\n"+legacyVerificationEvidence(mode,selectedFamily,legacyObservationJob.getAndSet(""),journal.directory().getName(),result.observedState()):observationMessage;
                                         uncertain=false;finishSession=result.mustClose;
                                     }else if(action.restartEcu()){
                                         RoscoRestart.Result result=ecu.restartEcu(()->cancelled.get()||stepperCancel.get());
