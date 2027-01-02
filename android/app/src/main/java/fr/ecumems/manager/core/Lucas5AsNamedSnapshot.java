@@ -32,6 +32,31 @@ public final class Lucas5AsNamedSnapshot {
         if(!file.isFile()||file.length()==0||file.length()>MAX_BYTES||!file.getCanonicalFile().equals(new File(dir.getCanonicalFile(),filename)))throw new IOException("Sauvegarde 5AS invalide");
         try(InputStream in=new FileInputStream(file)){return readDocument(in);}
     }
+    /** Both documents must come from the same immutable preparation identifier
+     * within the same session. A half-written backup is not a recovery pair. */
+    public static final class PreparationPair {
+        public final Lucas5AsNamedSettings original,target;
+        private PreparationPair(Lucas5AsNamedSettings original,Lucas5AsNamedSettings target){this.original=original;this.target=target;}
+    }
+    private static boolean pairId(String id){return id!=null&&id.matches("[a-f0-9]{8}");}
+    private static String pairFile(String id,boolean target){
+        return "configuration-5as-"+(target?"cible-":"avant-")+id+".json";
+    }
+    public static List<String> listPairs(File root,String session)throws IOException{
+        List<String> files=list(root,session),result=new ArrayList<>();Set<String> names=new HashSet<>(files);
+        String prefix="configuration-5as-avant-";
+        for(String file:files)if(file.startsWith(prefix)){
+            String id=file.substring(prefix.length(),file.length()-5);
+            if(pairId(id)&&names.contains(pairFile(id,true)))result.add(id);
+        }
+        Collections.sort(result);return result;
+    }
+    public static PreparationPair readPair(File root,String session,String id)throws IOException{
+        if(!pairId(id))throw new IOException("Identifiant de sauvegarde 5AS invalide");
+        Lucas5AsNamedSettings original=read(root,session,pairFile(id,false));
+        Lucas5AsNamedSettings target=read(root,session,pairFile(id,true));
+        return new PreparationPair(original,target);
+    }
     /** Borrowed stream: callers close it. Accept only the six named settings, not raw data. */
     public static Lucas5AsNamedSettings readDocument(InputStream in)throws IOException{
         if(in==null)throw new IOException("Sauvegarde inaccessible");

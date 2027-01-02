@@ -66,7 +66,7 @@ public final class Lucas5AsNamedSettings {
         for(int i=0;i<FIELDS.length;i++)if(first[i]!=checked(reader,FIELDS[i]))throw new IOException("Double lecture divergente");
         return first;
     }
-    private static Lucas5AsNamedSettings decode(int[] raw){
+    static Lucas5AsNamedSettings decode(int[] raw){
         return new Lucas5AsNamedSettings((raw[0]&2)==0,(raw[1]&4)!=0,(raw[1]&8)!=0,(raw[2]&1)!=0,raw[3],raw[4]);
     }
     private int[] preserveUnrelated(int[] original){

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_image_confirm">I confirm that this file comes from an identified Lucas 5AS, not a 10AS or an engine ECU.</string>
+    <string name="five_image_import">Import known 5AS image</string>
+    <string name="five_image_imported">Local 5AS image — declared provenance</string>
+    <string name="five_image_invalid">File inaccessible, not exactly 256 bytes, or blank/erased. Existing selected settings are retained.</string>
+    <string name="five_image_no">No</string>
+    <string name="five_image_preview">Preview of six imported settings</string>
+    <string name="five_image_warning">A size of 256 bytes does not prove model or file integrity. Only six named settings are extracted, without identity or key data. No image writing or ECU communication. Export the result to a new JSON file.</string>
+    <string name="five_image_yes">Yes</string>
+    <string name="five_save_original">Export original JSON</string>
+    <string name="five_pair_choose">Load original/target pair</string>
+    <string name="five_pair_empty">No complete original/target pair in this session.</string>
+    <string name="five_pair_invalid">Pair inaccessible, incomplete or invalid. Both current documents are retained.</string>
+    <string name="five_pair_confirm">Load both documents from the same preparation? This is a local operation and does not restore anything to the controller.</string>
+</resources>

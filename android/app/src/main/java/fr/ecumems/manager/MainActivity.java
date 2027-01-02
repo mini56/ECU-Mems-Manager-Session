@@ -135,7 +135,7 @@ public final class MainActivity extends Activity {
     private boolean workshopWaiting,workshopReady,workshopStationary,roscoDtcReady,roscoSampleReady,workshopHotReady,rapidPhase1Ready;
     private TextView exportStatus;
     private String pendingExport;
-    private boolean pending5asImport,pending5asImportTarget,pendingCommunicationImport,pendingMeasurementImport;
+    private boolean pending5asImport,pending5asImportTarget,pending5asImportImage,pending5asNamedExportOriginal,pendingCommunicationImport,pendingMeasurementImport;
     private String pending5asNamedExport;
     private Button importMeasurements,interactiveSend;private CheckBox interactiveSecure;private EditText interactiveHex;private TextView interactiveReply;
     private boolean interactiveWaiting,interactiveResultReceived,interactiveSessionReady;
@@ -233,7 +233,7 @@ public final class MainActivity extends Activity {
     private boolean rc5ClearReady,rc5ClearWaiting,rc5Busy;private AtomicBoolean rc5ClearRequested,rc5ReadRequested,rc5IdentityRequested;
     private Button config5asButton,config5asEdit,config5asCompare,reference5asChoose,reference5asClear;
     private TextView reference5asStatus;private Lucas5AsNamedSettings reference5as;private String reference5asName;private TextView config5asStatus;
-    private Button target5asChoose,target5asClear,local5asEdit,local5asCompare,local5asExport,verify5as,recover5as,apply5asTarget,history5as;
+    private Button target5asChoose,target5asClear,local5asEdit,local5asCompare,local5asExport,local5asExportOriginal,local5asPair,verify5as,recover5as,apply5asTarget,history5as;
     private TextView target5asStatus;
     private Lucas5AsNamedSettings target5as;private String target5asName,reference5asUri,target5asUri;
     private static final class FiveAsRead {
@@ -311,7 +311,7 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         loadReplacementTracking();
         manager=(UsbManager)getSystemService(USB_SERVICE);
-        if(b!=null){pendingCaptureExport=b.getString("pendingCaptureExport");pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pending5asImportTarget=b.getBoolean("pending5asImportTarget");pending5asNamedExport=b.getString("pending5asNamedExport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
+        if(b!=null){pendingCaptureExport=b.getString("pendingCaptureExport");pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pending5asImportTarget=b.getBoolean("pending5asImportTarget");pending5asImportImage=b.getBoolean("pending5asImportImage");pending5asNamedExport=b.getString("pending5asNamedExport");pending5asNamedExportOriginal=b.getBoolean("pending5asNamedExportOriginal");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
         createUi();
         refreshReplacement(false);
         if(b!=null){
@@ -1610,7 +1610,7 @@ public final class MainActivity extends Activity {
     }
     /** Localised quick guide plus complete original French instructions. */
     private String auxHelp(boolean srs){
-        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy)+"\n"+getString(R.string.replace_legacy_direct)+" / "+getString(R.string.replace_legacy_arm)+" / "+getString(R.string.replace_legacy_disarm)+"\n"+getString(R.string.replace_reset_note));
+        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_image_import)+"\n"+getString(R.string.five_image_warning)+"\n"+getString(R.string.five_pair_choose)+"\n"+getString(R.string.five_pair_confirm)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy)+"\n"+getString(R.string.replace_legacy_direct)+" / "+getString(R.string.replace_legacy_arm)+" / "+getString(R.string.replace_legacy_disarm)+"\n"+getString(R.string.replace_reset_note));
     }
     // Keep the enum object selected by the diagnostic code; translate only the displayed caption.
     private <T> ArrayAdapter<T> localizedSpinner(T[] items,java.util.function.Function<T,String> caption){
@@ -4075,6 +4075,8 @@ public final class MainActivity extends Activity {
 
     private void add5asDocumentControls(LinearLayout panel){
         margin(panel,label(getString(R.string.five_documents),16,ORANGE),-2);
+        local5asPair=button(getString(R.string.five_pair_choose));margin(panel,local5asPair,-2);
+        local5asPair.setOnClickListener(v->choose5asPair());
         target5asChoose=button(getString(R.string.five_choose_target));margin(panel,target5asChoose,-2);
         target5asChoose.setOnClickListener(v->choose5asReference(true));
         target5asStatus=label(getString(R.string.five_no_target),14,GREY);margin(panel,target5asStatus,-2);
@@ -4085,8 +4087,11 @@ public final class MainActivity extends Activity {
             reference5asName+" → "+target5asName+"\n\n"+reference5as.differencesTo(target5as)+"\n\n"+getString(R.string.five_local_only));});
         local5asEdit=button(getString(R.string.five_edit_local));margin(panel,local5asEdit,-2);
         local5asEdit.setOnClickListener(v->edit5asLocalTarget());
-        local5asExport=button(getString(R.string.five_save_target));margin(panel,local5asExport,-2);
-        local5asExport.setOnClickListener(v->export5asNamedTarget());
+        LinearLayout exports=new LinearLayout(this);
+        local5asExportOriginal=button(getString(R.string.five_save_original));local5asExport=button(getString(R.string.five_save_target));
+        exports.addView(local5asExportOriginal,new LinearLayout.LayoutParams(0,-2,1));exports.addView(local5asExport,new LinearLayout.LayoutParams(0,-2,1));margin(panel,exports,-2);
+        local5asExportOriginal.setOnClickListener(v->export5asNamedDocument(true));
+        local5asExport.setOnClickListener(v->export5asNamedDocument(false));
         history5as=button(getString(R.string.five_history_local));margin(panel,history5as,-2);
         history5as.setOnClickListener(v->choose5asHistory());
         margin(panel,label(getString(R.string.five_history_limit),12,GREY),-2);
@@ -4095,10 +4100,10 @@ public final class MainActivity extends Activity {
     private void update5asDocumentControls(boolean idle){
         if(target5asChoose==null)return;
         boolean allowed=idle&&analysisAvailable();
-        target5asChoose.setEnabled(allowed);target5asClear.setEnabled(allowed&&target5as!=null);
+        local5asPair.setEnabled(allowed);target5asChoose.setEnabled(allowed);target5asClear.setEnabled(allowed&&target5as!=null);
         local5asEdit.setEnabled(allowed&&(target5as!=null||reference5as!=null));
         local5asCompare.setEnabled(allowed&&reference5as!=null&&target5as!=null);
-        local5asExport.setEnabled(allowed&&target5as!=null);history5as.setEnabled(allowed);
+        local5asExportOriginal.setEnabled(allowed&&reference5as!=null);local5asExport.setEnabled(allowed&&target5as!=null);history5as.setEnabled(allowed);
     }
     private void update5asDocumentStatus(){
         reference5asStatus.setText(reference5as==null?getString(R.string.ref_5as_none):getString(R.string.five_reference_doc,reference5asName));
@@ -4122,39 +4127,73 @@ public final class MainActivity extends Activity {
     private void choose5asReference(boolean target){
         if(!analysisAvailable())return;
         List<String> sessions=SessionArchive.listFamily(sessionsRoot(),"LUCAS_5AS");
-        List<String> options=new ArrayList<>();options.add(getString(R.string.ref_5as_import));options.addAll(sessions);
+        List<String> options=new ArrayList<>();options.add(getString(R.string.ref_5as_import));options.add(getString(R.string.five_image_import));options.addAll(sessions);
         new android.app.AlertDialog.Builder(this).setTitle(target?R.string.five_choose_target:R.string.ref_5as_choose)
-            .setItems(options.toArray(new String[0]),(d,i)->{if(i==0)start5asImport(target);else list5asReferences(sessions.get(i-1),target);})
+            .setItems(options.toArray(new String[0]),(d,i)->{if(i==0)start5asImport(target,false);else if(i==1)confirm5asImageSource(target);else list5asReferences(sessions.get(i-2),target);})
             .setNegativeButton(android.R.string.cancel,null).show();
     }
-    private void start5asImport(boolean target){
+    private void confirm5asImageSource(boolean target){
         if(!analysisAvailable())return;
-        pending5asImport=true;pending5asImportTarget=target;controls(false);
+        CheckBox identified=new CheckBox(this);identified.setText(R.string.five_image_confirm);
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle(R.string.five_image_import)
+            .setMessage(R.string.five_image_warning).setView(identified).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(android.R.string.ok,(d,i)->{if(identified.isChecked()&&analysisAvailable())start5asImport(target,true);}).create();
+        dialog.setOnShowListener(d->{Button yes=dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE);yes.setEnabled(false);identified.setOnCheckedChangeListener((v,checked)->yes.setEnabled(checked));});dialog.show();
+    }
+    private void start5asImport(boolean target,boolean image){
+        if(!analysisAvailable())return;
+        pending5asImport=true;pending5asImportTarget=target;pending5asImportImage=image;controls(false);
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*"); // The strict parser validates contents, not a provider MIME claim.
         try{startActivityForResult(intent,IMPORT_5AS);}
-        catch(RuntimeException e){pending5asImport=false;pending5asImportTarget=false;controls(false);showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));}
+        catch(RuntimeException e){pending5asImport=false;pending5asImportTarget=false;pending5asImportImage=false;controls(false);showHelpText(getString(image?R.string.five_image_import:R.string.ref_5as_import),getString(image?R.string.five_image_invalid:R.string.ref_5as_import_failed));}
     }
     private void finish5asImport(int resultCode,Intent data){
-        boolean requested=pending5asImport,target=pending5asImportTarget;pending5asImport=false;pending5asImportTarget=false;
+        boolean requested=pending5asImport,target=pending5asImportTarget,image=pending5asImportImage;pending5asImport=false;pending5asImportTarget=false;pending5asImportImage=false;
         if(!requested||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){controls(active||pending!=null);return;}
         android.net.Uri uri=data.getData();
         analysisBusy=true;long epoch=++analysisEpoch;controls(false);
         worker.execute(()->{
             Lucas5AsNamedSettings settings=null;
-            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){settings=Lucas5AsNamedSnapshot.readDocument(in);}
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){settings=image?Lucas5AsImageImport.read(in,true):Lucas5AsNamedSnapshot.readDocument(in);}
             catch(IOException|RuntimeException e){/* Untrusted document; keep existing reference. */}
             final Lucas5AsNamedSettings result=settings;
+            final String imageName=image&&result!=null?local5asSourceName(uri):"";
             post(()->{
-                analysisBusy=false;
-                if(epoch==analysisEpoch){
-                    if(result==null)showHelpText(getString(R.string.ref_5as_import),getString(R.string.ref_5as_import_failed));
-                    else set5asDocument(target,result,getString(R.string.ref_5as_imported),uri.toString());
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch==analysisEpoch&&analysisAvailable()){
+                    if(result==null)showHelpText(getString(image?R.string.five_image_import:R.string.ref_5as_import),getString(image?R.string.five_image_invalid:R.string.ref_5as_import_failed));
+                    else if(image)preview5asImage(target,result,uri,imageName,epoch);
+                    else{set5asDocument(target,result,getString(R.string.ref_5as_imported),uri.toString());controls(false);}
                 }
-                controls(active||pending!=null);
             });
         });
+    }
+    private String local5asSourceName(android.net.Uri uri){
+        try(android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null)){
+            if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0)){
+                String name=cursor.getString(0).replaceAll("[\\p{Cntrl}]"," ").trim();
+                if(!name.isEmpty())return name.length()>80?name.substring(0,77)+"…":name;
+            }
+        }catch(RuntimeException ignored){}
+        return "";
+    }
+    private String imageFlag(boolean value){return getString(value?R.string.five_image_yes:R.string.five_image_no);}
+    private void preview5asImage(boolean target,Lucas5AsNamedSettings settings,android.net.Uri uri,String name,long epoch){
+        String source=getString(R.string.five_image_imported)+(name.isEmpty()?"":" · "+name);
+        String summary=getString(R.string.five_hazards)+" : "+imageFlag(settings.flashHazards)+"\n"+
+            getString(R.string.five_low_led)+" : "+imageFlag(settings.lowBatteryLed)+"\n"+
+            getString(R.string.five_double_press)+" : "+imageFlag(settings.lowBatteryDoublePress)+"\n"+
+            getString(R.string.five_bonnet)+" : "+imageFlag(settings.bonnetGroundedWhenOpen)+"\n"+
+            getString(R.string.five_led_off)+" : "+settings.disarmedPattern+"\n"+
+            getString(R.string.five_led_on)+" : "+settings.armedPattern;
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.five_image_preview)
+             .setMessage(source+"\n\n"+summary+"\n\n"+getString(R.string.five_image_warning)+"\n"+getString(target?R.string.five_choose_target:R.string.ref_5as_choose))
+            .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                if(epoch!=analysisEpoch||!analysisAvailable())return;
+                set5asDocument(target,settings,source,uri.toString());controls(false);
+            }).show();
     }
     private void list5asReferences(String name,boolean target){
         if(!analysisAvailable())return;
@@ -4193,30 +4232,43 @@ public final class MainActivity extends Activity {
     private void edit5asLocalTarget(){
         if(!analysisAvailable())return;
         Lucas5AsNamedSettings initial=target5as!=null?target5as:reference5as;
+        String initialUri=target5as!=null?target5asUri:reference5asUri;
         if(initial==null)return;
         show5asNamedForm(initial,()->analysisAvailable(),draft->{
             new android.app.AlertDialog.Builder(this).setTitle(R.string.five_edit_local)
                 .setMessage(initial.differencesTo(draft)+"\n\n"+getString(R.string.five_local_only))
                 .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
                     if(!analysisAvailable())return;
-                    set5asDocument(true,draft,getString(R.string.five_draft),null);controls(false);
+                    set5asDocument(true,draft,getString(R.string.five_draft),initialUri);controls(false);
                 }).show();
         });
     }
-    private void export5asNamedTarget(){
-        if(!analysisAvailable()||target5as==null)return;
-        pending5asNamedExport=target5as.snapshot();controls(false);
+    private void export5asNamedDocument(boolean original){
+        Lucas5AsNamedSettings snapshot=original?reference5as:target5as;
+        if(!analysisAvailable()||snapshot==null)return;
+        int title=original?R.string.five_save_original:R.string.five_save_target;
+        pending5asNamedExport=snapshot.snapshot();pending5asNamedExportOriginal=original;controls(false);
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/json");intent.putExtra(Intent.EXTRA_TITLE,"Lucas5AS-cible-"+UUID.randomUUID().toString().substring(0,8)+".json");
+        intent.setType("application/json");intent.putExtra(Intent.EXTRA_TITLE,"Lucas5AS-"+(original?"original-":"cible-")+UUID.randomUUID().toString().substring(0,8)+".json");
         try{startActivityForResult(intent,EXPORT_5AS_NAMED);}
-        catch(RuntimeException e){pending5asNamedExport=null;controls(false);showHelpText(getString(R.string.five_save_target),getString(R.string.five_save_failed));}
+        catch(RuntimeException e){pending5asNamedExport=null;pending5asNamedExportOriginal=false;controls(false);showHelpText(getString(title),getString(R.string.five_save_failed));}
+    }
+    private boolean same5asSource(android.net.Uri destination,String source){
+        if(source==null)return false;
+        android.net.Uri original=android.net.Uri.parse(source);
+        if(destination.equals(original)||destination.toString().equals(source))return true;
+        try{
+            return Objects.equals(destination.getAuthority(),original.getAuthority())&&
+                android.provider.DocumentsContract.isDocumentUri(this,destination)&&android.provider.DocumentsContract.isDocumentUri(this,original)&&
+                android.provider.DocumentsContract.getDocumentId(destination).equals(android.provider.DocumentsContract.getDocumentId(original));
+        }catch(RuntimeException ignored){return false;}
     }
     private void finish5asNamedExport(int resultCode,Intent data){
-        String snapshot=pending5asNamedExport;pending5asNamedExport=null;
+        String snapshot=pending5asNamedExport;int title=pending5asNamedExportOriginal?R.string.five_save_original:R.string.five_save_target;pending5asNamedExport=null;pending5asNamedExportOriginal=false;
         if(snapshot==null||resultCode!=RESULT_OK||data==null||data.getData()==null||!analysisAvailable()){controls(active||pending!=null);return;}
         android.net.Uri uri=data.getData();
-        if(uri.toString().equals(reference5asUri)||uri.toString().equals(target5asUri)){
-            controls(false);showHelpText(getString(R.string.five_save_target),getString(R.string.five_save_failed));return;
+        if(same5asSource(uri,reference5asUri)||same5asSource(uri,target5asUri)){
+            controls(false);showHelpText(getString(title),getString(R.string.five_save_failed));return;
         }
         analysisBusy=true;long epoch=++analysisEpoch;controls(false);
         worker.execute(()->{
@@ -4229,7 +4281,54 @@ public final class MainActivity extends Activity {
                 }
                 try(java.io.InputStream in=getContentResolver().openInputStream(uri)){saved=valid.same(Lucas5AsNamedSnapshot.readDocument(in));}
             }catch(IOException|RuntimeException ignored){}
-            final boolean ok=saved;post(()->{analysisBusy=false;controls(active||pending!=null);if(epoch==analysisEpoch)showHelpText(getString(R.string.five_save_target),getString(ok?R.string.five_saved:R.string.five_save_failed));});
+            final boolean ok=saved;post(()->{analysisBusy=false;controls(active||pending!=null);if(epoch==analysisEpoch)showHelpText(getString(title),getString(ok?R.string.five_saved:R.string.five_save_failed));});
+        });
+    }
+    private void choose5asPair(){
+        if(!analysisAvailable())return;
+        List<String> sessions=SessionArchive.listFamily(sessionsRoot(),"LUCAS_5AS");
+        if(sessions.isEmpty()){showHelpText(getString(R.string.five_pair_choose),getString(R.string.five_pair_empty));return;}
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.five_pair_choose)
+            .setItems(sessions.toArray(new String[0]),(d,i)->list5asPairs(sessions.get(i)))
+            .setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void list5asPairs(String session){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            List<String> ids=null;
+            try{ids=Lucas5AsNamedSnapshot.listPairs(sessionsRoot(),session);}catch(IOException|RuntimeException ignored){}
+            final List<String> result=ids;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch||!analysisAvailable())return;
+                if(result==null||result.isEmpty()){showHelpText(getString(R.string.five_pair_choose),getString(result==null?R.string.five_pair_invalid:R.string.five_pair_empty));return;}
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.five_pair_choose)
+                    .setItems(result.toArray(new String[0]),(d,i)->load5asPair(session,result.get(i)))
+                    .setNegativeButton(android.R.string.cancel,null).show();
+            });
+        });
+    }
+    private void load5asPair(String session,String id){
+        if(!analysisAvailable())return;
+        analysisBusy=true;long epoch=++analysisEpoch;controls(false);
+        worker.execute(()->{
+            Lucas5AsNamedSnapshot.PreparationPair pair=null;
+            try{pair=Lucas5AsNamedSnapshot.readPair(sessionsRoot(),session,id);}catch(IOException|RuntimeException ignored){}
+            final Lucas5AsNamedSnapshot.PreparationPair result=pair;
+            post(()->{
+                analysisBusy=false;controls(active||pending!=null);
+                if(epoch!=analysisEpoch||!analysisAvailable())return;
+                if(result==null){showHelpText(getString(R.string.five_pair_choose),getString(R.string.five_pair_invalid));return;}
+                new android.app.AlertDialog.Builder(this).setTitle(R.string.five_pair_choose)
+                    .setMessage(session+" / "+id+"\n\n"+result.original.differencesTo(result.target)+"\n\n"+getString(R.string.five_pair_confirm))
+                    .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
+                        if(epoch!=analysisEpoch||!analysisAvailable())return;
+                        reference5as=result.original;reference5asName=session+" / configuration-5as-avant-"+id+".json";reference5asUri=null;
+                        target5as=result.target;target5asName=session+" / configuration-5as-cible-"+id+".json";target5asUri=null;
+                        update5asDocumentStatus();controls(false);
+                    }).show();
+            });
         });
     }
     private void choose5asHistory(){
@@ -4479,7 +4578,7 @@ public final class MainActivity extends Activity {
             }).setNegativeButton("Annuler",null).show();
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        super.onSaveInstanceState(out);out.putString("pendingCaptureExport",pendingCaptureExport);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pending5asImportTarget",pending5asImportTarget);out.putString("pending5asNamedExport",pending5asNamedExport);save5asDocuments(out);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);out.putBoolean("pendingMeasurementImport",pendingMeasurementImport);
+        super.onSaveInstanceState(out);out.putString("pendingCaptureExport",pendingCaptureExport);out.putString("pendingExport",pendingExport);out.putBoolean("pending5asImport",pending5asImport);out.putBoolean("pending5asImportTarget",pending5asImportTarget);out.putBoolean("pending5asImportImage",pending5asImportImage);out.putString("pending5asNamedExport",pending5asNamedExport);out.putBoolean("pending5asNamedExportOriginal",pending5asNamedExportOriginal);save5asDocuments(out);out.putBoolean("pendingCommunicationImport",pendingCommunicationImport);out.putBoolean("pendingMeasurementImport",pendingMeasurementImport);
         out.putBoolean("navCollapsed",navCollapsed);out.putInt("desktopPage",currentPage);
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){

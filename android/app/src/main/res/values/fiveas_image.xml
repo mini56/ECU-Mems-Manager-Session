@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_image_confirm">Je confirme que le fichier provient d’un Lucas 5AS identifié, et non d’un 10AS ou d’un calculateur moteur.</string>
+    <string name="five_image_import">Importer une image connue de 5AS</string>
+    <string name="five_image_imported">Image 5AS locale — provenance déclarée</string>
+    <string name="five_image_invalid">Fichier inaccessible, taille différente de 256 octets, ou image vide/effacée. Les réglages déjà sélectionnés sont conservés.</string>
+    <string name="five_image_no">Non</string>
+    <string name="five_image_preview">Aperçu des six réglages importés</string>
+    <string name="five_image_warning">La taille de 256 octets ne prouve ni le modèle ni l’intégrité du fichier. Seuls six réglages nommés sont extraits, sans identité ni données de clés. Aucune écriture de l’image, aucun dialogue ECU. Exporter le résultat dans un nouveau JSON.</string>
+    <string name="five_image_yes">Oui</string>
+    <string name="five_save_original">Exporter l’original JSON</string>
+    <string name="five_pair_choose">Charger une paire avant/cible</string>
+    <string name="five_pair_empty">Aucune paire complète avant/cible dans cette session.</string>
+    <string name="five_pair_invalid">Paire inaccessible, incomplète ou invalide. Les deux documents actuels sont conservés.</string>
+    <string name="five_pair_confirm">Charger les deux documents issus de la même préparation ? Cette opération est locale et ne restaure rien dans le calculateur.</string>
+</resources>

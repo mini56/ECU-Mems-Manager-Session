@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_image_confirm">Ich bestätige, dass die Datei von einem identifizierten Lucas 5AS stammt, nicht von einem 10AS oder Motorsteuergerät.</string>
+    <string name="five_image_import">Bekanntes 5AS-Abbild importieren</string>
+    <string name="five_image_imported">Lokales 5AS-Abbild — angegebene Herkunft</string>
+    <string name="five_image_invalid">Datei nicht zugänglich, nicht genau 256 Bytes oder leer/gelöscht. Ausgewählte Einstellungen bleiben erhalten.</string>
+    <string name="five_image_no">Nein</string>
+    <string name="five_image_preview">Vorschau der sechs importierten Einstellungen</string>
+    <string name="five_image_warning">256 Bytes beweisen weder Modell noch Dateiintegrität. Nur sechs benannte Einstellungen werden extrahiert, ohne Identitäts- oder Schlüsseldaten. Kein Schreiben des Abbilds, keine ECU-Kommunikation. Ergebnis in neue JSON-Datei exportieren.</string>
+    <string name="five_image_yes">Ja</string>
+    <string name="five_save_original">Original als JSON exportieren</string>
+    <string name="five_pair_choose">Original/Ziel-Paar laden</string>
+    <string name="five_pair_empty">Kein vollständiges Original/Ziel-Paar in dieser Sitzung.</string>
+    <string name="five_pair_invalid">Paar nicht zugänglich, unvollständig oder ungültig. Beide aktuellen Dokumente bleiben erhalten.</string>
+    <string name="five_pair_confirm">Beide Dokumente derselben Vorbereitung laden? Lokaler Vorgang ohne Wiederherstellung im Steuergerät.</string>
+</resources>

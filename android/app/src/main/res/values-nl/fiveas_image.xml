@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_image_confirm">Ik bevestig dat het bestand afkomstig is van een geïdentificeerde Lucas 5AS, niet van een 10AS of motor-ECU.</string>
+    <string name="five_image_import">Bekende 5AS-image importeren</string>
+    <string name="five_image_imported">Lokale 5AS-image — opgegeven herkomst</string>
+    <string name="five_image_invalid">Bestand ontoegankelijk, niet exact 256 bytes, leeg of gewist. De geselecteerde instellingen blijven behouden.</string>
+    <string name="five_image_no">Nee</string>
+    <string name="five_image_preview">Voorbeeld van zes geïmporteerde instellingen</string>
+    <string name="five_image_warning">256 bytes bewijzen model noch bestandsintegriteit. Alleen zes benoemde instellingen worden uitgelezen, zonder identiteit of sleutelgegevens. Geen schrijven van image of ECU-communicatie. Exporteer naar een nieuw JSON-bestand.</string>
+    <string name="five_image_yes">Ja</string>
+    <string name="five_save_original">Origineel als JSON exporteren</string>
+    <string name="five_pair_choose">Origineel/doel-paar laden</string>
+    <string name="five_pair_empty">Geen volledig origineel/doel-paar in deze sessie.</string>
+    <string name="five_pair_invalid">Paar ontoegankelijk, onvolledig of ongeldig. Beide huidige documenten blijven behouden.</string>
+    <string name="five_pair_confirm">Beide documenten van dezelfde voorbereiding laden? Lokale handeling zonder herstel naar de ECU.</string>
+</resources>

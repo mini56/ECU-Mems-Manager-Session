@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_image_confirm">ファイルが識別済みのLucas 5AS由来であり、10ASまたはエンジンECU由来ではないことを確認します。</string>
+    <string name="five_image_import">既知の5ASイメージをインポート</string>
+    <string name="five_image_imported">ローカル5ASイメージ — 申告された出所</string>
+    <string name="five_image_invalid">ファイルにアクセスできない、256バイトではない、または空・消去済みです。選択済みの設定は保持されます。</string>
+    <string name="five_image_no">いいえ</string>
+    <string name="five_image_preview">インポートした6つの設定のプレビュー</string>
+    <string name="five_image_warning">256バイトというサイズだけでは型式やファイルの完全性を証明できません。識別情報やキー情報を除く6つの名称付き設定のみを抽出します。イメージ書き込みやECU通信は行いません。新しいJSONにエクスポートしてください。</string>
+    <string name="five_image_yes">はい</string>
+    <string name="five_save_original">元の設定をJSONにエクスポート</string>
+    <string name="five_pair_choose">元の設定・目標設定のペアを読み込む</string>
+    <string name="five_pair_empty">このセッションに完全なペアがありません。</string>
+    <string name="five_pair_invalid">ペアにアクセスできない、不完全、または無効です。現在の両方の文書を保持します。</string>
+    <string name="five_pair_confirm">同じ準備処理の両方の文書を読み込みますか？ ローカル操作であり、ECUへの復元は行いません。</string>
+</resources>

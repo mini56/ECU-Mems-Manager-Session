@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="five_image_confirm">Confirmo que o ficheiro provém de um Lucas 5AS identificado, não de um 10AS nem de uma ECU do motor.</string>
+    <string name="five_image_import">Importar imagem conhecida do 5AS</string>
+    <string name="five_image_imported">Imagem local 5AS — proveniência declarada</string>
+    <string name="five_image_invalid">Ficheiro inacessível, tamanho diferente de 256 bytes, vazio ou apagado. Mantêm-se as configurações selecionadas.</string>
+    <string name="five_image_no">Não</string>
+    <string name="five_image_preview">Pré-visualização das seis configurações importadas</string>
+    <string name="five_image_warning">256 bytes não provam o modelo nem a integridade do ficheiro. Extraem-se apenas seis configurações identificadas, sem identidade nem dados de chaves. Sem escrita da imagem ou comunicação ECU. Exportar para um novo JSON.</string>
+    <string name="five_image_yes">Sim</string>
+    <string name="five_save_original">Exportar original JSON</string>
+    <string name="five_pair_choose">Carregar par original/alvo</string>
+    <string name="five_pair_empty">Sem par original/alvo completo nesta sessão.</string>
+    <string name="five_pair_invalid">Par inacessível, incompleto ou inválido. Os dois documentos atuais são mantidos.</string>
+    <string name="five_pair_confirm">Carregar ambos os documentos da mesma preparação? Operação local que não restaura nada na ECU.</string>
+</resources>

@@ -9,5 +9,15 @@
 
 ## Limites de validation
 Ces changements ne modifient ni les commandes de communication ECU existantes ni la DLL Windows.
-Le logiciel PC ne possède pas de commande validée d'activation/désactivation directe de l'antidémarrage, d'association active 1.x, ni de lecture d'historique interne 5AS. Ces fonctions ne sont donc pas annoncées comme opérationnelles. Le journal local n'est pas un historique interne du calculateur. L'import d'une image EEPROM binaire n'est pas porté dans ce lot.
+Le logiciel PC ne possède pas de commande validée d'activation/désactivation directe de l'antidémarrage, d'association active 1.x, ni de lecture d'historique interne 5AS. Ces fonctions ne sont donc pas annoncées comme opérationnelles. Le journal local n'est pas un historique interne du calculateur. L'import local d'une image 5AS identifiée par le réparateur est désormais porté pour les six réglages nommés seulement (voir ci-dessous).
 Les échanges USB, les entrées/sorties, la lecture et les opérations de configuration et d'association déjà présentes nécessitent encore un essai sur matériel réel. La compilation Android complète dépend du prochain run demandé par l'utilisateur.
+
+## Import d'une configuration locale — complément du 2 janvier 2027
+- Les deux sélecteurs original et cible proposent le JSON strict existant, un fichier image 5AS identifié par le réparateur ou les documents d'une session locale.
+- Taille requise : exactement 256 octets, avec rejet d'un fichier vide/effacé. Une taille correcte ne prouve pas l'origine, l'intégrité ni la compatibilité ; l'utilisateur doit confirmer qu'il s'agit bien d'un Lucas 5AS et non d'un autre ECU.
+- Lecture bornée à 257 octets, extraction des seuls six réglages nommés selon `Lucas5AsConfiguration::decode5AsImage` sur PC. Le contenu brut, l'identité et les données de clé ne sont ni conservés ni exposés. Pas d'écriture d'image, pas de requête ECU par ce parcours.
+- Aperçu des valeurs avant choix explicite comme original ou cible. Un import annulé ou invalide conserve le document précédemment choisi. Export JSON séparé de l'original et de la cible, avec relecture stricte et refus de la destination correspondant à une source sélectionnée, y compris après édition locale. La source ne doit jamais être sélectionnée pour un export ; utiliser un nouveau fichier.
+- Tests unitaires de la sélection des champs, de la taille, du rejet des images effacées et de l'indépendance vis-à-vis des autres octets. L'identification automatique du boîtier à partir d'une image n'est pas prétendue.
+
+## Paire de reprise locale
+Le bouton de chargement d'une paire affiche uniquement les identifiants avant/cible ayant les deux fichiers dans la même session. Les deux JSON sont strictement relus avant aperçu et confirmation. Un fichier orphelin, corrompu ou d'un autre identifiant n'est pas utilisé pour charger une paire ; aucune restauration automatique. Les documents déjà sélectionnés restent inchangés si la paire ne peut être relue.
