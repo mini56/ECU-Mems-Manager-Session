@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_followup_external_check">Comprobar tras asociación externa (1.6/1.9)</string>
+    <string name="legacy5as_followup_external_instruction">La asociación normal ya se ha realizado con una herramienta de taller. Compruebe la referencia de la ECU y la presencia del 5AS. Esta operación solo lee la señal; no inicia aprendizaje.</string>
+    <string name="legacy5as_followup_external_confirm">Confirmo el procedimiento externo, la presencia del 5AS, las condiciones de taller y la reconexión manual.</string>
+    <string name="legacy5as_followup_external_help">MEMS 1.6/1.9: observación de señal y comprobación tras asociación externa. Manager no inicia aprendizaje. Un código reconocido no demuestra una nueva asociación ni la protección efectiva.</string>
+    <string name="legacy5as_followup_invalid_signal">Señal no válida indicada.</string>
+    <string name="legacy5as_followup_line_high">Nivel alto de línea indicado.</string>
+    <string name="legacy5as_followup_line_low">Nivel bajo de línea indicado.</string>
+    <string name="legacy5as_followup_code_recognized">Código reconocido por la ECU; nueva asociación no demostrada.</string>
+    <string name="legacy5as_followup_code_different">Código diferente indicado por la ECU.</string>
+    <string name="legacy5as_followup_test_signal">Señal de prueba indicada.</string>
+    <string name="legacy5as_followup_reserved_signal">Señal reservada indicada.</string>
+    <string name="legacy5as_followup_pending">En espera; sin conclusión.</string>
+    <string name="legacy5as_followup_unavailable">Estado de diagnóstico no disponible; sin conclusión.</string>
+    <string name="legacy5as_followup_scope">Confirme un MEMS 1.6 o 1.9 conectado a un Lucas 5AS; MEMS 1.3 sin 5AS queda fuera de esta comprobación.</string>
+</resources>

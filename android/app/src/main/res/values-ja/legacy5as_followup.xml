@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_followup_external_check">外部でのペアリング後の確認 (1.6/1.9)</string>
+    <string name="legacy5as_followup_external_instruction">通常のペアリングは整備用機器で実施済みです。ECUの品番と5ASの装着を確認してください。この操作は信号を読み取るだけで、学習は開始しません。</string>
+    <string name="legacy5as_followup_external_confirm">外部手順、5ASの装着、整備条件および手動再接続を確認しました。</string>
+    <string name="legacy5as_followup_external_help">MEMS 1.6/1.9：信号の観測と外部ペアリング後の確認。Managerは学習を開始しません。コードの認識だけでは新しいペアリングや実際の保護は証明できません。</string>
+    <string name="legacy5as_followup_invalid_signal">無効な信号が報告されました。</string>
+    <string name="legacy5as_followup_line_high">ラインの高レベルが報告されました。</string>
+    <string name="legacy5as_followup_line_low">ラインの低レベルが報告されました。</string>
+    <string name="legacy5as_followup_code_recognized">ECUがコードを認識しました。新しいペアリングは未確認です。</string>
+    <string name="legacy5as_followup_code_different">ECUが異なるコードを報告しました。</string>
+    <string name="legacy5as_followup_test_signal">テスト信号が報告されました。</string>
+    <string name="legacy5as_followup_reserved_signal">予約済み信号が報告されました。</string>
+    <string name="legacy5as_followup_pending">待機中。判定できません。</string>
+    <string name="legacy5as_followup_unavailable">診断状態を取得できません。判定できません。</string>
+    <string name="legacy5as_followup_scope">Lucas 5ASに接続されたMEMS 1.6または1.9であることを確認してください。5AS非装着のMEMS 1.3はこの確認の対象外です。</string>
+</resources>

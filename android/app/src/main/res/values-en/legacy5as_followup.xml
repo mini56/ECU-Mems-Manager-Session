@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_followup_external_check">Check after external pairing (1.6/1.9)</string>
+    <string name="legacy5as_followup_external_instruction">Normal pairing has already been performed using a workshop tool. Check the ECU part number and that a 5AS is fitted. This operation only reads the signal; it does not initiate learning.</string>
+    <string name="legacy5as_followup_external_confirm">I confirm the external procedure, fitted 5AS, workshop conditions and manual reconnection.</string>
+    <string name="legacy5as_followup_external_help">MEMS 1.6/1.9: signal observation and checking after external pairing. Manager does not initiate learning. A recognized code does not prove a new pairing or effective protection.</string>
+    <string name="legacy5as_followup_invalid_signal">Invalid signal reported.</string>
+    <string name="legacy5as_followup_line_high">High line level reported.</string>
+    <string name="legacy5as_followup_line_low">Low line level reported.</string>
+    <string name="legacy5as_followup_code_recognized">Code recognized by the ECU; new pairing not demonstrated.</string>
+    <string name="legacy5as_followup_code_different">Different code reported by the ECU.</string>
+    <string name="legacy5as_followup_test_signal">Test signal reported.</string>
+    <string name="legacy5as_followup_reserved_signal">Reserved signal reported.</string>
+    <string name="legacy5as_followup_pending">Pending; no conclusion.</string>
+    <string name="legacy5as_followup_unavailable">Diagnostic status unavailable; no conclusion.</string>
+    <string name="legacy5as_followup_scope">Confirm an actual MEMS 1.6 or 1.9 connected to a Lucas 5AS; MEMS 1.3 without 5AS is outside this check.</string>
+</resources>

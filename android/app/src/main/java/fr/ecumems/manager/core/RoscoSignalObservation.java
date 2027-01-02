@@ -1,6 +1,6 @@
 package fr.ecumems.manager.core;
 
-/** D2 observation: preserve raw terminal code; no inferred protection state. */
+/** D2 observation: decode the reported diagnostic state without inferring physical protection. */
 public final class RoscoSignalObservation {
     private RoscoSignalObservation(){}
     public enum Kind {
@@ -8,9 +8,28 @@ public final class RoscoSignalObservation {
         UNKNOWN("Résultat non reconnu"), PENDING("En attente"), TERMINAL("Résultat reçu");
         final String label; Kind(String label){this.label=label;}
     }
+    /** The received terminal value is an observation, not an association command or a start authorization. */
+    public enum ObservedState {
+        UNAVAILABLE, INVALID_SIGNAL, LINE_HIGH, LINE_LOW, CODE_RECOGNIZED, CODE_DIFFERENT,
+        TEST_SIGNAL, RESERVED_SIGNAL, PENDING
+    }
+    public static ObservedState stateFor(int code){
+        switch(code){
+            case 0:return ObservedState.INVALID_SIGNAL;
+            case 1:return ObservedState.LINE_HIGH;
+            case 2:return ObservedState.LINE_LOW;
+            case 3:return ObservedState.CODE_RECOGNIZED;
+            case 4:return ObservedState.CODE_DIFFERENT;
+            case 5:return ObservedState.TEST_SIGNAL;
+            case 6:return ObservedState.RESERVED_SIGNAL;
+            case 7:return ObservedState.PENDING;
+            default:return ObservedState.UNAVAILABLE;
+        }
+    }
     public static final class Receipt {
         public final Kind kind;public final int code;
         Receipt(Kind kind,int code){this.kind=kind;this.code=code;}
+        public ObservedState observedState(){return kind==Kind.PENDING?ObservedState.PENDING:kind==Kind.TERMINAL?stateFor(code):ObservedState.UNAVAILABLE;}
     }
     public static Receipt decode(byte[] bytes,boolean localEcho,boolean bounded){
         if(!bounded)return new Receipt(Kind.MALFORMED,-1);
@@ -30,6 +49,7 @@ public final class RoscoSignalObservation {
         Result(String state,boolean mustClose,boolean pendingSeen,int code){
             this.state=state;this.mustClose=mustClose;this.pendingSeen=pendingSeen;this.code=code;
         }
+        public ObservedState observedState(){return code>=0&&code<7?stateFor(code):ObservedState.UNAVAILABLE;}
         public String description(){
             return "Observation signal 5AS D2 : "+state+(code>=0?" · Code ECU "+code:"")+
                 (pendingSeen?" · Attente observée":"")+" · État de protection non établi"+

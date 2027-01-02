@@ -21,3 +21,11 @@ Les échanges USB, les entrées/sorties, la lecture et les opérations de config
 
 ## Paire de reprise locale
 Le bouton de chargement d'une paire affiche uniquement les identifiants avant/cible ayant les deux fichiers dans la même session. Les deux JSON sont strictement relus avant aperçu et confirmation. Un fichier orphelin, corrompu ou d'un autre identifiant n'est pas utilisé pour charger une paire ; aucune restauration automatique. Les documents déjà sélectionnés restent inchangés si la paire ne peut être relue.
+
+## Contrôle du signal moteur MEMS 1.6/1.9 — 2 janvier 2027
+
+Archive fournie par le réparateur : MEMSTools(8).zip, module Windows EU3 32 bits. L'inspection statique limitée à la routine de lecture d'état et à son type de résultat confirme que le résultat terminal de la lecture diagnostique existante est retourné directement comme état, avec valeurs d'attente et d'absence de réponse traitées distinctement. Aucun exécutable ni code tiers n'est incorporé ou exécuté. Les libellés de diagnostic sont rédigés pour Manager, dans les huit langues.
+
+Le contrôle dans l'onglet Lucas 5AS propose désormais une observation explicite après association réalisée avec un outil atelier. Il utilise exclusivement la lecture diagnostique déjà raccordée, avec ses délais, ses précautions et sa reconnexion manuelle. L'état rapporté distingue un signal invalide, les niveaux de ligne, un code reconnu ou différent et les réponses techniques/réservées. Une attente, une interruption, une réponse mal formée ou une valeur inconnue n'est jamais un résultat concluant. Un code reconnu ne prouve pas une association nouvellement réalisée, la protection effective ni l'autorisation physique de démarrer. Sur les ECU directs, confirmer que le véhicule possède effectivement un 5AS.
+
+L'apprentissage actif 1.6/1.9 reste distinct et non raccordé : aucune commande de modification, d'effacement de sécurité ou de désactivation n'est ajoutée. Validation matérielle et compilation Android complète encore nécessaires.

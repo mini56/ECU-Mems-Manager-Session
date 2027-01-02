@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_followup_external_check">Kontrolle nach externer Zuordnung (1.6/1.9)</string>
+    <string name="legacy5as_followup_external_instruction">Die reguläre Zuordnung wurde bereits mit einem Werkstattgerät durchgeführt. Steuergerätenummer und vorhandenes 5AS prüfen. Dieser Vorgang liest nur das Signal; kein Anlernen.</string>
+    <string name="legacy5as_followup_external_confirm">Ich bestätige das externe Verfahren, das vorhandene 5AS, die Werkstattbedingungen und die manuelle Wiederverbindung.</string>
+    <string name="legacy5as_followup_external_help">MEMS 1.6/1.9: Signalbeobachtung und Kontrolle nach externer Zuordnung. Kein Anlernen in Manager. Ein erkannter Code beweist weder eine neue Zuordnung noch den wirksamen Schutz.</string>
+    <string name="legacy5as_followup_invalid_signal">Ungültiges Signal gemeldet.</string>
+    <string name="legacy5as_followup_line_high">Hoher Leitungspegel gemeldet.</string>
+    <string name="legacy5as_followup_line_low">Niedriger Leitungspegel gemeldet.</string>
+    <string name="legacy5as_followup_code_recognized">Code vom Steuergerät erkannt; neue Zuordnung nicht nachgewiesen.</string>
+    <string name="legacy5as_followup_code_different">Abweichender Code vom Steuergerät gemeldet.</string>
+    <string name="legacy5as_followup_test_signal">Testsignal gemeldet.</string>
+    <string name="legacy5as_followup_reserved_signal">Reserviertes Signal gemeldet.</string>
+    <string name="legacy5as_followup_pending">Ausstehend; keine Schlussfolgerung.</string>
+    <string name="legacy5as_followup_unavailable">Diagnosestatus nicht verfügbar; keine Schlussfolgerung.</string>
+    <string name="legacy5as_followup_scope">Ein tatsächliches MEMS 1.6 oder 1.9 mit Lucas 5AS bestätigen; MEMS 1.3 ohne 5AS fällt nicht unter diese Kontrolle.</string>
+</resources>

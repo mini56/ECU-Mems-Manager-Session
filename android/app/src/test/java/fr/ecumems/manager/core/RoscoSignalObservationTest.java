@@ -24,5 +24,14 @@ public class RoscoSignalObservationTest {
         assertEquals(RoscoSignalObservation.Kind.UNKNOWN,read(false,0xd2,2,8).kind);
         assertEquals(RoscoSignalObservation.Kind.MALFORMED,read(false,0xd2,2,1,0).kind);
     }
+    @Test public void referenceStatesAndUncertainFinalResult(){
+        RoscoSignalObservation.ObservedState[] expected={RoscoSignalObservation.ObservedState.INVALID_SIGNAL,RoscoSignalObservation.ObservedState.LINE_HIGH,RoscoSignalObservation.ObservedState.LINE_LOW,RoscoSignalObservation.ObservedState.CODE_RECOGNIZED,RoscoSignalObservation.ObservedState.CODE_DIFFERENT,RoscoSignalObservation.ObservedState.TEST_SIGNAL,RoscoSignalObservation.ObservedState.RESERVED_SIGNAL,RoscoSignalObservation.ObservedState.PENDING};
+        for(int i=0;i<expected.length;i++)assertEquals(expected[i],read(false,0xd2,2,i).observedState());
+        assertEquals(RoscoSignalObservation.ObservedState.UNAVAILABLE,read(false,0xd2,2).observedState());
+        assertEquals(RoscoSignalObservation.ObservedState.UNAVAILABLE,read(false,0xd2,2,8).observedState());
+        assertEquals(RoscoSignalObservation.ObservedState.UNAVAILABLE,new RoscoSignalObservation.Result("Interrompu",true,true,-1).observedState());
+        assertEquals(RoscoSignalObservation.ObservedState.CODE_RECOGNIZED,new RoscoSignalObservation.Result("Résultat reçu",true,false,3).observedState());
+        assertTrue(new RoscoSignalObservation.Result("Résultat reçu",true,false,3).description().contains("État de protection non établi"));
+    }
     @Test public void rejectsUnbounded(){assertEquals(RoscoSignalObservation.Kind.MALFORMED,RoscoSignalObservation.decode(Hex.bytes(0xd2,2,1),false,false).kind);}
 }
