@@ -19,7 +19,7 @@
     <string name="replace_remote">5AS funktionsfähig, bereits angelernte Fernbedienung vorhanden, Werkstattbedingungen bestätigt.</string>
     <string name="replace_required">Beide Referenzen eingeben und alle drei Bedingungen bestätigen.</string>
     <string name="replace_reset">Status zurücksetzen</string>
-    <string name="replace_reset_note">Nur Anzeige zurücksetzen. Kein Steuergerätebefehl; unsicheres Anlernen nicht wiederholen.</string>
+    <string name="replace_reset_note">Nur gespeicherten lokalen Status löschen, nicht die Protokolle. Kein Steuergerätebefehl; unsicheres Anlernen nicht wiederholen.</string>
     <string name="replace_rom">ROM gelesen: %1$s</string>
     <string name="replace_same">Dasselbe physische Steuergerät und derselbe 5AS bestätigt.</string>
     <string name="replace_signal_ok">Signal und Anlernen unabhängig beobachtet; Funktionsprüfung steht aus.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Nach Zündungszyklus prüfen</string>
     <string name="replace_verify_intro">Diagnostische Signalprüfung ohne erneutes Anlernen. Zyklus und normales Entschärfen mit angelernter Fernbedienung bestätigen; Zündung aus, Dauerstromversorgung erhalten.</string>
     <string name="replace_verify_remote">Angelernte Fernbedienung normal benutzt; Zündung aus, Dauerstromversorgung erhalten.</string>
+    <string name="replace_yes">Ja</string>
+    <string name="replace_no">Nicht bestätigt</string>
+    <string name="replace_electronic_record">Anlernen beobachtet: %1$s · Signal geprüft: %2$s</string>
+    <string name="replace_physical_record">Normaler Start gemeldet: %1$s · Normaler Schutz gemeldet: %2$s</string>
+    <string name="replace_saved_at">Letzte Aktualisierung: %1$s</string>
+    <string name="replace_storage_error">Lokaler Status nicht gespeichert oder unlesbar. Kein neuer geführter Anlern- oder Prüfauftrag bis zur Klärung. Protokolle prüfen; unsicheres Anlernen nicht wiederholen.</string>
+    <string name="replace_legacy_direct">Direktprüfung</string>
+    <string name="replace_legacy_arm">Nach Scharfschaltung mit angelernter Fernbedienung</string>
+    <string name="replace_legacy_disarm">Nach Entschärfung mit angelernter Fernbedienung</string>
+    <string name="replace_legacy_remote_instruction">%1$s: normalen Vorgang mit bereits angelernter Fernbedienung bei abgestelltem Motor ausführen. Erst danach bestätigen.</string>
+    <string name="replace_legacy_observe">Fahrzeug gesichert, Motor aus, Zündung stabil. Signalbeobachtung bis fünf Sekunden ohne Anlernen oder Schutzänderung. Danach manuell neu verbinden.</string>
+    <string name="replace_legacy_confirm">Bedingungen und manuelle Wiederverbindung bestätigt.</string>
+    <string name="replace_legacy_remote_confirm">Tatsächliche Bedienung mit angelernter Fernbedienung, Werkstattbedingungen und manuelle Wiederverbindung bestätigt.</string>
 </resources>

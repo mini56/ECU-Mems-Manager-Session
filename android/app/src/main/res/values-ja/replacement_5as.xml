@@ -19,7 +19,7 @@
     <string name="replace_remote">正常な5ASと登録済みリモコンがあり、作業条件を確認済み。</string>
     <string name="replace_required">両方の参照番号を入力し、3つの条件を確認してください。</string>
     <string name="replace_reset">進捗をリセット</string>
-    <string name="replace_reset_note">表示の進捗のみ消去します。ECUへの指令なし。不確かな登録を繰り返さないでください。</string>
+    <string name="replace_reset_note">保存したローカル進捗のみ消去し、ログは消去しません。ECUへの指令なし。不確かな登録を繰り返さないでください。</string>
     <string name="replace_rom">読み取ったROM：%1$s</string>
     <string name="replace_same">同じ物理ECUと同じ5ASであることを確認済み。</string>
     <string name="replace_signal_ok">独立確認で信号と登録を観察済み。実機試験が必要です。</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">イグニッションサイクル後の確認</string>
     <string name="replace_verify_intro">新規登録を行わず診断信号を観察します。サイクルと登録済みリモコンによる通常の解除を確認し、イグニッションOFF、常時電源を維持してください。</string>
     <string name="replace_verify_remote">登録済みリモコンを通常どおり使用済み。イグニッションOFF、常時電源維持。</string>
+    <string name="replace_yes">はい</string>
+    <string name="replace_no">未確認</string>
+    <string name="replace_electronic_record">登録観察：%1$s · 信号確認：%2$s</string>
+    <string name="replace_physical_record">正常始動の申告：%1$s · 正常な保護の申告：%2$s</string>
+    <string name="replace_saved_at">最終更新：%1$s</string>
+    <string name="replace_storage_error">ローカル進捗を保存または読み取れません。解決まで新しい登録・ガイド確認は行いません。ログを確認し、不確かな登録を繰り返さないでください。</string>
+    <string name="replace_legacy_direct">直接確認</string>
+    <string name="replace_legacy_arm">登録済みリモコンで作動させた後</string>
+    <string name="replace_legacy_disarm">登録済みリモコンで解除した後</string>
+    <string name="replace_legacy_remote_instruction">%1$s：エンジン停止状態で登録済みリモコンによる通常操作を行い、実際に操作した後に確認してください。</string>
+    <string name="replace_legacy_observe">車両固定、エンジン停止、イグニッション安定。信号観察は最大5秒、登録や保護変更は行いません。試行後は手動で再接続してください。</string>
+    <string name="replace_legacy_confirm">作業条件と手動再接続を確認します。</string>
+    <string name="replace_legacy_remote_confirm">登録済みリモコンで実際に通常操作したこと、作業条件、手動再接続を確認します。</string>
 </resources>

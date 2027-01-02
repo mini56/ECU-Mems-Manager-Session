@@ -217,7 +217,10 @@ public final class MainActivity extends Activity {
     private int activeFamily=-1;
     private Button engineSecurityButton,enginePairButton,engineSecurityStop;private TextView engineSecurityStatus;
     private Button replacementVerify,replacementFinish,replacementReset;private TextView replacementStatus;
-    private final Mems2jReplacement replacement=new Mems2jReplacement();
+    private Mems2jReplacement replacement=new Mems2jReplacement();
+    private static final String REPLACEMENT_PREFS="mems2j_replacement_tracking",REPLACEMENT_RECORD="record";
+    private boolean replacementStorageFailed;
+    private java.util.concurrent.atomic.AtomicInteger legacy5asObservationMode;
     private long replacementSession;
     private String replacementRom="";
     private Mems2jWorkshop.Request replacementRequest;
@@ -306,9 +309,11 @@ public final class MainActivity extends Activity {
         setTheme(palette.light?R.style.EcuTheme_Light:R.style.EcuTheme_Dark);
         GREY=palette.grey;ORANGE=palette.warning;GREEN=palette.green;RED=palette.red;WHITE=palette.text;
         super.onCreate(b);
+        loadReplacementTracking();
         manager=(UsbManager)getSystemService(USB_SERVICE);
         if(b!=null){pendingCaptureExport=b.getString("pendingCaptureExport");pendingExport=b.getString("pendingExport");pending5asImport=b.getBoolean("pending5asImport");pending5asImportTarget=b.getBoolean("pending5asImportTarget");pending5asNamedExport=b.getString("pending5asNamedExport");pendingCommunicationImport=b.getBoolean("pendingCommunicationImport");pendingMeasurementImport=b.getBoolean("pendingMeasurementImport");}
         createUi();
+        refreshReplacement(false);
         if(b!=null){
             restore5asDocuments(b);
             navCollapsed=b.getBoolean("navCollapsed",false);
@@ -1605,7 +1610,7 @@ public final class MainActivity extends Activity {
     }
     /** Localised quick guide plus complete original French instructions. */
     private String auxHelp(boolean srs){
-        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy));
+        return getString(R.string.other_layout_help)+"\n\n"+getString(srs?R.string.aux_rc5_quick_help:R.string.aux_quick_help)+(srs?"":"\n\n"+getString(R.string.engine_5as_quick_help)+"\n"+getString(R.string.fiveas_read)+" / "+getString(R.string.fiveas_pause)+" / "+getString(R.string.fiveas_resume)+"\n"+getString(R.string.fiveas_legacy))+"\n\n"+getString(R.string.aux_detail_fr)+"\n\n"+(srs?AndroidHelp.rc5():AndroidHelp.lucas5as())+(srs?"":"\n\n"+getString(R.string.five_documents)+"\n"+getString(R.string.five_local_only)+"\n"+getString(R.string.five_verify)+" / "+getString(R.string.five_recovery)+"\n"+getString(R.string.five_recovery_limit)+"\n"+getString(R.string.five_history_limit)+"\n\n"+getString(R.string.replace_title)+"\n"+getString(R.string.replace_idle)+"\n"+getString(R.string.replace_reconnect)+"\n"+getString(R.string.replace_legacy)+"\n"+getString(R.string.replace_legacy_direct)+" / "+getString(R.string.replace_legacy_arm)+" / "+getString(R.string.replace_legacy_disarm)+"\n"+getString(R.string.replace_reset_note));
     }
     // Keep the enum object selected by the diagnostic code; translate only the displayed caption.
     private <T> ArrayAdapter<T> localizedSpinner(T[] items,java.util.function.Function<T,String> caption){
@@ -1862,7 +1867,7 @@ public final class MainActivity extends Activity {
             replacementStatus=label(getString(R.string.replace_idle),14,WHITE);margin(panel,replacementStatus,-2);
             replacementVerify.setOnClickListener(v->askReplacementVerification());
             replacementFinish.setOnClickListener(v->askReplacementPhysical());
-            replacementReset.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_reset).setMessage(R.string.replace_reset_note).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{if(!replacement.inFlight()){replacement.reset();replacementRequest=null;replacementTrace=null;refreshReplacement(false);}}).show());
+            replacementReset.setOnClickListener(v->new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_reset).setMessage(R.string.replace_reset_note).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{if(!replacement.inFlight()){replacement.reset();replacementRequest=null;replacementTrace=null;persistReplacementTracking();refreshReplacement(false);}}).show());
             engineSecurityStop.setOnClickListener(v->{if(engineSecurityStop.isEnabled()&&activeFamily<=1&&legacy5asRunning&&workshopCancel!=null){workshopCancel.set(true);engineSecurityStatus.setText(getString(R.string.stop_uncertain));updateRoscoActions();return;}if(engineSecurityStop.isEnabled()&&workshop2jCancel!=null){workshop2jCancel.set(true);engineSecurityStatus.setText(getString(R.string.stop_uncertain));workshop2jStatus.setText(getString(R.string.stop_uncertain));update2jControls();}});
 
         }
@@ -2109,7 +2114,7 @@ public final class MainActivity extends Activity {
         if(workshop3Start!=null){workshop3Start.setEnabled(false);workshop3Stop.setEnabled(false);workshop3Finish.setEnabled(false);workshop3Finish.setVisibility(View.GONE);}
         clearRosco.setEnabled(false);clearWaiting=false;clear2jWaiting=false;clear2jReady=false;clear2j.setEnabled(false);settings2jWaiting=false;settings2jReady=false;settings2jButton.setEnabled(false);workshop2jWaiting=false;workshop2jReady=false;workshop2jButton.setEnabled(false);workshop2jStopButton.setEnabled(false);workshop2jFinishButton.setEnabled(false);workshop2jFinishButton.setVisibility(View.GONE);getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);workshop2jRunning=null;workshop2jRunningRequest=null;workshop2jFinishReady=false;workshopWaiting=false;rapidPhase1Ready=false;pendingRoscoCurrent=null;workshopReady=false;workshopStationary=false;roscoDtcReady=false;roscoSampleReady=false;workshopHotReady=false;
         if(engineSecurityButton!=null){engineSecurityButton.setEnabled(false);enginePairButton.setEnabled(false);engineSecurityStop.setEnabled(false);}
-        replacement.interrupted();replacementRequest=null;replacementTrace=null;replacementRom="";refreshReplacement(false);
+        if(replacement.inFlight()){replacement.interrupted();persistReplacementTracking();}replacementRequest=null;replacementTrace=null;replacementRom="";refreshReplacement(false);
         releaseAllButton.setEnabled(false);outputButton.setEnabled(false);stepperButton.setEnabled(false);workshopStopButton.setEnabled(false);
         sensorStart.setEnabled(false);sensorAdvance.setEnabled(false);sensorFinish.setEnabled(false);sensorCancel.setEnabled(false);
         if(currentButton!=null)currentButton.setEnabled(false);
@@ -2264,6 +2269,7 @@ public final class MainActivity extends Activity {
         AtomicBoolean testCancel=new AtomicBoolean(false);workshop2jCancel=testCancel;
         AtomicBoolean testFinish=new AtomicBoolean(false);workshop2jFinish=testFinish;
         AtomicReference<RoscoWorkshop.Action> workshopRequest=new AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger legacyObservationMode=new java.util.concurrent.atomic.AtomicInteger(0);legacy5asObservationMode=legacyObservationMode;
         java.util.concurrent.atomic.AtomicInteger iacTarget=new java.util.concurrent.atomic.AtomicInteger(-1);roscoIacTarget=iacTarget;
         AtomicBoolean stepperCancel=new AtomicBoolean(false);
         workshopRequested=workshopRequest;workshopCancel=stepperCancel;
@@ -2376,7 +2382,8 @@ public final class MainActivity extends Activity {
                                         message=result.description();uncertain=result.uncertain();askVisual=result.complete()&&action!=RoscoWorkshop.Action.IGNITION_COIL;
                                     }else if(action.legacySignal()){
                                         RoscoSignalObservation.Result result=ecu.observe5asSignal(()->cancelled.get()||stepperCancel.get());
-                                        message=result.description();uncertain=false;finishSession=result.mustClose;
+                                        int mode=legacyObservationMode.getAndSet(0);
+                                        message=getString(legacyObservationLabel(mode))+"\n"+result.description();uncertain=false;finishSession=result.mustClose;
                                     }else if(action.restartEcu()){
                                         RoscoRestart.Result result=ecu.restartEcu(()->cancelled.get()||stepperCancel.get());
                                         message=result.description();uncertain=result.uncertain();finishSession=result.attempted;
@@ -3208,13 +3215,32 @@ public final class MainActivity extends Activity {
             });
         });dialog.show();
     }
+    private void loadReplacementTracking(){
+        try{
+            String encoded=getSharedPreferences(REPLACEMENT_PREFS,MODE_PRIVATE).getString(REPLACEMENT_RECORD,null);
+            if(encoded==null)return;
+            if(encoded.length()>3000)throw new IOException("Replacement record too large");
+            replacement=Mems2jReplacement.restore(android.util.Base64.decode(encoded,android.util.Base64.NO_WRAP));
+            replacementSession=replacement.lastSession();
+            // The restore method converts a pending exchange into a conservative result.
+            persistReplacementTracking();
+        }catch(IOException|RuntimeException ex){replacementStorageFailed=true;}
+    }
+    private boolean persistReplacementTracking(){
+        try{
+            String encoded=android.util.Base64.encodeToString(replacement.snapshot(),android.util.Base64.NO_WRAP);
+            replacementStorageFailed=!getSharedPreferences(REPLACEMENT_PREFS,MODE_PRIVATE).edit().putString(REPLACEMENT_RECORD,encoded).commit();
+        }catch(IOException|RuntimeException ex){replacementStorageFailed=true;}
+        return !replacementStorageFailed;
+    }
+    private String replacementEvidence(boolean value){return getString(value?R.string.replace_yes:R.string.replace_no);}
     private void refreshReplacement(boolean ready){
         if(replacementStatus==null)return;
-        boolean live=ready&&active&&activeFamily==2&&stop!=null&&!stop.get();
+        boolean live=!replacementStorageFailed&&ready&&active&&activeFamily==2&&stop!=null&&!stop.get();
         enginePairButton.setEnabled(live&&replacement.idle());
         replacementVerify.setEnabled(live&&replacement.canVerify(replacementSession,replacementRom));
-        replacementFinish.setEnabled(!replacement.inFlight()&&replacement.stage()==Mems2jReplacement.Stage.SIGNAL_OBSERVED&&!workshop2jWaiting&&!settings2jWaiting&&!clear2jWaiting&&!interactiveWaiting);
-        replacementReset.setEnabled(!replacement.idle()&&!replacement.inFlight());
+        replacementFinish.setEnabled(!replacementStorageFailed&&!replacement.inFlight()&&replacement.stage()==Mems2jReplacement.Stage.SIGNAL_OBSERVED&&!workshop2jWaiting&&!settings2jWaiting&&!clear2jWaiting&&!interactiveWaiting);
+        replacementReset.setEnabled((replacementStorageFailed||!replacement.idle())&&!replacement.inFlight());
         int res;
         switch(replacement.stage()){
             case ASSOCIATING:res=R.string.replace_associating;break;
@@ -3227,10 +3253,16 @@ public final class MainActivity extends Activity {
         }
         String text=getString(res);
         if(replacement.stage()==Mems2jReplacement.Stage.CHECK_REQUIRED&&live&&!replacement.canVerify(replacementSession,replacementRom))text+="\n"+getString(R.string.replace_context);
-        if(!replacement.idle())text+="\n"+replacement.reference()+" · "+replacement.compatibility();
+        if(!replacement.idle()){
+            text+="\n"+replacement.reference()+" · "+replacement.compatibility();
+            text+="\n"+getString(R.string.replace_electronic_record,replacementEvidence(replacement.learningObserved()),replacementEvidence(replacement.signalObserved()));
+            if(replacement.physicalReported())text+="\n"+getString(R.string.replace_physical_record,replacementEvidence(replacement.normalStart()),replacementEvidence(replacement.normalProtection()));
+            if(replacement.updatedAt()>0)text+="\n"+getString(R.string.replace_saved_at,java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(replacement.updatedAt())));
+        }
         if(replacement.idle()&&activeFamily>=0&&activeFamily<=1)text=getString(R.string.replace_legacy);
+        if(replacementStorageFailed)text+="\n"+getString(R.string.replace_storage_error);
         replacementStatus.setText(text);
-        replacementStatus.setTextColor(replacement.stage()==Mems2jReplacement.Stage.COMPLETE?GREEN:replacement.idle()?palette.muted:ORANGE);
+        replacementStatus.setTextColor(!replacementStorageFailed&&replacement.stage()==Mems2jReplacement.Stage.COMPLETE?GREEN:replacement.idle()&&!replacementStorageFailed?palette.muted:ORANGE);
     }
     private CheckBox replacementCheck(LinearLayout form,int label){
         CheckBox check=new CheckBox(this);check.setText(label);margin(form,check,-2);return check;
@@ -3286,6 +3318,11 @@ public final class MainActivity extends Activity {
         });dialog.show();
     }
     private void startReplacementRequest(AtomicReference<Mems2jWorkshop.Request> queue,Mems2jWorkshop.Request test,String note){
+        // Commit the intent before the serial owner can see any request.
+        if(!persistReplacementTracking()){
+            replacement.interrupted();refreshReplacement(false);
+            showHelpText(getString(R.string.replace_title),getString(R.string.replace_storage_error));return;
+        }
         replacementRequest=test;replacementTrace=new ReplacementTrace(test,note);
         workshop2jCancel.set(false);workshop2jFinish.set(false);workshop2jFinishReady=false;
         workshop2jRunning=test.action;workshop2jRunningRequest=test;workshop2jWaiting=true;workshop2jReady=false;
@@ -3300,6 +3337,7 @@ public final class MainActivity extends Activity {
         boolean valid=!token.get()&&security!=null&&!result.uncertain()&&!result.interrupted;
         if(test.action==Mems2jWorkshop.Action.SECURITY_ASSOCIATE)replacement.associationResult(replacementSession,valid&&security.associationObserved());
         else replacement.signalResult(replacementSession,valid&&security.protectionObserved());
+        persistReplacementTracking();
     }
     private void askReplacementPhysical(){
         if(replacementFinish==null||!replacementFinish.isEnabled())return;
@@ -3308,7 +3346,7 @@ public final class MainActivity extends Activity {
         CheckBox protectedNormally=replacementCheck(form,R.string.replace_protection_ok);
         new android.app.AlertDialog.Builder(this).setTitle(R.string.replace_physical).setMessage(R.string.replace_physical_intro)
             .setView(form).setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok,(d,i)->{
-                if(replacementFinish.isEnabled()&&replacement.physicalResult(start.isChecked(),protectedNormally.isChecked()))refreshReplacement(active&&activeFamily==2&&workshop2jReady&&!workshop2jWaiting&&!settings2jWaiting&&!clear2jWaiting&&!interactiveWaiting);
+                if(replacementFinish.isEnabled()&&replacement.physicalResult(start.isChecked(),protectedNormally.isChecked())){persistReplacementTracking();refreshReplacement(active&&activeFamily==2&&workshop2jReady&&!workshop2jWaiting&&!settings2jWaiting&&!clear2jWaiting&&!interactiveWaiting);}
             }).show();
     }
     private void confirm2jSecurity(AtomicReference<Mems2jWorkshop.Request> request,AtomicBoolean token,Mems2jWorkshop.Request test){
@@ -3945,27 +3983,43 @@ public final class MainActivity extends Activity {
         confirmRoscoWorkshop(action,trial,-1);
     }
     private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target){confirmRoscoWorkshop(action,trial,target,null);}
+    private static int legacyObservationLabel(int mode){
+        return mode==1?R.string.replace_legacy_arm:mode==2?R.string.replace_legacy_disarm:R.string.replace_legacy_direct;
+    }
+    private void askLegacy5asObservation(Button directButton){
+        Button b=directButton!=null?directButton:engineSecurityButton;
+        if(b==null||!b.isEnabled()||stop==null||stop.get()||activeFamily<0||activeFamily>1)return;
+        AtomicBoolean token=stop;AtomicReference<RoscoWorkshop.Action> owner=workshopRequested;
+        String[] choices={getString(legacyObservationLabel(0)),getString(legacyObservationLabel(1)),getString(legacyObservationLabel(2))};
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.engine_5as_signal).setItems(choices,(d,i)->{
+            if(token==stop&&!token.get()&&owner==workshopRequested&&b.isEnabled())confirmRoscoWorkshop(RoscoWorkshop.Action.LEGACY_5AS_SIGNAL,null,-1,directButton,i);
+        }).setNegativeButton(android.R.string.cancel,null).show();
+    }
     private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target,Button directButton){
+        if(action.legacySignal()){askLegacy5asObservation(directButton);return;}
+        confirmRoscoWorkshop(action,trial,target,directButton,0);
+    }
+    private void confirmRoscoWorkshop(RoscoWorkshop.Action action,RoscoCurrentMeasurement.Trial trial,int target,Button directButton,int legacyMode){
         if(trial!=null&&trial.action!=action)return;
         boolean stepper=action==RoscoWorkshop.Action.STEPPER;
         Button selectedButton=directButton!=null?directButton:stepper?stepperButton:action==RoscoWorkshop.Action.RELEASE_ALL?releaseAllButton:action.legacySignal()?engineSecurityButton:outputButton;
         if(!selectedButton.isEnabled()||workshopRequested==null||workshopCancel==null||stop==null)return;
         AtomicReference<RoscoWorkshop.Action> requested=workshopRequested;
         AtomicBoolean cancel=workshopCancel,sessionStop=stop;
-        String precautions=action.legacySignal()?"Moteur arrêté, contact stable et véhicule immobilisé. Lecture du résultat D2 pendant cinq secondes au maximum, sans modification de protection ni association. Le dialogue sera fermé après une tentative ; reconnecter manuellement.":action.mode4Rapid()?(action==RoscoWorkshop.Action.MODE4_RAPID_1?"Phase 1 : véhicule immobilisé, ventilation suffisante, moteur déjà au ralenti (fenêtre du programme PC 500–1500 tr/min). Capture rapide jusqu’à 1,5 s ou événement compteur ; retour normal puis nouvelle lecture.":"Phase 2 : seulement après la phase 1 confirmée dans cette même session. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Faire varier le régime uniquement selon la procédure autorisée du véhicule ; aucune commande moteur. Capture jusqu’à 8 s ou événement compteur.")+" Le contact doit rester stable. Les lectures normales sont suspendues. L’arrêt demandé déclenche le retour contrôlé. Les durées calculées sont des valeurs de comparaison, pas des mesures électriques.":action.mode4Live()?"Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante, contact stable. Lecture RAM seule, aucune commande d’actionneur. Les mesures ordinaires sont suspendues. Le régime est lu dans le même cycle RAM si son adresse est établie, sinon retour contrôlé au mode normal pour actualisation. Les durées sont calculées uniquement pour un profil exact et un régime positif frais. Firmware inconnu ou moteur arrêté : données brutes uniquement. Arrêter manuellement avant de couper le contact ou de débrancher le câble.":action.mode4Bench()?"Moteur arrêté, véhicule immobilisé ou banc sécurisé, contact établi et alimentation stable. Ne pas démarrer, couper le contact ou débrancher le câble. Les lectures normales sont suspendues. Le test lit les adresses exactes du firmware connu ou le mot brut de référence 0000, sans écriture mémoire ni calcul de durée d’injection. Arrêt manuel possible. Si le retour F0 50 est incertain, les lectures seront arrêtées et une reconnexion manuelle sera nécessaire.":action.restartEcu()?"Moteur arrêté, véhicule immobilisé et alimentation stable. Une seule demande FA, distincte de 0F (adaptations) et CC (défauts). Le dialogue sera fermé après l’envoi même en cas d’acquittement ; reconnecter ensuite manuellement. Un acquittement ne prouve pas un redémarrage physique.":action.temperatureRecurrence()?"Moteur arrêté, véhicule immobilisé. Ce contrôle envoie une seule commande CC et efface les défauts mémorisés (pas uniquement ceux de température). Il conserve les valeurs avant effacement puis observe DTC0 pendant au moins 10 secondes. L’historique effacé ne pourra pas être restauré.":action.manualIac()?"Moteur arrêté, véhicule immobilisé, papillon et pièces mobiles dégagés. "+(action==RoscoWorkshop.Action.IAC_TARGET?"Cible ECU "+target+" (0–180).":"Un seul pas dans le sens choisi.")+" Contrôle de progression et du TPS, arrêt en cas d’écart ou demande d’arrêt, 30 s maximum puis libération. Aucune sauvegarde automatique.":action.singleCorrection()?"Moteur arrêté, véhicule immobilisé, alimentation stable. Une seule correction volontaire suivie d’une relecture brute. Aucune sauvegarde ni inversion automatique ; la modification peut rester appliquée.":action.trimExercise()?"Moteur arrêté, véhicule immobilisé. Une modification de correction suivie de son inverse uniquement si la variation a été relue et les conditions restent sûres. La restauration peut échouer ; ne pas couper le contact ni débrancher le câble. Aucune sauvegarde automatique.":action.hotReadOnly()?"Lecture uniquement de la position à chaud et de la position IAC, sans réglage ni sauvegarde.":action.hotAutomatic()?"Réglage automatique à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Cible initiale bornée et direction fixe ; arrêt sur écart, absence de progression, annulation ou limite de 50 commandes/15 secondes. Aucun enregistrement automatique.":action.hotMaintenance()?"Réglage à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Confirmer les conditions matérielles. Une seule commande de réglage, suivie d’une relecture ; aucune sauvegarde automatique.":action.lamp()?"Moteur arrêté. Confirmer le témoin réellement équipé et observer ses deux états pendant le bref cycle de commande, suivi de la libération. Ne pas déduire une polarité physique des commandes.":action==RoscoWorkshop.Action.RESET_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la remise à zéro des valeurs apprises ; opération distincte de l’effacement DTC. Les valeurs précédentes ne sont pas restaurées automatiquement.":action==RoscoWorkshop.Action.SAVE_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la mémorisation des adaptations actuelles dans le calculateur. Ne pas interrompre l’alimentation pendant l’échange.":action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
+        String precautions=action.legacySignal()?(legacyMode==0?"":getString(R.string.replace_legacy_remote_instruction,getString(legacyObservationLabel(legacyMode)))+"\n\n")+getString(R.string.replace_legacy_observe):action.mode4Rapid()?(action==RoscoWorkshop.Action.MODE4_RAPID_1?"Phase 1 : véhicule immobilisé, ventilation suffisante, moteur déjà au ralenti (fenêtre du programme PC 500–1500 tr/min). Capture rapide jusqu’à 1,5 s ou événement compteur ; retour normal puis nouvelle lecture.":"Phase 2 : seulement après la phase 1 confirmée dans cette même session. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Faire varier le régime uniquement selon la procédure autorisée du véhicule ; aucune commande moteur. Capture jusqu’à 8 s ou événement compteur.")+" Le contact doit rester stable. Les lectures normales sont suspendues. L’arrêt demandé déclenche le retour contrôlé. Les durées calculées sont des valeurs de comparaison, pas des mesures électriques.":action.mode4Live()?"Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante, contact stable. Lecture RAM seule, aucune commande d’actionneur. Les mesures ordinaires sont suspendues. Le régime est lu dans le même cycle RAM si son adresse est établie, sinon retour contrôlé au mode normal pour actualisation. Les durées sont calculées uniquement pour un profil exact et un régime positif frais. Firmware inconnu ou moteur arrêté : données brutes uniquement. Arrêter manuellement avant de couper le contact ou de débrancher le câble.":action.mode4Bench()?"Moteur arrêté, véhicule immobilisé ou banc sécurisé, contact établi et alimentation stable. Ne pas démarrer, couper le contact ou débrancher le câble. Les lectures normales sont suspendues. Le test lit les adresses exactes du firmware connu ou le mot brut de référence 0000, sans écriture mémoire ni calcul de durée d’injection. Arrêt manuel possible. Si le retour F0 50 est incertain, les lectures seront arrêtées et une reconnexion manuelle sera nécessaire.":action.restartEcu()?"Moteur arrêté, véhicule immobilisé et alimentation stable. Une seule demande FA, distincte de 0F (adaptations) et CC (défauts). Le dialogue sera fermé après l’envoi même en cas d’acquittement ; reconnecter ensuite manuellement. Un acquittement ne prouve pas un redémarrage physique.":action.temperatureRecurrence()?"Moteur arrêté, véhicule immobilisé. Ce contrôle envoie une seule commande CC et efface les défauts mémorisés (pas uniquement ceux de température). Il conserve les valeurs avant effacement puis observe DTC0 pendant au moins 10 secondes. L’historique effacé ne pourra pas être restauré.":action.manualIac()?"Moteur arrêté, véhicule immobilisé, papillon et pièces mobiles dégagés. "+(action==RoscoWorkshop.Action.IAC_TARGET?"Cible ECU "+target+" (0–180).":"Un seul pas dans le sens choisi.")+" Contrôle de progression et du TPS, arrêt en cas d’écart ou demande d’arrêt, 30 s maximum puis libération. Aucune sauvegarde automatique.":action.singleCorrection()?"Moteur arrêté, véhicule immobilisé, alimentation stable. Une seule correction volontaire suivie d’une relecture brute. Aucune sauvegarde ni inversion automatique ; la modification peut rester appliquée.":action.trimExercise()?"Moteur arrêté, véhicule immobilisé. Une modification de correction suivie de son inverse uniquement si la variation a été relue et les conditions restent sûres. La restauration peut échouer ; ne pas couper le contact ni débrancher le câble. Aucune sauvegarde automatique.":action.hotReadOnly()?"Lecture uniquement de la position à chaud et de la position IAC, sans réglage ni sauvegarde.":action.hotAutomatic()?"Réglage automatique à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Cible initiale bornée et direction fixe ; arrêt sur écart, absence de progression, annulation ou limite de 50 commandes/15 secondes. Aucun enregistrement automatique.":action.hotMaintenance()?"Réglage à chaud uniquement si le retour au ralenti n’est pas acceptable. Véhicule immobilisé conformément à la procédure atelier, ventilation suffisante. Confirmer les conditions matérielles. Une seule commande de réglage, suivie d’une relecture ; aucune sauvegarde automatique.":action.lamp()?"Moteur arrêté. Confirmer le témoin réellement équipé et observer ses deux états pendant le bref cycle de commande, suivi de la libération. Ne pas déduire une polarité physique des commandes.":action==RoscoWorkshop.Action.RESET_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la remise à zéro des valeurs apprises ; opération distincte de l’effacement DTC. Les valeurs précédentes ne sont pas restaurées automatiquement.":action==RoscoWorkshop.Action.SAVE_ADAPTATIONS?"Moteur arrêté, alimentation stable. Demander la mémorisation des adaptations actuelles dans le calculateur. Ne pas interrompre l’alimentation pendant l’échange.":action==RoscoWorkshop.Action.RELEASE_ALL?"Demander la libération logicielle de toutes les sorties. Ceci ne coupe pas leur alimentation et ne garantit pas leur état physique.":action.pulse()?"Moteur arrêté. Respecter la topologie réelle et la procédure atelier. Vérifier la sécurité du montage de test, notamment les risques liés au carburant et à la haute tension. Une commande, puis libération.":stepper?"Moteur arrêté, zone du papillon dégagée. Trois pas au maximum dans chaque sens, vérification de position puis libération.":action.instrument()?"Moteur arrêté, contact établi. Observer l’instrument pendant la commande temporisée (1,5 s), le retour au mode normal sera demandé.":"Moteur arrêté, véhicule immobilisé et zone de la sortie dégagée. Vérifier les conditions matérielles avant l’activation (ventilateurs, carburant, pièces mobiles et chaudes). Temporisation logicielle d’une seconde puis demande d’arrêt et de libération.";
         android.app.AlertDialog.Builder builder=new android.app.AlertDialog.Builder(this).setTitle("Atelier : "+action.label)
             .setMessage(precautions)
             .setNegativeButton("Annuler",null);
         CheckBox verified=new CheckBox(this);
         boolean requiresConfirmation=trial!=null||action.legacySignal()||action.mode4Bench()||action.mode4Live()||action.mode4Rapid()||action.manualIac()||action.singleCorrection()||action.pulse()||action.restartEcu()||action.temperatureRecurrence()||action.trimExercise()||(action.hotMaintenance()&&!action.hotReadOnly());
         if(requiresConfirmation){
-            verified.setText(action.legacySignal()?"Je confirme le moteur arrêté, le contact stable et la reconnexion manuelle.":action.mode4Rapid()?"Je confirme les conditions atelier, l’immobilisation, l’alimentation et la ventilation.":action.mode4Live()?"Je confirme les conditions atelier, l’immobilisation et la ventilation du véhicule.":action.mode4Bench()?"Je confirme que le moteur est arrêté, le montage sécurisé et le contact stable.":action.restartEcu()?"Je confirme la demande de réinitialisation FA et la fermeture du dialogue.":action.temperatureRecurrence()?"J’autorise l’effacement des défauts mémorisés avant l’observation.":action.trimExercise()?"Je confirme les conditions et le risque de restauration non confirmée.":action.hotMaintenance()?"Je confirme que le réglage est nécessaire et les conditions atelier sont sûres.":"Je confirme la topologie, le montage de test et les précautions physiques.");
+            verified.setText(action.legacySignal()?getString(legacyMode==0?R.string.replace_legacy_confirm:R.string.replace_legacy_remote_confirm):action.mode4Rapid()?"Je confirme les conditions atelier, l’immobilisation, l’alimentation et la ventilation.":action.mode4Live()?"Je confirme les conditions atelier, l’immobilisation et la ventilation du véhicule.":action.mode4Bench()?"Je confirme que le moteur est arrêté, le montage sécurisé et le contact stable.":action.restartEcu()?"Je confirme la demande de réinitialisation FA et la fermeture du dialogue.":action.temperatureRecurrence()?"J’autorise l’effacement des défauts mémorisés avant l’observation.":action.trimExercise()?"Je confirme les conditions et le risque de restauration non confirmée.":action.hotMaintenance()?"Je confirme que le réglage est nécessaire et les conditions atelier sont sûres.":"Je confirme la topologie, le montage de test et les précautions physiques.");
             builder.setView(verified);
         }
         android.app.AlertDialog dialog=builder.setPositiveButton(action==RoscoWorkshop.Action.RELEASE_ALL?"Libérer":action.adjustment()?"Confirmer":"Démarrer",(d,which)->{
             if(requiresConfirmation&&!verified.isChecked())return;
             if(workshopRequested!=requested||workshopCancel!=cancel||stop!=sessionStop||sessionStop.get()||!selectedButton.isEnabled())return;
-            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;desktopMode4Requested=action.mode4Live();if(desktopMode4Requested&&desktopEnginePages!=null)desktopEnginePages.prepareMode4();if(action.legacySignal()){legacy5asRunning=true;engineSecurityStatus.setText(getString(R.string.fiveas_pending));}roscoIacTarget.set(target);
+            cancel.set(false);pendingRoscoCurrent=trial;workshopWaiting=true;desktopMode4Requested=action.mode4Live();if(desktopMode4Requested&&desktopEnginePages!=null)desktopEnginePages.prepareMode4();if(action.legacySignal()){if(legacy5asObservationMode!=null)legacy5asObservationMode.set(legacyMode);legacy5asRunning=true;engineSecurityStatus.setText(getString(legacyObservationLabel(legacyMode))+" · "+getString(R.string.fiveas_pending));}roscoIacTarget.set(target);
             rapidPhase1Ready=false;
             if(!action.mode4Live()&&mode4LivePanel!=null){mode4LivePanel.setVisibility(View.GONE);resetMode4Plot();}
             if(trial!=null){currentStatus.setText("DDBC6901 — essai et relevé en attente");if(sensorObservation!=null)sensorObservation.note("DDBC6901 — I0 réel "+trial.before+" mA ; "+trial.output.label+" ; "+trial.reference.label);}
@@ -4464,6 +4518,7 @@ public final class MainActivity extends Activity {
         simulationActive=false;simulationHandler.removeCallbacks(simulationTimer);cableMonitoring=false;cableHandler.removeCallbacks(cableTick);cablePending=null;cableApproved=false;
         contactCycle.cancel("Application fermée");if(cycleStatus!=null)cycleStatus.removeCallbacks(cycleTimer);
         destroyed=true;if(stop!=null)stop.set(true);pending=null;
+        if(replacement.inFlight()){replacement.interrupted();persistReplacementTracking();}
         if(receiversRegistered){unregisterReceiver(permissionReceiver);unregisterReceiver(detachReceiver);}
         // Let the serial owner finish its bounded release and close even if the UI is destroyed.
         if(faultTone!=null){faultTone.release();faultTone=null;}

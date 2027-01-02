@@ -19,7 +19,7 @@
     <string name="replace_remote">Working 5AS and already paired remote available; workshop conditions confirmed.</string>
     <string name="replace_required">Enter both references and confirm all three conditions.</string>
     <string name="replace_reset">Reset tracking</string>
-    <string name="replace_reset_note">Clears displayed tracking only. No ECU command; do not repeat uncertain pairing.</string>
+    <string name="replace_reset_note">Clears saved local tracking only, not ECU journals. No ECU command; do not repeat uncertain pairing.</string>
     <string name="replace_rom">ROM read: %1$s</string>
     <string name="replace_same">Same physical ECU and same 5AS confirmed.</string>
     <string name="replace_signal_ok">Signal and pairing observed after independent check; physical test still required.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Check after ignition cycle</string>
     <string name="replace_verify_intro">Diagnostic signal observation, without new pairing. Confirm the cycle and normal disarming with the paired remote, ignition off and permanent ECU supply maintained.</string>
     <string name="replace_verify_remote">Paired remote used normally; ignition off, permanent ECU supply maintained.</string>
+    <string name="replace_yes">Yes</string>
+    <string name="replace_no">Not confirmed</string>
+    <string name="replace_electronic_record">Pairing observed: %1$s · Signal checked: %2$s</string>
+    <string name="replace_physical_record">Normal start reported: %1$s · Normal protection reported: %2$s</string>
+    <string name="replace_saved_at">Last update: %1$s</string>
+    <string name="replace_storage_error">Local tracking could not be saved or read. No new guided pairing or verification until resolved. Review journals; do not repeat uncertain pairing.</string>
+    <string name="replace_legacy_direct">Direct check</string>
+    <string name="replace_legacy_arm">After arming with the paired remote</string>
+    <string name="replace_legacy_disarm">After disarming with the paired remote</string>
+    <string name="replace_legacy_remote_instruction">%1$s: perform the normal operation with the already paired remote, engine stopped. Confirm only after the actual operation.</string>
+    <string name="replace_legacy_observe">Vehicle secured, engine stopped, ignition stable. Signal observation up to five seconds, without pairing or protection modification. Reconnect manually after the attempt.</string>
+    <string name="replace_legacy_confirm">I confirm the conditions and manual reconnection.</string>
+    <string name="replace_legacy_remote_confirm">I confirm the actual operation with the paired remote, workshop conditions and manual reconnection.</string>
 </resources>

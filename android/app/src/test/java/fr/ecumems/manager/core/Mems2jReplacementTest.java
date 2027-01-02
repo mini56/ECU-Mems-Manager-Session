@@ -36,4 +36,43 @@ public class Mems2jReplacementTest {
         Mems2jReplacement r=start();r.associationResult(1,true);r.verify(2,"ROM_A",true,true,true);r.signalResult(2,true);
         assertTrue(r.physicalResult(true,false));assertEquals(Mems2jReplacement.Stage.UNCONFIRMED,r.stage());
     }
+    @Test public void persistedPendingAssociationNeverResumes()throws Exception{
+        Mems2jReplacement r=start();
+        Mems2jReplacement saved=Mems2jReplacement.restore(r.snapshot());
+        assertEquals(Mems2jReplacement.Stage.CHECK_REQUIRED,saved.stage());
+        assertFalse(saved.learningObserved());assertFalse(saved.inFlight());
+        assertEquals(1,saved.lastSession());assertFalse(saved.canVerify(1,"ROM_A"));
+        assertTrue(saved.canVerify(2,"ROM_A"));assertFalse(saved.begin(2,"ROM_A","ECU","Catalogue",true,true,true));
+    }
+    @Test public void savedElectronicAndPhysicalResultsRemainDistinct()throws Exception{
+        Mems2jReplacement r=start();r.associationResult(1,true);
+        r=Mems2jReplacement.restore(r.snapshot());
+        assertTrue(r.learningObserved());assertFalse(r.signalObserved());assertFalse(r.physicalReported());
+        assertTrue(r.verify(2,"ROM_A",true,true,true));
+        r.signalResult(2,true);r=Mems2jReplacement.restore(r.snapshot());
+        assertEquals(Mems2jReplacement.Stage.SIGNAL_OBSERVED,r.stage());assertFalse(r.physicalReported());
+        assertTrue(r.physicalResult(true,false));r=Mems2jReplacement.restore(r.snapshot());
+        assertEquals(Mems2jReplacement.Stage.UNCONFIRMED,r.stage());
+        assertTrue(r.physicalReported());assertTrue(r.normalStart());assertFalse(r.normalProtection());
+    }
+    @Test public void interruptedVerificationNeverClaimsSuccess()throws Exception{
+        Mems2jReplacement r=start();r.associationResult(1,true);assertTrue(r.verify(2,"ROM_A",true,true,true));
+        r=Mems2jReplacement.restore(r.snapshot());
+        assertEquals(Mems2jReplacement.Stage.UNCONFIRMED,r.stage());assertFalse(r.signalObserved());assertEquals(2,r.lastSession());
+    }
+    @Test public void invalidRecordRejected()throws Exception{
+        byte[] good=start().snapshot();byte[] extra=java.util.Arrays.copyOf(good,good.length+1);
+        for(byte[] b:new byte[][]{new byte[0],new byte[2049],extra,java.util.Arrays.copyOf(good,good.length-1)}){
+            try{Mems2jReplacement.restore(b);fail("Invalid record accepted");}catch(java.io.IOException expected){}
+        }
+        byte[] bad=good.clone();bad[3]=3;
+        try{Mems2jReplacement.restore(bad);fail("Unknown schema accepted");}catch(java.io.IOException expected){}
+        bad=good.clone();bad[bad.length-1]=2;
+        try{Mems2jReplacement.restore(bad);fail("Invalid flag accepted");}catch(java.io.IOException expected){}
+    }
+    @Test public void completedAndResetSnapshotsRoundTrip()throws Exception{
+        Mems2jReplacement r=start();r.associationResult(1,true);r.verify(2,"ROM_A",true,true,true);r.signalResult(2,true);r.physicalResult(true,true);
+        r=Mems2jReplacement.restore(r.snapshot());assertEquals(Mems2jReplacement.Stage.COMPLETE,r.stage());assertTrue(r.physicalReported());assertTrue(r.normalProtection());
+        assertTrue(r.reset());assertTrue(Mems2jReplacement.restore(r.snapshot()).idle());
+    }
 }

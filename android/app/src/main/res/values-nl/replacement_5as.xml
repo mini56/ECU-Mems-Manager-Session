@@ -19,7 +19,7 @@
     <string name="replace_remote">Werkende 5AS en reeds gekoppelde afstandsbediening beschikbaar; werkplaatscondities bevestigd.</string>
     <string name="replace_required">Voer beide referenties in en bevestig drie voorwaarden.</string>
     <string name="replace_reset">Voortgang wissen</string>
-    <string name="replace_reset_note">Wist alleen weergegeven voortgang. Geen ECU-opdracht; herhaal geen onzekere koppeling.</string>
+    <string name="replace_reset_note">Wist alleen opgeslagen lokale voortgang, niet de logboeken. Geen ECU-opdracht; herhaal geen onzekere koppeling.</string>
     <string name="replace_rom">ROM gelezen: %1$s</string>
     <string name="replace_same">Dezelfde fysieke ECU en dezelfde 5AS bevestigd.</string>
     <string name="replace_signal_ok">Signaal en koppeling onafhankelijk waargenomen; fysieke test nog nodig.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Na contactcyclus controleren</string>
     <string name="replace_verify_intro">Diagnostische signaalobservatie zonder nieuwe koppeling. Bevestig cyclus en normale uitschakeling met gekoppelde afstandsbediening, contact uit en permanente voeding behouden.</string>
     <string name="replace_verify_remote">Gekoppelde afstandsbediening normaal gebruikt; contact uit, permanente voeding behouden.</string>
+    <string name="replace_yes">Ja</string>
+    <string name="replace_no">Niet bevestigd</string>
+    <string name="replace_electronic_record">Koppeling waargenomen: %1$s · Signaal gecontroleerd: %2$s</string>
+    <string name="replace_physical_record">Normale start gemeld: %1$s · Normale beveiliging gemeld: %2$s</string>
+    <string name="replace_saved_at">Laatst bijgewerkt: %1$s</string>
+    <string name="replace_storage_error">Lokale voortgang niet opgeslagen of onleesbaar. Geen nieuwe begeleide koppeling of controle tot oplossing. Bekijk logboeken; herhaal geen onzekere koppeling.</string>
+    <string name="replace_legacy_direct">Directe controle</string>
+    <string name="replace_legacy_arm">Na inschakelen met gekoppelde afstandsbediening</string>
+    <string name="replace_legacy_disarm">Na uitschakelen met gekoppelde afstandsbediening</string>
+    <string name="replace_legacy_remote_instruction">%1$s: voer de normale handeling uit met de reeds gekoppelde afstandsbediening, motor uit. Bevestig pas na de werkelijke handeling.</string>
+    <string name="replace_legacy_observe">Voertuig vastgezet, motor uit, contact stabiel. Signaalobservatie maximaal vijf seconden, zonder koppeling of beveiligingswijziging. Daarna handmatig opnieuw verbinden.</string>
+    <string name="replace_legacy_confirm">Ik bevestig de voorwaarden en handmatige herverbinding.</string>
+    <string name="replace_legacy_remote_confirm">Ik bevestig de werkelijke handeling met gekoppelde afstandsbediening, werkplaatscondities en handmatige herverbinding.</string>
 </resources>

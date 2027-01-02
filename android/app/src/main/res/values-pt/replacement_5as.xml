@@ -19,7 +19,7 @@
     <string name="replace_remote">5AS operacional e comando já associado disponíveis; condições de oficina confirmadas.</string>
     <string name="replace_required">Preencher ambas as referências e confirmar as três condições.</string>
     <string name="replace_reset">Reiniciar seguimento</string>
-    <string name="replace_reset_note">Limpa apenas o seguimento exibido. Sem comando ECU; não repetir associação incerta.</string>
+    <string name="replace_reset_note">Limpa apenas o seguimento local guardado, não os registos. Sem comando ECU; não repetir associação incerta.</string>
     <string name="replace_rom">ROM lida: %1$s</string>
     <string name="replace_same">Mesma ECU física e mesmo 5AS confirmados.</string>
     <string name="replace_signal_ok">Sinal e associação observados após verificação independente; falta o teste físico.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Verificar após ciclo de ignição</string>
     <string name="replace_verify_intro">Observação diagnóstica do sinal sem nova associação. Confirmar ciclo e desarme normal com comando associado, ignição desligada e alimentação permanente mantida.</string>
     <string name="replace_verify_remote">Comando associado usado normalmente; ignição desligada, alimentação permanente mantida.</string>
+    <string name="replace_yes">Sim</string>
+    <string name="replace_no">Não confirmado</string>
+    <string name="replace_electronic_record">Associação observada: %1$s · Sinal verificado: %2$s</string>
+    <string name="replace_physical_record">Arranque normal declarado: %1$s · Proteção normal declarada: %2$s</string>
+    <string name="replace_saved_at">Última atualização: %1$s</string>
+    <string name="replace_storage_error">Seguimento local não guardado ou ilegível. Sem nova associação ou verificação guiada até resolução. Consultar registos; não repetir uma associação incerta.</string>
+    <string name="replace_legacy_direct">Verificação direta</string>
+    <string name="replace_legacy_arm">Após armar com comando associado</string>
+    <string name="replace_legacy_disarm">Após desarmar com comando associado</string>
+    <string name="replace_legacy_remote_instruction">%1$s: efetuar a operação normal com o comando já associado, motor parado. Confirmar apenas após a operação real.</string>
+    <string name="replace_legacy_observe">Veículo imobilizado, motor parado, ignição estável. Observação de sinal até cinco segundos, sem associação ou alteração de proteção. Voltar a ligar manualmente depois.</string>
+    <string name="replace_legacy_confirm">Confirmo as condições e a nova ligação manual.</string>
+    <string name="replace_legacy_remote_confirm">Confirmo a operação real com o comando associado, as condições de oficina e a nova ligação manual.</string>
 </resources>

@@ -19,7 +19,7 @@
     <string name="replace_remote">5AS opérationnel et télécommande déjà associée disponibles ; conditions atelier confirmées.</string>
     <string name="replace_required">Renseigner les deux références et confirmer les trois conditions.</string>
     <string name="replace_reset">Réinitialiser le suivi</string>
-    <string name="replace_reset_note">Efface uniquement le suivi affiché. Aucune commande ECU ; ne pas relancer une association incertaine.</string>
+    <string name="replace_reset_note">Efface uniquement le suivi local enregistré, pas les journaux ECU. Aucune commande ECU ; ne pas relancer une association incertaine.</string>
     <string name="replace_rom">ROM lu : %1$s</string>
     <string name="replace_same">Même calculateur physique et même 5AS confirmés.</string>
     <string name="replace_signal_ok">Signal et association observés après contrôle indépendant ; essai physique encore à effectuer.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Vérifier après cycle de contact</string>
     <string name="replace_verify_intro">Contrôle du signal en lecture diagnostique, sans nouvel apprentissage. Confirmer le cycle et le désarmement normal avec la télécommande associée, contact coupé et alimentation permanente maintenue.</string>
     <string name="replace_verify_remote">Télécommande associée utilisée normalement ; contact coupé, alimentation ECU permanente maintenue.</string>
+    <string name="replace_yes">Oui</string>
+    <string name="replace_no">Non confirmé</string>
+    <string name="replace_electronic_record">Apprentissage observé : %1$s · Signal vérifié : %2$s</string>
+    <string name="replace_physical_record">Démarrage normal déclaré : %1$s · Protection normale déclarée : %2$s</string>
+    <string name="replace_saved_at">Dernière mise à jour : %1$s</string>
+    <string name="replace_storage_error">Suivi local non enregistré ou illisible. Aucune nouvelle demande d’association ou de vérification guidée avant résolution. Consulter les journaux ; ne pas répéter une association incertaine.</string>
+    <string name="replace_legacy_direct">Contrôle direct</string>
+    <string name="replace_legacy_arm">Après armement par la télécommande associée</string>
+    <string name="replace_legacy_disarm">Après désarmement par la télécommande associée</string>
+    <string name="replace_legacy_remote_instruction">%1$s : effectuer l’opération normale avec la télécommande déjà associée, moteur arrêté. Confirmer seulement après cette action réelle.</string>
+    <string name="replace_legacy_observe">Véhicule immobilisé, moteur arrêté, contact stable. Lecture du signal pendant cinq secondes au maximum, sans association ni modification de protection. Reconnexion manuelle après la tentative.</string>
+    <string name="replace_legacy_confirm">Je confirme les conditions et la reconnexion manuelle.</string>
+    <string name="replace_legacy_remote_confirm">Je confirme l’opération réelle avec la télécommande associée, les conditions atelier et la reconnexion manuelle.</string>
 </resources>

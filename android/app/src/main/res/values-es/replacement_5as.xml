@@ -19,7 +19,7 @@
     <string name="replace_remote">5AS operativo y mando ya asociado disponibles; condiciones de taller confirmadas.</string>
     <string name="replace_required">Introducir las dos referencias y confirmar las tres condiciones.</string>
     <string name="replace_reset">Reiniciar seguimiento</string>
-    <string name="replace_reset_note">Borra solo el seguimiento mostrado. Sin orden ECU; no repetir una asociación incierta.</string>
+    <string name="replace_reset_note">Borra solo el seguimiento local guardado, no los registros. Sin orden ECU; no repetir una asociación incierta.</string>
     <string name="replace_rom">ROM leída: %1$s</string>
     <string name="replace_same">Misma ECU física y mismo 5AS confirmados.</string>
     <string name="replace_signal_ok">Señal y asociación observadas tras comprobación independiente; falta prueba física.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Comprobar tras ciclo de contacto</string>
     <string name="replace_verify_intro">Observación diagnóstica de señal sin nueva asociación. Confirmar ciclo y desarmado normal con mando asociado, contacto cortado y alimentación permanente mantenida.</string>
     <string name="replace_verify_remote">Mando asociado utilizado normalmente; contacto cortado, alimentación permanente mantenida.</string>
+    <string name="replace_yes">Sí</string>
+    <string name="replace_no">No confirmado</string>
+    <string name="replace_electronic_record">Asociación observada: %1$s · Señal comprobada: %2$s</string>
+    <string name="replace_physical_record">Arranque normal declarado: %1$s · Protección normal declarada: %2$s</string>
+    <string name="replace_saved_at">Última actualización: %1$s</string>
+    <string name="replace_storage_error">Seguimiento local no guardado o ilegible. Sin nueva asociación o comprobación guiada hasta resolverlo. Consultar registros; no repetir una asociación incierta.</string>
+    <string name="replace_legacy_direct">Comprobación directa</string>
+    <string name="replace_legacy_arm">Tras armado con mando asociado</string>
+    <string name="replace_legacy_disarm">Tras desarmado con mando asociado</string>
+    <string name="replace_legacy_remote_instruction">%1$s: realizar la operación normal con el mando ya asociado, motor parado. Confirmar solo después de la operación real.</string>
+    <string name="replace_legacy_observe">Vehículo inmovilizado, motor parado, contacto estable. Observación de señal hasta cinco segundos sin asociación ni modificación de protección. Reconectar manualmente después.</string>
+    <string name="replace_legacy_confirm">Confirmo las condiciones y la reconexión manual.</string>
+    <string name="replace_legacy_remote_confirm">Confirmo la operación real con el mando asociado, condiciones de taller y reconexión manual.</string>
 </resources>

@@ -19,7 +19,7 @@
     <string name="replace_remote">5AS funzionante e telecomando già associato disponibili; condizioni di officina confermate.</string>
     <string name="replace_required">Inserire entrambi i riferimenti e confermare tutte e tre le condizioni.</string>
     <string name="replace_reset">Azzerare il monitoraggio</string>
-    <string name="replace_reset_note">Cancella solo il monitoraggio mostrato. Nessun comando ECU; non ripetere un’associazione incerta.</string>
+    <string name="replace_reset_note">Cancella solo il monitoraggio locale salvato, non i registri. Nessun comando ECU; non ripetere una associazione incerta.</string>
     <string name="replace_rom">ROM letta: %1$s</string>
     <string name="replace_same">Stessa ECU fisica e stesso 5AS confermati.</string>
     <string name="replace_signal_ok">Segnale e associazione osservati dopo verifica indipendente; serve ancora la prova fisica.</string>
@@ -29,4 +29,17 @@
     <string name="replace_verify">Verificare dopo ciclo di accensione</string>
     <string name="replace_verify_intro">Osservazione diagnostica del segnale, senza nuova associazione. Confermare ciclo e disarmo normale con telecomando associato, quadro spento e alimentazione permanente mantenuta.</string>
     <string name="replace_verify_remote">Telecomando associato usato normalmente; quadro spento, alimentazione permanente mantenuta.</string>
+    <string name="replace_yes">Sì</string>
+    <string name="replace_no">Non confermato</string>
+    <string name="replace_electronic_record">Associazione osservata: %1$s · Segnale verificato: %2$s</string>
+    <string name="replace_physical_record">Avviamento normale dichiarato: %1$s · Protezione normale dichiarata: %2$s</string>
+    <string name="replace_saved_at">Ultimo aggiornamento: %1$s</string>
+    <string name="replace_storage_error">Monitoraggio locale non salvato o illeggibile. Nessuna nuova associazione o verifica guidata fino alla risoluzione. Consultare i registri; non ripetere una associazione incerta.</string>
+    <string name="replace_legacy_direct">Controllo diretto</string>
+    <string name="replace_legacy_arm">Dopo inserimento con telecomando associato</string>
+    <string name="replace_legacy_disarm">Dopo disinserimento con telecomando associato</string>
+    <string name="replace_legacy_remote_instruction">%1$s: eseguire la normale operazione con il telecomando già associato, a motore fermo. Confermare solo dopo la reale operazione.</string>
+    <string name="replace_legacy_observe">Veicolo immobilizzato, motore fermo, quadro stabile. Osservazione del segnale fino a cinque secondi, senza associazione o modifica della protezione. Ricollegamento manuale dopo il tentativo.</string>
+    <string name="replace_legacy_confirm">Confermo le condizioni e il ricollegamento manuale.</string>
+    <string name="replace_legacy_remote_confirm">Confermo la reale operazione con il telecomando associato, le condizioni di officina e il ricollegamento manuale.</string>
 </resources>
