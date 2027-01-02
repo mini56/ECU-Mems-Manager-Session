@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_compare_before">外部ペアリング前の基準読み取り</string>
+    <string name="legacy5as_compare_before_instruction">外部手順の前に5AS信号を記録します。この系統のローカル基準を置き換えます。</string>
+    <string name="legacy5as_compare_job">整備案件またはECUの参照名</string>
+    <string name="legacy5as_compare_job_note">同じ車両と同じモジュールで両方の読み取りに同じ非秘密の参照名を使用し、最終確認前に新しいセッションで再接続してください。イモビライザーコードは入力しないでください。</string>
+    <string name="legacy5as_compare_saved">ローカル診断基準を保存しました。</string>
+    <string name="legacy5as_compare_unavailable">比較不能：基準なし、別案件または別系統、同一セッション、または判定不能な読み取り。</string>
+    <string name="legacy5as_compare_result">前：%1$s\n後：%2$s\nこれらの観測は新しいペアリングや実際の保護を証明しません。</string>
+    <string name="legacy5as_compare_storage">保存エラー。比較できません。</string>
+</resources>

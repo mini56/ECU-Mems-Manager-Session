@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_compare_before">Referentiemeting vóór externe koppeling</string>
+    <string name="legacy5as_compare_before_instruction">Registreer het 5AS-signaal vóór de externe procedure. Dit vervangt de lokale referentie van deze familie.</string>
+    <string name="legacy5as_compare_job">Werkplaats- of ECU-referentie</string>
+    <string name="legacy5as_compare_job_note">Gebruik dezelfde niet-geheime referentie voor beide metingen op hetzelfde voertuig en dezelfde modules; verbind opnieuw in een nieuwe sessie vóór de eindcontrole. Voer geen startonderbrekercode in.</string>
+    <string name="legacy5as_compare_saved">Lokale diagnosereferentie opgeslagen.</string>
+    <string name="legacy5as_compare_unavailable">Vergelijking niet vastgesteld: geen referentie, andere opdracht of familie, dezelfde sessie of onduidelijke meting.</string>
+    <string name="legacy5as_compare_result">Voor: %1$s\nNa: %2$s\nDeze waarnemingen bewijzen geen nieuwe koppeling of werkzame beveiliging.</string>
+    <string name="legacy5as_compare_storage">Opslagfout; vergelijking niet vastgesteld.</string>
+</resources>

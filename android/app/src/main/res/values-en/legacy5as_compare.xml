@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_compare_before">Reference reading before external pairing</string>
+    <string name="legacy5as_compare_before_instruction">Record the 5AS signal before the external procedure. This replaces the local reference for this family.</string>
+    <string name="legacy5as_compare_job">Workshop job or ECU reference</string>
+    <string name="legacy5as_compare_job_note">Use the same non-secret reference for both readings on the same vehicle and modules; reconnect in a new session before the final check. Do not enter an immobiliser code.</string>
+    <string name="legacy5as_compare_saved">Local diagnostic reference saved.</string>
+    <string name="legacy5as_compare_unavailable">Comparison not established: no reference, different job or family, same session or inconclusive reading.</string>
+    <string name="legacy5as_compare_result">Before: %1$s\nAfter: %2$s\nThese observations do not prove new pairing or effective protection.</string>
+    <string name="legacy5as_compare_storage">Observation storage error; comparison not established.</string>
+</resources>

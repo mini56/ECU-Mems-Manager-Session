@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_compare_before">Referenzmessung vor externer Zuordnung</string>
+    <string name="legacy5as_compare_before_instruction">Das 5AS-Signal vor dem externen Verfahren erfassen. Dies ersetzt die lokale Referenz dieser Familie.</string>
+    <string name="legacy5as_compare_job">Auftrags- oder Steuergerätereferenz</string>
+    <string name="legacy5as_compare_job_note">Für beide Messungen am selben Fahrzeug und denselben Modulen dieselbe nicht geheime Referenz verwenden; vor der Abschlusskontrolle eine neue Sitzung verbinden. Keinen Wegfahrsperrencode eingeben.</string>
+    <string name="legacy5as_compare_saved">Lokale Diagnosereferenz gespeichert.</string>
+    <string name="legacy5as_compare_unavailable">Vergleich nicht möglich: fehlende Referenz, anderer Auftrag oder andere Familie, gleiche Sitzung oder nicht eindeutige Messung.</string>
+    <string name="legacy5as_compare_result">Vorher: %1$s\nNachher: %2$s\nDiese Beobachtungen beweisen weder eine neue Zuordnung noch den wirksamen Schutz.</string>
+    <string name="legacy5as_compare_storage">Speicherfehler; Vergleich nicht möglich.</string>
+</resources>

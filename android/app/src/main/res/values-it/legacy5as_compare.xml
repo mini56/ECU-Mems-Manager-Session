@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_compare_before">Lettura di riferimento prima di associazione esterna</string>
+    <string name="legacy5as_compare_before_instruction">Registrare il segnale 5AS prima della procedura esterna. Sostituisce il riferimento locale di questa famiglia.</string>
+    <string name="legacy5as_compare_job">Riferimento officina o ECU</string>
+    <string name="legacy5as_compare_job_note">Usare lo stesso riferimento non segreto per entrambe le letture sullo stesso veicolo e sui medesimi moduli; riconnettersi in una nuova sessione prima del controllo finale. Non inserire un codice immobilizzatore.</string>
+    <string name="legacy5as_compare_saved">Riferimento diagnostico locale salvato.</string>
+    <string name="legacy5as_compare_unavailable">Confronto non stabilito: riferimento mancante, pratica o famiglia diversa, stessa sessione o lettura non conclusiva.</string>
+    <string name="legacy5as_compare_result">Prima: %1$s\nDopo: %2$s\nQueste osservazioni non dimostrano una nuova associazione né la protezione effettiva.</string>
+    <string name="legacy5as_compare_storage">Errore di archiviazione; confronto non stabilito.</string>
+</resources>

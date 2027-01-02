@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="legacy5as_compare_before">Relevé de référence avant association externe</string>
+    <string name="legacy5as_compare_before_instruction">Enregistrer un relevé de référence du signal du 5AS avant la procédure externe. Ce relevé remplace la référence locale de cette famille.</string>
+    <string name="legacy5as_compare_job">Référence dossier ou ECU</string>
+    <string name="legacy5as_compare_job_note">Utiliser la même référence non secrète pour les deux relevés, sur le même véhicule et les mêmes modules ; reconnecter dans une nouvelle session avant le contrôle final. Ne pas saisir de code antidémarrage.</string>
+    <string name="legacy5as_compare_saved">Référence diagnostique locale enregistrée.</string>
+    <string name="legacy5as_compare_unavailable">Comparaison non établie : référence absente, autre dossier ou famille, même session ou lecture non concluante.</string>
+    <string name="legacy5as_compare_result">Avant : %1$s\nAprès : %2$s\nCes observations ne prouvent pas la nouvelle association ni la protection effective.</string>
+    <string name="legacy5as_compare_storage">Erreur de stockage du relevé ; comparaison non établie.</string>
+</resources>
